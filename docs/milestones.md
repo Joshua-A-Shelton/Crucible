@@ -1562,7 +1562,33 @@ first:
    inconsistent and incomplete: what it offers on a row, on several, and
    on empty space, its order and groups, and how it matches the Assets
    panel's and the viewport's menus.
-4. **More of the editor in official plugins** (ADR 0123): survey what's
+4. **More of the editor in official plugins** (ADR 0123). Designed with
+   the owner (2026-11-26), not built yet; three steps, in order:
+   - **A. Native plugins** (ADR 0137 "Native plugins" *, to write when
+     built). Official and project plugins may carry C++.
+     - A plugin's lives in `Plugins/<Name>/Native`, as a game's
+       `Project/Native`. The editor builds it into `<Name>.Native`
+       (.so/.dll) under the project's Cache, and its `CRUCIBLE_EXPOSE`
+       bindings go into the plugin's code assembly.
+     - Official plugins' modules are built with the engine, beside the
+       editor: shared for JIT, static for AOT.
+     - Load order: official plugins the project uses, then the project's
+       plugins by dependency, then the game's. A plugin's C++ may include
+       the headers of plugins it depends on.
+     - Entry points stay `crucibleModuleStart`/`Stop`. Linked statically
+       into AOT executables (ADR 0101), each module's are renamed per
+       module at compile time. The linked-module limit goes from 4 to 32.
+     - Names (`<Plugin>.Native`, ADR 0137) approved to build with, `*`
+       until settled.
+   - **B. Extension points and Tilemaps' runtime:** hooks in the 2D
+     renderer (things to draw beside sprites), 2D physics (collision
+     shapes), and the asset database (plugins' importers). Tilemaps'
+     drawing, collision, components, and importers then move into its
+   plugin.
+   - **C. Editor tools as official plugins, one per feature:** the Sprite
+     Sheet Editor, chain editing (Edit Points), and 2D light gizmos.
+
+   Survey, kept for the steps above (the original note follows): survey what's
    built into the editor that a game could do without (2D tools, chains,
    the sprite sheet editor, tilemaps' remaining parts in the core), and
    move what fits, keeping the engine's runtime parts where they are.
