@@ -655,6 +655,7 @@ internal sealed partial class Shell
             Shortcut = new Shortcut(KeyModifiers.Ctrl | KeyModifiers.Shift, Keycode.O),
         });
         RegisterSceneCommands();
+        RegisterEntityCommands();
         RegisterAssetCommands();
         RegisterPlayCommands();
         RegisterStandaloneCommands();
@@ -730,11 +731,17 @@ internal sealed partial class Shell
         edit.Add(Commands.Find("Play.Step")!);
         edit.Add(Commands.Find("Play.RunStandalone")!);
         edit.AddSeparator();
-        edit.Add(Commands.Find("Edit.Rename")!);
+        edit.Add(Commands.Find("Edit.Cut")!);
+        edit.Add(Commands.Find("Edit.Copy")!);
+        edit.Add(Commands.Find("Edit.Paste")!);
+        edit.Add(Commands.Find("Edit.PasteAsChild")!);
+        edit.AddSeparator();
         edit.Add(Commands.Find("Edit.Duplicate")!);
+        edit.Add(Commands.Find("Edit.Rename")!);
         edit.Add(Commands.Find("Edit.Delete")!);
         edit.AddSeparator();
-        edit.Add(Commands.Find("Hierarchy.CreateEmpty")!);
+        // The same Create as the Hierarchy's (ADR 0136), at the top level.
+        _editCreate = edit.Add(new MenuItem("Create") { Submenu = CreateMenu(Entity.Null) });
 
         Menu viewMenu = Main.MenuBar.Add("View");
         viewMenu.Add(Commands.Find("View.Skeletons")!);

@@ -268,33 +268,44 @@ public sealed class HierarchyPanel : EditorPanel
         }
     }
 
+    // The entity menu (ADR 0136), on a row its entity's, below the rows empty space's.
     private void ShowMenu(ulong? node, Vector2 at)
     {
-        ContextMenu menu = new();
-        Entity entity = node is { } value ? EntityOf(value) : Entity.Null;
-        menu.Add("Create Empty", () => _shell.CreateEmpty(entity));
-        Menu twoD = new();
-        twoD.Add("Point Light", () => _shell.CreateLight2D(entity, Light2DKind.Point));
-        twoD.Add("Spot Light", () => _shell.CreateLight2D(entity, Light2DKind.Spot));
-        twoD.Add("Ambient Light", () => _shell.CreateLight2D(entity, Light2DKind.Ambient));
-        menu.Add(new MenuItem("2D") { Submenu = twoD });
-        // Extensions' (ADR 0122), by their paths.
-        _shell.AddCreateItems(menu, entity);
-        // Its editors (ADR 0120): "Open in Map", and extensions'.
-        if (node is not null && _shell.HasWorld && _shell.World.IsAlive(entity))
+        if (!_shell.HasWorld)
         {
-            foreach ((string id, string title) in _shell.EditorsFor(entity))
+            return;
+        }
+        Entity entity = node is { } value ? EntityOf(value) : Entity.Null;
+        ContextMenu menu = node is not null && _shell.World.IsAlive(entity) ? _shell.EntityMenu(entity) : _shell.EmptyMenu(inHierarchy: true);
+        menu.Open(Tree, at);
+    }
+
+    /// <summary>Every entity with children shown open.</summary>
+    internal void ExpandAll() => SetAllExpanded(true);
+
+    /// <summary>Every entity shown folded.</summary>
+    internal void CollapseAll() => SetAllExpanded(false);
+
+    private void SetAllExpanded(bool expanded)
+    {
+        if (!_shell.HasWorld)
+        {
+            return;
+        }
+        World world = _shell.World;
+        Stack<Entity> pending = new(RootOrder.RootsOf(world));
+        while (pending.TryPop(out Entity entity))
+        {
+            Entity[] children = [.. SceneIds.ChildrenOf(world, entity)];
+            if (children.Length > 0)
             {
-                menu.Add($"Open in {title}", () => _shell.OpenEntityIn(entity, id));
+                Tree.SetExpanded(entity.Value, expanded);
+            }
+            foreach (Entity child in children)
+            {
+                pending.Push(child);
             }
         }
-        if (node is not null)
-        {
-            menu.AddSeparator();
-            menu.Add(_shell.Commands.Find("Edit.Rename")!);
-            menu.Add(_shell.Commands.Find("Edit.Duplicate")!);
-            menu.Add(_shell.Commands.Find("Edit.Delete")!);
-        }
-        menu.Open(Tree, at);
+        Tree.Refresh();
     }
 }

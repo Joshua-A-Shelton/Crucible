@@ -114,6 +114,17 @@ internal sealed class ViewportChecks : GameSystem
         }
         Check(orange > 20 && orange < width * height / 20, "the house is outlined, and only it", orange.ToString());
 
+        // A right click (no drag) on it: its entity menu, once picked (ADR 0136).
+        shell.Selection.Selected = Entity.Null;
+        int popups = root.Popups.Count;
+        Vector2 onWall = new Vector2(view.Bounds.X, view.Bounds.Y) + (wall ?? Vector2.Zero);
+        Send(root, Motion(onWall), RightButton(onWall, true), RightButton(onWall, false));
+        yield return 4;
+        Check(shell.Selection.Selected.Value == picked.Value && root.Popups.Count == popups + 1,
+            "a right click opens the menu of what's under it, selecting it", $"{root.Popups.Count - popups} menus");
+        Send(root, HierarchyChecks.KeyDown(41, Keycode.Escape)); // Escape closes it
+        yield return 2;
+
         // Dragging the move handle's X axis moves it along X only.
         view.Handles.Mode = HandleMode.Move;
         view.Handles.Space = HandleSpace.World;
@@ -180,6 +191,9 @@ internal sealed class ViewportChecks : GameSystem
     internal static void Click(UIRoot root, Vector2 at) => Send(root, Motion(at), Button(at, true), Button(at, false));
 
     internal static InputEvent Motion(Vector2 at) => new() { Type = InputEventType.MouseMotion, X = at.X, Y = at.Y };
+
+    internal static InputEvent RightButton(Vector2 at, bool down) =>
+        new() { Type = down ? InputEventType.MouseButtonDown : InputEventType.MouseButtonUp, X = at.X, Y = at.Y, Code = 3 };
 
     internal static InputEvent Button(Vector2 at, bool down) =>
         new() { Type = down ? InputEventType.MouseButtonDown : InputEventType.MouseButtonUp, X = at.X, Y = at.Y, Code = 1 };

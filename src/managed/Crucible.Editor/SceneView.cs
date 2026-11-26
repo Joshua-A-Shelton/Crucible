@@ -38,6 +38,9 @@ public sealed class SceneView : UIElement
     private readonly Dictionary<string, ShapedText> _texts = new(StringComparer.Ordinal);
     private readonly HashSet<string> _textsUsed = new(StringComparer.Ordinal);
     private (ulong Frame, Action<PickResult> Then)? _pick;
+    // A right press, until it drags: released where it was, it's a click for the entity menu (ADR 0136).
+    private Vector2? _menuPress;
+    private bool _flewSincePress;
     private Vector3 _flying; // x right, y up, z forward, from the keys held
     private double _lastTick = double.NaN;
 
@@ -305,6 +308,23 @@ public sealed class SceneView : UIElement
         }
     }
 
+    // Pixels a right press may move and still be a click.
+    private const float MenuSlop = 4;
+
+    // The entity menu for what's drawn at a point once it's picked (as a
+    // click selects it), or empty space's menu where nothing is.
+    private void ShowMenuAt(Vector2 at, Vector2 rootAt)
+    {
+        Pick(at, result =>
+        {
+            Entity picked = _shell.Pickable(result.Hit ? result.Entity : Entity.Null);
+            ContextMenu menu = !picked.IsNull && _shell.HasWorld && _shell.World.IsAlive(picked)
+                ? _shell.EntityMenu(picked)
+                : _shell.EmptyMenu(inHierarchy: false);
+            menu.Open(this, rootAt);
+        });
+    }
+
     private Vector2 Local(PointerEvent e) => e.Position - new Vector2(Bounds.X, Bounds.Y);
 
     private static ToolPointer Pointer(Vector2 at, PointerEvent e, PointerButton button) => new(at, button, e.Modifiers, e.Wheel);
@@ -330,6 +350,8 @@ public sealed class SceneView : UIElement
             case PointerButton.Right:
                 _mode = Mode.Look;
                 _flying = Vector3.Zero;
+                _menuPress = e.Position;
+                _flewSincePress = false;
                 break;
             case PointerButton.Middle:
                 _mode = Mode.Pan;
@@ -374,6 +396,13 @@ public sealed class SceneView : UIElement
 
     protected override void OnPointerUp(PointerEvent e)
     {
+        // A right click that didn't look around or fly: the menu of what's under it.
+        if (_mode == Mode.Look && e.Button == PointerButton.Right && _menuPress is { } pressed &&
+            Vector2.Distance(pressed, e.Position) < MenuSlop && !_flewSincePress && World is null)
+        {
+            ShowMenuAt(Local(e), e.Position);
+        }
+        _menuPress = null;
         if (_mode == Mode.Tool)
         {
             EndToolDrag(Pointer(Local(e), e, _toolButton));
@@ -409,6 +438,7 @@ public sealed class SceneView : UIElement
     {
         if (_mode == Mode.Look && Fly(e.Scancode, true))
         {
+            _flewSincePress = true;
             e.Handled = true;
             return;
         }

@@ -284,6 +284,9 @@ Longer explanations of decisions, written to be reread:
 - [Asset thumbnails](docs/learning/asset-thumbnails.md) (ADR 0132):
   rendering offscreen, a clear background from two captures, mipmaps by
   alpha, caching by import key, and material overrides.
+- [Context menus](docs/learning/context-menus.md) (ADR 0136): menus about
+  what was clicked, the same menu everywhere, order and groups, copy and
+  paste as text, and a click versus a drag.
 - [Editing outside the scene](docs/learning/editing-outside-the-scene.md)
   (ADR 0135): the file as the truth, a world of its own that follows it,
   and what stays with the scene.

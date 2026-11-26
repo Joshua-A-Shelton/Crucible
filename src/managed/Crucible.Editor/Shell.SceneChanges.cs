@@ -65,7 +65,12 @@ internal sealed partial class Shell
     {
         (string, Action<Entity>, EditorContext) item = (path, create, owner);
         _createItems.Add(item);
-        owner.OnStop(() => _createItems.Remove(item));
+        RebuildEditCreate();
+        owner.OnStop(() =>
+        {
+            _createItems.Remove(item);
+            RebuildEditCreate();
+        });
     }
 
     /// <summary>Runs an extension's Hierarchy Create item by its path (the checks); false if there's none.</summary>

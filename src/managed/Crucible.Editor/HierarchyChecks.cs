@@ -183,6 +183,48 @@ internal sealed class HierarchyChecks : GameSystem
         yield return 2;
         Check(HouseCount(shell, tree) == houses, "undo removes the copy");
 
+        // The entity menu (ADR 0136): a row's, empty space's, and the Create submenu.
+        static string[] Titles(Menu menu) => [.. menu.Items.OfType<MenuItem>().Select(item => item.Title)];
+        string[] row = Titles(shell.EntityMenu(house));
+        Check(row.SequenceEqual(["Create", "Cut", "Copy", "Paste", "Paste as Child", "Duplicate", "Rename", "Delete", "Add Component…",
+                  "Frame in Viewport", "Show Prefab in Assets"]),
+            "a top-level instance's menu", string.Join(", ", row));
+        Check(shell.Selection.Selected.Value == house.Value, "opening it selects its entity");
+        string[] blank = Titles(shell.EmptyMenu(inHierarchy: true));
+        Check(blank.SequenceEqual(["Create", "Paste", "Expand All", "Collapse All"]), "empty space's menu", string.Join(", ", blank));
+        Menu create = shell.CreateMenu(Entity.Null);
+        Check(Titles(create).Take(3).SequenceEqual(["Empty", "3D", "2D"]) &&
+              create.Items.OfType<MenuItem>().First(item => item.Title == "3D").Submenu is { } threeD &&
+              Titles(threeD).SequenceEqual(["Camera", "Directional Light", "Point Light", "Spot Light", "Sky"]),
+            "Create offers Empty, 3D, and 2D", string.Join(", ", Titles(create)));
+        Entity camera = shell.Create(Entity.Null, "Camera", twoD: false, new Crucible.Render.Camera());
+        Check(world.Has(camera, Components.Of<Crucible.Render.Camera>()) && shell.LabelOf(camera) == "Camera" && world.ParentOf(camera).IsNull,
+            "Create > 3D > Camera makes a camera");
+        shell.Undo();
+        yield return 2;
+
+        // Copy and Paste: a copy with new IDs just after it, as one undo step; Paste as Child; Cut; Move to Top Level.
+        shell.Copy(house);
+        Check(shell.CanPaste(), "a copied entity can be pasted");
+        shell.Selection.Selected = house;
+        Entity pasted = shell.Paste(asChild: false);
+        yield return 2;
+        Check(HouseCount(shell, tree) == houses + 1 && SceneIds.IdOf(world, pasted) != SceneIds.IdOf(world, house) &&
+              shell.Selection.Selected.Value == pasted.Value, "Paste makes a copy with new IDs, selected");
+        shell.Undo();
+        yield return 2;
+        Check(HouseCount(shell, tree) == houses, "and undo takes it away");
+        shell.Selection.Selected = back;
+        Entity child = shell.Paste(asChild: true);
+        yield return 2;
+        Check(world.ParentOf(child).Value == back.Value, "Paste as Child puts it under the selection");
+        shell.MoveToTopLevel(child);
+        yield return 2;
+        Check(world.ParentOf(child).IsNull, "Move to Top Level takes it out");
+        shell.Cut(child);
+        yield return 2;
+        Check(!world.IsAlive(child) && shell.CanPaste() && HouseCount(shell, tree) == houses, "Cut removes it, keeping it to paste");
+
         // A handle drag's moves undo as one.
         shell.Selection.Selected = house;
         Vector3 start = world.Read<LocalTransform>(house).Position;

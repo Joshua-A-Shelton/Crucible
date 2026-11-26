@@ -1999,3 +1999,17 @@ Names proposed before building, settled as drafted after the owner tried it by h
 | `MapMode.OpenOnItsOwn`, `IsOnItsOwn`, `MapWorld`, `LoadOwn`, `CloseOwn`, `SyncOwnLayers` (internal) | Tilemaps plugin | A map edited in a world of its own |
 | "the map editor" | Wording | In place of "map mode" in hints and messages |
 | docs/learning/editing-outside-the-scene.md | Learning note | Editing data apart from the scene that shows it |
+
+## The Hierarchy's menu (2026-11-26, ADR 0136)
+
+Names proposed before building (marked `*` until settled):
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0136 "The Hierarchy's menu" * | Decision record | The owner's additions, item 3 |
+| `Edit.Cut`, `Edit.Copy`, `Edit.Paste`, `Edit.PasteAsChild` (Ctrl+X, C, V, Shift+V) * | Commands | Entities through the system clipboard |
+| `Hierarchy.MoveToTopLevel`, `View.Frame`, `Hierarchy.AddComponent`, `Hierarchy.ShowPrefab`, `Hierarchy.ExpandAll`, `Hierarchy.CollapseAll` * | Commands | A row's and empty space's actions |
+| The Create submenu (Empty; 3D › Camera, Directional Light, Point Light, Spot Light, Sky; 2D › Sprite, Pixel Camera, Lights ›) * | Menus | Hierarchy, viewport, Edit |
+| `crucible-entities/1` * | Clipboard header | Marks entities' scene text |
+| `Shell.EntityMenu`, `EmptyMenu`, `CreateMenu`, `Create<T>`, `Copy`, `Cut`, `Paste`, `CanPaste`, `MoveToTopLevel` (internal) * | Editor | Where the menus and the clipboard live |
+| docs/learning/context-menus.md * | Learning note | Context menus |

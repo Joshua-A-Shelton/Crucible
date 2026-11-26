@@ -245,7 +245,7 @@ public sealed class InspectorPanel : EditorPanel
     }
 
     // Add Component's dialog (ADR 0127): the saved components it hasn't.
-    private void ShowAddMenu()
+    internal void ShowAddMenu()
     {
         if (_entity.IsNull || Root is not { } root)
         {
