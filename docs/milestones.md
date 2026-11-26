@@ -1530,9 +1530,45 @@ Steps, each tried by hand:
 
 Composition tests are added in each step.
 
-## After the editor's look: the review's findings
+## After the editor's look: the owner's additions
 
-**Status:** Next.
+**Status:** Next. Raised by the owner (2026-11-26) after the look pass, to
+be done before the first game. Sorted so what blocks people comes first,
+each design question goes before what depends on it, and the smallest go
+first:
+
+1. **The C# toolchain's roll-forward policy.** Cloning the project onto a
+   machine one SDK version ahead broke it: `global.json` pins the SDK with
+   `"rollForward": "disable"` (ADR 0031), and the game builder writes a
+   `global.json` for game projects too. Decide what may roll forward (the
+   SDK's patches or feature bands, the runtime the launcher hosts) for the
+   engine's repository and for games' projects, keeping builds
+   reproducible. First: it blocks working on another machine at all.
+2. **Tilemaps revisited** (ADR 0108, 0112).
+   - Double-clicking a tilemap in the Assets panel opens nothing: the
+     Tilemaps plugin registers no editor for the asset, as maps are
+     edited through a Tilemap entity's Edit Map. Decide whether a map
+     opens on its own (its own workspace), or opens the scene entity
+     using it.
+   - The words left from "map mode" (the Palette's and Layers' hints,
+     status messages) are replaced with what it's called now.
+3. **The Hierarchy's right-click menu, designed afresh.** It's
+   inconsistent and incomplete: what it offers on a row, on several, and
+   on empty space, its order and groups, and how it matches the Assets
+   panel's and the viewport's menus.
+4. **More of the editor in official plugins** (ADR 0123): survey what's
+   built into the editor that a game could do without (2D tools, chains,
+   the sprite sheet editor, tilemaps' remaining parts in the core), and
+   move what fits, keeping the engine's runtime parts where they are.
+   After the tilemap revisit, which it touches.
+5. **An icon for the editor and for projects:** the editor's own (window,
+   taskbar, executable), and a game's (set in Build Settings, used for
+   its window and executable). Art to choose with the owner. Any time;
+   last because it waits on a choice of art.
+
+## After the owner's additions: the review's findings
+
+**Status:** After the owner's additions.
 
 Worked through in the order findings.md gives ("Order"), each as its own
 step with design questions first.

@@ -8,7 +8,9 @@ each as its own step.
 ## Order
 
 Decided with the owner (2026-11-25). The editor's look pass comes first
-(milestones); findings that fit it may be pulled in there.
+(milestones); findings that fit it may be pulled in there. Then the
+owner's additions of 2026-11-26 (milestones: roll-forward, tilemaps, the
+Hierarchy's menu, official plugins, icons) before these.
 
 1. **What players and shipping depend on:** an input layer (Steam Input
    builds on it); save games (cloud saves build on them); layered archives
