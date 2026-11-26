@@ -1555,8 +1555,8 @@ first:
      using it.
    - The words left from "map mode" (the Palette's and Layers' hints,
      status messages) are replaced with what it's called now.
-3. **The Hierarchy's right-click menu, designed afresh.** Built
-   (2026-11-26, ADR 0136), to be tried by hand: one Create submenu (3D and
+3. **The Hierarchy's right-click menu, designed afresh.** Done
+   (2026-11-26, ADR 0136), tried by hand: one Create submenu (3D and
    2D), the clipboard, Add Component, Move to Top Level, Frame, Show
    Prefab, empty space's menu, and the same menus in the viewport. It's
    inconsistent and incomplete: what it offers on a row, on several, and
