@@ -1545,8 +1545,8 @@ first:
    above 10.0.403 builds, the AOT compiler and trimmer are pinned so lock
    files don't change, the hosted runtime rolls to a newer major, and CI
    builds with the exact SDK.
-2. **Tilemaps revisited** (ADR 0108, 0112). Built (2026-11-26, ADR 0135),
-   to be tried by hand: a map the open scene doesn't use opens on its own
+2. **Tilemaps revisited** (ADR 0108, 0112). Done (2026-11-26, ADR 0135), tried by
+   hand: a map the open scene doesn't use opens on its own
    in the Map tab, and "map mode" reads "the map editor".
    - Double-clicking a tilemap in the Assets panel opens nothing: the
      Tilemaps plugin registers no editor for the asset, as maps are

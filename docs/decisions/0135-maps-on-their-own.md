@@ -1,8 +1,8 @@
 # 0135 — Maps on their own
 
 **Status:** Accepted (2026-11-26); the second of the owner's additions
-(milestones). Names are placeholders until the owner settles them
-(docs/naming.md).
+(milestones), tried by hand by the owner. Names settled by the owner as
+drafted (2026-11-26; docs/naming.md).
 
 ## Context
 
