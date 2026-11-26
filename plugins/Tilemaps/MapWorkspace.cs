@@ -1,3 +1,4 @@
+using Crucible.Assets;
 using Crucible.Ecs;
 using Crucible.Editor;
 using Crucible.Platform;
@@ -28,17 +29,23 @@ internal sealed class MapWorkspace : Workspace
     {
         _maps = maps;
         maps.MapTab = this;
-        Title = TitleFor(maps, Entity);
-        // Opened again after a restart, or moved here from another map.
+        // Opened again after a restart, or moved here from another map: an
+        // entity's, or a map on its own (ADR 0135).
         if (Entity is { IsNull: false } root && (!maps.Map.IsOpen || maps.Map.Root.Value != root.Value) &&
             maps.MapOfRoot(root) is { IsNone: false } map)
         {
             maps.Map.Open(root, map);
         }
+        else if (Entity.IsNull && Asset is { IsNone: false } own && !(maps.IsOnItsOwn && maps.Map.Map == own))
+        {
+            maps.LoadOwn(own);
+        }
+        Title = TitleFor(maps, Entity);
         Palette = new PalettePanel(maps);
         Layers = new LayersPanel(maps);
         // Its painting as its view's tool (ADR 0121).
         View = new SceneView { ShowsOutlines = false, TakesToolKeys = false, ShowsGrid = false, Tool = new MapPaintTool(maps) };
+        View.World = maps.IsOnItsOwn ? maps.MapWorld : null;
         Arrange(Palette, View, Layers);
         foreach ((MapTool tool, string icon, string label, uint key) in new[]
                  {
@@ -75,9 +82,13 @@ internal sealed class MapWorkspace : Workspace
     /// <summary>The tools' buttons, by tool (the checks).</summary>
     internal IReadOnlyDictionary<MapTool, Button> ToolButtons => _toolButtons;
 
-    // "Map: Level 1", by the map entity's name.
+    // "Map: Level 1", by the map entity's name; on its own, by its file's ("Map: Patch.crtilemap").
     private static string TitleFor(MapMode maps, Entity root)
     {
+        if (maps.IsOnItsOwn)
+        {
+            return maps.AssetPathOf(maps.Map.Map) is { } path ? $"Map: {Path.GetFileName(AssetPaths.WithinRoot(path))}" : "Map";
+        }
         string name = maps.HasLive(root) && maps.World.Has(root, Components.Of<EntityName>())
             ? maps.World.GetManaged<EntityName>(root).Value
             : "";
@@ -107,11 +118,13 @@ internal sealed class MapWorkspace : Workspace
     }
 
     // Its map still open on its entity.
-    public override bool KeepOpen() => _maps.Map.IsOpen && _maps.Map.Root.Value == Entity.Value && base.KeepOpen();
+    public override bool KeepOpen() =>
+        _maps.Map.IsOpen && (_maps.IsOnItsOwn ? _maps.Map.Map == Asset : _maps.Map.Root.Value == Entity.Value) && base.KeepOpen();
 
     public override void Closed()
     {
         _maps.Map.Close();
+        _maps.CloseOwn();
         if (_maps.MapTab == this)
         {
             _maps.MapTab = null;
@@ -122,6 +135,8 @@ internal sealed class MapWorkspace : Workspace
     // doesn't tick: they're inside it, not panels of their own.
     public override void Tick()
     {
+        // Its view shows the map's own world while it has one.
+        View.World = _maps.IsOnItsOwn ? _maps.MapWorld : null;
         _maps.Map.Tick();
         Palette.Tick();
         Layers.Tick();

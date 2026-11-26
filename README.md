@@ -284,6 +284,9 @@ Longer explanations of decisions, written to be reread:
 - [Asset thumbnails](docs/learning/asset-thumbnails.md) (ADR 0132):
   rendering offscreen, a clear background from two captures, mipmaps by
   alpha, caching by import key, and material overrides.
+- [Editing outside the scene](docs/learning/editing-outside-the-scene.md)
+  (ADR 0135): the file as the truth, a world of its own that follows it,
+  and what stays with the scene.
 - [SDKs, runtimes, and rolling forward](docs/learning/sdk-roll-forward.md)
   (ADR 0134): what global.json and runtimeconfig.json choose, why the SDK
   was pinned, and pinning packages instead.

@@ -79,7 +79,7 @@ public sealed class LayersPanel : EditorPanel
         _missing.Clear();
         if (!map.IsOpen)
         {
-            _hint.Text = "The map's layers show here in map mode.";
+            _hint.Text = "The map's layers show here in the map editor.";
             return;
         }
         foreach (TileLayer layer in _maps.MissingLayers().ToList())
@@ -108,6 +108,8 @@ public sealed class LayersPanel : EditorPanel
         bool missing = _maps.LayerEntity(_maps.Map.Root, id) is null;
         bool shown = _maps.IsLayerVisible(id);
         Toggle visible = EditorIcons.Toggle(shown ? "eye" : "eye-off", "Visible: shown, in the game too");
+        // On its own (ADR 0135), a map has no entities of a scene's to show or make collide.
+        bool own = _maps.IsOnItsOwn;
         visible.IsOn = shown;
         Toggle collides = EditorIcons.Toggle("brick-wall", "Collides: a collider of its tiles' shapes");
         collides.IsOn = _maps.LayerCollides(id);
@@ -125,7 +127,7 @@ public sealed class LayersPanel : EditorPanel
         name.Pressed += () => Activate(id);
         name.DoublePressed += () => BeginRename(name, layer);
         DockPanel row = new() { Margin = new Thickness(2) };
-        StackPanel switches = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+        StackPanel switches = new() { Orientation = Orientation.Horizontal, Spacing = 4, Visibility = own ? Visibility.Collapsed : Visibility.Visible };
         switches.Add(visible);
         switches.Add(collides);
         DockPanel.SetDock(switches, Dock.Right);

@@ -470,7 +470,7 @@ public sealed class PalettePanel : EditorPanel
         _collision.Visibility = _alone.IsNone && !map.IsOpen ? Visibility.Collapsed : Visibility.Visible;
         int chosen = ChosenTiles.Count();
         int shapes = ChosenTiles.Sum(tile => TilesetData?.Shapes.TryGetValue(tile, out var list) == true ? list.Count : 0);
-        _hint.Text = _alone.IsNone && !map.IsOpen ? "Tilesets show here in map mode: Edit Map on a tilemap, or Create > 2D > Tilemap."
+        _hint.Text = _alone.IsNone && !map.IsOpen ? "Tilesets show here in the map editor: double-click a tilemap in Assets, Edit Map on a tilemap entity, or Create > 2D > Tilemap."
             : TilesetData is null ? "Add a tileset: the + tab, or drop an image here."
             : View.Grid.Columns == 0 ? "Waiting for the image to load…"
             : OnCollision && View.Drawing ? $"Click points on the tile; click the first again to close the shape ({_pending.Count} so far). Escape cancels."

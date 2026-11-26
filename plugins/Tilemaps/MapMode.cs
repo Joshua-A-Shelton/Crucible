@@ -62,6 +62,20 @@ internal sealed class MapMode
 
     internal bool HasLive(Entity entity) => HasWorld && !entity.IsNull && World.IsAlive(entity);
 
+    // A map edited on its own (ADR 0135): its world, a preview's, while the
+    // Map tab has one open that the scene doesn't use.
+    private PreviewView? _own;
+
+    /// <summary>Whether the open map is edited on its own, not through an entity of the scene.</summary>
+    internal bool IsOnItsOwn => _own is { IsDisposed: false };
+
+    /// <summary>The world the open map is in: its own, or the scene's.</summary>
+    internal World MapWorld => IsOnItsOwn ? _own!.World : World;
+
+    internal bool HasMapWorld => IsOnItsOwn || HasWorld;
+
+    internal bool HasLiveInMap(Entity entity) => HasMapWorld && !entity.IsNull && MapWorld.IsAlive(entity);
+
     /// <summary>
     /// Create > 2D > Tilemap: a map entity under <paramref name="parent"/>
     /// (a Transform2D and TilemapLayers) with one layer, "Layer 1" (a
@@ -118,21 +132,21 @@ internal sealed class MapMode
 
     /// <summary>A map entity's map, by TilemapLayers; none if it isn't one.</summary>
     internal AssetId MapOfRoot(Entity root) =>
-        HasLive(root) && World.Has(root, Components.Of<TilemapLayers>()) ? World.Read<TilemapLayers>(root).Map : AssetId.None;
+        HasLiveInMap(root) && MapWorld.Has(root, Components.Of<TilemapLayers>()) ? MapWorld.Read<TilemapLayers>(root).Map : AssetId.None;
 
     /// <summary>The map entity an entity is (or is a layer of); null if it's neither.</summary>
     internal Entity? MapRootOf(Entity entity)
     {
-        if (!HasLive(entity))
+        if (!HasLiveInMap(entity))
         {
             return null;
         }
-        if (World.Has(entity, Components.Of<TilemapLayers>()))
+        if (MapWorld.Has(entity, Components.Of<TilemapLayers>()))
         {
             return entity;
         }
-        if (World.Has(entity, Components.Of<Tilemap>()) && World.ParentOf(entity) is { IsNull: false } parent &&
-            !MapOfRoot(parent).IsNone && MapOfRoot(parent) == World.Read<Tilemap>(entity).Map)
+        if (MapWorld.Has(entity, Components.Of<Tilemap>()) && MapWorld.ParentOf(entity) is { IsNull: false } parent &&
+            !MapOfRoot(parent).IsNone && MapOfRoot(parent) == MapWorld.Read<Tilemap>(entity).Map)
         {
             return parent;
         }
@@ -147,9 +161,9 @@ internal sealed class MapMode
         {
             return null;
         }
-        foreach (Entity child in SceneTree.ChildrenOf(World, root))
+        foreach (Entity child in SceneTree.ChildrenOf(MapWorld, root))
         {
-            if (World.Has(child, Components.Of<Tilemap>()) && World.Read<Tilemap>(child) is { } tilemap &&
+            if (MapWorld.Has(child, Components.Of<Tilemap>()) && MapWorld.Read<Tilemap>(child) is { } tilemap &&
                 tilemap.Map == map && tilemap.Layer == (uint)layer)
             {
                 return child;
@@ -230,6 +244,11 @@ internal sealed class MapMode
     /// </summary>
     public bool EnterMapMode(Entity entity)
     {
+        // A map open on its own gives way to the scene's (ADR 0135).
+        if (IsOnItsOwn)
+        {
+            ExitMapMode();
+        }
         Entity? root = MapRootOf(entity);
         if (root is null && HasLive(entity) && World.Has(entity, Components.Of<Tilemap>()) && !SceneTree.IsInsideInstance(World, entity))
         {
@@ -237,7 +256,7 @@ internal sealed class MapMode
         }
         if (root is not { } found || MapOfRoot(found) is var map && map.IsNone || !Map.Open(found, map))
         {
-            Status("Map mode needs a tilemap: make one with Create > 2D > Tilemap in the Hierarchy");
+            Status("The map editor needs a tilemap: make one with Create > 2D > Tilemap in the Hierarchy");
             return false;
         }
         if (LayerEntity(found, Map.ActiveLayer) is null && Map.Data.Layers.FirstOrDefault(l => LayerEntity(found, l.Id) is not null) is { } drawn)
@@ -254,6 +273,85 @@ internal sealed class MapMode
         return true;
     }
 
+    /// <summary>
+    /// A map opened on its own (ADR 0135): no entity of the open scene uses
+    /// it, so the Map tab edits it in a world of its own, an entity per layer
+    /// as a scene would have; its edits go to its file as ever, and scenes
+    /// using it show them.
+    /// </summary>
+    public bool OpenOnItsOwn(AssetEntry map)
+    {
+        ExitMapMode();
+        if (!LoadOwn(map.Id))
+        {
+            return false;
+        }
+        if (Editor.Workspaces.Open(TilemapsExtension.MapWorkspaceId, map.Id) is null)
+        {
+            Map.Close();
+            CloseOwn();
+            return false;
+        }
+        FrameMap();
+        MapModeChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>A map loaded into a world of its own and opened there, without its tab (the tab, restored, calls it too).</summary>
+    internal bool LoadOwn(AssetId map)
+    {
+        CloseOwn();
+        _own = new PreviewView { IsRunning = false, Is2D = true };
+        Entity root = _own.Load(map);
+        if (root.IsNull || !Map.Open(root, map))
+        {
+            CloseOwn();
+            Status($"Can't open {AssetPathOf(map) ?? "the map"}");
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>A map's own world let go (its tab closed).</summary>
+    internal void CloseOwn()
+    {
+        _own?.Dispose();
+        _own = null;
+    }
+
+    /// <summary>
+    /// A map on its own: its world's layer entities made to match the file's
+    /// layers (added, removed, reordered) after a change or an undo.
+    /// </summary>
+    internal void SyncOwnLayers()
+    {
+        if (!IsOnItsOwn || !HasLiveInMap(Map.Root))
+        {
+            return;
+        }
+        World world = MapWorld;
+        Entity root = Map.Root;
+        Entity[] children = SceneTree.ChildrenOf(world, root);
+        uint[] have = [.. children.Select(child => world.Has(child, Components.Of<Tilemap>()) ? world.Read<Tilemap>(child).Layer : uint.MaxValue)];
+        uint[] want = [.. Map.Data.Layers.Select(layer => (uint)layer.Id)];
+        if (have.SequenceEqual(want))
+        {
+            return;
+        }
+        foreach (Entity child in children)
+        {
+            world.Destroy(child);
+        }
+        int order = 0;
+        foreach (TileLayer layer in Map.Data.Layers)
+        {
+            Entity drawn = world.CreateEntity();
+            world.Set(drawn, Transform2D.Identity);
+            world.Set(drawn, new Tilemap { Map = Map.Map, Layer = (uint)layer.Id, OrderInLayer = order++ });
+            world.SetParent(drawn, root);
+        }
+    }
+
     /// <summary>Done: map mode's tab closed.</summary>
     public void ExitMapMode()
     {
@@ -262,7 +360,7 @@ internal sealed class MapMode
             return;
         }
         Editor.Workspaces.Close(tab);
-        Status("Left map mode");
+        Status("Closed the map");
         MapModeChanged?.Invoke();
     }
 
@@ -320,9 +418,17 @@ internal sealed class MapMode
         {
         }
         int above = Map.Data.Layers.FindIndex(layer => layer.Id == Map.ActiveLayer);
-        Tilemap? under = LayerEntity(root, Map.ActiveLayer) is { } active ? World.Read<Tilemap>(active) : null;
+        if (IsOnItsOwn)
+        {
+            // On its own: the file's layers only; its world follows (SyncOwnLayers).
+            Map.Change(title, data => data.Layers.Insert(above < 0 ? data.Layers.Count : above + 1, new TileLayer { Id = id, Name = name }));
+            Map.ActiveLayer = id;
+            LayersChanged?.Invoke();
+            return id;
+        }
+        Tilemap? under = LayerEntity(root, Map.ActiveLayer) is { } active ? MapWorld.Read<Tilemap>(active) : null;
         int order = Map.Data.Layers.Select(layer => LayerEntity(root, layer.Id)).Where(e => e is not null)
-            .Select(e => World.Read<Tilemap>(e!.Value).OrderInLayer).DefaultIfEmpty(-1).Max() + 1;
+            .Select(e => MapWorld.Read<Tilemap>(e!.Value).OrderInLayer).DefaultIfEmpty(-1).Max() + 1;
         History.BeginGroup(title);
         TileLayer made = new() { Id = id, Name = name };
         Map.Change(title, data => data.Layers.Insert(above < 0 ? data.Layers.Count : above + 1, made));
@@ -343,7 +449,7 @@ internal sealed class MapMode
             return false;
         }
         History.BeginGroup("Delete Layer");
-        if (LayerEntity(Map.Root, id) is { } entity)
+        if (!IsOnItsOwn && LayerEntity(Map.Root, id) is { } entity)
         {
             Editor.Scene.Destroy(entity);
         }
@@ -365,7 +471,7 @@ internal sealed class MapMode
         }
         History.BeginGroup("Rename Layer");
         Map.Change("Rename Layer", data => data.Layer(id)!.Name = name);
-        if (LayerEntity(Map.Root, id) is { } entity)
+        if (!IsOnItsOwn && LayerEntity(Map.Root, id) is { } entity)
         {
             Editor.Scene.Rename(entity, name);
         }
@@ -394,9 +500,15 @@ internal sealed class MapMode
         int other = layers[to].Id;
         History.BeginGroup(title);
         Map.Change(title, data => (data.Layers[at], data.Layers[to]) = (data.Layers[to], data.Layers[at]));
+        if (IsOnItsOwn)
+        {
+            History.EndGroup();
+            LayersChanged?.Invoke();
+            return true;
+        }
         if (LayerEntity(Map.Root, id) is { } a && LayerEntity(Map.Root, other) is { } b)
         {
-            Tilemap ta = World.Read<Tilemap>(a), tb = World.Read<Tilemap>(b);
+            Tilemap ta = MapWorld.Read<Tilemap>(a), tb = MapWorld.Read<Tilemap>(b);
             if (ta.SortingLayer == tb.SortingLayer && (by > 0 ? ta.OrderInLayer <= tb.OrderInLayer : ta.OrderInLayer >= tb.OrderInLayer))
             {
                 (ta.OrderInLayer, tb.OrderInLayer) = (tb.OrderInLayer, ta.OrderInLayer);
@@ -424,7 +536,7 @@ internal sealed class MapMode
             {
                 continue;
             }
-            if (SceneTree.SiblingIndex(World, entity) != index)
+            if (SceneTree.SiblingIndex(MapWorld, entity) != index)
             {
                 Editor.Scene.SetParent(entity, root, index);
             }
@@ -433,16 +545,16 @@ internal sealed class MapMode
     }
 
     /// <summary>Whether a layer is drawn: its entity's Tilemap's tint isn't see-through.</summary>
-    internal bool IsLayerVisible(int id) => LayerEntity(Map.Root, id) is not { } entity || World.Read<Tilemap>(entity).Tint.W > 0;
+    internal bool IsLayerVisible(int id) => LayerEntity(Map.Root, id) is not { } entity || MapWorld.Read<Tilemap>(entity).Tint.W > 0;
 
     /// <summary>A layer shown or hidden (in the game too): its Tilemap's tint made opaque or see-through.</summary>
     public void SetLayerVisible(int id, bool visible)
     {
-        if (!Map.IsOpen || LayerEntity(Map.Root, id) is not { } entity)
+        if (!Map.IsOpen || IsOnItsOwn || LayerEntity(Map.Root, id) is not { } entity)
         {
             return;
         }
-        Tilemap tilemap = World.Read<Tilemap>(entity);
+        Tilemap tilemap = MapWorld.Read<Tilemap>(entity);
         tilemap.Tint = tilemap.Tint with { W = visible ? 1 : 0 };
         Editor.Scene.Edit(entity, tilemap, visible ? "Show Layer" : "Hide Layer");
         LayersChanged?.Invoke();
@@ -450,12 +562,12 @@ internal sealed class MapMode
 
     /// <summary>Whether a layer collides: its entity has a Collider2D.</summary>
     internal bool LayerCollides(int id) =>
-        LayerEntity(Map.Root, id) is { } entity && World.Has(entity, Components.Of<Collider2D>());
+        LayerEntity(Map.Root, id) is { } entity && MapWorld.Has(entity, Components.Of<Collider2D>());
 
     /// <summary>A layer made to collide (a static Collider2D of shape Tilemap on its entity) or not (its Collider2D removed).</summary>
     public void SetLayerCollides(int id, bool collides)
     {
-        if (!Map.IsOpen || LayerEntity(Map.Root, id) is not { } entity || LayerCollides(id) == collides)
+        if (!Map.IsOpen || IsOnItsOwn || LayerEntity(Map.Root, id) is not { } entity || LayerCollides(id) == collides)
         {
             return;
         }

@@ -122,6 +122,14 @@ public sealed class SceneView : UIElement
 
     public bool ShowsGrid { get; set; } = true;
 
+    /// <summary>
+    /// The world it shows (ADR 0135): null, the default, for the scene's; or
+    /// one of an extension's own (a preview's, a map edited on its own),
+    /// which the extension keeps alive while the view shows it. A world of
+    /// its own shows no selection outlines.
+    /// </summary>
+    public World? World { get; set; }
+
     /// <summary>Its offscreen surface; none until first rendered.</summary>
     public SurfaceHandle Surface => _surface;
 
@@ -160,6 +168,12 @@ public sealed class SceneView : UIElement
         Status status = Crucible.Render.Api.RenderFrame(_surface, world.Handle, _lastRun, 0.05f, 0.05f, 0.06f, 1);
         LastFrameMilliseconds = watch.Elapsed.TotalMilliseconds;
         _lastRun = world.CurrentVersion;
+        if (World is not null)
+        {
+            // Its own world: what changes from now on is newer than this draw,
+            // as the frame loop does for the scene's (ADR 0125).
+            world.AdvanceVersion();
+        }
         if (status < 0)
         {
             _shell.Log($"The viewport failed to render ({status})");

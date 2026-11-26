@@ -1987,3 +1987,15 @@ Names proposed before building (marked `*` until settled):
 | `CruciblePinAotPacks` * | MSBuild target (Directory.Build.targets) | Applies it before the SDK resolves its packs |
 | `DOTNET_SDK_VERSION` * | CI environment variable | The exact SDK CI builds with |
 | docs/learning/sdk-roll-forward.md * | Learning note | SDKs, runtimes, and rolling forward |
+
+## Maps on their own (2026-11-26, ADR 0135)
+
+Names proposed before building (marked `*` until settled):
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0135 "Maps on their own" * | Decision record | The owner's additions, item 2 |
+| `SceneView.World` * | Editor API | The world a view shows; null for the scene's |
+| `MapMode.OpenOnItsOwn`, `IsOnItsOwn`, `MapWorld`, `LoadOwn`, `CloseOwn`, `SyncOwnLayers` (internal) * | Tilemaps plugin | A map edited in a world of its own |
+| "the map editor" * | Wording | In place of "map mode" in hints and messages |
+| docs/learning/editing-outside-the-scene.md * | Learning note | Editing data apart from the scene that shows it |

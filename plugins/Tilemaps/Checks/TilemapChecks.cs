@@ -421,13 +421,23 @@ internal sealed class TilemapChecks : OfficialPluginChecks
         File.WriteAllText(Path.Combine(copy, "Assets", oldPath),
             $"{{ \"$guid\": \"{oldMap}\", \"Tileset\": \"{groundSet}\", \"Cells\": [ [0, 0, 0, 0] ] }}");
         shell.RefreshAssets();
-        // A map file nothing in the scene uses: said, not opened (ADR 0120).
-        List<string> said = [];
-        shell.Logged += said.Add;
-        Check(database.Find(oldPath) is { } oldFile && shell.OpenAsset(oldFile) && !maps.InMapMode &&
-              said.Any(line => line.StartsWith("No entity in ", StringComparison.Ordinal) && line.EndsWith(" uses Old.crtilemap", StringComparison.Ordinal)),
-            "a map file no entity uses says so", string.Join(" | ", said));
-        shell.Logged -= said.Add;
+        // A map file nothing in the scene uses: edited on its own (ADR 0135),
+        // in a world of its own; the scene untouched.
+        int sceneEntities = world.EntityCount;
+        Check(database.Find(oldPath) is { } oldFile && shell.OpenAsset(oldFile) && maps.InMapMode && maps.IsOnItsOwn && editor.IsOpen &&
+              editor.Map == oldMap, "a map file no entity uses opens on its own");
+        yield return 2;
+        Check(maps.MapTab is { } ownTab && ownTab.Title == "Map: Old.crtilemap" && ownTab.View.World is { } shown &&
+              !ReferenceEquals(shown, world) && SceneTree.ChildrenOf(shown, editor.Root).Length == 1,
+            "its tab names the file and shows its world, an entity per layer", maps.MapTab?.Title ?? "no tab");
+        Check(maps.AddLayer() >= 0 && editor.Data.Layers.Count == 2 && SceneTree.ChildrenOf(maps.MapWorld, editor.Root).Length == 2 &&
+              world.EntityCount == sceneEntities, "a layer added goes to its file and its world, not the scene");
+        shell.Undo();
+        yield return 3;
+        Check(editor.Data.Layers.Count == 1 && SceneTree.ChildrenOf(maps.MapWorld, editor.Root).Length == 1, "and undoing it takes it back out");
+        maps.ExitMapMode();
+        yield return 2;
+        Check(!maps.InMapMode && !maps.IsOnItsOwn && world.EntityCount == sceneEntities, "closing its tab lets its world go");
         Entity old = world.CreateEntity();
         world.Set(old, Transform2D.Identity);
         world.Set(old, new SceneEntityId { Value = SceneIds.NewId() });

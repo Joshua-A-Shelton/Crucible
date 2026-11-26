@@ -281,7 +281,7 @@ internal sealed partial class Shell
         {
             if (child is SceneView view)
             {
-                view.Render(world, view.ShowsOutlines ? outlined : []);
+                view.Render(view.World ?? world, view.World is null && view.ShowsOutlines ? outlined : []);
             }
             else
             {

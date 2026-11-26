@@ -84,8 +84,8 @@ public sealed class TilemapsExtension : EditorExtension
         }
         if (users.Length == 0)
         {
-            string scene = maps.Editor.Scene.Path is { } path ? Path.GetFileName(path) : "the open scene";
-            maps.Editor.LogWarning($"No entity in {scene} uses {name}");
+            // Not in the open scene: edited on its own (ADR 0135).
+            maps.OpenOnItsOwn(asset);
             return;
         }
         maps.Editor.Ask($"Which map uses {name}?", [.. users.Select(maps.LabelOf), "Cancel"], choice =>

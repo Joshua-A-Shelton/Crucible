@@ -86,7 +86,7 @@ internal sealed class MapEditor
     public List<MapTileset> Tilesets { get; } = [];
 
     /// <summary>A map is open in map mode.</summary>
-    public bool IsOpen => Root.Value != 0 && _maps.HasWorld && _maps.World.IsAlive(Root);
+    public bool IsOpen => Root.Value != 0 && _maps.HasLiveInMap(Root);
 
     /// <summary>The layer the tools apply to, by its id.</summary>
     public int ActiveLayer { get; set; }
@@ -203,6 +203,8 @@ internal sealed class MapEditor
         {
             ActiveLayer = Data.Layers[^1].Id;
         }
+        // A map on its own: its world's layers follow its file's (ADR 0135).
+        _maps.SyncOwnLayers();
         return true;
     }
 
@@ -319,7 +321,7 @@ internal sealed class MapEditor
         {
             return false;
         }
-        world = _maps.World.ComputeWorldTransform(Root);
+        world = _maps.MapWorld.ComputeWorldTransform(Root);
         return true;
     }
 
@@ -947,7 +949,7 @@ internal sealed class MapEditor
     /// <summary>The layers that collide: those whose entity has a Collider2D.</summary>
     internal IEnumerable<TileLayer> CollidingLayers() =>
         Data.Layers.Where(layer => _maps.LayerEntity(Root, layer.Id) is { } entity &&
-                                   _maps.World.Has(entity, Components.Of<Crucible.Physics2D.Collider2D>()));
+                                   _maps.MapWorld.Has(entity, Components.Of<Crucible.Physics2D.Collider2D>()));
 
     // The colliding layers' outlines, as their maps' import merges them.
     private void DrawCollision(Canvas canvas, EditorCamera camera, Vector2 size, Matrix4x4 world)
