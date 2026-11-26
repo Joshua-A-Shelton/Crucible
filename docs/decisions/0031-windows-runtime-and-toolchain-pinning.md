@@ -1,6 +1,8 @@
 # 0031 — Windows C runtime and .NET SDK pinning
 
-**Status:** Accepted (2026-10-26). Found while bringing M1 to Windows
+**Status:** Accepted (2026-10-26). Its SDK pinning (decision 2) is
+superseded by ADR 0134 (2026-11-26): any SDK at or above the one named
+builds, and the packages that made pinning it necessary are pinned instead. Found while bringing M1 to Windows
 (milestone M1, step 8).
 
 ## Context

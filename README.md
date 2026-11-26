@@ -284,6 +284,9 @@ Longer explanations of decisions, written to be reread:
 - [Asset thumbnails](docs/learning/asset-thumbnails.md) (ADR 0132):
   rendering offscreen, a clear background from two captures, mipmaps by
   alpha, caching by import key, and material overrides.
+- [SDKs, runtimes, and rolling forward](docs/learning/sdk-roll-forward.md)
+  (ADR 0134): what global.json and runtimeconfig.json choose, why the SDK
+  was pinned, and pinning packages instead.
 - [Dark palettes](docs/learning/dark-palettes.md) (ADR 0133): surfaces a
   visible step apart, why orange tints go brown, inputs that look like
   inputs, and borders on some sides.

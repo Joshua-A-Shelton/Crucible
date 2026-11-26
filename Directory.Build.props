@@ -41,5 +41,17 @@
          cmake/CrucibleDependencies.cmake; CI refuses to restore anything else. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RestoreLockedMode Condition="'$(GITHUB_ACTIONS)' == 'true'">true</RestoreLockedMode>
+
+    <!-- Any SDK at or above global.json's may build (ADR 0134), so the two
+         packages whose versions the SDK would otherwise pick, the AOT
+         compiler and the trimmer, are pinned here (Directory.Build.targets
+         applies it): the lock files stay the same whichever SDK restores.
+         Moving to a new .NET patch changes this and regenerates them. -->
+    <CrucibleAotPackVersion>10.0.14</CrucibleAotPackVersion>
+
+    <!-- Hosted (the editor, JIT games, tools, tests): .NET 10's runtime when
+         it's installed, else a newer major's, rather than refusing to start
+         (ADR 0134). Shipped games carry their own runtime, or none (AOT). -->
+    <RollForward>Major</RollForward>
   </PropertyGroup>
 </Project>

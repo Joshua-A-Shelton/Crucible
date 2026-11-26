@@ -1,4 +1,17 @@
 <Project>
+  <!-- The AOT compiler and trimmer at CrucibleAotPackVersion, whichever SDK
+       builds (ADR 0134): the SDK lists them as KnownILCompilerPack and
+       KnownILLinkPack at the versions it was released with. NativeAOT's
+       runtime packs follow the compiler's version. -->
+  <Target Name="CruciblePinAotPacks" BeforeTargets="ProcessFrameworkReferences" Condition="'$(CrucibleAotPackVersion)' != ''">
+    <ItemGroup>
+      <KnownILCompilerPack Condition="'%(KnownILCompilerPack.Identity)' == 'Microsoft.DotNet.ILCompiler' and '%(KnownILCompilerPack.TargetFramework)' == '$(TargetFramework)'"
+                           ILCompilerPackVersion="$(CrucibleAotPackVersion)" />
+      <KnownILLinkPack Condition="'%(KnownILLinkPack.Identity)' == 'Microsoft.NET.ILLink.Tasks' and '%(KnownILLinkPack.TargetFramework)' == '$(TargetFramework)'"
+                       ILLinkPackVersion="$(CrucibleAotPackVersion)" />
+    </ItemGroup>
+  </Target>
+
   <!-- NativeAOT link inputs that CMake generates (cmake/CrucibleDotnet.cmake):
        direct P/Invoke into the C++ core, and its static libraries for AOT
        executables (ADR 0011). -->

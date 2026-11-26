@@ -1538,12 +1538,13 @@ each design question goes before what depends on it, and the smallest go
 first:
 
 1. **The C# toolchain's roll-forward policy.** Cloning the project onto a
-   machine one SDK version ahead broke it: `global.json` pins the SDK with
-   `"rollForward": "disable"` (ADR 0031), and the game builder writes a
-   `global.json` for game projects too. Decide what may roll forward (the
-   SDK's patches or feature bands, the runtime the launcher hosts) for the
-   engine's repository and for games' projects, keeping builds
-   reproducible. First: it blocks working on another machine at all.
+   machine one SDK version ahead broke it: `global.json` pinned the SDK with
+   `"rollForward": "disable"` (ADR 0031). (Games' builds were never
+   affected: the editor builds them outside any repository.) Built
+   (2026-11-26, ADR 0134), to be tried on the other machine: any SDK at or
+   above 10.0.403 builds, the AOT compiler and trimmer are pinned so lock
+   files don't change, the hosted runtime rolls to a newer major, and CI
+   builds with the exact SDK.
 2. **Tilemaps revisited** (ADR 0108, 0112).
    - Double-clicking a tilemap in the Assets panel opens nothing: the
      Tilemaps plugin registers no editor for the asset, as maps are

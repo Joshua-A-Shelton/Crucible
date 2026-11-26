@@ -1975,3 +1975,15 @@ Names proposed before building and added while building, after each of the owner
 | The Log: `TextField.IsReadOnly`; `LogPanel.Lines`, `LogRow` (internal); classes `log-icon`, `log-text`; icons `info`, `triangle-alert`, `circle-x`; menu items Copy Line, Copy All | UI library, editor | Selectable, copyable Log rows |
 | Added after the owner's third look: `TextInk` (`left`, `top`, `right`, `bottom`) and `textInk` (internal) | Text | The box a layout's glyph outlines cover, for centering icons |
 | Added after the owner's try: tokens `title-glow`, `tab-glow`, `playing`; class `playing` (`EditorWindow.ShowsPlaying`, internal) | Editor.crstyle, editor | The title bar's and active tabs' glow; play mode in the accent |
+
+## Rolling forward (2026-11-26, ADR 0134)
+
+Names proposed before building (marked `*` until settled):
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0134 "Rolling forward" * | Decision record | The owner's additions, item 1 |
+| `CrucibleAotPackVersion` * | MSBuild property (Directory.Build.props) | The AOT compiler's and trimmer's version |
+| `CruciblePinAotPacks` * | MSBuild target (Directory.Build.targets) | Applies it before the SDK resolves its packs |
+| `DOTNET_SDK_VERSION` * | CI environment variable | The exact SDK CI builds with |
+| docs/learning/sdk-roll-forward.md * | Learning note | SDKs, runtimes, and rolling forward |
