@@ -117,6 +117,12 @@ names were approved as drafted.
 
 ## Consequences
 
+- **A shipped game doesn't pay for plugins in speed** (the owner's goal,
+  2026-12-01): plugins strip a game's size and surface area, not its
+  speed. Hooks are per frame or per batch, never per entity per frame.
+  Kept measured as more moves out of the core (open items, "Measure as
+  more moves into plugins").
+
 - The core no longer names tilemaps. Other plugins can draw sprite-like
   things and give colliders loops the same way.
 - A project using any official plugin with a runtime assembly gets a game

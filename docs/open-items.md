@@ -49,6 +49,28 @@ is, and record which version fixed it.
   a newer release, check its changes, and move the pin with its SHA-256
   (cmake/CrucibleDependencies.cmake). → 0093
 
+## Measure as more moves into plugins (owner's goal, 2026-12-01)
+
+Official plugins (ADR 0123, 0137, 0138, 0139) are there to strip size and
+surface area from a game, and to keep what a game doesn't use out of the
+editor. **A shipped game must not pay for that in speed**: work done in a
+plugin should cost what it cost in the core. The editor may pay a little
+(start-up scanning, a game assembly built for a project with no code).
+
+- **What to keep measured:** a plugin's per-frame cost in a packaged game
+  (JIT and NativeAOT) against the same work in the core: the Tilemaps
+  plugin's drawing and collision first, then each system moved out
+  after it. Measure each time something moves out of the core, and before
+  each release.
+- **Where a penalty could come from:** a hook called per entity per frame
+  rather than per frame or per batch; a call across the shared library
+  boundary in a hot loop (JIT games); work done again because a plugin
+  can't reach the core's caches. The sprite-run and outline sources
+  are per frame and per body built, which is why they cost nothing.
+- **Not built yet:** a benchmark that runs a packaged scene for a fixed
+  number of frames and reports frame times per system, to compare before
+  and after a move. → 0138
+
 ## Needs a decision from the project owner
 
 - Final names of the default phases (the list is ADR 0036's). → 0013, 0036 [M3]
