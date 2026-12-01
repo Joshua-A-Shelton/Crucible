@@ -1581,8 +1581,8 @@ first:
        module at compile time. The linked-module limit goes from 4 to 32.
      - Names (`<Plugin>.Native`, ADR 0137) approved to build with, `*`
        until settled.
-   - **B. Extension points and Tilemaps' runtime** (ADR 0138). Built
-     (2026-11-30), names `*` until settled:
+   - **B. Extension points and Tilemaps' runtime** (ADR 0138). Done
+     (2026-11-30), names settled:
      - sprite runs (sorted and drawn with the sprites);
      - outline sources (`ShapeKind2D::Outlines`, was `Tilemap`);
      - importers found by type in plugins' editor assemblies;
