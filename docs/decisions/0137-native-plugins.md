@@ -1,8 +1,8 @@
 # 0137 — Native plugins
 
 **Status:** Accepted (2026-11-26, built 2026-11-30); step A of the owner's
-fourth addition (milestones). Names are placeholders until the owner
-settles them (docs/naming.md).
+fourth addition (milestones). Names settled by the owner as drafted (2026-11-30;
+docs/naming.md).
 
 ## Context
 

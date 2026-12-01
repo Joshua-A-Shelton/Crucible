@@ -2016,15 +2016,15 @@ Names proposed before building, settled as drafted after the owner tried it by h
 
 ## Native plugins (2026-11-30, ADR 0137)
 
-Names proposed before building (marked `*` until settled):
+Names proposed before building, settled as drafted by the owner (2026-11-30):
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0137 "Native plugins" * | Decision record | The owner's additions, item 4, step A |
-| `Plugins/<Name>/Native`, `<Name>.Native` (.so, .dll) * | Layout, library | A plugin's C++ and its module |
-| `Cache/Build/NativePlugins/<Name>` * | Project cache | Where it's built |
-| `crucibleModuleStart_<Library>`, `crucibleModuleStop_<Library>` * | Linked entry points | Renamed at compile time, dots as underscores |
-| `Data/Modules.txt` (`Packager.ModuleListFile`) * | JIT package | The modules in load order |
-| `NativeModule`, `NativeBuilder.ModulesOf`, `PluginModule`, `GameModule`; `Plugin.NativeFolder`, `Plugin.HasNative` * | Editor, assets | A module described; a project's in order |
-| `samples.native-plugin-package`, `-aot` * | CTests | Packages with a plugin's module |
-| docs/learning/native-plugins.md * | Learning note | Native plugins |
+| ADR 0137 "Native plugins" | Decision record | The owner's additions, item 4, step A |
+| `Plugins/<Name>/Native`, `<Name>.Native` (.so, .dll) | Layout, library | A plugin's C++ and its module |
+| `Cache/Build/NativePlugins/<Name>` | Project cache | Where it's built |
+| `crucibleModuleStart_<Library>`, `crucibleModuleStop_<Library>` | Linked entry points | Renamed at compile time, dots as underscores |
+| `Data/Modules.txt` (`Packager.ModuleListFile`) | JIT package | The modules in load order |
+| `NativeModule`, `NativeBuilder.ModulesOf`, `PluginModule`, `GameModule`; `Plugin.NativeFolder`, `Plugin.HasNative` | Editor, assets | A module described; a project's in order |
+| `samples.native-plugin-package`, `-aot` | CTests | Packages with a plugin's module |
+| docs/learning/native-plugins.md | Learning note | Native plugins |
