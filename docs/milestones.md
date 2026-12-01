@@ -1563,7 +1563,7 @@ first:
    on empty space, its order and groups, and how it matches the Assets
    panel's and the viewport's menus.
 4. **More of the editor in official plugins** (ADR 0123). Designed with
-   the owner (2026-11-26), not built yet; three steps, in order:
+   the owner (2026-11-26); done (2026-11-30) in three steps:
    - **A. Native plugins** (ADR 0137). Done (2026-11-30): a project's plugins' C++, loaded and linked; official
      plugins' modules come with step B, Tilemaps being the first to need
      one. Official and project plugins may carry C++.
