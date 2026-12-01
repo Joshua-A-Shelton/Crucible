@@ -1,8 +1,8 @@
 # 0140 — Icons
 
 **Status:** Accepted (2026-11-30, built 2026-11-30); the fifth of the
-owner's additions (milestones). Names approved to build with, `*` until
-settled (docs/naming.md).
+owner's additions (milestones), tried by hand by the owner. Names settled
+by the owner as drafted (2026-11-30; docs/naming.md).
 
 ## Context
 

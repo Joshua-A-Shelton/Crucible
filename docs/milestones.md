@@ -1606,8 +1606,8 @@ first:
    the sprite sheet editor, tilemaps' remaining parts in the core), and
    move what fits, keeping the engine's runtime parts where they are.
    After the tilemap revisit, which it touches.
-5. **An icon for the editor and for projects** (ADR 0140). Built
-   (2026-11-30), names `*` until settled:
+5. **An icon for the editor and for projects** (ADR 0140). Done
+   (2026-11-30), names settled:
    - the owner's art (`CrucibleIcon.png`, its painted checkerboard keyed
      out), made into the editor's ICO and PNG by `scripts/make_icons.py`;
    - on Windows, every window's icon and the executable's (for the

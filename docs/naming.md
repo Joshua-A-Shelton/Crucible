@@ -2075,19 +2075,18 @@ Names proposed before building, settled as drafted by the owner (2026-11-30):
 
 ## Icons (2026-11-30, ADR 0140)
 
-Names proposed before building, approved to build with (2026-11-30); `*`
-until settled:
+Names proposed before building, settled as drafted by the owner (2026-11-30):
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0140 "Icons" * | Decision record | The owner's additions, item 5 |
-| `CrucibleIcon.png` * | Source | The owner's art (its checkerboard keyed out) |
-| `src/native/launcher/icons/Crucible.ico`, `Crucible.png`, `CrucibleIcons.rc` * | Icon files | The editor's ICO (16 to 256 px), its 256 px PNG, the Windows resource script |
-| `scripts/make_icons.py` * | Script | Makes the ICO and PNG from the art, by hand |
-| `crucible.desktop` * | Linux | The editor's desktop entry, beside it |
-| `BuildSettings.Icon` * | Project file | The game's icon, an image; none means Crucible's |
-| `Data/Icon.png` (`Packager.IconFile`), `<Game>.desktop`, `<Game>.png` * | Package | The windows' icon; Linux's desktop entry and its icon |
-| `setWindowIcon(window, pixels, width, height)` * | Core (`Platform.h`) | A window's icon from RGBA8 pixels |
-| `Packager.SetExecutableIcon`, `Packager.DesktopEntry`, `IconFiles` * | Editor | Writing a game's icon into its executable; its desktop entry; its icon files |
-| `IconTests` * | Tests | The icon files and the executable's icon |
-| docs/learning/icons.md * | Learning note | Icons |
+| ADR 0140 "Icons" | Decision record | The owner's additions, item 5 |
+| `CrucibleIcon.png` | Source | The owner's art (its checkerboard keyed out) |
+| `src/native/launcher/icons/Crucible.ico`, `Crucible.png`, `CrucibleIcons.rc` | Icon files | The editor's ICO (16 to 256 px), its 256 px PNG, the Windows resource script |
+| `scripts/make_icons.py` | Script | Makes the ICO and PNG from the art, by hand |
+| `crucible.desktop` | Linux | The editor's desktop entry, beside it |
+| `BuildSettings.Icon` | Project file | The game's icon, an image; none means Crucible's |
+| `Data/Icon.png` (`Packager.IconFile`), `<Game>.desktop`, `<Game>.png` | Package | The windows' icon; Linux's desktop entry and its icon |
+| `setWindowIcon(window, pixels, width, height)` | Core (`Platform.h`) | A window's icon from RGBA8 pixels |
+| `Packager.SetExecutableIcon`, `Packager.DesktopEntry`, `IconFiles` | Editor | Writing a game's icon into its executable; its desktop entry; its icon files |
+| `IconTests` | Tests | The icon files and the executable's icon |
+| docs/learning/icons.md | Learning note | Icons |
