@@ -1532,7 +1532,7 @@ Composition tests are added in each step.
 
 ## After the editor's look: the owner's additions
 
-**Status:** Next. Raised by the owner (2026-11-26) after the look pass, to
+**Status:** Done (2026-11-30). Raised by the owner (2026-11-26) after the look pass, to
 be done before the first game. Sorted so what blocks people comes first,
 each design question goes before what depends on it, and the smallest go
 first:
@@ -1617,7 +1617,7 @@ first:
 
 ## After the owner's additions: the review's findings
 
-**Status:** After the owner's additions.
+**Status:** Next.
 
 Worked through in the order findings.md gives ("Order"), each as its own
 step with design questions first.
