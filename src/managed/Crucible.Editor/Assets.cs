@@ -455,8 +455,8 @@ public sealed class AssetTile : UIElement
 
     /// <summary>
     /// Its kind, as its picture shows it: Folder, Model, Prefab, Texture,
-    /// Scene, Shader, Font, Style, Material, Sound, StateMachine, Chain,
-    /// Tilemap, Tileset, or File.
+    /// Scene, Shader, Font, Style, Material, Sound, StateMachine, Chain, a
+    /// plugin importer's name (Tilemap, Tileset), or File.
     /// </summary>
     public string Kind =>
         IsFolder ? "Folder"
@@ -465,8 +465,9 @@ public sealed class AssetTile : UIElement
         : Asset?.Importer switch
         {
             "Mesh" or "Fbx" => "Model",
-            "Texture" or "Shader" or "Font" or "Style" or "Material" or "Sound" or "StateMachine" or "Chain" or "Tilemap"
-                or "Tileset" => Asset.Importer,
+            "Texture" or "Shader" or "Font" or "Style" or "Material" or "Sound" or "StateMachine" or "Chain" => Asset.Importer,
+            // A plugin's importer with an icon (ADR 0138): Tilemap, Tileset.
+            { } importer when ImporterIcons.ContainsKey(importer) => importer,
             _ => "File",
         };
 
@@ -667,8 +668,9 @@ public sealed class AssetTile : UIElement
         "Sound" => "audio-lines",
         "StateMachine" => "workflow",
         "Chain" => "spline",
-        "Tilemap" => "grid-3x3",
-        "Tileset" => "layout-grid",
-        _ => "file",
+        _ => ImporterIcons.GetValueOrDefault(kind, "file"),
     };
+
+    /// <summary>The icons plugins' importers name (<see cref="Importer.Icon"/>, ADR 0138), by importer.</summary>
+    internal static readonly Dictionary<string, string> ImporterIcons = new(StringComparer.Ordinal);
 }

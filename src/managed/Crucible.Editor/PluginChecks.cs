@@ -84,6 +84,10 @@ internal sealed class PluginChecks : GameSystem
         Check(first.Official.Count == 0 && !first.OfficialPlugins.Any() && !shell.RunCreateItem("2D/Tilemap", Entity.Null) &&
               !_logged.Any(line => line.StartsWith("Official plugins:", StringComparison.Ordinal)),
             "a project leaving the official plugins out has none of theirs", Logged());
+        // Nor their runtime (ADR 0138): Tilemaps' module isn't the project's, so it's not packaged or run with it.
+        Check(!shell.NativeModules.Any(module => module.LibraryName == "Tilemaps.Native") &&
+              first.Plugins.All(plugin => plugin.Name != "Tilemaps"),
+            "nor their runtime: no Tilemaps module or assembly", string.Join(", ", shell.NativeModules.Select(module => module.LibraryName)));
         string plugin = Path.Combine(first.PluginsFolder, "Waypoints");
         WritePlugin(plugin, version: 1);
         File.WriteAllText(Path.Combine(first.CodeFolder, "UsesWaypoints.cs"), UsesWaypoints("1"));

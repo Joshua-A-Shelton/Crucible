@@ -1,14 +1,15 @@
-// Tilemap colliders (ADR 0108, 0112): a Collider2D of shape Tilemap collides
+// Tilemap colliders (ADR 0108, 0112, 0138): a Collider2D of shape Outlines
+// on a Tilemap's entity collides
 // with the outlines baked into its entity's map layer (a TMAP file), read
 // through the asset source like a chain's points and read again on a reload.
 
 #include "Physics2DTestSupport.h"
 
+#include "Tilemap.h"
+#include "TilemapFile.h"
 #include <crucible/BinaryFile.h>
 #include <crucible/Memory.h>
 #include <crucible/Sprite.h>
-#include <crucible/Tilemap.h>
-#include <crucible/TilemapFile.h>
 
 #include <map>
 
@@ -28,9 +29,9 @@ struct MapAssets
     // next 1, and so on.
     static std::vector<uint8_t> file(const std::vector<std::vector<std::vector<Vector2>>>& layerOutlines)
     {
-        binary::Writer* writer = binary::createWriter(assets::tilemapFileKind, assets::tilemapFileVersion);
-        std::vector<assets::TilemapLoop> loops;
-        std::vector<assets::TilemapLayer> layers;
+        binary::Writer* writer = binary::createWriter(tilemaps::tilemapFileKind, tilemaps::tilemapFileVersion);
+        std::vector<tilemaps::TilemapLoop> loops;
+        std::vector<tilemaps::TilemapLayer> layers;
         std::vector<Vector2> points;
         for (const std::vector<std::vector<Vector2>>& outlines : layerOutlines)
         {
@@ -43,29 +44,29 @@ struct MapAssets
                 points.insert(points.end(), outline.begin(), outline.end());
             }
         }
-        const assets::TilemapInfo info{16,
-                                       16,
-                                       1,
-                                       1,
-                                       1,
-                                       static_cast<uint32_t>(layers.size()),
-                                       1,
-                                       static_cast<uint32_t>(loops.size()),
-                                       static_cast<uint32_t>(points.size()),
-                                       0};
+        const tilemaps::TilemapInfo info{16,
+                                         16,
+                                         1,
+                                         1,
+                                         1,
+                                         static_cast<uint32_t>(layers.size()),
+                                         1,
+                                         static_cast<uint32_t>(loops.size()),
+                                         static_cast<uint32_t>(points.size()),
+                                         0};
         const assets::AssetId texture{};
-        const assets::TilemapCell cell{0, 0, 0, 0, 0, 0};
+        const tilemaps::TilemapCell cell{0, 0, 0, 0, 0, 0};
         auto add = [&](const char (&tag)[5], const void* data, size_t size) {
             REQUIRE(binary::addSection(*writer, binary::tag(tag), 1, std::span(static_cast<const uint8_t*>(data), size),
                                        16));
         };
         add("INFO", &info, sizeof(info));
         add("TXTR", &texture, sizeof(texture));
-        add("LAYR", layers.data(), layers.size() * sizeof(assets::TilemapLayer));
+        add("LAYR", layers.data(), layers.size() * sizeof(tilemaps::TilemapLayer));
         add("CELL", &cell, sizeof(cell));
         if (!loops.empty())
         {
-            add("LOOP", loops.data(), loops.size() * sizeof(assets::TilemapLoop));
+            add("LOOP", loops.data(), loops.size() * sizeof(tilemaps::TilemapLoop));
             add("PNTS", points.data(), points.size() * sizeof(Vector2));
         }
         Vector<std::byte> out(MemoryTag::General);
@@ -103,13 +104,15 @@ struct MapAssets
 ecs::Entity addTilemap(Scene2D& scene, assets::AssetId map, uint32_t layer = 0)
 {
     render2d::registerSprite();
+    tilemaps::startDrawing(); // the plugin's module, as its start does (ADR 0138)
+    tilemaps::startCollision();
     Collider2D collider{};
-    collider.shape = ShapeKind2D::Tilemap;
+    collider.shape = ShapeKind2D::Outlines;
     collider.friction = 0.6f;
     const ecs::Entity entity = scene.add(collider, {0, 0});
-    ecs::addComponent(*scene.world, entity, ecs::componentIdOf<render2d::Tilemap>);
-    ecs::get<render2d::Tilemap>(*scene.world, entity)->map = map;
-    ecs::get<render2d::Tilemap>(*scene.world, entity)->layer = layer;
+    ecs::addComponent(*scene.world, entity, ecs::componentIdOf<tilemaps::Tilemap>);
+    ecs::get<tilemaps::Tilemap>(*scene.world, entity)->map = map;
+    ecs::get<tilemaps::Tilemap>(*scene.world, entity)->layer = layer;
     return entity;
 }
 
@@ -200,7 +203,7 @@ TEST_CASE("A Tilemap collider collides with its own layer's outlines only")
     CHECK(scene.transform(dropped).position.y == doctest::Approx(2.25f).epsilon(0.02));
 
     // Moved to a layer the map hasn't: nothing to collide with there.
-    ecs::get<render2d::Tilemap>(*scene.world, upper)->layer = 7;
+    ecs::get<tilemaps::Tilemap>(*scene.world, upper)->layer = 7;
     const ecs::Entity falls = scene.add(circle2D(0.25f), {8, 4}, &body);
     scene.seconds(2);
     CHECK(scene.transform(falls).position.y == doctest::Approx(0.25f).epsilon(0.02));

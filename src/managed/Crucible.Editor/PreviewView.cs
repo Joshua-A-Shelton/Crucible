@@ -34,6 +34,8 @@ public sealed class PreviewView : UIElement, IDisposable
 {
     private readonly Shell _shell;
     private World? _world;
+    // Extensions' roots' bounds, by entity (ADR 0138).
+    private readonly Dictionary<ulong, (Vector3 Min, Vector3 Max)> _bounds = [];
     private SurfaceHandle _surface;
     private TextureHandle _texture;
     private bool _drawn;
@@ -119,8 +121,8 @@ public sealed class PreviewView : UIElement, IDisposable
     /// <summary>
     /// Loads an asset into the world at the origin and returns its root: a
     /// model or prefab instanced as the scene would place it; a texture as a
-    /// sprite; a tilemap as an entity per layer under a root. Null for
-    /// anything else, or what can't be read.
+    /// sprite; an extension's kind as it places it (a tilemap, ADR 0138).
+    /// Null for anything else, or what can't be read.
     /// </summary>
     public Entity Load(AssetId asset)
     {
@@ -142,22 +144,11 @@ public sealed class PreviewView : UIElement, IDisposable
                 world.Set(sprite, new Sprite { Texture = asset });
                 return sprite;
             }
-            if (entry.Path.EndsWith(TilemapImporter.FileExtension, StringComparison.OrdinalIgnoreCase) &&
-                _shell.Project?.FileOf(entry.Path) is { } file && File.Exists(file))
+            // An extension's kind (ADR 0138): a tilemap, its layers under a root.
+            if (_shell.PreviewAsset(world, entry) is { } shown)
             {
-                TilemapData data = TilemapImporter.Read(File.ReadAllBytes(file));
-                Entity root = world.CreateEntity();
-                world.Set(root, Transform2D.Identity);
-                world.Set(root, new TilemapLayers { Map = asset });
-                int order = 0;
-                foreach (TileLayer layer in data.Layers)
-                {
-                    Entity drawn = world.CreateEntity();
-                    world.Set(drawn, Transform2D.Identity);
-                    world.Set(drawn, new Tilemap { Map = asset, Layer = (uint)layer.Id, OrderInLayer = order++ });
-                    world.SetParent(drawn, root);
-                }
-                return root;
+                _bounds[shown.Root.Value] = (shown.Min, shown.Max);
+                return shown.Root;
             }
         }
         catch (Exception exception) when (exception is System.Text.Json.JsonException or InvalidDataException or IOException)
@@ -461,42 +452,11 @@ public sealed class PreviewView : UIElement, IDisposable
         {
             return (new Vector3(-size * 0.5f, 0), new Vector3(size * 0.5f, 0));
         }
-        if (world.Has(entity, Components.Of<Tilemap>()) && TilemapBounds(world.Read<Tilemap>(entity)) is { } cells)
+        if (_bounds.TryGetValue(entity.Value, out (Vector3 Min, Vector3 Max) shown))
         {
-            return cells;
+            return shown;
         }
         return (Vector3.Zero, Vector3.Zero);
-    }
-
-    // A tilemap layer's painted cells (ADR 0132): from its source, in cells of its imported size.
-    private (Vector3, Vector3)? TilemapBounds(Tilemap tilemap)
-    {
-        if (_shell.Database is not { } database || database.Find(tilemap.Map) is not { } entry ||
-            database.ImportedFile(tilemap.Map) is not { } imported)
-        {
-            return null;
-        }
-        try
-        {
-            TilemapInfo info;
-            using (ImportedFile file = ImportedFile.Open(imported, TilemapImporter.Kind, TilemapImporter.KindVersion))
-            {
-                info = MemoryMarshal.Read<TilemapInfo>(file.Read(file.Find(Tag.Of("INFO"))));
-            }
-            TilemapData data = TilemapImporter.Read(File.ReadAllBytes(database.Project.FileOf(entry.Path)));
-            TileLayer? layer = data.Layers.FirstOrDefault(each => each.Id == tilemap.Layer);
-            if (layer is null || layer.Cells.Count == 0)
-            {
-                return null;
-            }
-            int left = layer.Cells.Keys.Min(cell => cell.X), right = layer.Cells.Keys.Max(cell => cell.X) + 1;
-            int bottom = layer.Cells.Keys.Min(cell => cell.Y), top = layer.Cells.Keys.Max(cell => cell.Y) + 1;
-            return (new Vector3(left * info.CellWidth, bottom * info.CellHeight, 0), new Vector3(right * info.CellWidth, top * info.CellHeight, 0));
-        }
-        catch (Exception exception) when (exception is CrucibleException or IOException or InvalidDataException or System.Text.Json.JsonException)
-        {
-            return null;
-        }
     }
 
     private (Vector3, Vector3)? MeshBounds(MeshInstance instance)

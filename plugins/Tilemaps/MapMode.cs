@@ -121,7 +121,7 @@ internal sealed class MapMode
         Editor.Scene.Add(entity, new Tilemap { Map = map, Layer = (uint)layer.Id, SortingLayer = sortingLayer, OrderInLayer = order }, title);
         if (collides)
         {
-            Editor.Scene.Add(entity, new Collider2D { Shape = ShapeKind2D.Tilemap }, title);
+            Editor.Scene.Add(entity, new Collider2D { Shape = ShapeKind2D.Outlines }, title);
         }
         return entity;
     }
@@ -573,7 +573,7 @@ internal sealed class MapMode
         }
         if (collides)
         {
-            Editor.Scene.Add(entity, new Collider2D { Shape = ShapeKind2D.Tilemap }, "Layer Collides");
+            Editor.Scene.Add(entity, new Collider2D { Shape = ShapeKind2D.Outlines }, "Layer Collides");
         }
         else
         {

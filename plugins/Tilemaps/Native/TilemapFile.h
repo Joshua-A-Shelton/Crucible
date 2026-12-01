@@ -1,6 +1,7 @@
 #pragma once
 
-// Tilesets and tilemaps as imported (ADR 0108).
+// Tilesets and tilemaps as imported (ADR 0108), by the Tilemaps plugin's
+// importers (ADR 0138).
 //
 // A tileset, .crtls: written by the Tileset importer from an authored
 // .crtileset (JSON). A TSET file (kind tag("TSET"), version 1):
@@ -20,7 +21,7 @@
 //   PNTS  Vector2, the outlines' points, in meters in the map's space
 //
 // A Tilemap component draws one layer, named by its id; a Collider2D of
-// shape Tilemap on the same entity collides with that layer's outlines.
+// shape Outlines on the same entity collides with that layer's outlines.
 // Cell (x, y) covers [x, x + 1) by [y, y + 1) tiles from the map's origin,
 // y up. Outlines run counterclockwise around solid ground and clockwise
 // around holes in it (as chains do, ChainFile.h), always closed.
@@ -31,7 +32,7 @@
 
 #include <cstdint>
 
-namespace crucible::assets {
+namespace crucible::tilemaps {
 
 inline constexpr uint32_t tilesetFileKind = binary::tag("TSET");
 inline constexpr uint32_t tilesetFileVersion = 1;
@@ -40,7 +41,7 @@ inline constexpr uint32_t tilemapFileVersion = 2;
 
 struct CRUCIBLE_EXPOSE TilesetInfo
 {
-    AssetId texture;
+    assets::AssetId texture;
     uint32_t tileWidth; // pixels
     uint32_t tileHeight;
     uint32_t columns; // tiles across the texture
@@ -96,4 +97,4 @@ struct CRUCIBLE_EXPOSE TilemapLoop
     uint32_t count; // at least 3
 };
 
-} // namespace crucible::assets
+} // namespace crucible::tilemaps

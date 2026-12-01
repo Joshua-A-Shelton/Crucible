@@ -135,7 +135,7 @@ internal sealed class TilemapChecks : OfficialPluginChecks
         Check(!map.IsNone && world.Has(root, Components.Of<Transform2D>()) && !world.Has(root, Components.Of<Tilemap>()),
             "Create > 2D > Tilemap makes a map entity naming its map");
         Check(!layer1.IsNull && world.Read<Tilemap>(layer1) is { Layer: 0 } first && first.Map == map &&
-              world.Read<Collider2D>(layer1).Shape == ShapeKind2D.Tilemap && maps.LabelOf(layer1) == "Layer 1",
+              world.Read<Collider2D>(layer1).Shape == ShapeKind2D.Outlines && maps.LabelOf(layer1) == "Layer 1",
             "with one layer, Layer 1: a Tilemap of layer 0 and a Tilemap collider");
         string folder = maps.TilemapFolder();
         // Numbered if the sample has one by that name already.
@@ -383,7 +383,7 @@ internal sealed class TilemapChecks : OfficialPluginChecks
         Check(world.Read<Tilemap>(layer2).Tint.W == 0 && !maps.IsLayerVisible(1), "Visible off hides the layer");
         maps.SetLayerCollides(1, true);
         yield return 3;
-        Check(world.Read<Collider2D>(layer2).Shape == ShapeKind2D.Tilemap && maps.LayerCollides(1), "Collides gives its entity a collider");
+        Check(world.Read<Collider2D>(layer2).Shape == ShapeKind2D.Outlines && maps.LayerCollides(1), "Collides gives its entity a collider");
         editor.ShowCollision = true;
         Check(editor.CollidingLayers().Count() == 2, "both layers collide now, shown with Show Collision");
 
@@ -442,7 +442,7 @@ internal sealed class TilemapChecks : OfficialPluginChecks
         world.Set(old, Transform2D.Identity);
         world.Set(old, new SceneEntityId { Value = SceneIds.NewId() });
         world.Set(old, new Tilemap { Map = oldMap });
-        world.Set(old, new Collider2D { Shape = ShapeKind2D.Tilemap });
+        world.Set(old, new Collider2D { Shape = ShapeKind2D.Outlines });
         Check(maps.EnterMapMode(old) && world.Has(old, Components.Of<TilemapLayers>()) && !world.Has(old, Components.Of<Tilemap>()) &&
               SceneIds.ChildrenOf(world, old).FirstOrDefault() is { IsNull: false } moved && world.Read<Tilemap>(moved).Map == oldMap &&
               world.Has(moved, Components.Of<Collider2D>()),

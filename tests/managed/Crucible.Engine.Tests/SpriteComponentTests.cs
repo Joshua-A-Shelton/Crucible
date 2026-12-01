@@ -39,15 +39,6 @@ public class SpriteComponentTests
         await Assert.That(machine?.AssetKinds.SequenceEqual([".crstatemachine"])).IsTrue();
     }
 
-    // Tilemaps (ADR 0108).
-    [Test]
-    public async Task ANewTilemapIsWhiteAndPicksImportedMaps()
-    {
-        await Assert.That(new Tilemap().Tint).IsEqualTo(Vector4.One);
-        SerializedField? map = Tilemap.SerializedFields.FirstOrDefault(field => field.Name == "Map");
-        await Assert.That(map?.AssetKinds.SequenceEqual([".crtmap"])).IsTrue();
-    }
-
     [Test]
     public async Task The2DComponentsAreSavedInScenes()
     {
@@ -55,7 +46,6 @@ public class SpriteComponentTests
         foreach (string name in new[]
                  {
                      "Crucible.Render2D.Sprite", "Crucible.Render2D.PixelCamera", "Crucible.Render2D.SpriteAnimator",
-                     "Crucible.Render2D.Tilemap",
                  })
         {
             await Assert.That(SavedComponents.Find(name)).IsNotNull().Because(name);

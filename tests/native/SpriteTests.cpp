@@ -6,6 +6,8 @@
 #include "RenderInternal.h"
 #include "TestModels.h"
 
+#include "Tilemap.h"
+#include "TilemapFile.h"
 #include <crucible/Camera.h>
 #include <crucible/Ecs.h>
 #include <crucible/Light2D.h>
@@ -14,8 +16,6 @@
 #include <crucible/Render.h>
 #include <crucible/RenderCommands.h>
 #include <crucible/Sprite.h>
-#include <crucible/Tilemap.h>
-#include <crucible/TilemapFile.h>
 #include <crucible/Transform.h>
 
 #include <doctest/doctest.h>
@@ -213,14 +213,14 @@ TEST_SUITE("gpu")
 
     // A TMAP file (TilemapFile.h): its textures, its layers' ranges, its cells.
     std::vector<uint8_t> tilemapFile(const std::vector<assets::AssetId>& textures,
-                                     const std::vector<assets::TilemapLayer>& layers,
-                                     const std::vector<assets::TilemapCell>& cells)
+                                     const std::vector<tilemaps::TilemapLayer>& layers,
+                                     const std::vector<tilemaps::TilemapCell>& cells)
     {
-        binary::Writer* writer = binary::createWriter(assets::tilemapFileKind, assets::tilemapFileVersion);
+        binary::Writer* writer = binary::createWriter(tilemaps::tilemapFileKind, tilemaps::tilemapFileVersion);
         test::addSection(writer, binary::tag("INFO"),
-                         std::vector<assets::TilemapInfo>{{2, 1, 0.25f, 0.125f, static_cast<uint32_t>(textures.size()),
-                                                           static_cast<uint32_t>(layers.size()),
-                                                           static_cast<uint32_t>(cells.size()), 0, 0, 0}});
+                         std::vector<tilemaps::TilemapInfo>{
+                             {2, 1, 0.25f, 0.125f, static_cast<uint32_t>(textures.size()),
+                              static_cast<uint32_t>(layers.size()), static_cast<uint32_t>(cells.size()), 0, 0, 0}});
         test::addSection(writer, binary::tag("TXTR"), textures);
         test::addSection(writer, binary::tag("LAYR"), layers);
         test::addSection(writer, binary::tag("CELL"), cells);
@@ -229,15 +229,16 @@ TEST_SUITE("gpu")
 
     TEST_CASE("A tilemap draws its cells from its sheet with flips on every backend")
     {
+        tilemaps::startDrawing(); // the plugin's module, as its start does (ADR 0138)
         scenes::registerTransforms();
         render::registerCamera();
         render2d::registerSprite();
         library[41] = spriteTexture(4, 2, grid, 8); // a texel a pixel
         // 2x1 tiles of the grid's top row: tile 0 red and green, tile 1 blue
         // and white; a quarter by an eighth of a meter each.
-        const std::vector<assets::TilemapCell> cells = {
+        const std::vector<tilemaps::TilemapCell> cells = {
             {0, 0, 0, 0, 0, 0},
-            {1, 0, 2, 0, static_cast<uint32_t>(assets::TileFlip::X), 0},
+            {1, 0, 2, 0, static_cast<uint32_t>(tilemaps::TileFlip::X), 0},
             {0, 1, 0, 0, 0, 0},
         };
         assets::setAssetReader(reinterpret_cast<uint64_t>(&readTestAsset));
@@ -257,10 +258,10 @@ TEST_SUITE("gpu")
             {
                 Scene scene;
                 camera(scene);
-                const ComponentId set[] = {componentIdOf<render2d::Tilemap>, componentIdOf<scenes::Transform2D>,
+                const ComponentId set[] = {componentIdOf<tilemaps::Tilemap>, componentIdOf<scenes::Transform2D>,
                                            componentIdOf<scenes::WorldTransform>};
                 const Entity map = createEntity(*scene.world, set);
-                *get<render2d::Tilemap>(*scene.world, map) = {.map = test::idOf(43), .tint = {1, 1, 1, 1}};
+                *get<tilemaps::Tilemap>(*scene.world, map) = {.map = test::idOf(43), .tint = {1, 1, 1, 1}};
                 *get<scenes::Transform2D>(*scene.world, map) = {{0, 0}, 0, {1, 1}, 0};
                 std::vector<uint8_t> pixels = renderSettled(scene, surface);
                 // Cell (0, 0) at columns 32 and 33, row 31; (1, 0) flipped beside it.
@@ -276,7 +277,7 @@ TEST_SUITE("gpu")
 
                 // Read again after painting: the flipped cell gone.
                 library[43] = tilemapFile({test::idOf(41)}, {{0, 0, 1, 0, 0, 0}}, {cells[0]});
-                CHECK(render2d::reloadTilemap(test::idOf(43)));
+                CHECK(tilemaps::reloadTilemap(test::idOf(43)));
                 pixels = renderSettled(scene, surface);
                 CHECK(at(pixels, 32, 31) == std::array<uint8_t, 4>{200, 10, 20, 255});
                 CHECK(at(pixels, 34, 31)[2] == 0);
@@ -290,6 +291,7 @@ TEST_SUITE("gpu")
 
     TEST_CASE("A tilemap's layers draw apart and a layer mixes tilesets' textures on every backend")
     {
+        tilemaps::startDrawing(); // the plugin's module, as its start does (ADR 0138)
         scenes::registerTransforms();
         render::registerCamera();
         render2d::registerSprite();
@@ -297,7 +299,7 @@ TEST_SUITE("gpu")
         library[42] = spriteTexture(2, 1, {255, 0, 255, 255, 0, 255, 255, 255}, 8); // magenta, cyan
         // Layer 0: tile 0 of the grid at (0, 0). Layer 5 (its id): the
         // grid's tile 0 at (0, 1) and the other texture's at (1, 1).
-        const std::vector<assets::TilemapCell> cells = {
+        const std::vector<tilemaps::TilemapCell> cells = {
             {0, 0, 0, 0, 0, 0},
             {0, 1, 0, 0, 0, 0},
             {1, 1, 0, 0, 0, 1},
@@ -318,10 +320,10 @@ TEST_SUITE("gpu")
             {
                 Scene scene;
                 camera(scene);
-                const ComponentId set[] = {componentIdOf<render2d::Tilemap>, componentIdOf<scenes::Transform2D>,
+                const ComponentId set[] = {componentIdOf<tilemaps::Tilemap>, componentIdOf<scenes::Transform2D>,
                                            componentIdOf<scenes::WorldTransform>};
                 const Entity ground = createEntity(*scene.world, set);
-                *get<render2d::Tilemap>(*scene.world, ground) = {.map = test::idOf(47), .tint = {1, 1, 1, 1}};
+                *get<tilemaps::Tilemap>(*scene.world, ground) = {.map = test::idOf(47), .tint = {1, 1, 1, 1}};
                 *get<scenes::Transform2D>(*scene.world, ground) = {{0, 0}, 0, {1, 1}, 0};
                 std::vector<uint8_t> pixels = renderSettled(scene, surface);
                 // Layer 0 alone: its cell, and nothing of layer 5's.
@@ -331,7 +333,7 @@ TEST_SUITE("gpu")
 
                 // Layer 5 on another entity: both its cells, each from its texture.
                 const Entity upper = createEntity(*scene.world, set);
-                *get<render2d::Tilemap>(*scene.world,
+                *get<tilemaps::Tilemap>(*scene.world,
                                         upper) = {.map = test::idOf(47), .tint = {1, 1, 1, 1}, .layer = 5};
                 *get<scenes::Transform2D>(*scene.world, upper) = {{0, 0}, 0, {1, 1}, 0};
                 pixels = renderSettled(scene, surface);
@@ -341,7 +343,7 @@ TEST_SUITE("gpu")
                 CHECK(at(pixels, 35, 30) == std::array<uint8_t, 4>{0, 255, 255, 255});
 
                 // A layer the map hasn't draws nothing.
-                get<render2d::Tilemap>(*scene.world, upper)->layer = 9;
+                get<tilemaps::Tilemap>(*scene.world, upper)->layer = 9;
                 pixels = renderSettled(scene, surface);
                 CHECK(at(pixels, 34, 30)[0] == 0);
             }

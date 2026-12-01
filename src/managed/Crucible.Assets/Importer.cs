@@ -30,6 +30,16 @@ public abstract class Importer
     /// <summary>Its settings type's fields, for the editor's inspector (ADR 0087).</summary>
     public abstract IReadOnlyList<SerializedField> SettingsFields { get; }
 
+    /// <summary>
+    /// Whether its files are text the editor writes and people merge (a
+    /// material, a tilemap): kept without a sidecar, their ID inside them
+    /// (ADR 0138).
+    /// </summary>
+    public virtual bool IsText => false;
+
+    /// <summary>The Lucide icon the Assets panel shows its assets with; null for a plain file's (ADR 0138).</summary>
+    public virtual string? Icon => null;
+
     // Settings cross the database as JSON: canonical (re-serialized) bytes,
     // so formatting a sidecar by hand doesn't reimport anything.
     internal abstract byte[] CanonicalSettings(ReadOnlySpan<byte> settingsJson);

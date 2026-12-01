@@ -150,7 +150,11 @@ is, and record which version fixed it.
   in full parallel runs, 2026-11-23): at 144 fps one of four steps was
   heard 437 frames late. Passed three times alone after the first, and in
   the next full run after the second. Once on Linux too (debug, full run,
-  2026-11-24), passing three times alone after. Investigate under load.
+  2026-11-24), passing three times alone after. Again on Windows in both
+  debug and release full runs (2026-11-30, ADR 0138's step): the 30 fps
+  run had 7 frames clamped ("the machine is busy") and its steps fell
+  39.9 ms from the 144 fps run's; it passed alone after (three times in
+  release, once in debug). Investigate under load.
   → 0037
 - **Stray KB in NativeAOT's allocation counter:** the "allocates nothing"
   tests (frames, ECS iteration, `ParallelFor`, the latency recorder) saw

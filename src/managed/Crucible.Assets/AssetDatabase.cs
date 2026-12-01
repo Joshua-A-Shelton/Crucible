@@ -399,12 +399,8 @@ public sealed class AssetDatabase
     {
         if (path.EndsWith(Scene.Extension, StringComparison.OrdinalIgnoreCase) ||
             path.EndsWith(Prefab.Extension, StringComparison.OrdinalIgnoreCase) ||
-            path.EndsWith(Importers.MaterialImporter.FileExtension, StringComparison.OrdinalIgnoreCase) ||
-            path.EndsWith(Importers.StyleImporter.FileExtension, StringComparison.OrdinalIgnoreCase) ||
-            path.EndsWith(Importers.StateMachineImporter.FileExtension, StringComparison.OrdinalIgnoreCase) ||
-            path.EndsWith(Importers.ChainImporter.FileExtension, StringComparison.OrdinalIgnoreCase) ||
-            path.EndsWith(Importers.TilesetImporter.FileExtension, StringComparison.OrdinalIgnoreCase) ||
-            path.EndsWith(Importers.TilemapImporter.FileExtension, StringComparison.OrdinalIgnoreCase))
+            _importersByExtension.GetValueOrDefault(Path.GetExtension(path).ToLowerInvariant()) is { IsText: true } ||
+            !_importersByExtension.ContainsKey(Path.GetExtension(path).ToLowerInvariant()) && HoldsOwnId(fullPath))
         {
             AddOwnFile(path, fullPath);
             return;
@@ -500,6 +496,26 @@ public sealed class AssetDatabase
 
     // Crucible's own files keep their GUID inside (ADR 0021), as their first
     // property, and have no sidecar.
+    // A text file of an importer that isn't installed (a plugin's the project
+    // left out, ADR 0138) still holds its own ID: it's kept as it is, given
+    // no sidecar, for when the importer is back.
+    private static bool HoldsOwnId(string fullPath)
+    {
+        try
+        {
+            using FileStream stream = File.OpenRead(fullPath);
+            Span<byte> start = stackalloc byte[64];
+            int read = stream.Read(start);
+            string text = Encoding.UTF8.GetString(start[..read]).TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
+            return text.StartsWith('{') && text.Contains(Scene.GuidProperty, StringComparison.Ordinal) &&
+                   !Scene.ReadId(File.ReadAllBytes(fullPath)).IsNone;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private void AddOwnFile(string path, string fullPath)
     {
         byte[] bytes = File.ReadAllBytes(fullPath);

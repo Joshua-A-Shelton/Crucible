@@ -370,9 +370,12 @@ public sealed class EditorAssets
         _context = context;
         Action changed = () => _shell.GuardExtension(context, "Assets.Changed", RaiseChanged);
         shell.AssetsChanged += changed;
+        Action<AssetId> reimported = asset => _shell.GuardExtension(context, "Assets.Reimported", () => Reimported?.Invoke(asset));
+        shell.AssetReimported += reimported;
         context.OnStop(() =>
         {
             shell.AssetsChanged -= changed;
+            shell.AssetReimported -= reimported;
             foreach (Crucible.Render.TextureHandle texture in _textures.Values)
             {
                 Crucible.Render.RenderAssets.ReleaseTexture(texture);
@@ -454,6 +457,13 @@ public sealed class EditorAssets
     /// <summary>Raised when assets are imported, added, moved, or removed (ADR 0123).</summary>
     public event Action? Changed;
 
+    /// <summary>
+    /// Raised for each asset imported again once the editor reloaded what it
+    /// knows of it (ADR 0138): an extension reloads its own runtime's data
+    /// for it (the Tilemaps plugin, a map's tiles).
+    /// </summary>
+    public event Action<AssetId>? Reimported;
+
     internal void RaiseChanged() => Changed?.Invoke();
 
     /// <summary>
@@ -483,4 +493,21 @@ public sealed class EditorAssets
         ArgumentNullException.ThrowIfNull(create);
         _shell.AddAssetCreateItem(path, create, _context);
     }
+
+    /// <summary>
+    /// What shows assets of a kind (an importer's name, "Tilemap", or a file
+    /// extension) in the preview and as a thumbnail (ADR 0138):
+    /// <paramref name="fill"/> places entities in the preview's world and
+    /// returns their root with its bounds in the root's space, which the view
+    /// frames; null if the asset can't be shown.
+    /// </summary>
+    public void AddPreview(string kind, Func<World, AssetEntry, AssetPreview?> fill)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(kind);
+        ArgumentNullException.ThrowIfNull(fill);
+        _shell.AddAssetPreview(kind, fill, _context);
+    }
 }
+
+/// <summary>What an extension placed to show an asset (ADR 0138): the root entity, and its bounds in the root's space.</summary>
+public readonly record struct AssetPreview(Entity Root, System.Numerics.Vector3 Min, System.Numerics.Vector3 Max);

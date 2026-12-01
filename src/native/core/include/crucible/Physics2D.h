@@ -23,6 +23,7 @@
 #include <crucible/Expose.h>
 #include <crucible/Math.h>
 #include <crucible/Physics.h>
+#include <crucible/Vector.h>
 
 #include <cstdint>
 #include <span>
@@ -49,7 +50,11 @@ enum class CRUCIBLE_EXPOSE ShapeKind2D : uint32_t
     Capsule, // size.x: the radius; size.y: the length between the end caps' centers, along Y
     Polygon, // points[0..pointCount): their convex hull (3 to 8 points)
     Chain,   // chain: its imported .crchain's segments (ADR 0095); not on dynamic bodies, never a trigger
-    Tilemap, // the entity's Tilemap: its tiles' shapes (ADR 0108); as Chain, not on dynamic bodies, never a trigger
+    // Loops of points from a component on the same entity, given by the
+    // plugin that registered an OutlineSource for it (ADR 0138): a
+    // Tilemap's tiles' shapes, say. As Chain, not on dynamic bodies, never
+    // a trigger.
+    Outlines CRUCIBLE_HINT_FORMERLY("Tilemap"),
 };
 
 // An entity simulated by 2D physics; it needs a Collider2D too (on itself).
@@ -266,5 +271,27 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void drawColliders2D(const ecs::World& world, Ve
 // The editor's View > Queries for 2D, as physics::recordQueries and drawQueries.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void recordQueries2D(bool on);
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void drawQueries2D(Vector4 missed, Vector4 hit);
+
+// Where an Outlines collider's loops come from (ADR 0138): a component on
+// its entity naming an asset, whose bytes the source reads. The physics
+// loads the asset off the main thread, waits for it as for a chain, reads
+// it again when it's reloaded (reloadChainAsset), and draws its outlines.
+struct OutlineSource
+{
+    ecs::ComponentId component;
+    // Which asset the entity's component names, and which part of it (a
+    // tilemap's layer, say); false for none. Main thread.
+    bool (*resolve)(const ecs::World& world, ecs::Entity entity, assets::AssetId& asset, uint32_t& key);
+    // The part's loops from the asset's bytes: their points one loop after
+    // another, and each loop's count (at least 3; each loop is closed).
+    // False if the bytes are wrong. Any thread.
+    bool (*read)(std::span<const uint8_t> bytes, uint32_t key, Vector<Vector2>& points, Vector<uint32_t>& loopCounts);
+};
+
+// Adds a source for its component (replacing one for the same component),
+// or removes the component's. The first source whose component an entity
+// has gives its Outlines collider's loops.
+CRUCIBLE_EXPORT void addOutlineSource(const OutlineSource& source);
+CRUCIBLE_EXPORT void removeOutlineSource(ecs::ComponentId component);
 
 } // namespace crucible::physics2d

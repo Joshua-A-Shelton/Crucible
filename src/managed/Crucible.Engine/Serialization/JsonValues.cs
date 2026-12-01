@@ -163,6 +163,16 @@ public static class JsonValues
             : throw Error(reader, $"{name} isn't a {typeof(T).Name}");
     }
 
+    /// <summary>An enum by name, or by an earlier name of a value (<paramref name="former"/>, ADR 0138).</summary>
+    public static T ReadEnum<T>(ref Utf8JsonReader reader, Func<string, T?> former) where T : struct, Enum
+    {
+        Expect(reader, JsonTokenType.String, $"a {typeof(T).Name} name");
+        string name = reader.GetString()!;
+        return Enum.TryParse(name, ignoreCase: false, out T value)
+            ? value
+            : former(name) ?? throw Error(reader, $"{name} isn't a {typeof(T).Name}");
+    }
+
     public static Vector2 ReadVector2(ref Utf8JsonReader reader)
     {
         Span<float> v = stackalloc float[2];

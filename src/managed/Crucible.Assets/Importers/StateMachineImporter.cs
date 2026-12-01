@@ -48,6 +48,8 @@ public sealed class StateMachineImporter : Importer<StateMachineImportSettings>
 
     public override string Name => "StateMachine";
 
+    public override bool IsText => true;
+
     // 2: its clips recorded as references for cooking (ADR 0098).
     public override int Version => 2;
 

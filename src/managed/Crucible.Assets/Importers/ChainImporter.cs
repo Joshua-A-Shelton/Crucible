@@ -38,6 +38,8 @@ public sealed class ChainImporter : Importer<ChainImportSettings>
 
     public override string Name => "Chain";
 
+    public override bool IsText => true;
+
     public override int Version => 1;
 
     public override IReadOnlyList<string> Extensions => [FileExtension];

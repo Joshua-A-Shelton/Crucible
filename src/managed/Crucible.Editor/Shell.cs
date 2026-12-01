@@ -323,12 +323,19 @@ internal sealed partial class Shell
     // reads imported files from the database (step 5 watches for changes).
     private void ImportAssets(Project project)
     {
-        AssetDatabase database = AssetDatabase.Open(project,
-            [
-                new TextureImporter(), new MeshImporter(), new ShaderImporter(), new MaterialImporter(), new FontImporter(), new StyleImporter(),
-                new StateMachineImporter(), new SoundImporter(), new ChainImporter(), new TilesetImporter(),
-                new TilemapImporter(),
-            ]);
+        Importer[] importers =
+        [
+            new TextureImporter(), new MeshImporter(), new ShaderImporter(), new MaterialImporter(), new FontImporter(), new StyleImporter(),
+            new StateMachineImporter(), new SoundImporter(), new ChainImporter(),
+            // The plugins' (ADR 0138): Tilemaps' Tileset and Tilemap, say.
+            .. PluginImporters(project),
+        ];
+        AssetTile.ImporterIcons.Clear();
+        foreach (Importer importer in importers.Where(importer => importer.Icon is not null))
+        {
+            AssetTile.ImporterIcons[importer.Name] = importer.Icon!;
+        }
+        AssetDatabase database = AssetDatabase.Open(project, importers);
         int imported = 0, failed = 0;
         foreach (ImportResult result in database.ImportAll())
         {

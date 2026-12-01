@@ -22,8 +22,6 @@
 #include <crucible/Memory.h>
 #include <crucible/Physics2D.h>
 #include <crucible/Systems.h>
-#include <crucible/Tilemap.h>
-#include <crucible/TilemapFile.h>
 #include <crucible/Transform.h>
 #include <crucible/Vector.h>
 
@@ -187,7 +185,7 @@ struct Body
 {
     b2BodyId body = b2_nullBodyId;
     b2ShapeId shape = b2_nullShapeId;
-    Vector<b2ChainId> chains{tag};    // a Chain or Tilemap collider's, instead of a shape
+    Vector<b2ChainId> chains{tag};    // a Chain or Outlines collider's, instead of a shape
     uint32_t chainVersion = 0;        // of the chain's points it was made from
     BodyKind kind = BodyKind::Static; // a Collider2D alone is static
     Collider2D collider{};
@@ -323,14 +321,18 @@ PhysicsWorld& worldOf(const ecs::World& world)
 // uses them and kept for every world. A reload reads them again under a new
 // version, so the bodies made from the old points rebuild at their next sync.
 
+// An outline source's reader (ADR 0138); null for a chain asset.
+using OutlineRead = bool (*)(std::span<const uint8_t>, uint32_t, Vector<Vector2>&, Vector<uint32_t>&);
+
 struct ChainData
 {
     assets::AssetId id{};
-    uint32_t layer = 0;          // a tilemap's layer, by its id (ADR 0112); 0 for a chain
+    OutlineRead read = nullptr;  // an Outlines collider's source's, or null for a chain
+    uint32_t key = 0;            // the source's part of the asset (a tilemap's layer); 0 for a chain
     Vector<Vector2> points{tag}; // empty: unreadable (said once)
     bool loop = false;
-    // A tilemap's outlines (ADR 0108): each loop's point count, in turn;
-    // empty for a chain, whose points are one chain.
+    // Outlines' loops (ADR 0138): each one's point count, in turn; empty
+    // for a chain, whose points are one chain.
     Vector<uint32_t> loops{tag};
     uint32_t version = 0;
     bool loading = false; // on a job (ADR 0099): bodies needing it wait
@@ -339,81 +341,45 @@ struct ChainData
 Vector<ChainData*> chainData{tag};
 uint32_t chainVersions = 0;
 
+// The registered outline sources (ADR 0138), never moved: an Outlines
+// collider names its source by index. A removed one's component is invalid.
+Vector<OutlineSource> outlineSources{tag};
+
 bool isNone(const assets::AssetId& id)
 {
     return id == assets::AssetId{};
 }
 
-// A tilemap layer's outlines from its map file's bytes (ADR 0108, 0112),
-// every loop closed; none for a layer the map hasn't; false if they're wrong.
-bool readTilemapOutlines(std::span<const uint8_t> bytes, uint32_t layer, Vector<Vector2>& points,
-                         Vector<uint32_t>& loops)
-{
-    Result<binary::File*> opened = binary::parseFile(bytes, assets::tilemapFileKind, assets::tilemapFileVersion);
-    if (!opened)
-    {
-        return false;
-    }
-    binary::File* file = opened.value();
-    auto read = [&](const char (&name)[5], auto& out) {
-        using T = std::remove_reference_t<decltype(out[0])>;
-        const int32_t index = binary::findSection(*file, binary::tag(name));
-        if (index < 0)
-        {
-            out.clear();
-            return true; // a map without collision
-        }
-        out.resize(binary::sectionInfo(*file, static_cast<uint32_t>(index)).size / sizeof(T));
-        return static_cast<bool>(
-            binary::readSection(*file, static_cast<uint32_t>(index),
-                                std::span(reinterpret_cast<uint8_t*>(out.data()), out.size() * sizeof(T))));
-    };
-    Vector<assets::TilemapLoop> ranges(tag);
-    Vector<assets::TilemapLayer> layers(tag);
-    Vector<Vector2> all(tag);
-    bool good = read("LAYR", layers) && read("LOOP", ranges) && read("PNTS", all);
-    binary::closeFile(file);
-    points.clear();
-    for (const assets::TilemapLayer& found : layers)
-    {
-        if (found.id != layer)
-        {
-            continue;
-        }
-        good = good && uint64_t{found.firstLoop} + found.loopCount <= ranges.size();
-        for (uint32_t i = found.firstLoop; good && i < found.firstLoop + found.loopCount; ++i)
-        {
-            const assets::TilemapLoop& range = ranges[i];
-            good = range.count >= 3 && uint64_t{range.first} + range.count <= all.size();
-            for (uint32_t p = 0; good && p < range.count; ++p)
-            {
-                points.pushBack(all[range.first + p]);
-            }
-            loops.pushBack(range.count);
-        }
-        break;
-    }
-    return good;
-}
-
-// Its points from the chain file's bytes, or a tilemap's outlines from its
-// map file's; false if they're wrong. Any thread (a load's job, ADR 0099).
-bool readChainFrom(std::span<const uint8_t> bytes, uint32_t layer, Vector<Vector2>& points, bool& loop,
+// Its points from the chain file's bytes, or an outline source's loops
+// from its asset's; false if they're wrong. Any thread (a load's job, ADR
+// 0099).
+bool readChainFrom(std::span<const uint8_t> bytes, OutlineRead read, uint32_t key, Vector<Vector2>& points, bool& loop,
                    Vector<uint32_t>& loops)
 {
     points.clear();
     loops.clear();
-    Result<binary::File*> opened = binary::parseFile(bytes, assets::chainFileKind, assets::chainFileVersion);
-    if (!opened)
+    if (read != nullptr)
     {
         loop = true;
-        if (!readTilemapOutlines(bytes, layer, points, loops))
+        bool good = read(bytes, key, points, loops);
+        uint64_t total = 0;
+        for (size_t i = 0; good && i < loops.size(); ++i)
+        {
+            good = loops[i] >= 3;
+            total += loops[i];
+        }
+        if (!good || total != points.size())
         {
             points.clear();
             loops.clear();
             return false;
         }
         return true;
+    }
+    Result<binary::File*> opened = binary::parseFile(bytes, assets::chainFileKind, assets::chainFileVersion);
+    if (!opened)
+    {
+        return false;
     }
     binary::File* file = opened.value();
     const int32_t info = binary::findSection(*file, binary::tag("INFO"));
@@ -457,23 +423,24 @@ bool readChain(ChainData& data)
     {
         return false;
     }
-    return readChainFrom(bytes.span(), data.layer, data.points, data.loop, data.loops);
+    return readChainFrom(bytes.span(), data.read, data.key, data.points, data.loop, data.loops);
 }
 
 // A chain read on a job into the entry waiting for it (ADR 0099).
 struct ChainLoad
 {
     ChainData* data = nullptr;
-    uint32_t layer = 0;
+    OutlineRead read = nullptr;
+    uint32_t key = 0;
     Vector<Vector2> points{tag};
     Vector<uint32_t> loops{tag};
     bool loop = false;
     bool good = false;
 };
 
-// A chain asset's points (or a tilemap layer's outlines), read if they
+// A chain asset's points (or an outline source's loops), read if they
 // haven't been; null for none.
-const ChainData* chainOf(const assets::AssetId& id, uint32_t layer)
+const ChainData* chainOf(const assets::AssetId& id, OutlineRead read, uint32_t key)
 {
     if (isNone(id))
     {
@@ -481,26 +448,28 @@ const ChainData* chainOf(const assets::AssetId& id, uint32_t layer)
     }
     for (const ChainData* data : chainData)
     {
-        if (data->id == id && data->layer == layer)
+        if (data->id == id && data->read == read && data->key == key)
         {
             return data;
         }
     }
     ChainData* data = create<ChainData>(tag);
     data->id = id;
-    data->layer = layer;
+    data->read = read;
+    data->key = key;
     data->loading = true;
     chainData.pushBack(data);
     auto* load = create<ChainLoad>(tag);
     load->data = data;
-    load->layer = layer;
+    load->read = read;
+    load->key = key;
     assets::startLoad({
         .id = id,
         .context = load,
         .prepare =
             [](void* context, std::span<const uint8_t> bytes, bool found) {
                 auto& self = *static_cast<ChainLoad*>(context);
-                self.good = found && readChainFrom(bytes, self.layer, self.points, self.loop, self.loops);
+                self.good = found && readChainFrom(bytes, self.read, self.key, self.points, self.loop, self.loops);
             },
         .publish =
             [](void* context) {
@@ -518,7 +487,7 @@ const ChainData* chainOf(const assets::AssetId& id, uint32_t layer)
                         {
                             entry->points.clear();
                             entry->loops.clear();
-                            log::warning("a Chain or Tilemap collider's points can't be read (reimport it)");
+                            log::warning("a Chain or Outlines collider's points can't be read (reimport it)");
                         }
                     }
                 }
@@ -528,37 +497,62 @@ const ChainData* chainOf(const assets::AssetId& id, uint32_t layer)
     return data;
 }
 
-// The collider as the physics builds it: a Tilemap one's chain is its
-// entity's map (ADR 0108), whose layer's outlines are read as a chain's
-// points. The layer rides in pointCount, which a Tilemap collider has no
-// use for (ADR 0112), so a changed layer is a changed collider.
+// The collider as the physics builds it: an Outlines one's chain is the
+// asset its source names (ADR 0138), whose part (the key) rides in
+// pointCount and whose source rides in size.x, both of no use to it, so a
+// changed part or source is a changed collider.
 Collider2D resolvedCollider(const ecs::World& world, ecs::Entity entity, const Collider2D& collider)
 {
     Collider2D resolved = collider;
-    if (collider.shape == ShapeKind2D::Tilemap)
+    if (collider.shape == ShapeKind2D::Outlines)
     {
-        const render2d::Tilemap* tilemap = ecs::componentIdOf<render2d::Tilemap> != ecs::invalidComponent
-                                               ? ecs::read<render2d::Tilemap>(world, entity)
-                                               : nullptr;
-        resolved.chain = tilemap != nullptr ? tilemap->map : assets::AssetId{};
-        resolved.pointCount = tilemap != nullptr ? static_cast<int32_t>(tilemap->layer) : 0;
+        resolved.chain = {};
+        resolved.pointCount = 0;
+        resolved.size = {-1, 0};
+        for (size_t i = 0; i < outlineSources.size(); ++i)
+        {
+            const OutlineSource& source = outlineSources[i];
+            if (source.component == ecs::invalidComponent || !ecs::hasComponent(world, entity, source.component))
+            {
+                continue;
+            }
+            assets::AssetId asset{};
+            uint32_t key = 0;
+            if (source.resolve(world, entity, asset, key))
+            {
+                resolved.chain = asset;
+                resolved.pointCount = static_cast<int32_t>(key);
+                resolved.size = {static_cast<float>(i), 0};
+            }
+            break;
+        }
     }
     return resolved;
 }
 
-// A resolved Chain or Tilemap collider's points.
+// A resolved Chain or Outlines collider's points.
 const ChainData* chainOf(const Collider2D& resolved)
 {
-    return chainOf(resolved.chain,
-                   resolved.shape == ShapeKind2D::Tilemap ? static_cast<uint32_t>(resolved.pointCount) : 0u);
+    if (resolved.shape != ShapeKind2D::Outlines)
+    {
+        return chainOf(resolved.chain, nullptr, 0);
+    }
+    const auto source = static_cast<int64_t>(resolved.size.x);
+    if (source < 0 || static_cast<size_t>(source) >= outlineSources.size() ||
+        outlineSources[static_cast<size_t>(source)].component == ecs::invalidComponent)
+    {
+        return nullptr;
+    }
+    return chainOf(resolved.chain, outlineSources[static_cast<size_t>(source)].read,
+                   static_cast<uint32_t>(resolved.pointCount));
 }
 
 bool chainShaped(const Collider2D& collider)
 {
-    return collider.shape == ShapeKind2D::Chain || collider.shape == ShapeKind2D::Tilemap;
+    return collider.shape == ShapeKind2D::Chain || collider.shape == ShapeKind2D::Outlines;
 }
 
-// Whether a Chain or Tilemap collider's points are still to come (a load
+// Whether a Chain or Outlines collider's points are still to come (a load
 // started now if need be). Bodies wait for them.
 bool chainLoading(const Collider2D& collider)
 {
@@ -698,7 +692,7 @@ void buildShape(Body& body, ecs::Entity entity, const Collider2D& collider, Vect
         break;
     }
     case ShapeKind2D::Chain:
-    case ShapeKind2D::Tilemap:
+    case ShapeKind2D::Outlines:
     {
         const ChainData* data = chainOf(collider);
         body.chainVersion = data != nullptr ? data->version : 0;
@@ -709,10 +703,11 @@ void buildShape(Body& body, ecs::Entity entity, const Collider2D& collider, Vect
         // Box2D's chains have no mass, and can't be sensors.
         if (body.kind == BodyKind::Dynamic || collider.isTrigger)
         {
-            log::warning("a Chain or Tilemap collider is only for static and kinematic bodies, and can't be a trigger");
+            log::warning(
+                "a Chain or Outlines collider is only for static and kinematic bodies, and can't be a trigger");
             break;
         }
-        // A chain is one run of points; a tilemap's outlines are several loops.
+        // A chain is one run of points; outlines are several loops.
         const uint32_t whole = static_cast<uint32_t>(data->points.size());
         const std::span<const uint32_t> counts =
             data->loops.empty() ? std::span<const uint32_t>(&whole, 1) : data->loops.span();
@@ -1863,10 +1858,10 @@ void outline(const Collider2D& collider, const Matrix4x4& toWorld, Vector4 color
         break;
     }
     case ShapeKind2D::Chain:
-    case ShapeKind2D::Tilemap:
+    case ShapeKind2D::Outlines:
         if (const ChainData* data = chainOf(collider); data != nullptr && data->points.size() >= 2)
         {
-            // A chain's points, or each of a tilemap's outlines.
+            // A chain's points, or each of its outlines.
             const uint32_t whole = static_cast<uint32_t>(data->points.size());
             const std::span<const uint32_t> counts =
                 data->loops.empty() ? std::span<const uint32_t>(&whole, 1) : data->loops.span();
@@ -1971,7 +1966,7 @@ BodyPose2D bodyPose(const ecs::World& world, ecs::Entity entity)
 namespace {
 
 // The load starter (ADR 0099): every Chain collider's chain, and every
-// Tilemap collider's map, started; a collider waits while its points load.
+// Outlines collider's asset, started; a collider waits while its points load.
 uint32_t startChainLoads(ecs::World& world)
 {
     const ecs::ComponentId colliders[] = {ecs::componentIdOf<Collider2D>};
@@ -2034,12 +2029,36 @@ void releasePhysics2D(const ecs::World& world)
     }
 }
 
+void addOutlineSource(const OutlineSource& source)
+{
+    for (OutlineSource& registered : outlineSources)
+    {
+        if (registered.component == source.component)
+        {
+            registered = source;
+            return;
+        }
+    }
+    outlineSources.pushBack(source);
+}
+
+void removeOutlineSource(ecs::ComponentId component)
+{
+    for (OutlineSource& registered : outlineSources)
+    {
+        if (registered.component == component)
+        {
+            registered.component = ecs::invalidComponent; // its index stays taken
+        }
+    }
+}
+
 bool reloadChainAsset(assets::AssetId chain)
 {
     bool loaded = false;
     for (ChainData* data : chainData)
     {
-        if (data->id == chain) // a chain, or each of a tilemap's layers in use
+        if (data->id == chain) // a chain, or each part of an outlines asset in use
         {
             if (!readChain(*data))
             {

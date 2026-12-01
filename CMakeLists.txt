@@ -85,6 +85,8 @@ include(CrucibleShaders)
 add_subdirectory(src/native/core)
 # Editor-only: decoders, mipmaps, and GPU compression (ADR 0042).
 add_subdirectory(src/native/importers)
+# Official plugins' native modules (ADR 0138), whose bindings their C# compiles.
+add_subdirectory(plugins)
 
 # ---------------------------------------------------------------------------
 # Managed (C#): one dotnet invocation for the whole solution, so projects that
@@ -95,6 +97,10 @@ crucible_add_dotnet_build(crucible_managed "${CMAKE_CURRENT_SOURCE_DIR}/Crucible
 # The engine compiles the generated C# bindings, and Crucible.Assets the
 # importers' (whose tests load the importers' library).
 add_dependencies(crucible_managed crucible_bindings crucible_importers_bindings crucible_importers)
+# And the official plugins' runtime assemblies theirs (ADR 0138).
+foreach(module IN LISTS CRUCIBLE_OFFICIAL_MODULES)
+    add_dependencies(crucible_managed ${module}_bindings)
+endforeach()
 # The engine shaders' C# mirrors (DefaultMaterial), which Crucible.Engine compiles.
 add_dependencies(crucible_managed crucible_render_objects_shader_default)
 

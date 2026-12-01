@@ -16,6 +16,8 @@ public static class SavedComponents
 {
     private static readonly Dictionary<ComponentId, SavedComponent> _byId = [];
     private static readonly Dictionary<string, SavedComponent> _byName = new(StringComparer.Ordinal);
+    // A type's earlier names ([FormerlyNamed] on it, ADR 0138) to its saved component.
+    private static readonly Dictionary<string, SavedComponent> _byFormerName = new(StringComparer.Ordinal);
     private static readonly Lock _lock = new();
 
     public static void Add<T>() where T : unmanaged, IJsonSerialized<T> => Remember(new Blittable<T>(Components.Of<T>()));
@@ -32,12 +34,15 @@ public static class SavedComponents
         }
     }
 
-    /// <summary>By the name scenes store: the component's registered name (its type's full name).</summary>
+    /// <summary>
+    /// By the name scenes store: the component's registered name (its type's
+    /// full name), or one its type had before ([FormerlyNamed], ADR 0138).
+    /// </summary>
     internal static SavedComponent? Find(string name)
     {
         lock (_lock)
         {
-            return _byName.GetValueOrDefault(name);
+            return _byName.GetValueOrDefault(name) ?? _byFormerName.GetValueOrDefault(name);
         }
     }
 
@@ -61,9 +66,17 @@ public static class SavedComponents
             {
                 _byId.Remove(saved.Id);
                 _byName.Remove(saved.Name);
+                foreach (string former in FormerNamesOf(saved.Type))
+                {
+                    _byFormerName.Remove(former);
+                }
             }
         }
     }
+
+    private static IEnumerable<string> FormerNamesOf(Type type) =>
+        type.GetCustomAttributes(typeof(Crucible.Serialization.FormerlyNamedAttribute), inherit: false)
+            .OfType<Crucible.Serialization.FormerlyNamedAttribute>().Select(attribute => attribute.Name);
 
     private static void Remember(SavedComponent saved)
     {
@@ -75,6 +88,10 @@ public static class SavedComponents
             }
             _byId[saved.Id] = saved;
             _byName[saved.Name] = saved;
+            foreach (string former in FormerNamesOf(saved.Type))
+            {
+                _byFormerName[former] = saved;
+            }
         }
     }
 

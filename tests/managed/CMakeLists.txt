@@ -17,6 +17,9 @@ crucible_add_dotnet_test(Crucible.Editor.Tests)
 # The source generator's tests run the C# compiler, which needs a JIT.
 crucible_add_dotnet_test(Crucible.Generators.Tests)
 
+# The official Tilemaps plugin's (ADR 0138): editor-side, so JIT only.
+crucible_add_dotnet_test(Tilemaps.Tests)
+
 # The same suite again as NativeAOT code (ADR 0001: every C# suite runs under
 # both). Published after the engine's AOT build, since both build the engine.
 if(CRUCIBLE_BUILD_AOT)

@@ -109,6 +109,16 @@ if(CRUCIBLE_X64)
     set(crucibleAotInstructionSet "x86-64-${CRUCIBLE_X86_LEVEL}")
 endif()
 set(crucibleModuleCoreDefinitions "$<TARGET_PROPERTY:crucible_core,INTERFACE_COMPILE_DEFINITIONS>")
+# The official plugins' modules (ADR 0138): shared and static.
+set(crucibleOfficialModules "")
+foreach(module IN LISTS CRUCIBLE_OFFICIAL_MODULES)
+    string(REGEX REPLACE "_Native$" "" plugin "${module}")
+    if(crucibleOfficialModules)
+        string(APPEND crucibleOfficialModules ", ")
+    endif()
+    string(APPEND crucibleOfficialModules
+        "{ \"Plugin\": \"${plugin}\", \"Shared\": \"$<TARGET_FILE:${module}>\", \"Static\": \"$<TARGET_FILE:${module}_static>\" }")
+endforeach()
 file(GENERATE OUTPUT "$<TARGET_FILE_DIR:crucible_launcher>/CrucibleModule.json" CONTENT "{
   \"Cmake\": \"${CMAKE_COMMAND}\",
   \"Ninja\": \"${CMAKE_MAKE_PROGRAM}\",
@@ -132,7 +142,8 @@ file(GENERATE OUTPUT "$<TARGET_FILE_DIR:crucible_launcher>/CrucibleModule.json" 
   \"CoreRuntime\": \"$<TARGET_FILE:crucible_core>\",
   \"EngineDirectory\": \"${CRUCIBLE_DOTNET_ARTIFACTS_DIR}/bin/Crucible.Engine/${CRUCIBLE_DOTNET_CONFIGURATION_DIR}\",
   \"Shipping\": $<IF:$<BOOL:${CRUCIBLE_SHIPPING}>,true,false>,
-  \"ShippingToolkit\": \"${crucibleShippingDir}/src/native/launcher/CrucibleModule.json\"
+  \"ShippingToolkit\": \"${crucibleShippingDir}/src/native/launcher/CrucibleModule.json\",
+  \"OfficialModules\": [${crucibleOfficialModules}]
 }
 ")
 
@@ -152,6 +163,11 @@ if(WIN32 AND CRUCIBLE_AGILITY_SDK_VERSION)
 endif()
 # Built with the editor, which links them into AOT packages.
 add_dependencies(crucible_editor crucible_launcher_aot_objects crucible_core_static)
+# The official plugins' modules (ADR 0138): shared ones the editor loads,
+# static ones it links into AOT packages.
+foreach(module IN LISTS CRUCIBLE_OFFICIAL_MODULES)
+    add_dependencies(crucible_editor ${module} ${module}_static)
+endforeach()
 
 if(CRUCIBLE_BUILD_AOT)
     add_executable(crucible_launcher_aot $<TARGET_OBJECTS:crucible_launcher_aot_objects>)

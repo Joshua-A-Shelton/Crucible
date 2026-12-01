@@ -51,7 +51,10 @@ internal sealed partial class Thumbnails : IDisposable
     public static string EditorAssetsFolder() => Path.Combine(Path.GetDirectoryName(Shell.FontsFolder())!, "EditorAssets");
 
     /// <summary>Whether a kind gets a rendered thumbnail (a texture and a tileset show their image instead).</summary>
-    public static bool Renders(string kind) => kind is "Model" or "Prefab" or "Material" or "Tilemap";
+    public static bool Renders(string kind) => kind is "Model" or "Prefab" or "Material";
+
+    /// <summary>Whether a kind gets one here: the editor's, or an extension's preview (ADR 0138).</summary>
+    public bool RendersHere(string kind) => Renders(kind) || _shell.HasAssetPreview(kind);
 
     /// <summary>Thumbnails rendered since the editor started (for the checks).</summary>
     public int Rendered { get; private set; }
@@ -72,7 +75,7 @@ internal sealed partial class Thumbnails : IDisposable
     /// </summary>
     public Thumbnail? Acquire(AssetEntry asset, string kind)
     {
-        if (!Renders(kind) || KeyOf(asset.Id) is not { } key)
+        if (!RendersHere(kind) || KeyOf(asset.Id) is not { } key)
         {
             return null;
         }

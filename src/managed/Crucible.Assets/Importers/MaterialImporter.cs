@@ -41,6 +41,8 @@ public sealed class MaterialImporter : Importer<MaterialImportSettings>
 
     public override string Name => "Material";
 
+    public override bool IsText => true;
+
     // 3: its shader and textures recorded as references for cooking (ADR 0098).
     public override int Version => 3;
 

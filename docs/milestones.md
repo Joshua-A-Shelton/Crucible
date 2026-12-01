@@ -1581,11 +1581,17 @@ first:
        module at compile time. The linked-module limit goes from 4 to 32.
      - Names (`<Plugin>.Native`, ADR 0137) approved to build with, `*`
        until settled.
-   - **B. Extension points and Tilemaps' runtime:** hooks in the 2D
-     renderer (things to draw beside sprites), 2D physics (collision
-     shapes), and the asset database (plugins' importers). Tilemaps'
-     drawing, collision, components, and importers then move into its
-   plugin.
+   - **B. Extension points and Tilemaps' runtime** (ADR 0138). Built
+     (2026-11-30), names `*` until settled:
+     - sprite runs (sorted and drawn with the sprites);
+     - outline sources (`ShapeKind2D::Outlines`, was `Tilemap`);
+     - importers found by type in plugins' editor assemblies;
+     - previews from extensions;
+     - official plugins' modules built with the engine, loaded per
+       project.
+
+     Tilemaps' drawing, collision, components, and importers moved into
+     its plugin. Old scenes read through `[FormerlyNamed]`.
    - **C. Editor tools as official plugins, one per feature:** the Sprite
      Sheet Editor, chain editing (Edit Points), and 2D light gizmos.
 

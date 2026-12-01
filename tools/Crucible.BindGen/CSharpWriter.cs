@@ -89,6 +89,10 @@ internal static class CSharpWriter
         text.AppendLine("    {");
         foreach (Enumerator enumerator in exposed.Enumerators)
         {
+            foreach (string former in enumerator.FormerNames)
+            {
+                text.AppendLine($"        [global::Crucible.Serialization.FormerlyNamed(\"{former}\")]");
+            }
             text.AppendLine($"        {enumerator.Name} = {enumerator.Value},");
         }
         text.AppendLine("    }");

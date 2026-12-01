@@ -1,20 +1,20 @@
 #pragma once
 
-// Tilemaps (ADR 0108, 0112): one layer of tiles from a .crtilemap, drawn
-// at an entity's Transform2D by the Sprites step, sorted like a sprite (as
-// one item, or row by row in a layer that y-sorts). A Collider2D of shape
-// Tilemap on the same entity collides with that layer's tiles' shapes. In
-// the editor, a map is an entity with a child per layer (ADR 0112). Shared
-// with C# as Crucible.Render2D.Tilemap.
+// Tilemaps (ADR 0108, 0112), the official Tilemaps plugin's (ADR 0138):
+// one layer of tiles from a .crtilemap, drawn at an entity's Transform2D as
+// runs the Sprites step sorts with the sprites (the whole layer as one, or
+// row by row in a layer that y-sorts). A Collider2D of shape Outlines on
+// the same entity collides with that layer's tiles' shapes. In the editor,
+// a map is an entity with a child per layer (ADR 0112). Shared with C# as
+// Crucible.Tilemaps.Tilemap.
 
 #include <crucible/AssetSource.h>
-#include <crucible/Export.h>
 #include <crucible/Expose.h>
 #include <crucible/Math.h>
 
 #include <cstdint>
 
-namespace crucible::render2d {
+namespace crucible::tilemaps {
 
 // C# gives a new one a white tint.
 struct CRUCIBLE_EXPOSE Tilemap
@@ -38,6 +38,14 @@ struct CRUCIBLE_EXPOSE alignas(4) TilemapLayers
 
 // Forgets a tilemap read before (the editor after painting): drawn from the
 // new one next frame. True if it was loaded.
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE bool reloadTilemap(assets::AssetId map);
+CRUCIBLE_EXPOSE bool reloadTilemap(assets::AssetId map);
 
-} // namespace crucible::render2d
+// The plugin's parts, registered by its module's start and removed by its
+// stop: the components, the sprite run source and its loads, and the
+// outline source (TilemapDrawing.cpp, TilemapCollision.cpp).
+void startDrawing();
+void stopDrawing();
+void startCollision();
+void stopCollision();
+
+} // namespace crucible::tilemaps

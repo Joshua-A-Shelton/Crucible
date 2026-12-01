@@ -29,9 +29,11 @@ public sealed class NotSerializedAttribute : Attribute;
 
 /// <summary>
 /// A member's earlier name: data saved under it is still read, and is
-/// written under the new name from then on (ADR 0021).
+/// written under the new name from then on (ADR 0021). On an enum's value,
+/// or a component type (its full name, ADR 0138), likewise.
 /// </summary>
-[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, AllowMultiple = true, Inherited = false)]
+[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property | AttributeTargets.Struct | AttributeTargets.Class,
+    AllowMultiple = true, Inherited = false)]
 public sealed class FormerlyNamedAttribute(string name) : Attribute
 {
     public string Name { get; } = name;

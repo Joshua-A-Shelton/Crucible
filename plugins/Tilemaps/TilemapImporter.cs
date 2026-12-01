@@ -3,10 +3,12 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using Crucible.Assets;
+using Crucible.Assets.Importers;
 using Crucible.Binary;
 using Crucible.Serialization;
 
-namespace Crucible.Assets.Importers;
+namespace Crucible.Tilemaps.Editor;
 
 /// <summary>A tilemap has no import settings: everything is in the file.</summary>
 [Serialized]
@@ -89,6 +91,10 @@ public sealed class TilemapImporter : Importer<TilemapImportSettings>
     public const string ImportedExtension = ".crtmap";
 
     public override string Name => "Tilemap";
+
+    public override bool IsText => true;
+
+    public override string? Icon => "grid-3x3";
 
     public override int Version => 2;
 

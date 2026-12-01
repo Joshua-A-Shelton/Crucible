@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The official plugin Tilemaps (ADR 0123): map mode, the Palette, the
-       Layers, and New Tileset, on the editor's public API alone (no
-       InternalsVisibleTo from the editor), so the compiler proves the API is
-       enough. Editor-only for now: tilemaps' runtime stays in the engine
-       until plugins can carry native code. Built into the editor's Plugins
-       folder, where every project finds it. -->
+  <!-- The official plugin Tilemaps' editor assembly (ADR 0123, 0138): map
+       mode, the Palette, the Layers, New Tileset, the importers, and the
+       map preview, on the editor's public API alone (no InternalsVisibleTo
+       from the editor), so the compiler proves the API is enough. Its
+       runtime is Runtime/ (Tilemaps.dll) and Native/ (Tilemaps.Native).
+       Built into the editor's Plugins folder, where every project finds it. -->
 
   <PropertyGroup>
     <AssemblyName>Tilemaps.Editor</AssemblyName>
@@ -17,12 +17,17 @@
   <ItemGroup>
     <Compile Include="*.cs" />
     <InternalsVisibleTo Include="Tilemaps.Editor.Checks" />
+    <InternalsVisibleTo Include="Tilemaps.Tests" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../../src/managed/Crucible.Editor/Crucible.Editor.csproj" Private="false" />
     <ProjectReference Include="../../src/managed/Crucible.Engine/Crucible.Engine.csproj" Private="false" />
     <ProjectReference Include="../../src/managed/Crucible.Assets/Crucible.Assets.csproj" Private="false" />
+    <ProjectReference Include="Runtime/Tilemaps.csproj" Private="false" />
+    <!-- The importers' settings are serialized types. -->
+    <ProjectReference Include="../../tools/Crucible.Generators/Crucible.Generators.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <Target Name="CopyToEditorPlugins" AfterTargets="Build">

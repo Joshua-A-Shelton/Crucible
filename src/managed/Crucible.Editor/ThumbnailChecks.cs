@@ -142,7 +142,7 @@ internal sealed class ThumbnailChecks : GameSystem
             yield return frame;
         }
         AssetTile Tile(string path) => assets.Tiles.Single(tile => tile.Path == path);
-        string[] rendered = [.. assets.Tiles.Where(tile => Thumbnails.Renders(tile.Kind)).Select(tile => tile.Path)];
+        string[] rendered = [.. assets.Tiles.Where(tile => thumbnails.RendersHere(tile.Kind)).Select(tile => tile.Path)];
         Check(rendered.Length == 8, "five models, a prefab, a material, and a tilemap render", string.Join(", ", rendered));
         foreach (string path in rendered)
         {

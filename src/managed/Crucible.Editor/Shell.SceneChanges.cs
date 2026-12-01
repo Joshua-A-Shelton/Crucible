@@ -16,6 +16,7 @@ internal sealed partial class Shell
 {
     private readonly List<(string Path, Action<Entity> Create, EditorContext Owner)> _createItems = [];
     private readonly List<(string Path, Action<string, AssetEntry?> Create, EditorContext Owner)> _assetCreateItems = [];
+    private readonly List<(string Kind, Func<World, AssetEntry, AssetPreview?> Fill, EditorContext Owner)> _assetPreviews = [];
 
     // -----------------------------------------------------------------------
     // Extensions' own edits: no questions, no events
@@ -99,6 +100,31 @@ internal sealed partial class Shell
             }
         }
         return false;
+    }
+
+    internal void AddAssetPreview(string kind, Func<World, AssetEntry, AssetPreview?> fill, EditorContext owner)
+    {
+        (string, Func<World, AssetEntry, AssetPreview?>, EditorContext) item = (kind, fill, owner);
+        _assetPreviews.Add(item);
+        owner.OnStop(() => _assetPreviews.Remove(item));
+    }
+
+    /// <summary>Whether an extension shows assets of a kind (its importer's name, ADR 0138) in the preview and thumbnails.</summary>
+    internal bool HasAssetPreview(string kind) => _assetPreviews.Any(preview => preview.Kind == kind);
+
+    /// <summary>What an extension placed in a preview's world to show an asset (ADR 0138); null if none shows it.</summary>
+    internal AssetPreview? PreviewAsset(World world, AssetEntry asset)
+    {
+        foreach ((string kind, Func<World, AssetEntry, AssetPreview?> fill, EditorContext owner) in _assetPreviews)
+        {
+            if (kind == asset.Importer || asset.Path.EndsWith(kind, StringComparison.OrdinalIgnoreCase))
+            {
+                AssetPreview? shown = null;
+                Guard(owner, "Assets.AddPreview", () => shown = fill(world, asset));
+                return shown;
+            }
+        }
+        return null;
     }
 
     internal void AddAssetCreateItem(string path, Action<string, AssetEntry?> create, EditorContext owner)

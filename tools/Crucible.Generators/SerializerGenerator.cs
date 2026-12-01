@@ -406,9 +406,18 @@ public sealed class SerializerGenerator : IIncrementalGenerator
         }
         if (named.TypeKind == TypeKind.Enum)
         {
-            string[] enumNames = [.. named.GetMembers().OfType<IFieldSymbol>().Where(field => field.HasConstantValue)
-                .Select(field => field.Name)];
-            return new TypeShape(ShapeKind.Enum, expression, null, new EquatableArray<string>(enumNames));
+            IFieldSymbol[] fields = [.. named.GetMembers().OfType<IFieldSymbol>().Where(field => field.HasConstantValue)];
+            string[] enumNames = [.. fields.Select(field => field.Name)];
+            // Earlier names (ADR 0138), as "Old=New": saved data holding them still reads.
+            string[] former = [.. fields.SelectMany(field => field.GetAttributes()
+                .Where(attribute => attribute.AttributeClass?.ToDisplayString() == FormerlyNamedName)
+                .Select(attribute => attribute.ConstructorArguments.FirstOrDefault().Value as string)
+                .OfType<string>()
+                .Select(old => $"{old}={field.Name}"))];
+            return new TypeShape(ShapeKind.Enum, expression, null, new EquatableArray<string>(enumNames))
+            {
+                EnumFormerNames = new EquatableArray<string>(former),
+            };
         }
         string definition = named.OriginalDefinition.ToDisplayString();
         switch (definition)
@@ -803,6 +812,16 @@ public sealed class SerializerGenerator : IIncrementalGenerator
             case ShapeKind.String:
                 code.Line($"{target} = {Values}.ReadString(ref reader)!;");
                 break;
+            case ShapeKind.Enum when shape.EnumFormerNames.Length > 0:
+            {
+                string cases = string.Join(", ", shape.EnumFormerNames.Select(pair =>
+                {
+                    int split = pair.IndexOf('=');
+                    return $"{Literal(pair.Substring(0, split))} => {shape.Type}.{pair.Substring(split + 1)}";
+                }));
+                code.Line($"{target} = {Values}.ReadEnum<{shape.Type}>(ref reader, static name => name switch {{ {cases}, _ => ({shape.Type}?)null }});");
+                break;
+            }
             case ShapeKind.Enum:
                 code.Line($"{target} = {Values}.ReadEnum<{shape.Type}>(ref reader);");
                 break;
@@ -938,7 +957,11 @@ internal enum ShapeKind
 // How one member type is written and read; Element is the inner type of a
 // nullable, array, list, dictionary, or fixed array (Length its length).
 internal sealed record TypeShape(ShapeKind Kind, string Type, TypeShape? Element,
-    EquatableArray<string> EnumNames = default, int Length = 0);
+    EquatableArray<string> EnumNames = default, int Length = 0)
+{
+    // An enum's earlier names, "Old=New" (ADR 0138).
+    public EquatableArray<string> EnumFormerNames { get; init; } = new([]);
+}
 
 // A member's editor hints (ADR 0069); NaN for no range.
 internal sealed record HintModel(float Min, float Max, string? Tooltip, string? Header, bool IsColor, bool IsLayers = false,

@@ -20,6 +20,8 @@ public sealed class StyleImporter : Importer<StyleImportSettings>
 
     public override string Name => "Style";
 
+    public override bool IsText => true;
+
     public override int Version => 1;
 
     public override IReadOnlyList<string> Extensions => [FileExtension];

@@ -58,13 +58,31 @@ public sealed partial class NativeBuilder
     }
 
     /// <summary>
-    /// Every module of a project, in the order they load (ADR 0137): its
-    /// plugins' (those with native code, each after the plugins it uses),
+    /// An official plugin's module (ADR 0138), built with the engine: its
+    /// shared library and its static one, as the toolkit names them, and
+    /// nothing to build.
+    /// </summary>
+    public static NativeModule OfficialModule(Project project, OfficialModule official, string variant = "") =>
+        new($"{official.Plugin}.Native", "", Path.Combine(project.CacheFolder, "Build", "NativeOfficial" + variant, official.Plugin),
+            "crucible", $"Crucible.{official.Plugin}.Interop", [], official.Shared, official.Static);
+
+    /// <summary>
+    /// Every module of a project, in the order they load (ADR 0137, 0138):
+    /// the official plugins' it uses, built with the engine; its own
+    /// plugins' (those with native code, each after the plugins it uses);
     /// then the game's. Those without code are left out.
     /// </summary>
     public static IReadOnlyList<NativeBuilder> ModulesOf(Project project, string toolkitPath, string variant = "")
     {
         List<NativeBuilder> modules = [];
+        IReadOnlyList<OfficialModule> officials = ReadToolkit(toolkitPath)?.OfficialModules ?? [];
+        foreach (Plugin plugin in project.OfficialPlugins)
+        {
+            if (officials.FirstOrDefault(official => official.Plugin == plugin.Name) is { } official)
+            {
+                modules.Add(new NativeBuilder(project, toolkitPath, variant, OfficialModule(project, official, variant)));
+            }
+        }
         foreach (Plugin plugin in project.Plugins.Where(plugin => plugin.HasNative))
         {
             IEnumerable<Plugin> uses = plugin.Manifest.Uses.Select(project.PluginNamed).OfType<Plugin>();
@@ -85,8 +103,8 @@ public sealed partial class NativeBuilder
 
     public string ProjectFile => Path.Combine(Folder, "CMakeLists.txt");
 
-    /// <summary>Where the built library lands.</summary>
-    public string OutputPath => Path.Combine(Folder, "bin", LibraryName + LibraryExtension);
+    /// <summary>Where the built library lands (an official module's: where the engine's build put it).</summary>
+    public string OutputPath => Module.Prebuilt ?? Path.Combine(Folder, "bin", LibraryName + LibraryExtension);
 
     /// <summary>The bindings' C# for the game assembly; there only when the module exposes something.</summary>
     public string BindingsPath => Module.BindingsPath;
@@ -135,12 +153,14 @@ public sealed partial class NativeBuilder
     }
 
     /// <summary>The toolkit the engine's build wrote; null if it's missing or unreadable.</summary>
-    public ModuleToolkit? ReadToolkit()
+    public ModuleToolkit? ReadToolkit() => ReadToolkit(_toolkitPath);
+
+    private static ModuleToolkit? ReadToolkit(string path)
     {
         try
         {
-            return File.Exists(_toolkitPath)
-                ? JsonSerializer.Deserialize(File.ReadAllBytes(_toolkitPath), ModuleToolkitJson.Default.ModuleToolkit)
+            return File.Exists(path)
+                ? JsonSerializer.Deserialize(File.ReadAllBytes(path), ModuleToolkitJson.Default.ModuleToolkit)
                 : null;
         }
         catch (JsonException)
@@ -257,7 +277,7 @@ public sealed partial class NativeBuilder
                 text.Append($"target_compile_options({executable} PRIVATE {string.Join(' ', toolkit.CompileOptions)})\n");
             }
         }
-        foreach (NativeModule module in linked)
+        foreach (NativeModule module in linked.Where(module => module.Prebuilt is null))
         {
             string target = module.LinkSymbol + "_objects";
             string native = Escape(module.SourceFolder);
@@ -290,7 +310,11 @@ public sealed partial class NativeBuilder
         // The game first: it refers to the core and the runtime, which
         // follow (static libraries resolve left to right). On Linux, one
         // group, so their references to each other resolve in any order.
-        List<string> libraries = [$"\"{Escape(gameLibrary)}\"", .. (toolkit.AotLibraries ?? []).Select(library => $"\"{Escape(library)}\""),
+        // Official modules (ADR 0138) are static libraries the engine's build
+        // made, entry points renamed already; they refer to the core too.
+        List<string> libraries = [$"\"{Escape(gameLibrary)}\"",
+            .. linked.Select(module => module.PrebuiltStatic).OfType<string>().Select(library => $"\"{Escape(library)}\""),
+            .. (toolkit.AotLibraries ?? []).Select(library => $"\"{Escape(library)}\""),
             $"\"LINKER:@{Escape(linkInputs)}\""];
         bool group = !OperatingSystem.IsWindows();
         text.Append($"target_link_libraries({executable} PRIVATE");
@@ -423,6 +447,13 @@ public sealed partial class NativeBuilder
 
     private GameBuild Build()
     {
+        if (Module.Prebuilt is { } prebuilt)
+        {
+            // An official module (ADR 0138): built with the engine.
+            return File.Exists(prebuilt)
+                ? new GameBuild(true, prebuilt, [], "", UpToDate: true)
+                : new GameBuild(false, null, [new BuildError("", 0, 0, $"{LibraryName} isn't where the engine's build put it ({prebuilt})")], "");
+        }
         if (ReadToolkit() is not { } toolkit)
         {
             return new GameBuild(false, null,
@@ -546,24 +577,31 @@ public sealed record ModuleToolkit(
     string CoreRuntime = "",
     string EngineDirectory = "",
     bool Shipping = false,
-    string ShippingToolkit = "");
+    string ShippingToolkit = "",
+    IReadOnlyList<OfficialModule>? OfficialModules = null);
+
+/// <summary>An official plugin's module as the engine's build made it (ADR 0138): shared, and static for NativeAOT.</summary>
+public sealed record OfficialModule(string Plugin, string Shared, string Static);
 
 [System.Text.Json.Serialization.JsonSerializable(typeof(ModuleToolkit))]
 internal sealed partial class ModuleToolkitJson : System.Text.Json.Serialization.JsonSerializerContext;
 
 /// <summary>
-/// A native module (ADR 0074, 0137): the game's (Project/Native) or a
-/// project plugin's (Plugins/&lt;Name&gt;/Native). Its library's name, its
+/// A native module (ADR 0074, 0137): the game's (Project/Native), a
+/// project plugin's (Plugins/&lt;Name&gt;/Native), or an official plugin's,
+/// built with the engine (<c>Prebuilt</c>, <c>PrebuiltStatic</c>; ADR 0138). Its library's name, its
 /// sources, where it's built, its exposed declarations' C++ namespace and
 /// their C# bindings', and the folders of the plugins it uses, whose headers
 /// it may include.
 /// </summary>
 public sealed record NativeModule(
-    string LibraryName, string SourceFolder, string Folder, string RootNamespace, string InteropNamespace, IReadOnlyList<string> Includes)
+    string LibraryName, string SourceFolder, string Folder, string RootNamespace, string InteropNamespace, IReadOnlyList<string> Includes,
+    string? Prebuilt = null, string? PrebuiltStatic = null)
 {
-    /// <summary>Whether it has code: .cpp files in its source folder.</summary>
-    public bool HasCode =>
-        Directory.Exists(SourceFolder) && Directory.EnumerateFiles(SourceFolder, "*.cpp", SearchOption.AllDirectories).Any();
+    /// <summary>Whether it has code: .cpp files in its source folder, or an official module's library (ADR 0138).</summary>
+    public bool HasCode => Prebuilt is not null
+        ? File.Exists(Prebuilt)
+        : Directory.Exists(SourceFolder) && Directory.EnumerateFiles(SourceFolder, "*.cpp", SearchOption.AllDirectories).Any();
 
     /// <summary>Its bindings' C#, for its assembly (the game's or the plugin's), there when it exposes something.</summary>
     public string BindingsPath => Path.Combine(Folder, "Bindings.g.cs");

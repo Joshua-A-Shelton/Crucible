@@ -28,6 +28,7 @@ internal sealed class Parser
     private const string HintWindow = "crucible_hint_window";
     private const string HintSortingLayer = "crucible_hint_sorting_layer";
     private const string HintIconPrefix = "crucible_hint_icon:";
+    private const string HintFormerlyPrefix = "crucible_hint_formerly:";
 
     private readonly HashSet<string> _headerFiles;
     // The namespace exposed declarations are under: crucible, or a native
@@ -446,7 +447,12 @@ internal sealed class Parser
             string value = unsigned
                 ? Libclang.GetEnumConstantDeclUnsignedValue(constant).ToString(CultureInfo.InvariantCulture)
                 : Libclang.GetEnumConstantDeclValue(constant).ToString(CultureInfo.InvariantCulture);
-            exposed.Enumerators.Add(new Enumerator(Libclang.Spelling(constant), value));
+            string[] former = [.. Libclang.Children(constant)
+                .Where(child => child.Kind == CursorKind.AnnotateAttr)
+                .Select(Libclang.Spelling)
+                .Where(annotation => annotation.StartsWith(HintFormerlyPrefix, StringComparison.Ordinal))
+                .Select(annotation => annotation[HintFormerlyPrefix.Length..])];
+            exposed.Enumerators.Add(new Enumerator(Libclang.Spelling(constant), value, former));
         }
 
         _enumsByName[qualifiedName] = exposed;

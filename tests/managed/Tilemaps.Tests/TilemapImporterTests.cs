@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Crucible.Assets;
 using Crucible.Assets.Importers;
+using Crucible.Tilemaps;
+using Crucible.Tilemaps.Editor;
 using Crucible.Binary;
 
 namespace Crucible.Tests;

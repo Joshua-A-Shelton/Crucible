@@ -34,8 +34,40 @@ internal sealed partial class Shell
     /// <summary>The official plugins, loaded once (ADR 0123), for the game's context to share (Dependencies).</summary>
     internal static LoadedPlugins? OfficialPluginsLoaded { get; private set; }
 
-    // Starting: every official plugin beside the editor loaded (its editor
-    // assembly, and its checks' where they're built), its checks made.
+    // The importers the project's plugins bring (ADR 0138), found by type
+    // in their editor assemblies loaded now (the official ones it uses, and
+    // its compiled ones): each concrete Importer with a constructor taking
+    // nothing. Before the asset database opens, so first imports have them.
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = JitOnly)]
+    [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = JitOnly)]
+    [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = JitOnly)]
+    private List<Importer> PluginImporters(Project project)
+    {
+        Assembly[] assemblies =
+        [
+            .. project.OfficialPlugins.Select(plugin => _officialEditors.GetValueOrDefault(plugin.Name)).OfType<Assembly>(),
+            .. _compiledPlugins?.EditorAssemblies ?? [],
+        ];
+        List<Importer> importers = [];
+        foreach (Type type in assemblies.SelectMany(assembly => assembly.GetTypes())
+                     .Where(type => type is { IsClass: true, IsAbstract: false } && type.IsSubclassOf(typeof(Importer)) &&
+                                    type.GetConstructor(Type.EmptyTypes) is not null))
+        {
+            try
+            {
+                importers.Add((Importer)Activator.CreateInstance(type)!);
+            }
+            catch (TargetInvocationException exception)
+            {
+                LogError($"The importer {type.Name} can't be made: {exception.InnerException?.Message}");
+            }
+        }
+        return importers;
+    }
+
+    // Starting: every official plugin beside the editor loaded (its runtime
+    // and editor assemblies, and its checks' where they're built), its
+    // checks made.
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = JitOnly)]
     [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = JitOnly)]
     private void LoadOfficialPlugins()
@@ -54,7 +86,8 @@ internal sealed partial class Shell
         string[] checks = [.. official.Select(plugin => Path.Combine(plugin.Folder, plugin.Name + ".Editor.Checks.dll")).Where(File.Exists)];
         try
         {
-            _officialPlugins = GameLoader.LoadPlugins([.. official.Select(plugin => ((string?)null, (string?)plugin.EditorAssembly)),
+            // Its runtime assembly first (ADR 0138), which its editor assembly uses.
+            _officialPlugins = GameLoader.LoadPlugins([.. official.Select(plugin => (plugin.HasCode ? plugin.Assembly : null, (string?)plugin.EditorAssembly)),
                 .. checks.Select(path => ((string?)null, (string?)path))]);
             OfficialPluginsLoaded = _officialPlugins;
         }

@@ -1,6 +1,5 @@
-// Sprites (ADR 0104, 0106) and tilemaps (ADR 0108): the components, the
-// sorting layers that y-sort
-// and that draw behind the 3D, the textures sprites show (acquired on first
+// Sprites (ADR 0104, 0106) and the runs plugins add (ADR 0138): the
+// components, the sorting layers that y-sort and that draw behind the 3D, the textures sprites show (acquired on first
 // use, released when unused), and the Sprites render step: each frame the
 // world's sprites gathered and sorted by sorting layer, order in layer, and
 // (where the layer y-sorts) height. Without a pixel camera they're drawn in
@@ -21,8 +20,7 @@
 #include <crucible/Log.h>
 #include <crucible/Render.h>
 #include <crucible/Sprite.h>
-#include <crucible/Tilemap.h>
-#include <crucible/TilemapFile.h>
+#include <crucible/SpriteRuns.h>
 #include <crucible/Transform.h>
 
 #include <slag/Slag.h>
@@ -116,24 +114,8 @@ struct CachedTexture
     uint64_t lastUsed = 0;  // the gather that last showed it
 };
 
-// The GPU's view of a sprite: sprite.slang's SpriteInstance.
-struct SpriteInstance
-{
-    Vector2 axisX;
-    Vector2 axisY;
-    Vector3 origin;
-    float pad0;
-    Vector2 localMin;
-    Vector2 localMax;
-    Vector2 uvMin;
-    Vector2 uvMax;
-    Vector4 tint;
-    uint32_t texture;
-    uint32_t entity; // index + 1
-    uint32_t lit;    // 1: multiplied by the light buffer (ADR 0113)
-    uint32_t pad2;
-};
-static_assert(sizeof(SpriteInstance) == 96);
+// The GPU's view of a sprite (SpriteRuns.h).
+using render2d::SpriteInstance;
 
 // The GPU's view of a 2D light (ADR 0113): light2d.slang's Light2DInstance.
 struct Light2DInstance
@@ -162,7 +144,7 @@ bool litIn(uint32_t layer, bool unlitItself)
     return !unlitItself && !(layer < 32 && (render2d::unlitLayers() >> layer & 1) != 0);
 }
 
-// A gathered sprite, or a run of a tilemap's tiles, before sorting.
+// A gathered sprite, or a source's run (ADR 0138), before sorting.
 struct Gathered
 {
     uint32_t layer;
@@ -174,49 +156,10 @@ struct Gathered
     uint32_t run = UINT32_MAX; // into State::runs; the instance is its placing
 };
 
-// A row of a tilemap's chunk: its tiles' first and count, and its bottom in
-// the map's space.
-struct TileRow
+// A run's quads, each placed by its gathered placing.
+struct Run
 {
-    uint32_t first;
-    uint32_t count;
-    float bottom;
-};
-
-// A layer's tiles and rows, as ranges of its map's (ADR 0112).
-struct TileLayerRange
-{
-    uint32_t id;
-    uint32_t firstCell; // its cells, and once built its tiles, in the map's
-    uint32_t cellCount;
-    uint32_t firstRow;
-    uint32_t rowCount;
-};
-
-// A tilemap read from its TMAP file, and its tiles as the GPU draws them in
-// the map's space (built once all its textures are ready): layer by layer,
-// chunk by chunk of chunkTiles squared, each row by row, so a row is a run
-// to sort. A tile carries its own texture, so a layer mixing tilesets is
-// drawn as one that doesn't.
-struct TilemapCache
-{
-    uint64_t load = 0; // which load filled it; a reload starts another
-    bool loading = true;
-    bool built = false;
-    assets::TilemapInfo info{};
-    Vector<AssetId> textures{MemoryTag::Render};
-    Vector<TileLayerRange> layers{MemoryTag::Render};
-    Vector<assets::TilemapCell> cells{MemoryTag::Render};
-    Vector<SpriteInstance> tiles{MemoryTag::Render};
-    Vector<TileRow> rows{MemoryTag::Render};
-};
-
-constexpr int32_t chunkTiles = 16;
-
-// A run to draw: a tilemap's tiles, placed by its entity.
-struct TileRun
-{
-    const SpriteInstance* tiles;
+    const SpriteInstance* instances;
     uint32_t count;
 };
 
@@ -303,9 +246,8 @@ struct State
         Vector<SpriteInstance>(MemoryTag::Render), Vector<SpriteInstance>(MemoryTag::Render),
         Vector<SpriteInstance>(MemoryTag::Render), Vector<SpriteInstance>(MemoryTag::Render)};
     std::array<SurfaceBuffers, 8> surfaces{};
-    HashMap<AssetId, TilemapCache*, AssetIdHash> tilemaps{MemoryTag::Render};
-    uint64_t tilemapLoads = 0;
-    Vector<TileRun> runs{MemoryTag::Render};
+    Vector<Run> runs{MemoryTag::Render};                          // this gather's
+    Vector<render2d::SpriteRunSource> sources{MemoryTag::Render}; // ADR 0138
     slag::Pipeline* pipeline = nullptr;
     slag::Pipeline* pickPipeline = nullptr;
     slag::Pipeline* pixelPipeline = nullptr;     // into a pixel camera's small images
@@ -415,231 +357,6 @@ bool instanceOf(const Sprite& sprite, const WorldTransform& transform, uint32_t 
 slag::Buffer* uploadSprites(slag::GraphicsDevice& device, uint32_t surface, uint32_t frameSlot, uint32_t slot,
                             const Vector<SpriteInstance>& sprites);
 
-// --- Tilemaps (ADR 0108, 0112) -------------------------------------------------
-
-// Its textures, layers, and cells from the map file's bytes; false if
-// they're wrong. Any thread (a load's job).
-bool readTilemap(std::span<const uint8_t> bytes, TilemapCache& into)
-{
-    Result<binary::File*> opened = binary::parseFile(bytes, assets::tilemapFileKind, assets::tilemapFileVersion);
-    if (!opened)
-    {
-        return false;
-    }
-    Vector<assets::TilemapInfo> info(MemoryTag::Render);
-    Vector<assets::TilemapLayer> layers(MemoryTag::Render);
-    bool good = animation::readTable(*opened.value(), "INFO", info) && info.size() == 1 &&
-                animation::readTable(*opened.value(), "TXTR", into.textures) &&
-                animation::readTable(*opened.value(), "LAYR", layers) &&
-                animation::readTable(*opened.value(), "CELL", into.cells) && into.cells.size() == info[0].cellCount &&
-                into.textures.size() == info[0].textureCount && layers.size() == info[0].layerCount;
-    binary::closeFile(opened.value());
-    into.layers.clear();
-    for (size_t i = 0; good && i < layers.size(); ++i)
-    {
-        const assets::TilemapLayer& layer = layers[i];
-        good = uint64_t{layer.firstCell} + layer.cellCount <= into.cells.size();
-        into.layers.pushBack({layer.id, layer.firstCell, layer.cellCount, 0, 0});
-    }
-    for (size_t i = 0; good && i < into.cells.size(); ++i)
-    {
-        good = into.cells[i].texture < into.textures.size();
-    }
-    if (good)
-    {
-        into.info = info[0];
-    }
-    return good;
-}
-
-struct TilemapLoad
-{
-    AssetId id;
-    uint64_t load;
-    TilemapCache read;
-    bool good = false;
-};
-
-// The tilemap, or null: it couldn't be read, or it's loading (a load
-// started now if need be).
-TilemapCache* tilemapOf(const AssetId& id)
-{
-    if (isZero(id))
-    {
-        return nullptr;
-    }
-    if (TilemapCache** found = state.tilemaps.find(id))
-    {
-        return (*found)->loading ? nullptr : *found;
-    }
-    auto* cache = create<TilemapCache>(MemoryTag::Render);
-    cache->load = ++state.tilemapLoads;
-    state.tilemaps.insertOrAssign(id, cache);
-    auto* load = create<TilemapLoad>(MemoryTag::Render);
-    load->id = id;
-    load->load = cache->load;
-    assets::startLoad({
-        .id = id,
-        .context = load,
-        .prepare =
-            [](void* context, std::span<const uint8_t> bytes, bool found) {
-                auto& self = *static_cast<TilemapLoad*>(context);
-                self.good = found && readTilemap(bytes, self.read);
-            },
-        .publish =
-            [](void* context) {
-                auto* self = static_cast<TilemapLoad*>(context);
-                TilemapCache** found = state.tilemaps.find(self->id);
-                if (found != nullptr && (*found)->load == self->load) // not reloaded meanwhile
-                {
-                    TilemapCache& cache = **found;
-                    cache.loading = false;
-                    cache.info = self->read.info;
-                    cache.textures = static_cast<Vector<AssetId>&&>(self->read.textures);
-                    cache.layers = static_cast<Vector<TileLayerRange>&&>(self->read.layers);
-                    cache.cells = static_cast<Vector<assets::TilemapCell>&&>(self->read.cells);
-                    if (!self->good)
-                    {
-                        cache.cells.clear();
-                        cache.layers.clear();
-                        cache.textures.clear();
-                        log::warning("a tilemap's map can't be read (reimport it)");
-                    }
-                }
-                destroy(MemoryTag::Render, self);
-            },
-    });
-    TilemapCache** found = state.tilemaps.find(id);
-    return found != nullptr && !(*found)->loading ? *found : nullptr;
-}
-
-bool tilemapLoading(const AssetId& id)
-{
-    TilemapCache** found = isZero(id) ? nullptr : state.tilemaps.find(id);
-    return found != nullptr && (*found)->loading;
-}
-
-// The layer of an id; null if the map has none.
-const TileLayerRange* layerOf(const TilemapCache& map, uint32_t id)
-{
-    for (const TileLayerRange& layer : map.layers)
-    {
-        if (layer.id == id)
-        {
-            return &layer;
-        }
-    }
-    return nullptr;
-}
-
-// Whether every texture the map's tiles use is ready to draw.
-bool texturesReady(const TilemapCache& map)
-{
-    for (const AssetId& id : map.textures)
-    {
-        const TextureHandle texture = resolve(id);
-        if (texture.generation == 0 || !isTextureReady(texture))
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
-// Its tiles as quads in the map's space, once its textures are ready: each
-// layer's chunk by chunk, row by row within each, so rows are runs.
-void buildTiles(TilemapCache& map)
-{
-    struct Texture
-    {
-        uint32_t descriptor;
-        float invWidth;
-        float invHeight;
-    };
-    Vector<Texture> textures(MemoryTag::Render);
-    for (const AssetId& id : map.textures)
-    {
-        const TextureHandle texture = resolve(id);
-        const TextureSize size = textureSize(texture);
-        if (size.width == 0 || size.height == 0)
-        {
-            return;
-        }
-        textures.pushBack({textureDescriptor(texture), 1.0f / static_cast<float>(size.width),
-                           1.0f / static_cast<float>(size.height)});
-    }
-    auto chunkOf = [](int32_t v) {
-        return v >= 0 ? v / chunkTiles : (v + 1) / chunkTiles - 1;
-    };
-    map.tiles.clear();
-    map.rows.clear();
-    const float w = map.info.cellWidth, h = map.info.cellHeight;
-    for (TileLayerRange& layer : map.layers)
-    {
-        assets::TilemapCell* first = map.cells.data() + layer.firstCell;
-        std::sort(first, first + layer.cellCount, [&](const assets::TilemapCell& a, const assets::TilemapCell& b) {
-            const int32_t acy = chunkOf(a.y), bcy = chunkOf(b.y), acx = chunkOf(a.x), bcx = chunkOf(b.x);
-            if (acy != bcy)
-            {
-                return acy < bcy;
-            }
-            if (acx != bcx)
-            {
-                return acx < bcx;
-            }
-            return a.y != b.y ? a.y < b.y : a.x < b.x;
-        });
-        layer.firstRow = static_cast<uint32_t>(map.rows.size());
-        for (uint32_t i = layer.firstCell; i < layer.firstCell + layer.cellCount; ++i)
-        {
-            const assets::TilemapCell& cell = map.cells[i];
-            const Texture& texture = textures[cell.texture];
-            SpriteInstance tile{};
-            tile.localMin = {static_cast<float>(cell.x) * w, static_cast<float>(cell.y) * h};
-            tile.localMax = {tile.localMin.x + w, tile.localMin.y + h};
-            Vector2 uvMin{static_cast<float>(cell.pixelX) * texture.invWidth,
-                          static_cast<float>(cell.pixelY) * texture.invHeight};
-            Vector2 uvMax{static_cast<float>(cell.pixelX + map.info.tileWidth) * texture.invWidth,
-                          static_cast<float>(cell.pixelY + map.info.tileHeight) * texture.invHeight};
-            if ((cell.flags & static_cast<uint32_t>(assets::TileFlip::X)) != 0)
-            {
-                std::swap(uvMin.x, uvMax.x);
-            }
-            if ((cell.flags & static_cast<uint32_t>(assets::TileFlip::Y)) != 0)
-            {
-                std::swap(uvMin.y, uvMax.y);
-            }
-            tile.uvMin = uvMin;
-            tile.uvMax = uvMax;
-            tile.texture = texture.descriptor;
-            const uint32_t index = static_cast<uint32_t>(map.tiles.size());
-            map.tiles.pushBack(tile);
-            const bool sameRow = map.rows.size() > layer.firstRow && map.rows.back().bottom == tile.localMin.y &&
-                                 chunkOf(map.cells[map.rows.back().first].x) == chunkOf(cell.x) &&
-                                 chunkOf(map.cells[map.rows.back().first].y) == chunkOf(cell.y);
-            if (sameRow)
-            {
-                ++map.rows.back().count;
-            }
-            else
-            {
-                map.rows.pushBack({index, 1, tile.localMin.y});
-            }
-        }
-        layer.rowCount = static_cast<uint32_t>(map.rows.size()) - layer.firstRow;
-    }
-    map.built = true;
-}
-
-void freeTilemaps()
-{
-    for (auto& entry : state.tilemaps)
-    {
-        destroy(MemoryTag::Render, entry.value);
-    }
-    state.tilemaps.clear();
-}
-
 // The pixel camera drawing the world (the lowest entity with one), unless
 // the surface has a camera of its own (the editor's scene view); false if
 // there's none. Its position, snapped so its bottom-left corner is on the
@@ -696,95 +413,21 @@ bool pixelCameraOf(const RenderStepContext& context, PixelCamera& camera, Vector
 slag::Buffer* uploadSprites(slag::GraphicsDevice& device, uint32_t surface, uint32_t frameSlot, uint32_t slot,
                             const Vector<SpriteInstance>& sprites);
 
-// The world's tilemaps as runs to sort with the sprites: the whole map as
-// one, or (in a layer that y-sorts) each chunk's rows.
-void gatherTilemaps(ecs::World& world, bool pixel, float pixelsPerUnit, uint32_t behindLayers)
+// The frame being gathered, for addSpriteRun.
+struct RunGather
+{
+    render2d::SpriteGather gather;
+    uint32_t behindLayers;
+};
+
+// Every source's runs, to sort with the sprites (ADR 0138).
+void gatherRuns(ecs::World& world, bool pixel, float pixelsPerUnit, uint32_t behindLayers)
 {
     state.runs.clear();
-    if (ecs::componentIdOf<render2d::Tilemap> == ecs::invalidComponent)
+    RunGather gathering{{&world, pixel, pixelsPerUnit}, behindLayers};
+    for (const render2d::SpriteRunSource& source : state.sources)
     {
-        return;
-    }
-    const uint32_t ySort = render2d::ySortLayers();
-    const ecs::ComponentId required[] = {ecs::componentIdOf<render2d::Tilemap>, ecs::componentIdOf<WorldTransform>};
-    ecs::Query* query = ecs::createQuery(world, {.required = required});
-    struct Found
-    {
-        ecs::Entity entity;
-        render2d::Tilemap tilemap;
-        Matrix4x4 matrix;
-    };
-    Vector<Found> found(MemoryTag::Render);
-    ecs::forEachChunk(
-        *query,
-        [](const ecs::ChunkView& view, void* data) {
-            const std::span<const render2d::Tilemap> maps = ecs::readColumn<render2d::Tilemap>(view);
-            const std::span<const WorldTransform> transforms = ecs::readColumn<WorldTransform>(view);
-            const ecs::Entity* entities = ecs::entitiesOf(view);
-            for (size_t i = 0; i < maps.size(); ++i)
-            {
-                static_cast<Vector<Found>*>(data)->pushBack({entities[i], maps[i], transforms[i].matrix});
-            }
-        },
-        &found);
-    ecs::destroyQuery(query);
-    for (const Found& one : found)
-    {
-        TilemapCache* map = tilemapOf(one.tilemap.map);
-        if (map == nullptr || map->cells.empty() || !texturesReady(*map))
-        {
-            continue;
-        }
-        if (!map->built)
-        {
-            buildTiles(*map);
-            if (!map->built)
-            {
-                continue;
-            }
-        }
-        const TileLayerRange* drawn = layerOf(*map, one.tilemap.layer);
-        if (drawn == nullptr || drawn->cellCount == 0)
-        {
-            continue;
-        }
-        const uint32_t layer = one.tilemap.sortingLayer;
-        Gathered gathered{.layer = layer,
-                          .order = one.tilemap.orderInLayer,
-                          .height = one.matrix.rows[3].y,
-                          .entity = ecs::indexOf(one.entity),
-                          .behind = pixel && layer < 32 && (behindLayers >> layer & 1) != 0,
-                          .instance = {}};
-        SpriteInstance& placing = gathered.instance;
-        placing.axisX = {one.matrix.rows[0].x, one.matrix.rows[0].y};
-        placing.axisY = {one.matrix.rows[1].x, one.matrix.rows[1].y};
-        placing.origin = {one.matrix.rows[3].x, one.matrix.rows[3].y, one.matrix.rows[3].z};
-        placing.tint = one.tilemap.tint;
-        placing.lit = litIn(layer, one.tilemap.unlit) ? 1 : 0;
-        placing.entity = gathered.entity + 1;
-        if (pixel)
-        {
-            // The map's origin on the grid, so every tile is.
-            placing.origin.x = std::round(placing.origin.x * pixelsPerUnit) / pixelsPerUnit;
-            placing.origin.y = std::round(placing.origin.y * pixelsPerUnit) / pixelsPerUnit;
-        }
-        if (layer < 32 && (ySort >> layer & 1) != 0)
-        {
-            for (uint32_t r = drawn->firstRow; r < drawn->firstRow + drawn->rowCount; ++r)
-            {
-                const TileRow& row = map->rows[r];
-                gathered.height = placing.origin.y + row.bottom * placing.axisY.y;
-                gathered.run = static_cast<uint32_t>(state.runs.size());
-                state.runs.pushBack({map->tiles.data() + row.first, row.count});
-                state.gathered.pushBack(gathered);
-            }
-        }
-        else
-        {
-            gathered.run = static_cast<uint32_t>(state.runs.size());
-            state.runs.pushBack({map->tiles.data() + drawn->firstCell, drawn->cellCount});
-            state.gathered.pushBack(gathered);
-        }
+        source.gather(gathering.gather, source.user);
     }
 }
 
@@ -877,7 +520,7 @@ const FrameSprites& frameSprites(const RenderStepContext& context)
         },
         &gathering);
     ecs::destroyQuery(query);
-    gatherTilemaps(*context.world, gathering.pixel, gathering.pixelsPerUnit, gathering.behind);
+    gatherRuns(*context.world, gathering.pixel, gathering.pixelsPerUnit, gathering.behind);
     expireTextures();
 
     // Behind the 3D first, then layer, then order in layer, then (where the
@@ -911,11 +554,11 @@ const FrameSprites& frameSprites(const RenderStepContext& context)
             frame.behind += gathered.behind ? 1 : 0;
             continue;
         }
-        // A run of tiles, each placed as its tilemap is.
-        const TileRun& run = state.runs[gathered.run];
+        // A run's quads, each placed as the run is.
+        const Run& run = state.runs[gathered.run];
         for (uint32_t i = 0; i < run.count; ++i)
         {
-            SpriteInstance tile = run.tiles[i];
+            SpriteInstance tile = run.instances[i];
             tile.axisX = gathered.instance.axisX;
             tile.axisY = gathered.instance.axisY;
             tile.origin = gathered.instance.origin;
@@ -1218,7 +861,13 @@ void releaseSprites(slag::GraphicsDevice& device, void*)
     }
     state.textures.clear();
     state.frames = {};
-    freeTilemaps();
+    for (const render2d::SpriteRunSource& source : state.sources)
+    {
+        if (source.release != nullptr)
+        {
+            source.release(source.user);
+        }
+    }
 }
 
 namespace {
@@ -1419,8 +1068,8 @@ void addSpritePicks(RenderStepContext& context, slag::rendergraph::RenderGraphTe
         });
 }
 
-// The load starter (ADR 0099): every sprite's texture, and every tilemap's
-// map and texture, acquired, counting those still loading.
+// The load starter (ADR 0099): every sprite's texture acquired, counting
+// those still loading. Sources load their own (registerLoadStarter).
 uint32_t startSpriteLoads(ecs::World& world)
 {
     if (ecs::componentIdOf<Sprite> == ecs::invalidComponent)
@@ -1441,29 +1090,6 @@ uint32_t startSpriteLoads(ecs::World& world)
         },
         &waiting);
     ecs::destroyQuery(query);
-    // Tilemaps: the map, then its tilesets' textures.
-    if (ecs::componentIdOf<render2d::Tilemap> != ecs::invalidComponent)
-    {
-        const ecs::ComponentId mapOnly[] = {ecs::componentIdOf<render2d::Tilemap>};
-        query = ecs::createQuery(world, {.required = mapOnly});
-        ecs::forEachChunk(
-            *query,
-            [](const ecs::ChunkView& view, void* data) {
-                for (const render2d::Tilemap& tilemap : ecs::readColumn<render2d::Tilemap>(view))
-                {
-                    const TilemapCache* map = tilemapOf(tilemap.map);
-                    bool loads = tilemapLoading(tilemap.map);
-                    for (size_t i = 0; map != nullptr && i < map->textures.size(); ++i)
-                    {
-                        const TextureHandle texture = resolve(map->textures[i]);
-                        loads = loads || (texture.generation != 0 && isTextureLoading(texture));
-                    }
-                    *static_cast<uint32_t*>(data) += loads ? 1 : 0;
-                }
-            },
-            &waiting);
-        ecs::destroyQuery(query);
-    }
     return waiting;
 }
 
@@ -1475,8 +1101,6 @@ void registerSprite()
 {
     ecs::registerComponent<Sprite>("Crucible.Render2D.Sprite");
     ecs::registerComponent<PixelCamera>("Crucible.Render2D.PixelCamera");
-    ecs::registerComponent<Tilemap>("Crucible.Render2D.Tilemap");
-    ecs::registerComponent<TilemapLayers>("Crucible.Render2D.TilemapLayers");
     ecs::registerComponent<PointLight2D>("Crucible.Render2D.PointLight2D");
     ecs::registerComponent<SpotLight2D>("Crucible.Render2D.SpotLight2D");
     ecs::registerComponent<AmbientLight2D>("Crucible.Render2D.AmbientLight2D");
@@ -1492,17 +1116,77 @@ void registerSprite()
 
 namespace crucible::render2d {
 
-bool reloadTilemap(assets::AssetId map)
+void addSpriteRun(SpriteGather& gather, const SpriteRun& run)
 {
-    render::TilemapCache** found = render::state.tilemaps.find(map);
-    if (found == nullptr)
+    if (run.count == 0 || run.instances == nullptr)
     {
-        return false;
+        return;
     }
-    const bool loaded = !(*found)->loading;
-    destroy(MemoryTag::Render, *found);
-    render::state.tilemaps.erase(map);
-    return loaded;
+    const auto& gathering = reinterpret_cast<const render::RunGather&>(gather);
+    const uint32_t layer = run.sortingLayer;
+    render::Gathered gathered{.layer = layer,
+                              .order = run.orderInLayer,
+                              .height = run.height,
+                              .entity = run.entity,
+                              .behind = gather.pixel && layer < 32 && (gathering.behindLayers >> layer & 1) != 0,
+                              .instance = run.placing};
+    SpriteInstance& placing = gathered.instance;
+    placing.entity = run.entity + 1;
+    if (gather.pixel)
+    {
+        // The run's origin on the grid, so every quad on whole cells is.
+        const float ppu = gather.pixelsPerUnit;
+        placing.origin.x = std::round(placing.origin.x * ppu) / ppu;
+        placing.origin.y = std::round(placing.origin.y * ppu) / ppu;
+    }
+    gathered.run = static_cast<uint32_t>(render::state.runs.size());
+    render::state.runs.pushBack({run.instances, run.count});
+    render::state.gathered.pushBack(gathered);
+}
+
+void addSpriteRunSource(const SpriteRunSource& source)
+{
+    removeSpriteRunSource(source);
+    render::state.sources.pushBack(source);
+}
+
+void removeSpriteRunSource(const SpriteRunSource& source)
+{
+    Vector<SpriteRunSource>& sources = render::state.sources;
+    for (size_t i = 0; i < sources.size(); ++i)
+    {
+        if (sources[i].gather == source.gather && sources[i].user == source.user)
+        {
+            // Kept in order: sources gather as they were added.
+            for (size_t j = i + 1; j < sources.size(); ++j)
+            {
+                sources[j - 1] = sources[j];
+            }
+            sources.popBack();
+            return;
+        }
+    }
+}
+
+SpriteTexture spriteTexture(assets::AssetId texture)
+{
+    const render::TextureHandle handle = render::resolve(texture);
+    if (handle.generation == 0)
+    {
+        return {};
+    }
+    const render::TextureSize size = render::textureSize(handle);
+    const bool ready = render::isTextureReady(handle);
+    return {.descriptor = render::textureDescriptor(handle),
+            .width = size.width,
+            .height = size.height,
+            .ready = ready && size.width != 0 && size.height != 0,
+            .loading = render::isTextureLoading(handle)};
+}
+
+bool isLit(uint32_t sortingLayer, bool unlit)
+{
+    return render::litIn(sortingLayer, unlit);
 }
 
 } // namespace crucible::render2d

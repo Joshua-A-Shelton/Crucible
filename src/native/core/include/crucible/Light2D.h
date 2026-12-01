@@ -10,8 +10,8 @@
 // only brightening. Light multiplies the art's linear colors (as the GPU
 // decodes its sRGB), as 3D lights do, so a light's color is linear; under
 // white light the art is exactly as drawn.
-// A sorting layer marked Unlit (the project's settings), or a Sprite or
-// Tilemap with `unlit`, isn't lit. Shared with C# as Crucible.Render2D.
+// A sorting layer marked Unlit (the project's settings), or a Sprite (or a
+// plugin's sprite run, ADR 0138) with `unlit`, isn't lit. Shared with C# as Crucible.Render2D.
 
 #include <crucible/Expose.h>
 #include <crucible/Math.h>

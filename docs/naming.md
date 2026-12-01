@@ -2028,3 +2028,29 @@ Names proposed before building, settled as drafted by the owner (2026-11-30):
 | `NativeModule`, `NativeBuilder.ModulesOf`, `PluginModule`, `GameModule`; `Plugin.NativeFolder`, `Plugin.HasNative` | Editor, assets | A module described; a project's in order |
 | `samples.native-plugin-package`, `-aot` | CTests | Packages with a plugin's module |
 | docs/learning/native-plugins.md | Learning note | Native plugins |
+
+## Extension points and Tilemaps' runtime (2026-11-30, ADR 0138)
+
+Names proposed before building, approved to build with (2026-11-30); `*`
+until settled:
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0138 "Extension points and Tilemaps' runtime" * | Decision record | The owner's additions, item 4, step B |
+| `crucible/SpriteRuns.h`; `render2d::SpriteInstance`, `SpriteRun`, `SpriteGather`, `addSpriteRun` * | Core header, types, function | What a plugin adds to the 2D drawing |
+| `render2d::SpriteRunSource` (`gather`, `release`, `user`), `addSpriteRunSource`, `removeSpriteRunSource` * | Callbacks, functions | A plugin's runs each frame |
+| `render2d::spriteTexture`, `SpriteTexture`; `render2d::isLit` * | Function, type | A texture as sprites draw it; the unlit rule |
+| `ShapeKind2D::Outlines` (was `Tilemap`) * | Enum value | A collider's loops from a plugin |
+| `physics2d::OutlineSource` (`component`, `resolve`, `read`), `addOutlineSource`, `removeOutlineSource` * | Callbacks, functions | Where an Outlines collider's loops come from |
+| `CRUCIBLE_HINT_FORMERLY` * | Bindgen hint | An enumerator's earlier name, read as it |
+| `[FormerlyNamed]` on component types and enum values * | Attribute use | Old saved names still read |
+| `Importer.IsText`, `Importer.Icon` * | Properties | A text asset with its ID inside; its Assets icon |
+| `editor.Assets.AddPreview`, `AssetPreview` * | Extension API, type | An extension's kind in the preview and thumbnails |
+| `editor.Assets.Reimported` * | Event | An asset imported again, for extensions to reload |
+| `plugins/Tilemaps/Native`, `Tilemaps.Native`, `Tilemaps.Native.Static` * | Layout, libraries | The plugin's C++, shared and static |
+| `crucible::tilemaps`, `Crucible.Tilemaps`; `Tilemaps.dll` (`plugins/Tilemaps/Runtime`) * | Namespaces, assembly | The plugin's runtime |
+| `Crucible.Tilemaps.Tilemap`, `TilemapLayers`, `tilemaps::reloadTilemap` * | Components, function | Moved from Render2D |
+| `Crucible.Tilemaps.Editor.TilemapImporter`, `TilesetImporter` * | Importers | Moved from Crucible.Assets |
+| `OfficialModules` (`OfficialModule`: `Plugin`, `Shared`, `Static`), `NativeBuilder.OfficialModule`, `NativeModule.Prebuilt`, `PrebuiltStatic` * | Toolkit, editor | Official modules as the engine built them |
+| `Tilemaps.Tests` * | Test project | The plugin's importers and components |
+| docs/learning/extension-points.md * | Learning note | Extension points |

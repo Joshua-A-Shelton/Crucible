@@ -20,6 +20,9 @@ internal sealed partial class Shell
     /// <summary>The database rescanned: assets may have come, gone, or been imported again.</summary>
     public event Action? AssetsChanged;
 
+    /// <summary>An asset imported again, its runtime data reloaded (ADR 0138): for extensions to reload theirs.</summary>
+    public event Action<AssetId>? AssetReimported;
+
     private void RegisterAssetCommands()
     {
         Commands.Add(new Command("Assets.Refresh", "Refresh", RefreshAssets, () => Database is not null)
@@ -230,10 +233,11 @@ internal sealed partial class Shell
             }
             // Its collision data, and the colliders built from it (ADR 0086).
             Crucible.Physics.Api.ReloadCollisionAsset(result.Id);
-            // A chain's points, and the Chain colliders made from them (ADR 0095);
-            // a tilemap's outlines likewise, and its tiles (ADR 0108).
+            // A chain's points, and the Chain colliders made from them (ADR
+            // 0095); an Outlines collider's asset likewise (ADR 0138). A
+            // plugin reloads its own assets' runtime data (Reimported).
             Crucible.Physics2D.Api.ReloadChainAsset(result.Id);
-            Crucible.Render2D.Api.ReloadTilemap(result.Id);
+            AssetReimported?.Invoke(result.Id);
             try
             {
                 if (RenderAssets.Reload(result.Id))

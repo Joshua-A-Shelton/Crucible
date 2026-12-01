@@ -287,6 +287,10 @@ Longer explanations of decisions, written to be reread:
 - [Native plugins](docs/learning/native-plugins.md) (ADR 0137): loading
   versus linking, renaming entry points at compile time, load order, and
   where bindings live.
+- [Extension points](docs/learning/extension-points.md) (ADR 0138):
+  naming what a system needs rather than the feature, callbacks with a
+  user pointer, finding importers by type, renaming without breaking
+  saves, and official plugins' C++ built with the engine.
 - [Context menus](docs/learning/context-menus.md) (ADR 0136): menus about
   what was clicked, the same menu everywhere, order and groups, copy and
   paste as text, and a click versus a drag.

@@ -80,6 +80,10 @@ target_include_directories(crucible_native_tests PRIVATE "${PROJECT_SOURCE_DIR}/
     "${PROJECT_BINARY_DIR}/src/native/core/shaders")
 # SDL directly too: the platform tests push synthetic SDL events.
 target_link_libraries(crucible_native_tests PRIVATE crucible::core_static SDL3::SDL3-static doctest::doctest)
+# The official Tilemaps plugin's module (ADR 0138), for its drawing and
+# collision tests: started by them, as its module's start would.
+target_link_libraries(crucible_native_tests PRIVATE Tilemaps_Native_static)
+target_include_directories(crucible_native_tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/Tilemaps/Native")
 # The shader toolchain's test shader (ADR 0047), with its C++ mirror here and
 # its C# mirror for Crucible.Engine.Tests.
 crucible_add_shader(crucible_native_tests SOURCE shaders/LayoutProbe.slang

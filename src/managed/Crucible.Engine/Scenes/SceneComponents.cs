@@ -110,8 +110,6 @@ internal static class EngineComponents
         Components.Register<Crucible.Render2D.Sprite>();
         Components.Register<Crucible.Render2D.PixelCamera>();
         Components.Register<Crucible.Render2D.SpriteAnimator>();
-        Components.Register<Crucible.Render2D.Tilemap>();
-        Components.Register<Crucible.Render2D.TilemapLayers>();
         Components.Register<Crucible.Render2D.PointLight2D>();
         Components.Register<Crucible.Render2D.SpotLight2D>();
         Components.Register<Crucible.Render2D.AmbientLight2D>();
@@ -134,8 +132,6 @@ internal static class EngineComponents
         SavedComponents.Add<Crucible.Render2D.Sprite>();
         SavedComponents.Add<Crucible.Render2D.PixelCamera>();
         SavedComponents.Add<Crucible.Render2D.SpriteAnimator>();
-        SavedComponents.Add<Crucible.Render2D.Tilemap>();
-        SavedComponents.Add<Crucible.Render2D.TilemapLayers>();
         SavedComponents.Add<Crucible.Render2D.PointLight2D>();
         SavedComponents.Add<Crucible.Render2D.SpotLight2D>();
         SavedComponents.Add<Crucible.Render2D.AmbientLight2D>();

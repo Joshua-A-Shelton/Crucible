@@ -5,6 +5,7 @@
     <Project Path="src/managed/Crucible.Engine/Crucible.Engine.csproj" />
   </Folder>
   <Folder Name="/plugins/">
+    <Project Path="plugins/Tilemaps/Runtime/Tilemaps.csproj" />
     <Project Path="plugins/Tilemaps/Tilemaps.Editor.csproj" />
     <Project Path="plugins/Tilemaps/Checks/Tilemaps.Editor.Checks.csproj" />
   </Folder>
@@ -21,6 +22,7 @@
     <Project Path="tests/managed/Crucible.Editor.Tests/Crucible.Editor.Tests.csproj" />
     <Project Path="tests/managed/Crucible.Engine.HotReloadTests/Crucible.Engine.HotReloadTests.csproj" />
     <Project Path="tests/managed/Crucible.Generators.Tests/Crucible.Generators.Tests.csproj" />
+    <Project Path="tests/managed/Tilemaps.Tests/Tilemaps.Tests.csproj" />
     <Project Path="tests/managed/Crucible.RenderStepGame/Crucible.RenderStepGame.csproj" />
     <Project Path="tests/managed/Crucible.TestGame/Crucible.TestGame.V1.csproj" />
     <Project Path="tests/managed/Crucible.TestGame/Crucible.TestGame.V2.csproj" />
