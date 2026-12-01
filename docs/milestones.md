@@ -1622,6 +1622,12 @@ first:
 Worked through in the order findings.md gives ("Order"), each as its own
 step with design questions first.
 
+- **The input layer** (ADR 0141). Done (2026-11-30), names settled: actions in action sets from an input asset, in the core and
+  bound to C#, with processing (dead zones, thresholds, composites,
+  modifiers), edges per frame and per fixed tick, the UI taking what it
+  uses, rebinding saved per player, and button prompts' names. The
+  Crossing sample reads its Move action.
+
 ## After the review: the first game
 
 The turn-based RPG's vertical slice. Whatever it needs that the engine

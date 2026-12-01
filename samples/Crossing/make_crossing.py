@@ -469,6 +469,21 @@ UNDER, DECK_LAYER, LOW, HIGH = 1, 2, 3, 4
 GROUND_BIT, BRIDGE_BIT = 1, 2
 
 
+def input_actions():
+    """The hero's Move (ADR 0141): WASD, the arrows, the D-pad, the left stick."""
+    move = []
+    for up, down, left, right in (("W", "S", "A", "D"), ("Up", "Down", "Left", "Right")):
+        move += [{"Key": up, "Part": "Up"}, {"Key": down, "Part": "Down"},
+                 {"Key": left, "Part": "Left"}, {"Key": right, "Part": "Right"}]
+    move += [{"Button": "DpadUp", "Part": "Up"}, {"Button": "DpadDown", "Part": "Down"},
+             {"Button": "DpadLeft", "Part": "Left"}, {"Button": "DpadRight", "Part": "Right"},
+             {"Stick": "Left", "DeadZone": 0.3}]
+    return {
+        "$guid": guid("Crossing.crinput"),
+        "Sets": [{"Name": "Gameplay", "Actions": [{"Name": "Move", "Kind": "Vector", "Bindings": move}]}],
+    }
+
+
 def make_project():
     project = {
         "Name": "Crossing",
@@ -476,9 +491,12 @@ def make_project():
         "SortingLayers": [{"Name": "Ground"}, {"Name": "Under", "YSort": True}, {"Name": "Deck"},
                           {"Name": "Low", "YSort": True}, {"Name": "High", "YSort": True}],
         "Build": {"Scenes": [guid("Crossing.crscene")], "Include": []},
+        "Input": guid("Crossing.crinput"),
     }
     PROJECT.mkdir(parents=True, exist_ok=True)
     (PROJECT / "Crossing.crproject").write_text(json.dumps(project, indent=2) + "\n")
+    (PROJECT / "Assets").mkdir(exist_ok=True)
+    (PROJECT / "Assets" / "Crossing.crinput").write_text(json.dumps(input_actions(), indent=2) + "\n")
     (PROJECT / ".gitignore").write_text("/Cache/\n/Build/\n")
     (PROJECT / "Code").mkdir(exist_ok=True)
 

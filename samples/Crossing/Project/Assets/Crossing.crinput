@@ -1,0 +1,68 @@
+{
+  "$guid": "ab51e7c4-4a71-5bff-be99-27df32f44045",
+  "Sets": [
+    {
+      "Name": "Gameplay",
+      "Actions": [
+        {
+          "Name": "Move",
+          "Kind": "Vector",
+          "Bindings": [
+            {
+              "Key": "W",
+              "Part": "Up"
+            },
+            {
+              "Key": "S",
+              "Part": "Down"
+            },
+            {
+              "Key": "A",
+              "Part": "Left"
+            },
+            {
+              "Key": "D",
+              "Part": "Right"
+            },
+            {
+              "Key": "Up",
+              "Part": "Up"
+            },
+            {
+              "Key": "Down",
+              "Part": "Down"
+            },
+            {
+              "Key": "Left",
+              "Part": "Left"
+            },
+            {
+              "Key": "Right",
+              "Part": "Right"
+            },
+            {
+              "Button": "DpadUp",
+              "Part": "Up"
+            },
+            {
+              "Button": "DpadDown",
+              "Part": "Down"
+            },
+            {
+              "Button": "DpadLeft",
+              "Part": "Left"
+            },
+            {
+              "Button": "DpadRight",
+              "Part": "Right"
+            },
+            {
+              "Stick": "Left",
+              "DeadZone": 0.3
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

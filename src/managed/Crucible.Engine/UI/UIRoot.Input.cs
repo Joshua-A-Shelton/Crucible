@@ -88,61 +88,87 @@ public sealed partial class UIRoot
     /// gamepad directions. <paramref name="text"/> is the polled text
     /// TextInput events point into (<see cref="Loop.FrameContext.PolledText"/>).
     /// </summary>
-    public void ProcessInput(ReadOnlySpan<InputEvent> events, ReadOnlySpan<byte> text = default)
+    public void ProcessInput(ReadOnlySpan<InputEvent> events, ReadOnlySpan<byte> text = default, Span<bool> handled = default)
     {
         HandledPointer = false;
         HandledKeyboard = false;
-        foreach (ref readonly InputEvent input in events)
+        for (int index = 0; index < events.Length; ++index)
         {
-            bool gamepad = input.Type is >= InputEventType.GamepadAdded and <= InputEventType.GamepadAxis;
-            if (!gamepad && _window.Value != 0 && input.Window.Value != _window.Value)
+            ref readonly InputEvent input = ref events[index];
+            // Which events it used (ADR 0141): the flags as they were, then this one's alone.
+            bool pointer = HandledPointer, keyboard = HandledKeyboard;
+            HandledPointer = HandledKeyboard = false;
+            ProcessEvent(input, text);
+            if ((HandledPointer || HandledKeyboard) && index < handled.Length)
             {
-                continue;
+                handled[index] = true;
             }
-            switch (input.Type)
-            {
-                case InputEventType.MouseMotion:
-                    PointerMoved(new Vector2(input.X, input.Y) / Scale, (KeyModifiers)input.Modifiers);
-                    break;
-                case InputEventType.MouseButtonDown:
-                case InputEventType.MouseButtonUp:
-                    PointerButtonChanged(new Vector2(input.X, input.Y) / Scale, (PointerButton)Math.Clamp(input.Code, 0, 5),
-                        input.Type == InputEventType.MouseButtonDown, (KeyModifiers)input.Modifiers);
-                    break;
-                case InputEventType.MouseWheel:
-                    PointerWheeled(new Vector2(input.X, input.Y) / Scale, new Vector2(input.Dx, input.Dy),
-                        (KeyModifiers)input.Modifiers);
-                    break;
-                case InputEventType.KeyDown:
-                case InputEventType.KeyUp:
-                    KeyChanged(input.Code, input.Keycode, input.Type == InputEventType.KeyDown, input.Value != 0,
-                        (KeyModifiers)input.Modifiers);
-                    break;
-                case InputEventType.GamepadButtonDown:
-                case InputEventType.GamepadButtonUp:
-                    GamepadButtonChanged((GamepadButton)input.Code, input.Type == InputEventType.GamepadButtonDown);
-                    break;
-                case InputEventType.GamepadAxis:
-                    GamepadAxisMoved((GamepadAxis)input.Code, input.X);
-                    break;
-                case InputEventType.TextInput:
-                    if (input.Code >= 0 && input.Value > 0 && input.Code + input.Value <= text.Length)
-                    {
-                        TextTyped(System.Text.Encoding.UTF8.GetString(text.Slice(input.Code, input.Value)));
-                    }
-                    break;
-                case InputEventType.DisplayScaleChanged:
-                    if (input.X > 0)
-                    {
-                        Scale = input.X;
-                    }
-                    break;
-            }
+            HandledPointer |= pointer;
+            HandledKeyboard |= keyboard;
         }
         if (_held is { } direction && Now >= _nextRepeat)
         {
             _nextRepeat = Now + InputMap.RepeatInterval;
             HandledKeyboard |= MoveOrNavigate(direction);
+        }
+    }
+
+    /// <summary>
+    /// Whether gamepad buttons and sticks move focus and act here (the
+    /// default); off, they're left to the game (the editor's windows while
+    /// its Game panel has the input, ADR 0141).
+    /// </summary>
+    public bool TakesGamepad { get; set; } = true;
+
+    private void ProcessEvent(in InputEvent input, ReadOnlySpan<byte> text)
+    {
+        bool gamepad = input.Type is >= InputEventType.GamepadAdded and <= InputEventType.GamepadAxis;
+        if (gamepad && !TakesGamepad)
+        {
+            return;
+        }
+        if (!gamepad && _window.Value != 0 && input.Window.Value != _window.Value)
+        {
+            return;
+        }
+        switch (input.Type)
+        {
+            case InputEventType.MouseMotion:
+                PointerMoved(new Vector2(input.X, input.Y) / Scale, (KeyModifiers)input.Modifiers);
+                break;
+            case InputEventType.MouseButtonDown:
+            case InputEventType.MouseButtonUp:
+                PointerButtonChanged(new Vector2(input.X, input.Y) / Scale, (PointerButton)Math.Clamp(input.Code, 0, 5),
+                    input.Type == InputEventType.MouseButtonDown, (KeyModifiers)input.Modifiers);
+                break;
+            case InputEventType.MouseWheel:
+                PointerWheeled(new Vector2(input.X, input.Y) / Scale, new Vector2(input.Dx, input.Dy),
+                    (KeyModifiers)input.Modifiers);
+                break;
+            case InputEventType.KeyDown:
+            case InputEventType.KeyUp:
+                KeyChanged(input.Code, input.Keycode, input.Type == InputEventType.KeyDown, input.Value != 0,
+                    (KeyModifiers)input.Modifiers);
+                break;
+            case InputEventType.GamepadButtonDown:
+            case InputEventType.GamepadButtonUp:
+                GamepadButtonChanged((GamepadButton)input.Code, input.Type == InputEventType.GamepadButtonDown);
+                break;
+            case InputEventType.GamepadAxis:
+                GamepadAxisMoved((GamepadAxis)input.Code, input.X);
+                break;
+            case InputEventType.TextInput:
+                if (input.Code >= 0 && input.Value > 0 && input.Code + input.Value <= text.Length)
+                {
+                    TextTyped(System.Text.Encoding.UTF8.GetString(text.Slice(input.Code, input.Value)));
+                }
+                break;
+            case InputEventType.DisplayScaleChanged:
+                if (input.X > 0)
+                {
+                    Scale = input.X;
+                }
+                break;
         }
     }
 

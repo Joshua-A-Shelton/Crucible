@@ -160,13 +160,30 @@ public sealed class UIInputMap
 /// </summary>
 public sealed class UIInputSystem : GameSystem
 {
+    private bool[] _handled = [];
+
     public override void Run(FrameContext context)
     {
+        ReadOnlySpan<InputEvent> events = context.Events;
+        if (_handled.Length < events.Length)
+        {
+            _handled = new bool[Math.Max(events.Length, _handled.Length * 2)];
+        }
+        Span<bool> handled = _handled.AsSpan(0, events.Length);
+        handled.Clear();
         // Indexed: a foreach over the interface would allocate its enumerator every frame.
         IReadOnlyList<UIRoot> roots = UIRoot.Attached;
         for (int i = 0; i < roots.Count; ++i)
         {
-            roots[i].ProcessInput(context.Events, context.PolledText);
+            roots[i].ProcessInput(events, context.PolledText, handled);
+        }
+        // What the UI used doesn't reach the input actions (ADR 0141).
+        for (int i = 0; i < handled.Length; ++i)
+        {
+            if (handled[i])
+            {
+                Input.Api.MarkEventHandled((uint)i);
+            }
         }
     }
 }

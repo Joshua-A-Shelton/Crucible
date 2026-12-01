@@ -2090,3 +2090,31 @@ Names proposed before building, settled as drafted by the owner (2026-11-30):
 | `Packager.SetExecutableIcon`, `Packager.DesktopEntry`, `IconFiles` | Editor | Writing a game's icon into its executable; its desktop entry; its icon files |
 | `IconTests` | Tests | The icon files and the executable's icon |
 | docs/learning/icons.md | Learning note | Icons |
+
+## Input actions (2026-11-30, ADR 0141)
+
+Names proposed before building, settled as drafted by the owner (2026-11-30),
+the handles as built (`InputAction`, `InputActionSet`):
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0141 "Input actions" | Decision record | The review's findings, order 1: the input layer |
+| `.crinput` → `.crinp`, `InputImporter` (kind INPT) | Asset, importer | Action sets, actions, default bindings |
+| `ProjectFile.Input`, `Project.Input`, `RuntimeSettings.Input` | Project setting | The game's input asset |
+| `crucible/Input.h`, `crucible::input`, C# `Crucible.Input` | Header, namespaces | The layer |
+| `InputActionSet`, `InputAction` (were drafted `ActionSet`, `Action`); `actionSet`, `action`, `actionName`, `actionKind`, `actionCount` | Handles, lookups | By name, once |
+| `enableActionSet`, `disableActionSet`, `isActionSetEnabled` | Functions | Gameplay vs Menu |
+| `ActionKind` (`Digital`, `Axis`, `Vector`) | Enum | What an action gives |
+| `isHeld`, `wasPressed`, `wasReleased`, `actionValue`, `actionVector` | Reads | Edges per tick in fixed ticks, per frame otherwise |
+| `Binding`, `BindingSource` (`None`, `Key`, `MouseButton`, `MouseMotion`, `MouseWheel`, `GamepadButton`, `GamepadAxis`, `GamepadStick`), `CompositePart` (`None`, `Up`, `Down`, `Left`, `Right`) | Types | What an action is bound to |
+| `deadZone`, `outerZone`, `threshold`, `invert`, `scale`, `part`, `modifiers` | Binding fields | The processing |
+| `binding`, `bindingCount`, `setBinding`, `resetBindings`, `bindingsVersion` | Functions | Bindings, and saving them |
+| `listenForBinding`, `cancelListening`, `isListening` | Functions | Rebinding |
+| `Input.json`; `InputBindings` (`ToJson`, `FromJson`, `Save`, `Load`), `InputActionsSystem.PlayerBindingsPath` | File, C# | A player's bindings |
+| `DeviceKind` (`KeyboardMouse`, `Gamepad`), `GamepadFamily` (`Generic`, `Xbox`, `PlayStation`, `Nintendo`), `lastDevice`, `lastGamepadFamily`, `bindingName` | Types, functions | For button prompts |
+| `markEventHandled`; `UIRoot.ProcessInput(events, text, handled)` | Function, parameter | What the UI used doesn't reach actions |
+| `updateActions`, `beginFixedTick`, `endFixedTick` (internal); `InputActionsSystem` | Loop | Updating and fixed ticks |
+| `InputFileInfo`, `InputSetRecord`, `InputActionRecord`, `inputFileVersion` | File records | The INPT file |
+| `Crossing.crinput` (its `Move`) | Sample | The Crossing hero's |
+| `InputActionTests`, `InputImporterTests` | Tests | Native and C# |
+| docs/learning/input-actions.md | Learning note | Input actions |

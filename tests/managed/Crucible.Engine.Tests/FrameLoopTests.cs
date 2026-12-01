@@ -208,6 +208,7 @@ public class FrameLoopTests
                                             "Animation LateUpdate RenderPrepare RenderSubmit EndFrame");
         await Assert.That(string.Join(" ", schedule.Systems.Select(system => system.Name))).IsEqualTo(
             "Crucible.Loop.PacingSystem Crucible.Scenes.SceneLoadSystem Crucible.Loop.InputSystem Crucible.UI.UIInputSystem " +
+            "Crucible.Input.InputActionsSystem " +
             "crucible.TransformPropagation Crucible.Loop.RenderSystem");
         await Assert.That(schedule.FixedStepNs).IsEqualTo(16_666_667ul);
         await Assert.That(schedule.MaxFixedSteps).IsEqualTo(4);

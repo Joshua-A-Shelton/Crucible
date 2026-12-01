@@ -36,6 +36,9 @@ public sealed partial class RuntimeSettings
     /// <summary>The sorting layers, in drawing order; "Default" alone when there are none.</summary>
     public List<global::Crucible.Assets.SortingLayer> SortingLayers = [];
 
+    /// <summary>The game's input actions (ADR 0141), an input asset the Input phase loads; none for none.</summary>
+    public AssetId Input;
+
     /// <summary>The running game's settings: "Default" alone until some are installed.</summary>
     public static RuntimeSettings Current { get; private set; } = Normalized(new RuntimeSettings());
 

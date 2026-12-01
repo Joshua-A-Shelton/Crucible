@@ -87,12 +87,21 @@ public sealed class FrameLoop(Schedule schedule) : ILoopDriver
                         context.FixedSteps = steps;
                         for (int step = 0; step < steps && context.Failure == Status.Ok; ++step)
                         {
-                            foreach (FramePhase subPhase in phase.SubPhaseArray)
+                            // Each tick's action edges its own (ADR 0141): a press seen once.
+                            Input.Api.BeginFixedTick();
+                            try
                             {
-                                if (!RunPhase(subPhase, context))
+                                foreach (FramePhase subPhase in phase.SubPhaseArray)
                                 {
-                                    break;
+                                    if (!RunPhase(subPhase, context))
+                                    {
+                                        break;
+                                    }
                                 }
+                            }
+                            finally
+                            {
+                                Input.Api.EndFixedTick();
                             }
                         }
                         context.FixedAlpha = (double)accumulatorNs / stepNs;

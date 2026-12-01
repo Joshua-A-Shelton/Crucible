@@ -22,6 +22,10 @@ public partial class ProjectFile
     /// and what a file without the list gets) for all of them.
     /// </summary>
     public List<string> Official = [OfficialPlugins.All];
+
+    /// <summary>The game's input actions (ADR 0141), an input asset; none for none.</summary>
+    [AssetKind(".crinp")]
+    public AssetId Input;
 }
 
 /// <summary>What cooking packs (ADR 0098): the project file's "Build" section.</summary>
@@ -90,8 +94,10 @@ public sealed class Project
     public const string Extension = ".crproject";
 
     private Project(string projectFile, string name, IReadOnlyList<string>? physicsLayers = null,
-        BuildSettings? build = null, IReadOnlyList<SortingLayer>? sortingLayers = null, IReadOnlyList<string>? official = null)
+        BuildSettings? build = null, IReadOnlyList<SortingLayer>? sortingLayers = null, IReadOnlyList<string>? official = null,
+        AssetId input = default)
     {
+        Input = input;
         Official = official ?? [Crucible.Assets.OfficialPlugins.All];
         ProjectFilePath = Path.GetFullPath(projectFile);
         Root = Path.GetDirectoryName(ProjectFilePath)!;
@@ -112,8 +118,11 @@ public sealed class Project
     /// <summary>The sorting layers, in drawing order (ADR 0104): "Default" alone when the file lists none.</summary>
     public IReadOnlyList<SortingLayer> SortingLayers { get; }
 
-    /// <summary>What a running game needs of the project (ADR 0104): the sorting layers.</summary>
-    public RuntimeSettings RuntimeSettings => new() { SortingLayers = [.. SortingLayers] };
+    /// <summary>The game's input actions (ADR 0141), an input asset; none for none.</summary>
+    public AssetId Input { get; }
+
+    /// <summary>What a running game needs of the project (ADR 0104, 0141): the sorting layers, the input actions.</summary>
+    public RuntimeSettings RuntimeSettings => new() { SortingLayers = [.. SortingLayers], Input = Input };
 
     /// <summary>
     /// The folder Build writes the package to (ADR 0100, 0101, 0103):
@@ -224,7 +233,7 @@ public sealed class Project
     {
         ProjectFile file = Json.Deserialize<ProjectFile>(File.ReadAllBytes(projectFile));
         Project project = new(projectFile, file.Name, [.. file.PhysicsLayers.Take(32)], file.Build,
-            [.. file.SortingLayers.Take(32)], [.. file.Official]);
+            [.. file.SortingLayers.Take(32)], [.. file.Official], file.Input);
         Directory.CreateDirectory(project.AssetsFolder);
         Directory.CreateDirectory(project.CacheFolder);
         project.RefreshPlugins();

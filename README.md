@@ -298,6 +298,9 @@ Longer explanations of decisions, written to be reread:
 - [Icons](docs/learning/icons.md) (ADR 0140): the three places an icon
   shows, ICO files as several pictures, shrinking with transparency,
   writing an icon into an executable, and removing a painted background.
+- [Input actions](docs/learning/input-actions.md) (ADR 0141): actions
+  instead of keys, sets for modes, dead zones and composites, edges and
+  fixed ticks, binding by position, and rebinding.
 - [Context menus](docs/learning/context-menus.md) (ADR 0136): menus about
   what was clicked, the same menu everywhere, order and groups, copy and
   paste as text, and a click versus a drag.

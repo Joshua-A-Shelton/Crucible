@@ -71,6 +71,8 @@ public sealed class ScheduleBuilder
         // InputSystem). Game systems in Input that read what the UI used
         // order themselves after it; those in later phases see it anyway.
         builder.AddSystem(Phases.Input, new UI.UIInputSystem());
+        // The game's input actions (ADR 0141), from what the UI didn't use.
+        builder.AddSystem(Phases.Input, new Input.InputActionsSystem(), after: ["Crucible.UI.UIInputSystem"]);
         // C++, but not in the C++ registry, which every schedule includes.
         builder.AddSystem(Phases.RenderPrepare, new NativeSystem("crucible.TransformPropagation",
             Crucible.Scenes.Api.TransformPropagationFunction(), 0));

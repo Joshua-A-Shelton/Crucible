@@ -43,6 +43,7 @@ target_sources(crucible_core_objects PRIVATE
     Demo.cpp
     Ecs.cpp
     Hitboxes.cpp
+    Input.cpp
     Jobs.cpp
     Launch.cpp
     Log.cpp

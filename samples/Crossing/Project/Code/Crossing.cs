@@ -3,9 +3,9 @@ using System.Numerics;
 using Crucible.Assets;
 using Crucible.Diagnostics;
 using Crucible.Ecs;
+using Crucible.Input;
 using Crucible.Loop;
 using Crucible.Physics2D;
-using Crucible.Platform;
 using Crucible.Render2D;
 using Crucible.Scenes;
 using Crucible.Serialization;
@@ -98,12 +98,9 @@ public partial struct Spin
 [System(Phases.Update)]
 public sealed class HeroSystem : GameSystem
 {
-    // SDL scancodes: where the keys are, whatever the layout.
-    private const int A = 4, D = 7, S = 22, W = 26, Right = 79, Left = 80, Down = 81, Up = 82;
-
-    private readonly HashSet<int> _held = [];
-    private readonly HashSet<GamepadButton> _buttons = [];
-    private Vector2 _stick;
+    // The hero's Move (ADR 0141): Crossing.crinput binds WASD, the arrows,
+    // the D-pad, and the left stick past a dead zone.
+    private InputAction _move;
     private List<(Vector2 Point, double Seconds)>? _script;
     private int _next;
     private double _onPoint;
@@ -115,9 +112,7 @@ public sealed class HeroSystem : GameSystem
     public override void Start(FrameContext context)
     {
         _heroes = context.World.CreateQuery([Components.Of<Hero>(), Components.Of<Transform2D>()]);
-        _held.Clear();
-        _buttons.Clear();
-        _stick = Vector2.Zero;
+        _move = Crucible.Input.Api.Action("Move");
         _script = context.GameArguments.TryGetValue("walk-script", out string? script) ? Parse(script) : null;
         _next = 0;
         _onPoint = 0;
@@ -136,30 +131,6 @@ public sealed class HeroSystem : GameSystem
 
     public override void Run(FrameContext context)
     {
-        foreach (InputEvent e in context.Events)
-        {
-            switch (e.Type)
-            {
-                case InputEventType.KeyDown:
-                    _held.Add(e.Code);
-                    break;
-                case InputEventType.KeyUp:
-                    _held.Remove(e.Code);
-                    break;
-                case InputEventType.GamepadButtonDown:
-                    _buttons.Add((GamepadButton)e.Code);
-                    break;
-                case InputEventType.GamepadButtonUp:
-                    _buttons.Remove((GamepadButton)e.Code);
-                    break;
-                case InputEventType.GamepadAxis when e.Code == (int)GamepadAxis.LeftX:
-                    _stick.X = e.X;
-                    break;
-                case InputEventType.GamepadAxis when e.Code == (int)GamepadAxis.LeftY:
-                    _stick.Y = -e.X; // down is positive
-                    break;
-            }
-        }
         World world = context.World;
         List<Entity> heroes = [];
         Collect collect = new() { Found = heroes };
@@ -173,20 +144,14 @@ public sealed class HeroSystem : GameSystem
         }
     }
 
-    // The keys and the gamepad: eight directions, the stick past a dead zone.
+    // Move's direction now: eight from the keys, any from the stick.
     private Vector2 Held()
     {
-        Vector2 move = Vector2.Zero;
-        bool Has(int a, int b, GamepadButton button) => _held.Contains(a) || _held.Contains(b) || _buttons.Contains(button);
-        move.X += Has(D, Right, GamepadButton.DpadRight) ? 1 : 0;
-        move.X -= Has(A, Left, GamepadButton.DpadLeft) ? 1 : 0;
-        move.Y += Has(W, Up, GamepadButton.DpadUp) ? 1 : 0;
-        move.Y -= Has(S, Down, GamepadButton.DpadDown) ? 1 : 0;
-        if (move == Vector2.Zero && _stick.Length() > 0.3f)
+        if (_move.Value == 0)
         {
-            move = _stick;
+            _move = Crucible.Input.Api.Action("Move"); // loaded after Start
         }
-        return move.Length() > 1 ? Vector2.Normalize(move) : move;
+        return Crucible.Input.Api.ActionVector(_move);
     }
 
     // Toward the script's point, until it's reached (or given up on).

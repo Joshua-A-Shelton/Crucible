@@ -52,6 +52,11 @@ public sealed class Cooker(AssetDatabase database)
         {
             queue.Enqueue((scene, "the build settings' scenes"));
         }
+        // The input actions the game loads as it starts (ADR 0141).
+        if (!database.Project.Input.IsNone)
+        {
+            queue.Enqueue((database.Project.Input, "the project's input actions"));
+        }
         foreach (string included in build.Include)
         {
             string prefix = included.Trim('/') + "/";

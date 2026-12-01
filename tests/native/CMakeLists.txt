@@ -19,6 +19,7 @@ add_executable(crucible_native_tests
     MeshColliderTests.cpp
     Chain2DTests.cpp
     Tilemap2DTests.cpp
+    InputActionTests.cpp
     CharacterController2DTests.cpp
     Joint2DTests.cpp
     Hitbox2DTests.cpp

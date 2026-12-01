@@ -325,7 +325,7 @@ internal sealed partial class Shell
         Importer[] importers =
         [
             new TextureImporter(), new MeshImporter(), new ShaderImporter(), new MaterialImporter(), new FontImporter(), new StyleImporter(),
-            new StateMachineImporter(), new SoundImporter(), new ChainImporter(),
+            new StateMachineImporter(), new SoundImporter(), new ChainImporter(), new InputImporter(),
             // The plugins' (ADR 0138): Tilemaps' Tileset and Tilemap, say.
             .. PluginImporters(project),
         ];

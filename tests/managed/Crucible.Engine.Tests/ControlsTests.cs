@@ -85,6 +85,20 @@ public class ControlsTests
     private static InputEvent Wheel(Vector2 at, float notches) =>
         new() { Type = InputEventType.MouseWheel, X = at.X, Y = at.Y, Dy = notches };
 
+    // Input actions (ADR 0141): what the UI used is marked, the rest left to the game.
+    [Test]
+    public async Task TheUiMarksTheEventsItUsed()
+    {
+        using Rig rig = new();
+        Button button = rig.Add(new Button("Go"));
+        Vector2 on = Center(button), off = new(390, 290);
+        InputEvent[] events = [Button(on, true), Button(on, false), Button(off, true), Button(off, false)];
+        bool[] handled = new bool[events.Length];
+        rig.Root.ProcessInput(events, default, handled);
+        await Assert.That(handled[0] || handled[1]).IsTrue().Because(string.Join(",", handled)); // the button's click
+        await Assert.That(handled[2] || handled[3]).IsFalse(); // nothing there: the game's
+    }
+
     [Test]
     public async Task LabelsMeasureTheirTextAndWrap()
     {

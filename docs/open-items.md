@@ -146,8 +146,10 @@ is, and record which version fixed it.
   runs). A third time on 2026-11-23 (release, full parallel run): its
   expected line "Crucible.Particles: 5000 particles, 60 fixed steps" was
   missing, the rest of the output again lost; it passed 5 times alone and
-  in a full rerun. Run Windows suites with `--output-on-failure` and keep
-  the log; investigate from the first one caught. → 0037
+  in a full rerun. Again on 2026-11-30 (release, full parallel run, ADR
+  0141's step), the same line missing; it passed 3 times alone. Run
+  Windows suites with `--output-on-failure` and keep the log; investigate
+  from the first one caught. → 0037
 - **`samples.walker` footstep timing failed twice on Windows** (release,
   in full parallel runs, 2026-11-23): at 144 fps one of four steps was
   heard 437 frames late. Passed three times alone after the first, and in
