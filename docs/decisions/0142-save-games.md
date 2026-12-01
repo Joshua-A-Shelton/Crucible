@@ -1,8 +1,8 @@
 # 0142 — Save games
 
 **Status:** Accepted (2026-12-01, built 2026-12-01); the review's findings,
-order 1: save games. Names approved to build with, `*` until settled
-(docs/naming.md).
+order 1: save games. Names settled by the owner as drafted (2026-12-01;
+docs/naming.md).
 
 ## Context
 

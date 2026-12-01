@@ -2131,25 +2131,24 @@ Recorded as built; the owner kept them as they are:
 
 ## Save games (2026-12-01, ADR 0142)
 
-Names proposed before building, approved to build with (2026-12-01); `*`
-until settled:
+Names proposed before building, settled as drafted by the owner (2026-12-01):
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0142 "Save games" * | Decision record | The review's findings, order 1: save games |
-| `Crucible.Saves` * | Namespace | Save games |
-| `Saved` * | Tag component | An entity a save keeps |
-| `SceneOrigin` (`Scene`) * | Component | The scene a top-level entity came from, set by `Scene.Load` |
-| `SaveGames.Save(slot, summary)`, `SaveGames.Load(slot)` * | Functions | Save in the background; load the save's scenes, then its state |
-| `SaveGames.List`, `Exists`, `Delete`, `PathOf`, `Folder`, `IsLoading`, `Unpack`, `FormatVersion`, `Extension` * | Members | For a load menu, and the editor |
-| `SaveTask` (`Slot`, `IsDone`, `Succeeded`, `Error`) * | Type | A save or load under way |
-| `SaveInfo` (`Slot`, `Header`), `SaveHeader` (`FormatVersion`, `Encoding`, `SaveVersion`, `SavedAt`, `PlaySeconds`, `Summary`) * | Types | What a save says about itself |
-| `SaveEncoding` (`JsonZstd`) * | Enum | The format field |
-| `SaveGames.PlaySeconds` * | Property | Play time, saved and restored |
-| `SaveMigration` (`Version`, `Migrate(JsonObject save, int fromVersion)`), `SaveGames.Migration` * | Abstract class, property | A game's save version and whole-save migration |
-| `SaveGamesSystem` * | System | Save games in BeginFrame |
-| `Saves/<slot>.crsave`, `.crsave.bak`, `.crsave.tmp`; SAVE (HEAD, DATA) * | Files | The save, its last version, one being written; its sections |
-| The player's data folder's `<Game>/Saves`; the project's `Cache/Saves` * | Folders | Players' saves apart from development ones |
-| Tools > Unpack Save… (`Tools.UnpackSave`) * | Editor menu | A save as readable JSON beside it |
-| `SaveGameTests` * | Tests | Save games |
-| docs/learning/save-games.md * | Learning note | Save games |
+| ADR 0142 "Save games" | Decision record | The review's findings, order 1: save games |
+| `Crucible.Saves` | Namespace | Save games |
+| `Saved` | Tag component | An entity a save keeps |
+| `SceneOrigin` (`Scene`) | Component | The scene a top-level entity came from, set by `Scene.Load` |
+| `SaveGames.Save(slot, summary)`, `SaveGames.Load(slot)` | Functions | Save in the background; load the save's scenes, then its state |
+| `SaveGames.List`, `Exists`, `Delete`, `PathOf`, `Folder`, `IsLoading`, `Unpack`, `FormatVersion`, `Extension` | Members | For a load menu, and the editor |
+| `SaveTask` (`Slot`, `IsDone`, `Succeeded`, `Error`) | Type | A save or load under way |
+| `SaveInfo` (`Slot`, `Header`), `SaveHeader` (`FormatVersion`, `Encoding`, `SaveVersion`, `SavedAt`, `PlaySeconds`, `Summary`) | Types | What a save says about itself |
+| `SaveEncoding` (`JsonZstd`) | Enum | The format field |
+| `SaveGames.PlaySeconds` | Property | Play time, saved and restored |
+| `SaveMigration` (`Version`, `Migrate(JsonObject save, int fromVersion)`), `SaveGames.Migration` | Abstract class, property | A game's save version and whole-save migration |
+| `SaveGamesSystem` | System | Save games in BeginFrame |
+| `Saves/<slot>.crsave`, `.crsave.bak`, `.crsave.tmp`; SAVE (HEAD, DATA) | Files | The save, its last version, one being written; its sections |
+| The player's data folder's `<Game>/Saves`; the project's `Cache/Saves` | Folders | Players' saves apart from development ones |
+| Tools > Unpack Save… (`Tools.UnpackSave`) | Editor menu | A save as readable JSON beside it |
+| `SaveGameTests` | Tests | Save games |
+| docs/learning/save-games.md | Learning note | Save games |

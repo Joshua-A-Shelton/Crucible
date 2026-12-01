@@ -1627,7 +1627,7 @@ step with design questions first.
   modifiers), edges per frame and per fixed tick, the UI taking what it
   uses, rebinding saved per player, and button prompts' names. The
   Crossing sample reads its Move action.
-- **Save games** (ADR 0142). Built (2026-12-01), names `*` until settled:
+- **Save games** (ADR 0142). Done (2026-12-01), names settled:
   the game's services and its Saved entities over the scenes as they ship,
   compressed JSON with a format field, named slots written on a job with
   a backup, per-type versions plus the game's own migration, kept data
