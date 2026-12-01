@@ -499,18 +499,6 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "LevelChecks: all [0-9]+ checks passed")
 
-    # The M10 demonstration (ADR 0102): on a copy of the Walker's project,
-    # the Level run from the Cache, then from its JIT and NativeAOT packages,
-    # each as a player runs it; the three runs must play out the same.
-    add_test(NAME samples.walker-packaged
-        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 10000000 --frame-rate 60
-            --game-arg "warm-project=${walkerWarm}/Walker.crproject"
-            --game-arg "check-packaged=${CMAKE_CURRENT_BINARY_DIR}"
-            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/packaged-settings.json")
-    set_tests_properties(samples.walker-packaged PROPERTIES LABELS "integration;gpu;aot" TIMEOUT 900
-        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
-        PASS_REGULAR_EXPRESSION "LevelChecks: all [0-9]+ checks passed")
-
     # Packages from the command line (ADR 0100, 0101, 0103): the editor's
     # --build makes a copy of a project's package, which runs from a copy
     # elsewhere, as a player's would, with no options and no .NET but its own
@@ -542,15 +530,34 @@ if(CRUCIBLE_BUILD_TESTS)
     endfunction()
     set(walkerProject "${walkerWarm}/Walker.crproject")
     crucible_add_package_test(samples.walker-package "${walkerProject}" Walker ${walkerLevel} 8 12 Jit Development)
+    set_property(TEST samples.walker-package APPEND PROPERTY FIXTURES_SETUP walker-jit-package)
     crucible_add_package_test(samples.walker-package-shipping "${walkerProject}" Walker ${walkerLevel} 8 12 Jit Shipping)
     if(CRUCIBLE_BUILD_AOT)
         crucible_add_package_test(samples.walker-package-aot "${walkerProject}" Walker ${walkerLevel} 8 12
             NativeAot Development)
+        set_property(TEST samples.walker-package-aot APPEND PROPERTY FIXTURES_SETUP walker-aot-package)
         crucible_add_package_test(samples.walker-package-aot-shipping "${walkerProject}" Walker ${walkerLevel} 8 12
             NativeAot Shipping)
         crucible_add_package_test(samples.diorama-package-aot
             "${dioramaWarm}/Diorama.crproject" Diorama
             6ea19c76-2e22-4a7a-be4d-df460ee6ee56 8 25 NativeAot Development)
+
+        # The M10 demonstration (ADR 0102): on a copy of the Walker's project,
+        # the Level run from the Cache, then from its JIT and NativeAOT packages,
+        # each as a player runs it; the three runs must play out the same. The
+        # packages are the ones samples.walker-package and -package-aot leave
+        # (fixtures), so the same two aren't built twice.
+        add_test(NAME samples.walker-packaged
+            COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 10000000 --frame-rate 60
+                --game-arg "warm-project=${walkerWarm}/Walker.crproject"
+                --game-arg "check-packaged=${CMAKE_CURRENT_BINARY_DIR}"
+                --game-arg "jit-package=${CMAKE_CURRENT_BINARY_DIR}/samples.walker-package/package"
+                --game-arg "aot-package=${CMAKE_CURRENT_BINARY_DIR}/samples.walker-package-aot/package"
+                --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/packaged-settings.json")
+        set_tests_properties(samples.walker-packaged PROPERTIES LABELS "integration;gpu;aot" TIMEOUT 900
+            ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+            PASS_REGULAR_EXPRESSION "LevelChecks: all [0-9]+ checks passed"
+            FIXTURES_REQUIRED "walker-jit-package;walker-aot-package")
     endif()
     # A game using a compiled plugin (ADR 0118), the copy launcher.jit.plugins
     # leaves: the plugin's assembly published with it or compiled in, its

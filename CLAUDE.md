@@ -432,6 +432,14 @@ Accepted architecture decisions, summarized. Details live in the ADRs.
   release). `.github/workflows/ci.yml` is the reference for that matrix and
   runs only when started by hand (`workflow_dispatch`), so a push never
   spends minutes.
+- **Per step** (owner, 2026-12-01): Linux runs debug and release and the
+  shipping build; Windows runs debug only, since its release suite took
+  about 4 minutes and repeats debug's checks. Windows release and shipping
+  run before a push and before a milestone is marked done. While iterating
+  within a step, `ctest --preset debug -LE aot` leaves out the NativeAOT
+  suites and packages: 158 s instead of 210 s on Windows (only 4 s saved
+  on Linux, where the editor checks set the pace). The full suites still
+  run before the step is committed.
 
 ```bash
 cmake --preset debug && cmake --build --preset debug

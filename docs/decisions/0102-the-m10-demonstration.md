@@ -54,3 +54,13 @@ route as the JIT's, to within rounding.
   executable as a player would, with only the options given.
 - CTest `samples.walker-packaged` (labels integration, gpu, aot; about
   2.5 minutes).
+
+## Amendment (2026-12-01): the packages built once
+
+To save test time (open items, test time), the check no longer builds the
+two packages itself. It runs the ones `samples.walker-package` and
+`samples.walker-package-aot` build from their own copies of the project
+(Development, the Level alone), given as `jit-package=` and `aot-package=`
+and required as CTest fixtures. Those tests already build them with the
+editor's Build, so nothing checked is lost. On Linux the test went from
+26 s to 7 s. It now exists only with `CRUCIBLE_BUILD_AOT`.

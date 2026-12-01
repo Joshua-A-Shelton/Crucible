@@ -20,8 +20,9 @@ namespace Crucible.Editor;
 /// and run from its archive at 30 fps, which must read its 8 assets from it
 /// and play out the same. With <c>check-packaged=&lt;folder&gt;</c>, for
 /// samples.walker-packaged (the M10 demonstration, ADR 0102): one run from
-/// the Cache at 30 fps, then the Walker's JIT and NativeAOT packages built
-/// and each run at 30 fps from its archive, which must play out the same.
+/// the Cache at 30 fps, then the Walker's JIT and NativeAOT packages
+/// (<c>jit-package</c>, <c>aot-package</c>: those the package tests built)
+/// each run at 30 fps from its archive, which must play out the same.
 /// </summary>
 [System(Phases.RenderPrepare)]
 internal sealed partial class LevelChecks : GameSystem
@@ -37,6 +38,9 @@ internal sealed partial class LevelChecks : GameSystem
     private string _folder = "";
     private bool _archive;
     private bool _packaged;
+    // The packages samples.walker-package and samples.walker-package-aot left.
+    private string _jitPackage = "";
+    private string _aotPackage = "";
     // The latest run's log, route, and hit (ms into its window; NaN if none).
     private string _run = "";
     private Match _route = Match.Empty;
@@ -55,6 +59,8 @@ internal sealed partial class LevelChecks : GameSystem
         else if (context.GameArguments.TryGetValue("check-packaged", out archive))
         {
             _packaged = true;
+            _jitPackage = context.GameArguments.GetValueOrDefault("jit-package") ?? "";
+            _aotPackage = context.GameArguments.GetValueOrDefault("aot-package") ?? "";
         }
         else if (!context.GameArguments.TryGetValue("check-level", out archive))
         {
@@ -124,35 +130,25 @@ internal sealed partial class LevelChecks : GameSystem
         }
         if (_packaged)
         {
-            // Each package built and run as a player runs it, with only the
-            // check's options, and the Cache's imported files moved aside.
-            string imported = Path.Combine(copy, "Cache", "Imported");
-            foreach ((Assets.PackageRuntime runtime, string loaded) in ((Assets.PackageRuntime, string)[])[
-                         (Assets.PackageRuntime.Jit, "loaded Walker.dll"), (Assets.PackageRuntime.NativeAot, "Walker compiled in")])
+            // Each package run as a player runs it, with only the check's
+            // options. The packages are the ones samples.walker-package and
+            // samples.walker-package-aot built from their own copies of the
+            // project (Development, so every message is kept), so building
+            // them twice costs nothing here.
+            foreach ((string folder, string what, string loaded) in ((string, string, string)[])[
+                         (_jitPackage, "from the JIT package", "loaded Walker.dll"),
+                         (_aotPackage, "from the NativeAOT package", "Walker compiled in")])
             {
-                Assets.Project.Open(projectFile).SaveBuild(new Assets.BuildSettings
-                {
-                    Scenes = [Assets.AssetId.Parse("28fe2d80-33ef-4ee4-a409-cc43b935bcc6")],
-                    Runtime = runtime,
-                    // Every message kept, as the check reads the game's.
-                    Configuration = Assets.PackageConfiguration.Development,
-                });
-                shell.OpenProject(projectFile);
-                shell.OpenScene(Path.Combine(copy, "Assets", "Scenes", "Level.crscene"));
-                yield return 3;
-                string what = runtime == Assets.PackageRuntime.Jit ? "from the JIT package" : "from the NativeAOT package";
-                PackageResult? built = shell.Build();
-                Check(built is { Succeeded: true }, $"the {runtime} package builds", string.Join("; ", built?.Errors ?? []));
-                if (built is not { Succeeded: true })
+                string executable = Path.Combine(folder, "Walker" + (OperatingSystem.IsWindows() ? ".exe" : ""));
+                Check(File.Exists(executable), $"{what} the game is there", executable);
+                if (!File.Exists(executable))
                 {
                     continue;
                 }
-                Directory.Move(imported, imported + "-aside");
-                foreach (int wait in Run(shell, what, () => shell.RunPackage(built.Folder, RunOptions(30))))
+                foreach (int wait in Run(shell, what, () => shell.RunPackage(folder, RunOptions(30))))
                 {
                     yield return wait;
                 }
-                PutBack(imported);
                 Check(_run.Contains(loaded, StringComparison.Ordinal) &&
                       _run.Contains("reading 8 assets from Game.crpak", StringComparison.Ordinal),
                     $"{what} the game ({loaded}) reads its assets from its archive", Tail(_run));
