@@ -114,12 +114,17 @@ internal static class EngineComponents
         Components.Register<Crucible.Render2D.SpotLight2D>();
         Components.Register<Crucible.Render2D.AmbientLight2D>();
         Components.Register<SceneEntityId>();
+        // Save games (ADR 0142): Saved marks what a save keeps; SceneOrigin
+        // says which scene a top-level entity came from (not saved in scenes).
+        Components.RegisterTag<Crucible.Saves.Saved>();
+        Components.Register<Crucible.Saves.SceneOrigin>();
         Components.Register<RootOrder>();
         Components.RegisterManaged<EntityName>();
         Components.Register<PrefabInstance>();
         SavedComponents.Add<LocalTransform>();
         SavedComponents.Add<Transform2D>();
         SavedComponents.AddManaged<EntityName>();
+        SavedComponents.AddTag<Crucible.Saves.Saved>();
         SavedComponents.Add<MeshInstance>();
         SavedComponents.Add<MaterialOverride>();
         SavedComponents.Add<Crucible.Render.Camera>();

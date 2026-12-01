@@ -208,7 +208,12 @@ internal sealed partial class Shell
                     string? answer = input.Value > 0 && input.Code >= 0 && input.Code + input.Value <= text.Length
                         ? System.Text.Encoding.UTF8.GetString(text.Slice(input.Code, input.Value))
                         : null;
-                    if (_buildingPlugin is not null)
+                    if (_unpackingSave)
+                    {
+                        _unpackingSave = false;
+                        UnpackSave(answer);
+                    }
+                    else if (_buildingPlugin is not null)
                     {
                         PluginFolderChosen(answer);
                     }
@@ -301,6 +306,8 @@ internal sealed partial class Shell
             Project.EditorAssetsFolder = Thumbnails.EditorAssetsFolder();
             Thumbnails.Clear();
             RuntimeSettings.Install(Project.RuntimeSettings);
+            // Saves made while developing go in the project's Cache (ADR 0142).
+            Crucible.Saves.SaveGames.Folder = Path.Combine(Project.CacheFolder, "Saves");
             LastBuild = null;
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException
@@ -670,6 +677,12 @@ internal sealed partial class Shell
         RegisterStandaloneCommands();
         RegisterBuildCommands();
         RegisterPluginCommands();
+        // A save as readable JSON, beside it (ADR 0142).
+        Commands.Add(new Command("Tools.UnpackSave", "Unpack Save…", () =>
+        {
+            _unpackingSave = true;
+            Platform.Api.ShowOpenFileDialog(Main.Window, "Crucible saves", "crsave");
+        }));
         Commands.Add(new Command("File.Quit", "Quit", RequestQuit)
         {
             Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.Q),
@@ -761,6 +774,9 @@ internal sealed partial class Shell
         build.Add(Commands.Find("Build.Settings")!);
         build.Add(Commands.Find("Build.Build")!);
 
+        Menu tools = Main.MenuBar.Add("Tools");
+        tools.Add(Commands.Find("Tools.UnpackSave")!);
+
         Menu window = Main.MenuBar.Add("Window");
         _windowMenu = window;
         foreach ((string id, _) in Panels.Panels)
@@ -772,6 +788,30 @@ internal sealed partial class Shell
 
         Menu help = Main.MenuBar.Add("Help");
         help.Add(Commands.Find("Help.About")!);
+    }
+
+    // Tools > Unpack Save… (ADR 0142): the chosen save as JSON beside it.
+    private bool _unpackingSave;
+
+    internal string? UnpackSave(string? save)
+    {
+        if (save is null)
+        {
+            return null;
+        }
+        try
+        {
+            string unpacked = Path.ChangeExtension(save, ".json");
+            File.WriteAllText(unpacked, Crucible.Saves.SaveGames.Unpack(File.ReadAllBytes(save)));
+            Log($"Unpacked {Path.GetFileName(save)} into {unpacked}");
+            return unpacked;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CrucibleException
+                                              or System.Text.Json.JsonException)
+        {
+            LogError($"Can't unpack {Path.GetFileName(save)}: {exception.Message}");
+            return null;
+        }
     }
 
     private void RebuildRecent()

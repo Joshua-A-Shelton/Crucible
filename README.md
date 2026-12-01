@@ -301,6 +301,9 @@ Longer explanations of decisions, written to be reread:
 - [Input actions](docs/learning/input-actions.md) (ADR 0141): actions
   instead of keys, sets for modes, dead zones and composites, edges and
   fixed ticks, binding by position, and rebinding.
+- [Save games](docs/learning/save-games.md) (ADR 0142): saving changes
+  rather than the world, finding entities again by scene ID, writing
+  safely, surviving game updates, and unpacking a save.
 - [Context menus](docs/learning/context-menus.md) (ADR 0136): menus about
   what was clicked, the same menu everywhere, order and groups, copy and
   paste as text, and a click versus a drag.

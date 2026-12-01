@@ -123,6 +123,40 @@ internal sealed class PlayChecks : GameSystem
             Check(shell.Windows.All(window => window.Root.TakesGamepad), "and the gamepad back to the editor");
         }
 
+        // Save games while playing (ADR 0142): a marked entity made at run
+        // time is saved, written in the background into the project's Cache,
+        // gone, then back once the save loads its scene again.
+        int sceneEntities = SceneIds.Of(world).Entities.Count();
+        Entity marked = world.CreateEntity();
+        world.SetManaged(marked, new EntityName { Value = "Saved coin" });
+        world.Add(marked, Components.Of<Crucible.Saves.Saved>());
+        Crucible.Saves.SaveTask saving = Crucible.Saves.SaveGames.Save("play-check", "The Play check");
+        for (int wait = 0; wait < 100 && !saving.IsDone; ++wait)
+        {
+            yield return 1;
+        }
+        string? savePath = Crucible.Saves.SaveGames.PathOf("play-check");
+        Check(saving is { IsDone: true, Succeeded: true } && savePath is not null && File.Exists(savePath) &&
+              savePath.StartsWith(Path.Combine(shell.Project!.CacheFolder, "Saves"), StringComparison.Ordinal),
+            "Save writes the slot into the project's Cache/Saves", $"{saving.Error} {savePath}");
+        Check(Crucible.Saves.SaveGames.List().Any(save => save.Slot == "play-check" && save.Header.Summary == "The Play check"),
+            "and lists it with its summary");
+        world.Destroy(marked);
+        Crucible.Saves.SaveTask loading = Crucible.Saves.SaveGames.Load("play-check");
+        for (int wait = 0; wait < 300 && !loading.IsDone; ++wait)
+        {
+            yield return 1;
+        }
+        Entity[] coins = [.. SceneIds.Of(world).Entities.Where(entity => world.Has(entity, Components.Of<EntityName>()) &&
+                                                                         world.GetManaged<EntityName>(entity).Value == "Saved coin")];
+        Check(loading is { IsDone: true, Succeeded: true } && coins.Length == 1,
+            "Load opens the save's scene again and puts the marked entity back", $"{loading.Error} {coins.Length}");
+        Check(SceneIds.Of(world).Entities.Count() == sceneEntities + 1, "with the scene's own once each",
+            $"{SceneIds.Of(world).Entities.Count()} for {sceneEntities} + 1");
+        string? unpacked = savePath is null ? null : shell.UnpackSave(savePath);
+        Check(unpacked is not null && File.ReadAllText(unpacked).Contains("Saved coin", StringComparison.Ordinal),
+            "Tools > Unpack Save writes it as readable JSON beside it", unpacked ?? "");
+
         // Edits while playing don't outlast Stop.
         shell.CreateEmpty(Entity.Null);
         shell.SetSelectedTransform(Matrix4x4.CreateTranslation(50, 0, 0));

@@ -153,7 +153,7 @@ internal sealed class EditorApiChecks : GameSystem
         walker = bar.Menus.FirstOrDefault(menu => menu.Title == "Tools")?.Items.OfType<MenuItem>()
             .FirstOrDefault(item => item.Title == "Walker")?.Submenu;
         Check(shell.Extensions.Count() == 1 && walker?.Items.Count == 6 && window.Items.Count == windowItems + 2 &&
-              edit.Items.Count == editItems + 2 && bar.Menus.Count == menus + 1,
+              edit.Items.Count == editItems + 2 && bar.Menus.Count == menus, // Tools is the editor's (Unpack Save, ADR 0142)
             "its commands and menus once, not twice");
         Check(!stats.IsAlive && Locate(shell, "Walker.Stats") is ({ } again, int at, { IsAlive: true }) && again == group && at == tab,
             "its panel made again in place");

@@ -66,6 +66,8 @@ public sealed class ScheduleBuilder
         // are registered.
         bool publishes = NativeSystem.Registered().Any(entry => entry.System.Name == "Assets.Publish");
         builder.AddSystem(Phases.BeginFrame, new Scenes.SceneLoadSystem(), after: publishes ? ["Assets.Publish"] : null);
+        // Save games (ADR 0142): play time, and a load's scenes once loaded.
+        builder.AddSystem(Phases.BeginFrame, new Saves.SaveGamesSystem(), after: ["Crucible.Scenes.SceneLoadSystem"]);
         builder.AddSystem(Phases.Input, new InputSystem());
         // After the events are read (by insertion order: games may replace
         // InputSystem). Game systems in Input that read what the UI used

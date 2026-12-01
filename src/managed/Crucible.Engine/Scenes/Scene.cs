@@ -105,13 +105,18 @@ public static class Scene
                 : PrefabIds.Derive(Rename(entry.Instance), entry.Inner);
             world.Set(entry.Entity, new SceneEntityId { Value = id });
         }
-        // Its roots after the world's, in file order (ADR 0130).
+        // Its roots after the world's, in file order (ADR 0130), each with
+        // the scene it came from, for save games (ADR 0142).
         long next = RootOrder.Next(world, roots);
         foreach (Entity root in roots)
         {
             if (world.ParentOf(root).IsNull)
             {
                 world.Set(root, new RootOrder { Value = next++ });
+                if (!file.Id.IsNone)
+                {
+                    world.Set(root, new Crucible.Saves.SceneOrigin { Scene = file.Id });
+                }
             }
         }
         return new SceneLoad(file.Id, roots, [.. loader.Skipped.Distinct()]);

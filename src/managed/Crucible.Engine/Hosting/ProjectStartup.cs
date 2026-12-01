@@ -21,6 +21,9 @@ public static class ProjectStartup
     /// <summary>The archive a run reads its assets from, once opened; open while the run lasts.</summary>
     public static Archive? OpenedArchive { get; private set; }
 
+    /// <summary>The project file a game runs from (not packaged); null otherwise.</summary>
+    public static string? ProjectFile { get; private set; }
+
     /// <summary>Opens the project and loads the scene; null if the arguments name no project and scene.</summary>
     public static AssetCache? Open(World world, IReadOnlyDictionary<string, string> arguments)
     {
@@ -34,6 +37,7 @@ public static class ProjectStartup
         {
             return null;
         }
+        ProjectFile = project;
         AssetCache assets = AssetCache.Open(project);
         // The project file's settings a game needs (ADR 0104).
         RuntimeSettings.Install(RuntimeSettings.FromJson(File.ReadAllBytes(project)));
