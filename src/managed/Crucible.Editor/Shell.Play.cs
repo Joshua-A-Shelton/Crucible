@@ -353,7 +353,12 @@ internal sealed partial class Shell
             _stepPending = true;
         }
         StartSystems();
-        // The Game panel shown, with the input.
+        // The Game panel shown (opened if it was closed: it draws through the
+        // world's camera, a pixel camera too), with the input.
+        if (!_open.ContainsKey("Game"))
+        {
+            OpenPanel("Game");
+        }
         if (_open.GetValueOrDefault("Game") is GamePanel game)
         {
             game.Group?.Activate(game);
@@ -513,9 +518,17 @@ internal sealed partial class Shell
             {
                 // The editor's loop ran no tick this frame: the step's runs now.
                 _stepTicks = 1;
-                RunPlaySystems(Phases.PrePhysics, context);
-                RunPlaySystems(Phases.Physics, context);
-                RunPlaySystems(Phases.PostPhysics, context);
+                Crucible.Input.Api.BeginFixedTick();
+                try
+                {
+                    RunPlaySystems(Phases.PrePhysics, context);
+                    RunPlaySystems(Phases.Physics, context);
+                    RunPlaySystems(Phases.PostPhysics, context);
+                }
+                finally
+                {
+                    Crucible.Input.Api.EndFixedTick();
+                }
             }
             RunPlaySystems(phase, context);
         }
@@ -559,6 +572,28 @@ internal sealed partial class Shell
         {
             _hiddenEvents.AsSpan(0, count).CopyTo(context.EventBuffer);
             context.SetEventCount(count);
+        }
+    }
+
+    // The input actions see only what the game would (GameInputGate), and
+    // the editor's windows leave the gamepad to the game while it has the input.
+    internal void GateGameInput(FrameContext context)
+    {
+        bool game = IsPlaying && GameInput is { Root: not null };
+        foreach (EditorWindow each in Windows)
+        {
+            each.Root.TakesGamepad = !game;
+        }
+        WindowHandle? window = game && WindowOf(GameInput!) is { } shown ? shown.Window : null;
+        ReadOnlySpan<InputEvent> events = context.Events;
+        for (int i = 0; i < events.Length; ++i)
+        {
+            bool pointer = events[i].Type is InputEventType.MouseMotion or InputEventType.MouseButtonDown or
+                InputEventType.MouseButtonUp or InputEventType.MouseWheel;
+            if (window is null || (pointer && events[i].Window.Value != window.Value.Value))
+            {
+                Crucible.Input.Api.MarkEventHandled((uint)i);
+            }
         }
     }
 

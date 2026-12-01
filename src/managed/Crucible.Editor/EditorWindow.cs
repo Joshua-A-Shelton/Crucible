@@ -36,6 +36,17 @@ public sealed class EditorWindow : IDisposable
         if (isMain)
         {
             TitleBar.Title = EngineInfo.Name;
+            // The editor's icon at the very left (ADR 0140), before its menus.
+            if (IconFiles.TitleBarTexture() is { Generation: not 0 } icon)
+            {
+                Image image = new()
+                {
+                    Texture = icon, Stretch = Stretch.Uniform, Width = 22, Height = 22,
+                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 4, 0),
+                };
+                image.Classes.Add("title-icon");
+                TitleBar.Icon = image;
+            }
             TitleBar.Leading = MenuBar;
             DockPanel.SetDock(StatusBar, Dock.Bottom);
             page.Add(StatusBar);

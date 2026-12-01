@@ -16,6 +16,16 @@ public abstract class PlayPhaseSystem(string phase) : GameSystem
 [System(Phases.BeginFrame)]
 public sealed class PlayBeginFrame() : PlayPhaseSystem(Phases.BeginFrame);
 
+// The editor's input actions (ADR 0141) see what the game does: nothing
+// unless the Game panel has the input, then its window's pointer and the
+// keyboard and gamepad; and while it has them, the editor's UI leaves the
+// gamepad alone.
+[System(Phases.Input, After = [typeof(Crucible.UI.UIInputSystem)], Before = [typeof(Crucible.Input.InputActionsSystem)])]
+public sealed class GameInputGate : GameSystem
+{
+    public override void Run(FrameContext context) => Shell.Current?.GateGameInput(context);
+}
+
 // After the UI has had the input: the game sees what's left of it.
 [System(Phases.Input, After = [typeof(Crucible.UI.UIInputSystem)])]
 public sealed class PlayInput() : PlayPhaseSystem(Phases.Input);

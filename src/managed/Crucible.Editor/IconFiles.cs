@@ -154,6 +154,65 @@ internal static class IconFiles
         return (images[0].Png, Ico(images));
     }
 
+    /// <summary>
+    /// The editor's icon as a texture for its title bar (ADR 0140): the
+    /// picture of Crucible.ico beside the editor nearest 32 px (cut close to
+    /// the crucible), with its mips; none if it isn't there or can't be read.
+    /// Kept while the editor runs.
+    /// </summary>
+    public static Crucible.Render.TextureHandle TitleBarTexture()
+    {
+        string ico = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath ?? "") ?? "", "Crucible.ico");
+        string temp = Path.Combine(Path.GetTempPath(), $"crucible-title-icon-{Environment.ProcessId}.crtexture");
+        try
+        {
+            byte[] file = File.ReadAllBytes(ico);
+            int count = BitConverter.ToUInt16(file, 4), best = -1, bestSize = 0;
+            for (int i = 0; i < count; ++i)
+            {
+                int size = file[6 + 16 * i] == 0 ? 256 : file[6 + 16 * i];
+                if (best < 0 || Math.Abs(size - 32) < Math.Abs(bestSize - 32))
+                {
+                    (best, bestSize) = (i, size);
+                }
+            }
+            int length = BitConverter.ToInt32(file, 6 + 16 * best + 8), offset = BitConverter.ToInt32(file, 6 + 16 * best + 12);
+            if (best < 0 || SquareOf(file.AsSpan(offset, length)) is not var (pixels, side))
+            {
+                return default;
+            }
+            using (Crucible.Binary.ImportedFileWriter writer = new(Crucible.Binary.Tag.Of("TXTR"), 1))
+            {
+                List<byte[]> mips = [pixels];
+                for (int mip = side / 2; mip >= 1; mip /= 2)
+                {
+                    mips.Add(Resize(pixels, side, mip));
+                }
+                Crucible.Assets.TextureInfo info = new()
+                {
+                    Format = Crucible.Assets.TextureFormat.Rgba8, Width = (uint)side, Height = (uint)side, MipCount = (uint)mips.Count, Srgb = 1,
+                };
+                writer.Add(Crucible.Binary.Tag.Of("INFO"), 1,
+                    System.Runtime.InteropServices.MemoryMarshal.AsBytes(new ReadOnlySpan<Crucible.Assets.TextureInfo>(in info)));
+                for (int mip = 0; mip < mips.Count; ++mip)
+                {
+                    writer.Add(Crucible.Binary.Tag.Of($"MIP{mip:X}"), 1, mips[mip]);
+                }
+                writer.Write(temp, Crucible.Binary.Compression.None);
+            }
+            return Crucible.Render.Api.LoadTexture(File.ReadAllBytes(temp));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CrucibleException
+                                              or ArgumentException or IndexOutOfRangeException)
+        {
+            return default;
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
+    }
+
     private static void Chunk(Stream png, string type, byte[] data)
     {
         Span<byte> number = stackalloc byte[4];

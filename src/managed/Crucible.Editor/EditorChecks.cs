@@ -83,6 +83,8 @@ internal sealed class EditorChecks : GameSystem
         Check(CountLight(pixels, viewport.Bounds, 0x80) > 40, "the viewport's placeholder is drawn");
         Check(CountLight(pixels, main.StatusBar.Bounds, 0x80) > 20, "the status bar is drawn");
         Check(main.TitleBar.Leading == main.MenuBar && main.TitleBar.Bounds.Top == 0, "the menus are in the title bar, on top");
+        Check(main.TitleBar.Icon is Image { Texture.Generation: not 0 } icon &&
+              icon.Bounds.Right <= main.MenuBar.Bounds.Left && icon.Bounds.Width > 0, "the editor's icon is at the title bar's left, before the menus (ADR 0140)");
         Check(CountLight(pixels, main.TitleBar.CloseButton.Bounds, 0xc0) > 5, "the title bar's close button is drawn");
         Check(CountLight(pixels, main.TitleBar.MaximizeButton.Bounds, 0xc0) > 5, "and its maximize button");
 

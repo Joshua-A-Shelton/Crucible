@@ -132,6 +132,7 @@ public class TitleBar : UIElement
 
     private readonly Label _title = new() { VerticalAlignment = VerticalAlignment.Center, Trimming = TextTrimming.End };
     private readonly StackPanel _buttons = new() { Orientation = Orientation.Horizontal };
+    private UIElement? _icon;
     private UIElement? _leading;
     private UIElement? _center;
     private bool _pressed;
@@ -157,6 +158,29 @@ public class TitleBar : UIElement
     {
         get => _title.Text;
         set => _title.Text = value;
+    }
+
+    /// <summary>The application's icon, at the very left, before the leading content.</summary>
+    public UIElement? Icon
+    {
+        get => _icon;
+        set
+        {
+            if (_icon == value)
+            {
+                return;
+            }
+            if (_icon is not null)
+            {
+                RemoveChild(_icon);
+            }
+            _icon = value;
+            if (value is not null)
+            {
+                InsertChild(0, value);
+            }
+            InvalidateMeasure();
+        }
     }
 
     /// <summary>Content at the left end: the main window's menu bar.</summary>
@@ -214,19 +238,24 @@ public class TitleBar : UIElement
     protected override Vector2 MeasureCore(Vector2 available)
     {
         Vector2 infinite = new(float.PositiveInfinity, available.Y);
+        _icon?.Measure(infinite);
         _leading?.Measure(infinite);
         _title.Measure(infinite);
         _buttons.Measure(infinite);
         _center?.Measure(infinite);
-        Vector2 leading = _leading?.DesiredSize ?? Vector2.Zero, center = _center?.DesiredSize ?? Vector2.Zero;
+        Vector2 leading = (_leading?.DesiredSize ?? Vector2.Zero) + new Vector2(_icon?.DesiredSize.X ?? 0, 0);
+        Vector2 center = _center?.DesiredSize ?? Vector2.Zero;
         return new Vector2(leading.X + _title.DesiredSize.X + center.X + _buttons.DesiredSize.X,
             MathF.Max(MathF.Max(MathF.Max(leading.Y, _title.DesiredSize.Y), _buttons.DesiredSize.Y), center.Y));
     }
 
     protected override void ArrangeCore(RectangleF content)
     {
+        float icon = _icon?.DesiredSize.X ?? 0;
+        _icon?.Arrange(new RectangleF(content.X, content.Y, icon, content.Height));
         float leading = _leading?.DesiredSize.X ?? 0, buttons = _buttons.DesiredSize.X, title = _title.DesiredSize.X;
-        _leading?.Arrange(new RectangleF(content.X, content.Y, leading, content.Height));
+        _leading?.Arrange(new RectangleF(content.X + icon, content.Y, leading, content.Height));
+        leading += icon;
         _buttons.Arrange(new RectangleF(content.Right - buttons, content.Y, buttons, content.Height));
         // Centered on the whole bar (the window) if it fits between the two
         // ends, else in the room between them.
@@ -249,7 +278,7 @@ public class TitleBar : UIElement
 
     protected override void OnPointerDown(PointerEvent e)
     {
-        if (Root is not { } root || (e.Source != this && e.Source != _title))
+        if (Root is not { } root || (e.Source != this && e.Source != _title && e.Source != _icon))
         {
             return; // a press on the menu bar or a button is theirs
         }

@@ -112,11 +112,15 @@ internal sealed class PlayChecks : GameSystem
         GamePanel? game = shell.Main.DockSpace.Panels.OfType<GamePanel>().FirstOrDefault();
         Check(game is not null && game.Group?.ActivePanel == game && game.View.HasInput, "the Game panel shows, with the input");
         yield return 4;
+        // The gamepad is the game's while it has the input (ADR 0141): the editor's UI leaves it alone.
+        Check(shell.Windows.All(window => !window.Root.TakesGamepad), "the editor's windows leave the gamepad to the game");
         V.Save(shell.Main.Surface, _capture);
         if (game is not null)
         {
             H.Send(shell.Main.Root, H.KeyDown(ScancodeEscape, Keycode.Escape));
             Check(!game.View.HasInput, "Escape gives the input back");
+            yield return 2;
+            Check(shell.Windows.All(window => window.Root.TakesGamepad), "and the gamepad back to the editor");
         }
 
         // Edits while playing don't outlast Stop.
