@@ -28,6 +28,21 @@ endif()
 target_link_libraries(crucible_launcher PRIVATE crucible::core crucible::nethost)
 crucible_d3d12_agility_exports(crucible_launcher)
 
+# The Crucible icon (ADR 0140), made by scripts/make_icons.py: in the
+# Windows executables as a resource, and beside every launcher here as
+# Crucible.png, the windows' default (a package's Data/Icon.png comes
+# first) and Crucible.ico, which the packager writes into an executable a
+# game without its own icon gets.
+set(crucibleIcons "${CMAKE_CURRENT_SOURCE_DIR}/icons")
+add_custom_target(crucible_icon_files
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${crucibleIcons}/Crucible.png" "${crucibleIcons}/Crucible.ico"
+        "${CMAKE_CURRENT_BINARY_DIR}"
+    VERBATIM)
+add_dependencies(crucible_launcher crucible_icon_files)
+if(WIN32)
+    target_sources(crucible_launcher PRIVATE "${crucibleIcons}/CrucibleIcons.rc")
+endif()
+
 # The editor launcher (ADR 0016, 0066): the JIT launcher loading the editor's
 # assembly as its game. The editor is JIT only, like games in development.
 add_executable(crucible_editor
@@ -39,6 +54,24 @@ set_target_properties(crucible_editor PROPERTIES OUTPUT_NAME CrucibleEditor)
 target_compile_definitions(crucible_editor PRIVATE CRUCIBLE_EDITOR_LAUNCHER=1)
 target_link_libraries(crucible_editor PRIVATE crucible::core crucible::nethost)
 crucible_d3d12_agility_exports(crucible_editor)
+add_dependencies(crucible_editor crucible_icon_files)
+if(WIN32)
+    target_sources(crucible_editor PRIVATE "${crucibleIcons}/CrucibleIcons.rc")
+elseif(UNIX AND NOT APPLE)
+    # Its desktop entry (ADR 0140), for launchers and the taskbar: this
+    # build's editor, by its path. Copy it into ~/.local/share/applications
+    # to have it in the desktop's menu.
+    file(GENERATE OUTPUT "$<TARGET_FILE_DIR:crucible_editor>/crucible.desktop" CONTENT "[Desktop Entry]
+Type=Application
+Name=Crucible
+Comment=The Crucible editor
+Exec=\"$<TARGET_FILE:crucible_editor>\"
+Icon=$<TARGET_FILE_DIR:crucible_editor>/Crucible.png
+Terminal=false
+Categories=Development;
+StartupWMClass=CrucibleEditor
+")
+endif()
 # On Windows, what the launchers in this folder load from beside them, copied
 # once for all of them: the core (where CoreLibraryResolver looks), .NET's
 # nethost, and the Agility SDK's D3D12 runtime. Each executable copying them

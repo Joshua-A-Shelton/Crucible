@@ -59,7 +59,8 @@ target_sources(crucible_core_objects PRIVATE
     StateMachine.cpp
     Systems.cpp
     Transform.cpp
-    Vorbis.cpp)
+    Vorbis.cpp
+    WindowIcon.cpp)
 
 # Only CRUCIBLE_EXPORT symbols are visible from the shared library.
 target_compile_definitions(crucible_core_objects PRIVATE CRUCIBLE_CORE_EXPORTS)

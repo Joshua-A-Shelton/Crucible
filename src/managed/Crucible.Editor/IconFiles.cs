@@ -1,0 +1,187 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using Crucible.Importers;
+using ImportersApi = Crucible.Importers.Api;
+
+namespace Crucible.Editor;
+
+/// <summary>
+/// A game's icon files (ADR 0140), made when it's packaged from the image
+/// Build Settings picks: the source's pixels exactly (decoded as a sprite
+/// is), centred on a transparent square, scaled down with their alpha
+/// premultiplied (so edges don't darken), and written as a PNG (Data/Icon.png,
+/// Linux's beside the executable) and an ICO of PNGs (Windows' executable).
+/// </summary>
+internal static class IconFiles
+{
+    /// <summary>The sizes an ICO holds, largest first.</summary>
+    public static readonly int[] IcoSizes = [256, 128, 64, 48, 32, 24, 16];
+
+    /// <summary>A square RGBA8 picture of an image file, its longer side; null if it can't be read.</summary>
+    public static (byte[] Pixels, int Side)? SquareOf(ReadOnlySpan<byte> source)
+    {
+        TextureImportHandle texture;
+        try
+        {
+            texture = ImportersApi.ImportTexture(source, new TextureSettings { Usage = TextureUsage.Sprite });
+        }
+        catch (CrucibleException)
+        {
+            return null;
+        }
+        try
+        {
+            Crucible.Assets.TextureInfo info = ImportersApi.TextureInfo(texture);
+            int width = (int)info.Width, height = (int)info.Height;
+            byte[] rgba = new byte[ImportersApi.TextureMipSize(texture, 0)];
+            ImportersApi.CopyTextureMip(texture, 0, rgba);
+            int side = Math.Max(width, height);
+            byte[] square = new byte[side * side * 4];
+            int left = (side - width) / 2, top = (side - height) / 2;
+            for (int y = 0; y < height; ++y)
+            {
+                rgba.AsSpan(y * width * 4, width * 4).CopyTo(square.AsSpan(((top + y) * side + left) * 4));
+            }
+            return (square, side);
+        }
+        finally
+        {
+            ImportersApi.DestroyTextureImport(texture);
+        }
+    }
+
+    /// <summary>A square picture scaled to <paramref name="size"/>: each pixel the area-weighted average of what it covers, alpha premultiplied.</summary>
+    public static byte[] Resize(byte[] pixels, int side, int size)
+    {
+        byte[] result = new byte[size * size * 4];
+        double scale = (double)side / size;
+        for (int y = 0; y < size; ++y)
+        {
+            for (int x = 0; x < size; ++x)
+            {
+                double x0 = x * scale, x1 = x0 + scale, y0 = y * scale, y1 = y0 + scale;
+                double r = 0, g = 0, b = 0, a = 0, area = 0;
+                for (int sy = (int)y0; sy < Math.Min(side, (int)Math.Ceiling(y1)); ++sy)
+                {
+                    double wy = Math.Min(y1, sy + 1) - Math.Max(y0, sy);
+                    for (int sx = (int)x0; sx < Math.Min(side, (int)Math.Ceiling(x1)); ++sx)
+                    {
+                        double w = wy * (Math.Min(x1, sx + 1) - Math.Max(x0, sx));
+                        int at = (sy * side + sx) * 4;
+                        double alpha = pixels[at + 3] / 255.0 * w;
+                        r += pixels[at] * alpha;
+                        g += pixels[at + 1] * alpha;
+                        b += pixels[at + 2] * alpha;
+                        a += alpha;
+                        area += w;
+                    }
+                }
+                int to = (y * size + x) * 4;
+                if (a > 0)
+                {
+                    result[to] = (byte)Math.Round(r / a);
+                    result[to + 1] = (byte)Math.Round(g / a);
+                    result[to + 2] = (byte)Math.Round(b / a);
+                }
+                result[to + 3] = (byte)Math.Round(255 * a / Math.Max(area, 1e-9));
+            }
+        }
+        return result;
+    }
+
+    /// <summary>A PNG of RGBA8 pixels, rows top first.</summary>
+    public static byte[] Png(byte[] pixels, int width, int height)
+    {
+        using MemoryStream raw = new();
+        using (ZLibStream zlib = new(raw, CompressionLevel.SmallestSize, leaveOpen: true))
+        {
+            for (int y = 0; y < height; ++y)
+            {
+                zlib.WriteByte(0); // no filter
+                zlib.Write(pixels, y * width * 4, width * 4);
+            }
+        }
+        using MemoryStream png = new();
+        png.Write([137, 80, 78, 71, 13, 10, 26, 10]);
+        byte[] header = new byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(header, width);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
+        header[8] = 8; // bits per channel
+        header[9] = 6; // RGBA
+        Chunk(png, "IHDR", header);
+        Chunk(png, "IDAT", raw.ToArray());
+        Chunk(png, "IEND", []);
+        return png.ToArray();
+    }
+
+    /// <summary>An ICO of PNGs, one per size given.</summary>
+    public static byte[] Ico(IReadOnlyList<(int Size, byte[] Png)> images)
+    {
+        using MemoryStream ico = new();
+        using BinaryWriter writer = new(ico);
+        writer.Write((ushort)0);
+        writer.Write((ushort)1); // an icon
+        writer.Write((ushort)images.Count);
+        int offset = 6 + 16 * images.Count;
+        foreach ((int size, byte[] png) in images)
+        {
+            writer.Write((byte)(size % 256)); // 0 means 256
+            writer.Write((byte)(size % 256));
+            writer.Write((byte)0); // no palette
+            writer.Write((byte)0);
+            writer.Write((ushort)1); // planes
+            writer.Write((ushort)32); // bits per pixel
+            writer.Write(png.Length);
+            writer.Write(offset);
+            offset += png.Length;
+        }
+        foreach ((int _, byte[] png) in images)
+        {
+            writer.Write(png);
+        }
+        writer.Flush();
+        return ico.ToArray();
+    }
+
+    /// <summary>A game's icon from its image file: its 256 px PNG and its ICO; null if the image can't be read.</summary>
+    public static (byte[] Png, byte[] Ico)? Make(ReadOnlySpan<byte> source)
+    {
+        if (SquareOf(source) is not var (pixels, side))
+        {
+            return null;
+        }
+        (int Size, byte[] Png)[] images = [.. IcoSizes.Select(size => (size, Png(Resize(pixels, side, size), size, size)))];
+        return (images[0].Png, Ico(images));
+    }
+
+    private static void Chunk(Stream png, string type, byte[] data)
+    {
+        Span<byte> number = stackalloc byte[4];
+        BinaryPrimitives.WriteInt32BigEndian(number, data.Length);
+        png.Write(number);
+        byte[] typed = [.. System.Text.Encoding.ASCII.GetBytes(type), .. data];
+        png.Write(typed);
+        BinaryPrimitives.WriteUInt32BigEndian(number, Crc(typed));
+        png.Write(number);
+    }
+
+    private static readonly uint[] _crcTable = [.. Enumerable.Range(0, 256).Select(n =>
+    {
+        uint c = (uint)n;
+        for (int k = 0; k < 8; ++k)
+        {
+            c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+        }
+        return c;
+    })];
+
+    private static uint Crc(byte[] bytes)
+    {
+        uint c = 0xFFFFFFFFu;
+        foreach (byte b in bytes)
+        {
+            c = _crcTable[(c ^ b) & 0xFF] ^ (c >> 8);
+        }
+        return c ^ 0xFFFFFFFFu;
+    }
+}

@@ -480,6 +480,7 @@ Result<void> initialize()
         log::error("SDL_Init failed: %s", SDL_GetError());
         return Status::Unsupported;
     }
+    loadDefaultWindowIcon();
     const uint32_t types = SDL_RegisterEvents(2);
     dragEventType = types != 0 ? types : 0;
     dialogEventType = types != 0 ? types + 1 : 0;
@@ -496,6 +497,7 @@ Result<void> initialize()
 
 void shutdown()
 {
+    freeDefaultWindowIcon();
     stopLatencyMarkers();
     markers.eventType = 0;
     for (SDL_Gamepad*& slot : gamepads)
@@ -531,7 +533,22 @@ Result<WindowHandle> createWindow(uint32_t width, uint32_t height, std::string_v
         log::error("SDL_CreateWindow failed: %s", SDL_GetError());
         return Status::Unsupported;
     }
+    applyDefaultWindowIcon(window);
     return WindowHandle{SDL_GetWindowID(window)};
+}
+
+void setWindowIcon(WindowHandle window, std::span<const uint8_t> pixels, uint32_t width, uint32_t height)
+{
+    SDL_Window* sdlWindow = find(window);
+    if (sdlWindow == nullptr)
+    {
+        return;
+    }
+    if (SDL_Surface* icon = iconSurface(pixels, width, height))
+    {
+        SDL_SetWindowIcon(sdlWindow, icon); // not every desktop lets a window set one
+        SDL_DestroySurface(icon);
+    }
 }
 
 void setWindowTitle(WindowHandle window, std::string_view title)

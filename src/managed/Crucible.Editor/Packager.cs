@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Crucible.Assets;
 
 namespace Crucible.Editor;
@@ -23,7 +24,7 @@ namespace Crucible.Editor;
 /// never replaced.
 /// </remarks>
 internal sealed class Packager(Project project, GameBuilder editorBuilder, NativeBuilder? editorNative,
-    Func<string, CookResult?> cook, Action<string> log)
+    Func<string, CookResult?> cook, Action<string> log, AssetDatabase? database = null)
 {
     // The builders and the build they package from: the editor's, or the
     // shipping preset's for a Shipping package.
@@ -125,6 +126,11 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
             {
                 File.Copy(launcher, Path.Combine(staging, executable));
                 File.Copy(core, Path.Combine(staging, Path.GetFileName(core)));
+            }
+            // Its icon (ADR 0140): the window's, the executable's, the desktop's.
+            if (WriteIcons(staging, executable) is { } iconProblem)
+            {
+                log(iconProblem);
             }
             if (OperatingSystem.IsWindows())
             {
@@ -230,6 +236,134 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
             Directory.Delete(folder, recursive: true);
         }
     }
+    /// <summary>A package's icon file in Data, which the launcher gives its windows (ADR 0140).</summary>
+    public const string IconFile = "Icon.png";
+
+    // The game's icon (Build Settings' image, else Crucible's beside the
+    // editor) as the windows' (Data/Icon.png), the executable's on Windows,
+    // and on Linux a PNG and a desktop entry beside the executable. A
+    // problem, said but not failing the package: it runs without an icon.
+    private string? WriteIcons(string staging, string executable)
+    {
+        string beside = Path.GetDirectoryName(Environment.ProcessPath ?? "") ?? "";
+        byte[]? png = null, ico = null;
+        string? problem = null;
+        if (!project.Build.Icon.IsNone)
+        {
+            string? source = database?.Find(project.Build.Icon) is { } entry ? project.FileOf(entry.Path) : null;
+            if (source is not null && File.Exists(source) && IconFiles.Make(File.ReadAllBytes(source)) is var (made, madeIco))
+            {
+                (png, ico) = (made, madeIco);
+            }
+            else
+            {
+                problem = $"The game's icon ({source ?? project.Build.Icon.ToString()}) can't be read: the package has Crucible's";
+            }
+        }
+        string crucible = Path.Combine(beside, "Crucible.png"), crucibleIco = Path.Combine(beside, "Crucible.ico");
+        png ??= File.Exists(crucible) ? File.ReadAllBytes(crucible) : null;
+        ico ??= File.Exists(crucibleIco) ? File.ReadAllBytes(crucibleIco) : null;
+        if (png is null)
+        {
+            return problem ?? $"No icon: Crucible.png isn't beside the editor ({beside})";
+        }
+        File.WriteAllBytes(Path.Combine(staging, "Data", IconFile), png);
+        string name = Path.GetFileNameWithoutExtension(executable);
+        if (OperatingSystem.IsWindows())
+        {
+            if (ico is null || !SetExecutableIcon(Path.Combine(staging, executable), ico))
+            {
+                problem ??= $"{executable}'s icon can't be written";
+            }
+        }
+        else if (OperatingSystem.IsLinux())
+        {
+            File.WriteAllBytes(Path.Combine(staging, name + ".png"), png);
+            File.WriteAllText(Path.Combine(staging, name + ".desktop"), DesktopEntry(name, FinalFolderOf(staging)));
+        }
+        return problem;
+    }
+
+    // The folder a staging folder becomes once it's moved into place.
+    private static string FinalFolderOf(string staging) =>
+        Path.GetFullPath(staging.EndsWith(".building", StringComparison.Ordinal) ? staging[..^".building".Length] : staging);
+
+    /// <summary>
+    /// A Linux desktop entry for a package (ADR 0140): its executable and its
+    /// icon by their paths where it was made. An installer that moves the
+    /// package writes them again; copied into ~/.local/share/applications, the
+    /// desktop lists the game and shows its icon. Linux's, so its paths are
+    /// joined with '/' wherever it's made.
+    /// </summary>
+    internal static string DesktopEntry(string name, string folder) => $"""
+        [Desktop Entry]
+        Type=Application
+        Name={name}
+        Exec="{folder}/{name}"
+        Path={folder}
+        Icon={folder}/{name}.png
+        Terminal=false
+        Categories=Game;
+        StartupWMClass={name}
+
+        """;
+
+    /// <summary>
+    /// Writes an ICO's images into a Windows executable as its icon (ADR
+    /// 0140): group 1, which Windows shows for the file, replacing the
+    /// launcher's own (CrucibleIcons.rc writes the same IDs, language
+    /// neutral). False if it can't.
+    /// </summary>
+    internal static bool SetExecutableIcon(string executable, byte[] ico)
+    {
+        if (!OperatingSystem.IsWindows() || ico.Length < 6)
+        {
+            return false;
+        }
+        int count = BitConverter.ToUInt16(ico, 4);
+        nint update = BeginUpdateResourceW(executable, false);
+        if (update == 0)
+        {
+            return false;
+        }
+        bool written = true;
+        using MemoryStream group = new();
+        using (BinaryWriter writer = new(group, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write((ushort)0);
+            writer.Write((ushort)1);
+            writer.Write((ushort)count);
+            for (int i = 0; i < count && written; ++i)
+            {
+                int entry = 6 + 16 * i;
+                int size = BitConverter.ToInt32(ico, entry + 8), offset = BitConverter.ToInt32(ico, entry + 12);
+                if (offset < 0 || size <= 0 || offset + size > ico.Length)
+                {
+                    written = false;
+                    break;
+                }
+                byte[] image = ico.AsSpan(offset, size).ToArray();
+                written = UpdateResourceW(update, RtIcon, i + 1, 0, image, (uint)image.Length);
+                writer.Write(ico, entry, 12); // width, height, colours, reserved, planes, bits, size
+                writer.Write((ushort)(i + 1));
+            }
+        }
+        byte[] directory = group.ToArray();
+        written = written && UpdateResourceW(update, RtGroupIcon, 1, 0, directory, (uint)directory.Length);
+        return EndUpdateResourceW(update, !written) && written;
+    }
+
+    private const nint RtIcon = 3, RtGroupIcon = 14;
+
+    // The editor runs on the JIT (ADR 0016), where these marshal as they are.
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint BeginUpdateResourceW(string fileName, bool deleteExisting);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool UpdateResourceW(nint update, nint type, nint name, ushort language, byte[] data, uint size);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool EndUpdateResourceW(nint update, bool discard);
 }
 
 /// <summary>A finished build: whether it succeeded, where, its problems, its cook, and the package's size in bytes.</summary>

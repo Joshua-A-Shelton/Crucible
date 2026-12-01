@@ -7,7 +7,18 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
+#include <span>
+
 namespace crucible::platform {
+
+// Window icons (WindowIcon.cpp, ADR 0140): the default read once while the
+// platform starts, given to each window as it's made, and let go at the end;
+// and an RGBA8 surface of pixels (null if it can't be made), the caller's to destroy.
+void loadDefaultWindowIcon();
+void applyDefaultWindowIcon(SDL_Window* window);
+void freeDefaultWindowIcon();
+SDL_Surface* iconSurface(std::span<const uint8_t> pixels, uint32_t width, uint32_t height);
 
 // Queues a drag event (DragMoved, DragDropped, DragCanceled) for the next
 // pollEvents, in order with SDL's own events. Positions are pixels in the

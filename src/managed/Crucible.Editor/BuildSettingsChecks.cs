@@ -218,6 +218,18 @@ internal sealed class BuildSettingsChecks : GameSystem
         yield return 2;
         Check(Path.GetFileName(Project.Open(projectFile).PackageFolder) == "JIT-Development", "and Development into JIT-Development");
 
+        // The game's icon (ADR 0140): Crucible's by default, or one of the
+        // project's images, saved and packaged.
+        ComboBox icon = panel.IconChoice;
+        Check(icon.SelectedIndex == 0 && icon.Options.Count > 1 && icon.Options[0] == "Crucible's" &&
+              icon.Options.Skip(1).All(option => shell.Database!.Find(option) is { Importer: "Texture" }),
+            "the icon is Crucible's, and the project's images are offered", string.Join(", ", icon.Options));
+        string chosenImage = icon.Options[1];
+        icon.SelectedIndex = 1;
+        yield return 2;
+        Check(Project.Open(projectFile).Build.Icon == shell.Database!.Find(chosenImage)!.Id && icon.SelectedIndex == 1,
+            "picking an image makes it the game's icon, saved", chosenImage);
+
         // Build, and its line (ADR 0100), scrolled into view below the card's
         // choices.
         for (UIElement? at = panel.BuildButton.Parent; at is not null; at = at.Parent)
@@ -232,6 +244,19 @@ internal sealed class BuildSettingsChecks : GameSystem
         yield return 2;
         Check(panel.LastBuildLine.Text.StartsWith("Last build: 8 assets, ", StringComparison.Ordinal), "a build shows its line",
             panel.LastBuildLine.Text);
+        // Its icon in the package: the image's, not Crucible's.
+        string package = Project.Open(projectFile).PackageFolder;
+        string crucible = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath ?? "") ?? "", "Crucible.png");
+        string packaged = Path.Combine(package, "Data", Packager.IconFile);
+        Check(File.Exists(packaged) && File.Exists(crucible) && !File.ReadAllBytes(packaged).SequenceEqual(File.ReadAllBytes(crucible)),
+            "the package's icon is the image picked", packaged);
+        if (OperatingSystem.IsLinux())
+        {
+            string name = Path.GetFileNameWithoutExtension(Directory.EnumerateFiles(package, "*.desktop").FirstOrDefault() ?? "");
+            Check(name.Length > 0 && File.Exists(Path.Combine(package, name + ".png")) &&
+                  File.ReadAllText(Path.Combine(package, name + ".desktop")).Contains($"Icon={Path.Combine(package, name + ".png")}", StringComparison.Ordinal),
+                "and on Linux a desktop entry with its PNG beside the executable", name);
+        }
         V.Save(shell.Main.Surface, Path.Combine(_folder, "build-settings.png"));
     }
 

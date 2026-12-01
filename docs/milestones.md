@@ -1606,10 +1606,14 @@ first:
    the sprite sheet editor, tilemaps' remaining parts in the core), and
    move what fits, keeping the engine's runtime parts where they are.
    After the tilemap revisit, which it touches.
-5. **An icon for the editor and for projects:** the editor's own (window,
-   taskbar, executable), and a game's (set in Build Settings, used for
-   its window and executable). Art to choose with the owner. Any time;
-   last because it waits on a choice of art.
+5. **An icon for the editor and for projects** (ADR 0140). Built
+   (2026-11-30), names `*` until settled:
+   - the owner's art (`CrucibleIcon.png`, its painted checkerboard keyed
+     out), made into the editor's ICO and PNG by `scripts/make_icons.py`;
+   - on Windows, every window's icon and the executable's (for the
+     editor, the launcher, and a package's);
+   - on Linux, desktop entries for the editor and a package's;
+   - a game's icon picked in Build Settings, Crucible's by default.
 
 ## After the owner's additions: the review's findings
 

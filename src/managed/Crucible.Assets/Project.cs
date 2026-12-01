@@ -49,6 +49,14 @@ public partial class BuildSettings
     /// message kept, from the editor's own (ADR 0103).
     /// </summary>
     public PackageConfiguration Configuration = PackageConfiguration.Shipping;
+
+    /// <summary>
+    /// The game's icon (ADR 0140): an image of the project, square and 256
+    /// px or larger is best, as its executable's, its windows', and its
+    /// desktop entry's. None: Crucible's.
+    /// </summary>
+    [AssetKind(".crtexture")]
+    public AssetId Icon;
 }
 
 /// <summary>A package's configuration (ADR 0103).</summary>

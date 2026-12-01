@@ -65,6 +65,8 @@ is, and record which version fixed it.
   runs, `SettingsComeFromAProjectFileAndTellTheRendererWhichLayersYSort`
   and `ADefaultIsInstalledWhenNothingElseIs` each failed once and passed
   on rerun (the earlier unnamed engine-tests failure is likely the same).
+  Again in the full run after ADR 0140 (Linux debug, 2026-11-30; the
+  test wasn't recorded), passing three times alone after.
   Both read state the engine keeps per process; look for a test changing
   it in parallel. Also once each in the first full runs after ADR 0129
   (Linux, 2026-11-25): `launcher.jit.editor` (debug) and

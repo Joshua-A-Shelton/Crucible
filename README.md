@@ -295,6 +295,9 @@ Longer explanations of decisions, written to be reread:
   0139): finding every way into a tool, hooks that name a situation,
   gizmos, letting the active tool answer first, and keeping the runtime
   where it is.
+- [Icons](docs/learning/icons.md) (ADR 0140): the three places an icon
+  shows, ICO files as several pictures, shrinking with transparency,
+  writing an icon into an executable, and removing a painted background.
 - [Context menus](docs/learning/context-menus.md) (ADR 0136): menus about
   what was clicked, the same menu everywhere, order and groups, copy and
   paste as text, and a click versus a drag.

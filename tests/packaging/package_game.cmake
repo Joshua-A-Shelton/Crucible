@@ -60,6 +60,12 @@ else()
     set(executable "${GAME}")
 endif()
 set(present "${executable}" "Data/Game.crpak")
+# Its icon (ADR 0140): the windows' in Data, and on Linux a PNG and a desktop
+# entry beside the executable (on Windows it's in the executable).
+list(APPEND present "Data/Icon.png")
+if(NOT WIN32)
+    list(APPEND present "${GAME}.png" "${GAME}.desktop")
+endif()
 set(absent "")
 if(RUNTIME STREQUAL "Jit")
     if(WIN32)

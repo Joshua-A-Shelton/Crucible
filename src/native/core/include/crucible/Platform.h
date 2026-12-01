@@ -158,6 +158,14 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void destroyWindow(WindowHandle window);
 // Nothing for a window that doesn't exist.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void setWindowTitle(WindowHandle window, std::string_view title);
 
+// The window's icon (ADR 0140), from RGBA8 pixels, rows top first (width
+// times height times 4 bytes). Each window starts with the default: a
+// package's Data/Icon.png beside the executable, else Crucible.png. Not
+// every desktop lets a window set its own; nothing for a window that
+// doesn't exist.
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void setWindowIcon(WindowHandle window, std::span<const uint8_t> pixels, uint32_t width,
+                                                   uint32_t height);
+
 // The window's size in pixels, which can differ from the size it was created
 // with on high-DPI displays. Zero for a window that doesn't exist.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE WindowSize windowPixelSize(WindowHandle window);

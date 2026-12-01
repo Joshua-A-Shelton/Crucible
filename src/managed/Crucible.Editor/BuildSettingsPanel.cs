@@ -21,6 +21,9 @@ public sealed class BuildSettingsPanel : EditorPanel
     private readonly Toggle _readyToRun = new("Precompile (ReadyToRun)");
     private readonly ComboBox _runtime = new() { Options = ["JIT (allows mods)", "NativeAOT (one executable, no mods)"] };
     private readonly ComboBox _configuration = new() { Options = ["Shipping", "Development (every message)"] };
+    // The game's icon (ADR 0140): Crucible's, or one of the project's images.
+    private readonly ComboBox _icon = new();
+    private AssetId[] _iconChoices = [];
     private bool _refreshing;
     private Project? _shown;
 
@@ -56,6 +59,15 @@ public sealed class BuildSettingsPanel : EditorPanel
             }
         };
 
+        _icon.SelectionChanged += box =>
+        {
+            if (!_refreshing && box.SelectedIndex >= 0 && box.SelectedIndex < _iconChoices.Length)
+            {
+                AssetId icon = _iconChoices[box.SelectedIndex];
+                Change(build => build.Icon = icon);
+            }
+        };
+
         StackPanel page = new() { Spacing = 10 };
         ScenesCard = new BuildCard("Scenes", "The first one starts the game.", [_scenes, SceneAdder], TakesScene, AddScene);
         IncludeCard = new BuildCard("Always Include", "Assets game code loads by ID, packed whether or not anything names them.",
@@ -63,7 +75,7 @@ public sealed class BuildSettingsPanel : EditorPanel
         page.Add(ScenesCard);
         page.Add(IncludeCard);
         page.Add(new BuildCard("Build", "Builds the code, cooks, and packages the game with .NET for this platform.",
-            [ChoiceRow("Runtime", _runtime), ChoiceRow("Configuration", _configuration), _readyToRun, _where, _lastBuild,
+            [ChoiceRow("Runtime", _runtime), ChoiceRow("Configuration", _configuration), ChoiceRow("Icon", _icon), _readyToRun, _where, _lastBuild,
                 BuildButton], null, null));
         AddChild(new ScrollView { Content = page, Padding = new Thickness(8, 8, 8, 8) });
         Refresh();
@@ -111,6 +123,20 @@ public sealed class BuildSettingsPanel : EditorPanel
         _readyToRun.IsOn = build.ReadyToRun;
         _runtime.SelectedIndex = build.Runtime == PackageRuntime.NativeAot ? 1 : 0;
         _configuration.SelectedIndex = build.Configuration == PackageConfiguration.Development ? 1 : 0;
+        // Crucible's, then the project's images by path.
+        AssetEntry[] images = [.. (_shell.Database?.Assets ?? []).Where(asset => asset.Importer == "Texture" && asset.SubAssetName.Length == 0)
+            .OrderBy(asset => asset.Path, StringComparer.OrdinalIgnoreCase)];
+        _iconChoices = [AssetId.None, .. images.Select(image => image.Id)];
+        _icon.Options = ["Crucible's", .. images.Select(image => image.Path)];
+        int chosen = Array.IndexOf(_iconChoices, build.Icon);
+        if (chosen < 0)
+        {
+            // An image no longer there: shown by ID, packaged with Crucible's.
+            _iconChoices = [.. _iconChoices, build.Icon];
+            _icon.Options = [.. _icon.Options, $"{build.Icon} (missing)"];
+            chosen = _iconChoices.Length - 1;
+        }
+        _icon.SelectedIndex = chosen;
         _refreshing = false;
         // ReadyToRun is the JIT's: NativeAOT compiles everything ahead anyway.
         _readyToRun.State = (_readyToRun.State & ~UIState.Disabled) |
@@ -138,6 +164,8 @@ public sealed class BuildSettingsPanel : EditorPanel
     internal Button BuildButton { get; }
 
     internal Toggle ReadyToRunToggle => _readyToRun;
+
+    internal ComboBox IconChoice => _icon;
 
     internal ComboBox RuntimeChoice => _runtime;
 

@@ -1,0 +1,6 @@
+// The Crucible icon in the editor's and the launcher's executables (ADR
+// 0140): Windows shows it for the file, in the taskbar, and in Alt+Tab. A
+// package's executable has it replaced with its game's (Packager). Made by
+// scripts/make_icons.py.
+LANGUAGE 0, 0
+1 ICON "Crucible.ico"
