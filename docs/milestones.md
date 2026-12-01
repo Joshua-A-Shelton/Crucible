@@ -1592,8 +1592,8 @@ first:
 
      Tilemaps' drawing, collision, components, and importers moved into
      its plugin. Old scenes read through `[FormerlyNamed]`.
-   - **C. Editor tools as official plugins** (ADR 0139). Built
-     (2026-11-30), names `*` until settled:
+   - **C. Editor tools as official plugins** (ADR 0139). Done
+     (2026-11-30), names settled:
      - `SpriteSheets`: the Sprite Sheet Editor;
      - `Chains`: Edit Points, its Inspector button, and Create > Chain;
      - `Lights2D`: the 2D light gizmos.

@@ -1,8 +1,8 @@
 # 0139 — Editor tools as official plugins
 
 **Status:** Accepted (2026-11-30, built 2026-11-30); step C of the owner's
-fourth addition (milestones). Names approved to build with, `*` until
-settled (docs/naming.md).
+fourth addition (milestones), tried by hand by the owner. Names settled by
+the owner as drafted (2026-11-30; docs/naming.md).
 
 ## Context
 

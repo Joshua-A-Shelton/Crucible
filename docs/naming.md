@@ -2056,20 +2056,19 @@ Names proposed before building, settled as drafted by the owner (2026-11-30):
 
 ## Editor tools as official plugins (2026-11-30, ADR 0139)
 
-Names proposed before building, approved to build with (2026-11-30); `*`
-until settled:
+Names proposed before building, settled as drafted by the owner (2026-11-30):
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0139 "Editor tools as official plugins" * | Decision record | The owner's additions, item 4, step C |
-| `plugins/SpriteSheets`, `SpriteSheets.Editor.dll`, `Crucible.SpriteSheets.Editor` * | Official plugin | The Sprite Sheet Editor |
-| `plugins/Chains`, `Chains.Editor.dll`, `Crucible.Chains.Editor` * | Official plugin | Edit Points, its handles, the Inspector button, Create > Chain |
-| `plugins/Lights2D`, `Lights2D.Editor.dll`, `Crucible.Lights2D.Editor` * | Official plugin | The 2D lights' range and cone gizmos |
-| `<Name>.Editor.Checks.dll`; `Lights2DChecks`, `launcher.jit.lights-2d-gizmos` * | Checks, CTest | Each plugin's checks |
-| `editor.Scene.AddGizmo<T>` * | Extension API | `draw(Entity, ToolView, ToolCanvas)` while the selected entity has `T` |
-| `editor.Assets.SettingsApplied` (`Action<AssetEntry, JsonObject?>`) * | Event | Import settings applied by the person, with the ones before |
-| "Open in &lt;title&gt;" (`ImportSettingsSection.OpenButtons`) * | Inspector | Each editor opening the selected asset |
-| `ToolView.SelectAt` * | Tool API | Select what's under a point, as Move's click does |
-| `ViewportTool.Delete` * | Tool API | Edit > Delete offered to the active tool first |
-| `IconButton` (now public) * | UI | A small Lucide icon button |
-| docs/learning/editor-tools-as-plugins.md * | Learning note | Editor tools as plugins |
+| ADR 0139 "Editor tools as official plugins" | Decision record | The owner's additions, item 4, step C |
+| `plugins/SpriteSheets`, `SpriteSheets.Editor.dll`, `Crucible.SpriteSheets.Editor` | Official plugin | The Sprite Sheet Editor |
+| `plugins/Chains`, `Chains.Editor.dll`, `Crucible.Chains.Editor` | Official plugin | Edit Points, its handles, the Inspector button, Create > Chain |
+| `plugins/Lights2D`, `Lights2D.Editor.dll`, `Crucible.Lights2D.Editor` | Official plugin | The 2D lights' range and cone gizmos |
+| `<Name>.Editor.Checks.dll`; `Lights2DChecks`, `launcher.jit.lights-2d-gizmos` | Checks, CTest | Each plugin's checks |
+| `editor.Scene.AddGizmo<T>` | Extension API | `draw(Entity, ToolView, ToolCanvas)` while the selected entity has `T` |
+| `editor.Assets.SettingsApplied` (`Action<AssetEntry, JsonObject?>`) | Event | Import settings applied by the person, with the ones before |
+| "Open in &lt;title&gt;" (`ImportSettingsSection.OpenButtons`) | Inspector | Each editor opening the selected asset |
+| `ToolView.SelectAt` | Tool API | Select what's under a point, as Move's click does |
+| `ViewportTool.Delete` | Tool API | Edit > Delete offered to the active tool first |
+| `IconButton` (now public) | UI | A small Lucide icon button |
+| docs/learning/editor-tools-as-plugins.md | Learning note | Editor tools as plugins |
