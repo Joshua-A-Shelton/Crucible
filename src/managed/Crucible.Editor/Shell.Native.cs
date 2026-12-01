@@ -2,70 +2,97 @@ using Crucible.Assets;
 
 namespace Crucible.Editor;
 
-// The project's native module (ADR 0074). Opening a project builds its Native
-// folder before its C# (whose bindings come from it) and loads the module
-// into the editor; saving a C++ file rebuilds it in the background. Native
-// code can't be unloaded safely, so a rebuilt module is used by the next
-// standalone run at once and by the editor at its next start.
+// The project's native modules (ADR 0074, 0137): its plugins' (each
+// Plugins/<Name>/Native) and the game's (Project/Native). Opening a project
+// builds them, in the order they load, before its C# (whose bindings come
+// from them), and loads them into the editor; saving a C++ file rebuilds its
+// module in the background. Native code can't be unloaded safely, so a
+// rebuilt module is used by the next standalone run at once and by the
+// editor at its next start.
 internal sealed partial class Shell
 {
-    private NativeBuilder? _native;
-    private AssetWatcher? _nativeWatcher;
+    // The modules loaded into this process, by library name: once each.
+    private static readonly HashSet<string> _loadedModules = new(StringComparer.Ordinal);
 
+    private NativeBuilder? _native;
+    private List<(NativeBuilder Module, AssetWatcher? Watcher)> _modules = [];
+
+    /// <summary>The game's module's builder.</summary>
     public NativeBuilder? NativeBuilder => _native;
+
+    /// <summary>Every module of the project with code, in the order they load: its plugins', then the game's.</summary>
+    internal IEnumerable<NativeBuilder> NativeModules => _modules.Select(module => module.Module);
 
     private void OpenProjectNative(Project project)
     {
-        _nativeWatcher?.Dispose();
-        _nativeWatcher = null;
-        _native = new NativeBuilder(project, NativeBuilder.ToolkitBeside(Environment.ProcessPath ?? ""));
-        if (Directory.Exists(project.NativeFolder))
+        foreach ((NativeBuilder _, AssetWatcher? watcher) in _modules)
         {
-            try
-            {
-                _nativeWatcher = new AssetWatcher(project.NativeFolder);
-            }
-            catch (Exception exception) when (exception is IOException or ArgumentException)
-            {
-                Log($"Can't watch {project.NativeFolder} for changes: {exception.Message}");
-            }
+            watcher?.Dispose();
         }
-        if (!_native.HasCode)
+        string toolkit = NativeBuilder.ToolkitBeside(Environment.ProcessPath ?? "");
+        _native = new NativeBuilder(project, toolkit);
+        // The game's is watched even before it has code, so its first .cpp builds.
+        List<NativeBuilder> modules = [.. NativeBuilder.ModulesOf(project, toolkit).Where(module => module.LibraryName != _native.LibraryName), _native];
+        _modules = [.. modules.Select(module => (module, Watch(module.Module.SourceFolder)))];
+        foreach (NativeBuilder module in modules.Where(module => module.HasCode))
         {
-            return;
+            Log($"Building {module.LibraryName}…");
+            NativeBuilt(module, module.BuildNow());
         }
-        Log($"Building {_native.LibraryName}…");
-        NativeBuilt(_native.BuildNow());
+    }
+
+    private AssetWatcher? Watch(string folder)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return null;
+        }
+        try
+        {
+            return new AssetWatcher(folder);
+        }
+        catch (Exception exception) when (exception is IOException or ArgumentException)
+        {
+            Log($"Can't watch {folder} for changes: {exception.Message}");
+            return null;
+        }
     }
 
     // Each frame: native changes that settled start a build; a finished one is reported.
     internal void PollNative()
     {
-        if (_native is null)
+        foreach ((NativeBuilder module, AssetWatcher? watcher) in _modules)
         {
-            return;
-        }
-        if (_nativeWatcher is not null && _nativeWatcher.TakeSettled(out _, out _) && _native.HasCode && _native.Start())
-        {
-            Status($"Building {_native.LibraryName}…");
-        }
-        if (_native.TakeFinished() is { } build && NativeBuilt(build))
-        {
-            // Its bindings may have changed: the game's C# builds again.
-            if (_builder is { HasCode: true } builder && builder.Start())
+            if (watcher is not null && watcher.TakeSettled(out _, out _) && module.HasCode && module.Start())
             {
-                Status($"Building {builder.AssemblyName}…");
+                Status($"Building {module.LibraryName}…");
+            }
+            if (module.TakeFinished() is { } build && NativeBuilt(module, build))
+            {
+                // Its bindings may have changed: the C# builds again.
+                if (_builder is { HasCode: true } builder && builder.Start())
+                {
+                    Status($"Building {builder.AssemblyName}…");
+                }
             }
         }
     }
 
-    /// <summary>Builds the project's native module now, and loads it if no module is loaded yet.</summary>
-    public bool BuildNative() => _native is { HasCode: true } native && NativeBuilt(native.BuildNow());
+    /// <summary>Builds the project's native modules now, and loads those not loaded yet; false if one didn't build.</summary>
+    public bool BuildNative()
+    {
+        bool built = true;
+        foreach (NativeBuilder module in NativeModules.Where(module => module.HasCode))
+        {
+            built &= NativeBuilt(module, module.BuildNow());
+        }
+        return built && NativeModules.Any(module => module.HasCode);
+    }
 
     /// <summary>Whether a module was loaded into the editor.</summary>
     public static bool ModuleLoaded => Api.ModuleCount() > 0;
 
-    private bool NativeBuilt(GameBuild build)
+    private bool NativeBuilt(NativeBuilder module, GameBuild build)
     {
         if (!build.Succeeded || build.Assembly is null)
         {
@@ -73,18 +100,21 @@ internal sealed partial class Shell
             {
                 Log($"Build error: {error}");
             }
-            Status($"{_native?.LibraryName} didn't build");
+            Status($"{module.LibraryName} didn't build");
             return false;
         }
-        if (ModuleLoaded)
+        // Loaded already, or another project's are: the next start loads it.
+        string[] ours = [.. NativeModules.Select(each => each.LibraryName)];
+        if (_loadedModules.Contains(module.LibraryName) || _loadedModules.Any(loaded => !ours.Contains(loaded)) ||
+            ModuleLoaded && _loadedModules.Count == 0)
         {
-            Log($"Built {_native!.LibraryName}: restart the editor to load it");
+            Log($"Built {module.LibraryName}: restart the editor to load it");
             return true;
         }
         // A copy is loaded, so the build can replace the library while the
         // editor holds it (Windows locks a loaded DLL). Its file name stays
-        // the module's, which the game's bindings find it by.
-        string copy = Path.Combine(_native!.Folder, "Loaded", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        // the module's, which its bindings find it by.
+        string copy = Path.Combine(module.Folder, "Loaded", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             Path.GetFileName(build.Assembly));
         try
         {
@@ -94,10 +124,11 @@ internal sealed partial class Shell
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CrucibleException)
         {
-            Log($"Can't load {_native.LibraryName}: {exception.Message}");
+            Log($"Can't load {module.LibraryName}: {exception.Message}");
             return false;
         }
-        Log($"Loaded {_native.LibraryName}");
+        _loadedModules.Add(module.LibraryName);
+        Log($"Loaded {module.LibraryName}");
         return true;
     }
 }

@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -361,8 +362,29 @@ int run(int argc, ArgumentChar** argv)
             const std::u8string utf8 = application.u8string();
             crucible::setGamePath({reinterpret_cast<const char*>(utf8.data()), utf8.size()});
         }
+        // Its C++ modules, plugins' first (ADR 0137): Data/Modules.txt lists
+        // them in the order they load; a package from before it has only
+        // the game's, Data/<Game>.Core.
+        const std::filesystem::path list = data / "Modules.txt";
         const std::filesystem::path module = data / (name.native() + CRUCIBLE_ARGUMENT(".Core") + moduleExtension);
-        if (modules.empty() && std::filesystem::exists(module, error))
+        if (modules.empty() && std::filesystem::exists(list, error))
+        {
+            std::ifstream lines(list);
+            std::string line;
+            while (std::getline(lines, line))
+            {
+                while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
+                {
+                    line.pop_back();
+                }
+                if (!line.empty())
+                {
+                    modules.push_back(
+                        (data / std::filesystem::path(std::u8string(line.begin(), line.end()))).u8string());
+                }
+            }
+        }
+        else if (modules.empty() && std::filesystem::exists(module, error))
         {
             modules.push_back(module.u8string());
         }

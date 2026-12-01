@@ -29,6 +29,11 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
     // shipping preset's for a Shipping package.
     private GameBuilder _builder = editorBuilder;
     private NativeBuilder? _native = editorNative;
+    // Every module with code, in the order they load: plugins' then the game's (ADR 0137).
+    private IReadOnlyList<NativeBuilder> _modules = [];
+
+    /// <summary>A JIT package's modules, in load order, one file name a line (Data/Modules.txt; ADR 0137).</summary>
+    public const string ModuleListFile = "Modules.txt";
 
     public PackageResult Package(string folder)
     {
@@ -43,10 +48,12 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
             return Failed("the module toolkit isn't beside the editor (CrucibleModule.json): the engine's build writes it");
         }
         ModuleToolkit toolkit = editorToolkit;
+        _modules = NativeBuilder.ModulesOf(project, NativeBuilder.ToolkitBeside(Environment.ProcessPath ?? ""));
         if (project.Build.Configuration == PackageConfiguration.Shipping)
         {
             string shipping = editorToolkit.ShippingToolkit;
             _native = new NativeBuilder(project, shipping, "Shipping");
+            _modules = NativeBuilder.ModulesOf(project, shipping, "Shipping");
             if (!File.Exists(shipping) || _native.ReadToolkit() is not { Shipping: true } shippingToolkit)
             {
                 string preset = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(shipping))))!;
@@ -70,11 +77,11 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
         Directory.CreateDirectory(data);
         try
         {
-            // The C++ module first: the C# compiles its bindings (ADR 0074).
-            if (_native is { HasCode: true })
+            // The C++ modules first: the C# compiles their bindings (ADR 0074, 0137).
+            foreach (NativeBuilder module in _modules)
             {
-                log($"Building {_native.LibraryName}…");
-                GameBuild built = _native.BuildNow();
+                log($"Building {module.LibraryName}…");
+                GameBuild built = module.BuildNow();
                 if (!built.Succeeded)
                 {
                     return Failed([.. built.Errors.Select(error => error.ToString())]);
@@ -105,9 +112,14 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
                 }
             }
 
-            if (!aot && _native is { HasCode: true })
+            if (!aot && _modules.Count > 0)
             {
-                File.Copy(_native.OutputPath, Path.Combine(data, _native.LibraryName + NativeBuilder.LibraryExtension));
+                // The modules beside the game, and the order they load in (ADR 0137).
+                foreach (NativeBuilder module in _modules)
+                {
+                    File.Copy(module.OutputPath, Path.Combine(data, module.LibraryName + NativeBuilder.LibraryExtension));
+                }
+                File.WriteAllLines(Path.Combine(data, ModuleListFile), _modules.Select(module => module.LibraryName + NativeBuilder.LibraryExtension));
             }
             if (!aot)
             {
@@ -169,13 +181,14 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
             return ["the module toolkit isn't beside the editor (CrucibleModule.json)"];
         }
         log($"Compiling {_builder.AssemblyName} with NativeAOT…");
-        GameBuild compiled = _builder.PublishAot(_native.HasCode ? _native.LibraryName : null, toolkit.AotInstructionSet);
+        GameBuild compiled = _builder.PublishAot([.. _modules.Select(module => module.LibraryName)], toolkit.AotInstructionSet);
         if (!compiled.Succeeded)
         {
             return [.. compiled.Errors.Select(error => error.ToString())];
         }
         log($"Linking {Path.GetFileName(executable)}…");
-        GameBuild linked = _native.LinkAot(_builder.AssemblyName, compiled.Assembly!, _builder.AotLinkInputs);
+        GameBuild linked = _native.LinkAot(_builder.AssemblyName, compiled.Assembly!, _builder.AotLinkInputs,
+            [.. _modules.Select(module => module.Module)]);
         if (!linked.Succeeded)
         {
             return [.. linked.Errors.Select(error => error.ToString())];

@@ -117,6 +117,9 @@ public sealed partial class GameBuilder
         text.Append("  </PropertyGroup>\n  <ItemGroup>\n");
         text.Append($"    <Compile Include=\"{Escape(Path.Combine(plugin.CodeFolder, "**", "*.cs"))}\" " +
                     $"Exclude=\"{Escape(Path.Combine(plugin.CodeFolder, "**", EditorFolder, "**", "*.cs"))}\" />\n");
+        // Its native module's bindings (ADR 0137), when it exposes anything.
+        string bindings = Escape(Path.Combine(_project.CacheFolder, "Build", "NativePlugins" + Variant, plugin.Name, "Bindings.g.cs"));
+        text.Append($"    <Compile Include=\"{bindings}\" Condition=\"Exists('{bindings}')\" />\n");
         text.Append($"    <Reference Include=\"Crucible.Engine\" HintPath=\"{Escape(_engine ?? EngineAssembly())}\" Private=\"false\" />\n");
         if (Generators() is { } generators)
         {
@@ -185,6 +188,13 @@ public sealed partial class GameBuilder
             }
             add(Relocatable(PluginProjectText(plugin)));
             add(HasPluginEditorCode(plugin) ? Relocatable(PluginEditorProjectText(plugin)) : "no editor code");
+            // A plugin with only native code has no Code folder; its bindings are its C# (ADR 0137).
+            string bindings = Path.Combine(_project.CacheFolder, "Build", "NativePlugins" + Variant, plugin.Name, "Bindings.g.cs");
+            add(File.Exists(bindings) ? ContentHash.OfFile(bindings) : "no bindings");
+            if (!Directory.Exists(plugin.CodeFolder))
+            {
+                continue;
+            }
             foreach (string file in Directory.EnumerateFiles(plugin.CodeFolder, "*.cs", SearchOption.AllDirectories)
                          .Select(file => Path.GetRelativePath(plugin.CodeFolder, file).Replace('\\', '/'))
                          .Order(StringComparer.Ordinal))

@@ -807,8 +807,21 @@ if(CRUCIBLE_BUILD_TESTS)
             --game-arg "check-native=${CMAKE_CURRENT_BINARY_DIR}"
             --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/native-settings.json")
     set_tests_properties(launcher.jit.native PROPERTIES LABELS "integration;gpu" TIMEOUT 600
-        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" FIXTURES_SETUP native-project
         PASS_REGULAR_EXPRESSION "NativeChecks: all [0-9]+ checks passed")
+
+    # A game with a plugin's C++ module (ADR 0137), the copy launcher.jit.native
+    # leaves: the module beside the game and listed in Data/Modules.txt, or
+    # linked into the NativeAOT executable with the game's; started either way.
+    set(nativeProject "${CMAKE_CURRENT_BINARY_DIR}/native-project/Diorama.crproject")
+    crucible_add_package_test(samples.native-plugin-package "${nativeProject}" Diorama
+        6ea19c76-2e22-4a7a-be4d-df460ee6ee56 8 25 Jit Development EXPECT "Glow: the plugin's module started")
+    set_property(TEST samples.native-plugin-package APPEND PROPERTY FIXTURES_REQUIRED native-project)
+    if(CRUCIBLE_BUILD_AOT)
+        crucible_add_package_test(samples.native-plugin-package-aot "${nativeProject}" Diorama
+            6ea19c76-2e22-4a7a-be4d-df460ee6ee56 8 25 NativeAot Development EXPECT "Glow: the plugin's module started")
+        set_property(TEST samples.native-plugin-package-aot APPEND PROPERTY FIXTURES_REQUIRED native-project)
+    endif()
 
     # The M7 demonstration (ADR 0077): the "done when" as one session from a
     # brand-new project, on Vulkan; on Windows on D3D12 too, the captures

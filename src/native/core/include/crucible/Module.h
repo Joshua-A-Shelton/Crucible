@@ -56,7 +56,7 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE Result<void> loadModule(std::string_view utf8Pat
 // code generated beside it calls linkModule while the executable starts,
 // before main, and the launcher calls startLinkedModules where it would load
 // modules. The name stands in for a path (moduleCount, modulePath). At most
-// four; false if full. Allocates nothing.
+// 32 (the game's and its plugins', ADR 0137); false if full. Allocates nothing.
 CRUCIBLE_EXPORT bool linkModule(const char* name, bool (*start)(), void (*stop)());
 
 // Starts the linked modules, as loadModule does a loaded one.

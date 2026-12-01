@@ -136,9 +136,9 @@ internal sealed partial class Shell
         return true;
     }
 
-    // The native module's latest build (ADR 0074): a new process loads it fresh.
+    // The native modules' latest builds (ADR 0074, 0137), plugins' first: a new process loads them fresh.
     private string[] ModuleArguments() =>
-        _native is { HasCode: true } native && File.Exists(native.OutputPath) ? ["--module", native.OutputPath] : [];
+        [.. NativeModules.Where(module => module.HasCode && File.Exists(module.OutputPath)).SelectMany(module => (string[])["--module", module.OutputPath])];
 
     public void StopStandalone()
     {

@@ -1564,8 +1564,10 @@ first:
    panel's and the viewport's menus.
 4. **More of the editor in official plugins** (ADR 0123). Designed with
    the owner (2026-11-26), not built yet; three steps, in order:
-   - **A. Native plugins** (ADR 0137 "Native plugins" *, to write when
-     built). Official and project plugins may carry C++.
+   - **A. Native plugins** (ADR 0137). Built (2026-11-30), to be tried
+     by hand: a project's plugins' C++, loaded and linked; official
+     plugins' modules come with step B, Tilemaps being the first to need
+     one. Official and project plugins may carry C++.
      - A plugin's lives in `Plugins/<Name>/Native`, as a game's
        `Project/Native`. The editor builds it into `<Name>.Native`
        (.so/.dll) under the project's Cache, and its `CRUCIBLE_EXPOSE`

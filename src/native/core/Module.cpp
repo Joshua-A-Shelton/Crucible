@@ -57,7 +57,7 @@ struct LinkedModule
     StartFunction start;
     StopFunction stop;
 };
-constexpr uint32_t maxLinkedModules = 4;
+constexpr uint32_t maxLinkedModules = 32; // the game's and its plugins' (ADR 0137)
 LinkedModule linkedModules[maxLinkedModules];
 uint32_t linkedModuleCount = 0;
 

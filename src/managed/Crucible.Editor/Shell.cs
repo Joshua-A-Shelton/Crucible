@@ -265,7 +265,10 @@ internal sealed partial class Shell
         Crucible.Log.Api.Received -= EngineMessage;
         _watcher?.Dispose();
         _codeWatcher?.Dispose();
-        _nativeWatcher?.Dispose();
+        foreach ((NativeBuilder _, AssetWatcher? watcher) in _modules)
+        {
+            watcher?.Dispose();
+        }
         _standalone.Stop();
         if (IsPlaying)
         {

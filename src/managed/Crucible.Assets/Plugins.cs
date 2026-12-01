@@ -73,10 +73,21 @@ public sealed class Plugin
     /// <summary>Whether a compiled plugin has an editor assembly (an official one may have only that).</summary>
     public bool HasEditorAssembly => IsCompiled && File.Exists(EditorAssembly);
 
-    /// <summary>Whether it has game code: .cs files under Code for a source plugin, its assembly for a compiled one.</summary>
+    /// <summary>
+    /// Whether it has game code: for a source plugin, .cs files under Code,
+    /// or native code (ADR 0137), whose bindings its assembly holds; for a
+    /// compiled one, its assembly.
+    /// </summary>
     public bool HasCode => IsCompiled
         ? File.Exists(Assembly)
-        : Directory.Exists(CodeFolder) && Directory.EnumerateFiles(CodeFolder, "*.cs", SearchOption.AllDirectories).Any();
+        : Directory.Exists(CodeFolder) && Directory.EnumerateFiles(CodeFolder, "*.cs", SearchOption.AllDirectories).Any() || HasNative;
+
+    /// <summary>A source plugin's C++ (ADR 0137), as a game's Project/Native.</summary>
+    public string NativeFolder => Path.Combine(Folder, "Native");
+
+    /// <summary>Whether it has native code: .cpp files under Native, in a source plugin (a compiled one's can't be built).</summary>
+    public bool HasNative => !IsCompiled && Directory.Exists(NativeFolder) &&
+                             Directory.EnumerateFiles(NativeFolder, "*.cpp", SearchOption.AllDirectories).Any();
 
     /// <summary>The root of its assets' paths, its name and a colon: "Dialogue:" (ADR 0118).</summary>
     public string AssetRoot => Name + AssetPaths.PluginSeparator;

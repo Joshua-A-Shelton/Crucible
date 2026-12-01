@@ -379,7 +379,7 @@ public sealed partial class GameBuilder
     /// into one static library that calls the core and the game's C++ module
     /// directly (<paramref name="module"/>, if it has one).
     /// </summary>
-    public string AotProjectText(string? module, string instructionSet)
+    public string AotProjectText(IReadOnlyList<string> modules, string instructionSet)
     {
         string text = ProjectText(package: true, readyToRun: false);
         // Not self-contained .NET but NativeAOT: the same project otherwise.
@@ -409,7 +409,8 @@ public sealed partial class GameBuilder
         {
             items.Append($"    <TrimmerRootAssembly Include=\"{plugin.Name}\" />\n");
         }
-        if (module is not null)
+        // Each native module's bindings call it directly: it's linked in (ADR 0101, 0137).
+        foreach (string module in modules)
         {
             items.Append($"    <DirectPInvoke Include=\"{module}\" />\n");
         }
@@ -439,12 +440,12 @@ public sealed partial class GameBuilder
     /// Compiles the game and the engine with NativeAOT into a static library
     /// (ADR 0101), waiting for it; the result's assembly is the library's path.
     /// </summary>
-    public GameBuild PublishAot(string? module, string instructionSet)
+    public GameBuild PublishAot(IReadOnlyList<string> modules, string instructionSet)
     {
         _running?.Wait();
         _running = null;
         Directory.CreateDirectory(AotFolder);
-        File.WriteAllText(AotProjectFile, AotProjectText(module, instructionSet));
+        File.WriteAllText(AotProjectFile, AotProjectText(modules, instructionSet));
         // Its plugins' projects are the package's (ADR 0118).
         WritePlugins(package: true, editorSymbol: null);
         File.WriteAllText(Path.Combine(AotFolder, "Bootstrap.g.cs"), """

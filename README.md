@@ -284,6 +284,9 @@ Longer explanations of decisions, written to be reread:
 - [Asset thumbnails](docs/learning/asset-thumbnails.md) (ADR 0132):
   rendering offscreen, a clear background from two captures, mipmaps by
   alpha, caching by import key, and material overrides.
+- [Native plugins](docs/learning/native-plugins.md) (ADR 0137): loading
+  versus linking, renaming entry points at compile time, load order, and
+  where bindings live.
 - [Context menus](docs/learning/context-menus.md) (ADR 0136): menus about
   what was clicked, the same menu everywhere, order and groups, copy and
   paste as text, and a click versus a drag.

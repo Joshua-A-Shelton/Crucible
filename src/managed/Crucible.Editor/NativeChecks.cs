@@ -67,6 +67,41 @@ internal sealed class NativeChecks : GameSystem
         context.QuitRequested = true;
     }
 
+    // The Glow plugin's C++ (ADR 0137).
+    private const string GlowHeader = """
+        #pragma once
+
+        #include <crucible/Expose.h>
+
+        namespace glow {
+
+        struct CRUCIBLE_EXPOSE Pulse
+        {
+            float rate;
+        };
+
+        } // namespace glow
+
+        """;
+
+    private const string GlowSource = """
+        #include "Glow.h"
+
+        #include <crucible/Log.h>
+        #include <crucible/Module.h>
+
+        CRUCIBLE_MODULE_EXPORT bool crucibleModuleStart()
+        {
+            crucible::linkEngineComponents();
+            crucible::ecs::registerComponent<glow::Pulse>("Glow.Pulse");
+            crucible::log::info("Glow: the plugin's module started");
+            return true;
+        }
+
+        CRUCIBLE_MODULE_EXPORT void crucibleModuleStop() {}
+
+        """;
+
     private IEnumerable<int> Script()
     {
         Shell shell = Shell.Current ?? throw new InvalidOperationException("No editor shell");
@@ -77,14 +112,29 @@ internal sealed class NativeChecks : GameSystem
             Directory.Delete(copy, recursive: true);
         }
         AssetChecks.CopyProject(source, copy, AssetChecks.IsWarm(shell));
+        // A plugin of its own with C++ (ADR 0137): a component exposed to C#, and a line when it starts.
+        string glow = Path.Combine(copy, "Plugins", "Glow");
+        Directory.CreateDirectory(Path.Combine(glow, "Native"));
+        File.WriteAllText(Path.Combine(glow, "Glow.crplugin"), """{ "Name": "Glow", "Version": "1.0.0", "Uses": [] }""");
+        File.WriteAllText(Path.Combine(glow, "Native", "Glow.h"), GlowHeader);
+        File.WriteAllText(Path.Combine(glow, "Native", "Glow.cpp"), GlowSource);
+        // Its C# half, as a game's (Bob.cs): registered and saved.
+        Directory.CreateDirectory(Path.Combine(glow, "Code"));
+        File.WriteAllText(Path.Combine(glow, "Code", "Pulse.cs"),
+            "using Crucible.Ecs;\nusing Crucible.Serialization;\n\nnamespace Glow;\n\n[Component, Serialized]\npublic partial struct Pulse;\n");
 
         // Opening the project: the module built and loaded, then the C# with its bindings.
         shell.OpenProject(Path.Combine(copy, Path.GetFileName(AssetChecks.SourceProjectFile(shell))));
         string log = Log(shell);
         Check(Shell.ModuleLoaded && log.Contains("Loaded Diorama.Core", StringComparison.Ordinal),
             "opening the project builds and loads its module", Tail(log));
-        Check(log.IndexOf("Loaded Diorama.Core", StringComparison.Ordinal) <
-              log.IndexOf("Loaded Diorama.dll", StringComparison.Ordinal), "before its C#");
+        // "Loaded Glow.dll and Diorama.dll": the plugin's assembly with the game's.
+        Check(log.IndexOf("Loaded Diorama.Core", StringComparison.Ordinal) < log.IndexOf("Diorama.dll", StringComparison.Ordinal),
+            "before its C#");
+        Check(log.Contains("Loaded Glow.Native", StringComparison.Ordinal) &&
+              log.IndexOf("Loaded Glow.Native", StringComparison.Ordinal) < log.IndexOf("Loaded Diorama.Core", StringComparison.Ordinal),
+            "a plugin's module is built and loaded first (ADR 0137)", Tail(log));
+        Check(SavedComponents.Find("Glow.Pulse") is not null, "and its component is known to C#, from its bindings in its assembly");
         SavedComponent? bob = SavedComponents.Find("Diorama.Bob");
         Check(bob is not null, "Bob is known to C#");
         Check(bob is not null && EditorIcons.OfComponent(bob.Type) == "arrow-up-down", "with the icon its C++ names (ADR 0131)",
@@ -125,6 +175,7 @@ internal sealed class NativeChecks : GameSystem
               log.Contains("The standalone run ended (exit code 0)", StringComparison.Ordinal),
             "and runs with the module", Tail(log));
         Check(!log.Contains("which nothing registered", StringComparison.Ordinal), "with Bob known", Tail(log));
+        Check(log.Contains("Glow: the plugin's module started", StringComparison.Ordinal), "and the plugin's module", Tail(log));
 
         // A broken C++ file: its file and line in the Log; fixed, a restart is asked for.
         string broken = Path.Combine(copy, "Native", "Broken.cpp");
@@ -153,7 +204,7 @@ internal sealed class NativeChecks : GameSystem
     [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The editor runs JIT only (ADR 0016)")]
     private static long BobbedLastFrame(Shell shell)
     {
-        Assembly? game = shell.Game?.Context.Assemblies.FirstOrDefault();
+        Assembly? game = shell.Game?.Context.Assemblies.FirstOrDefault(assembly => assembly.GetName().Name == "Diorama");
         MethodInfo? method = game?.GetType("Diorama.Api")?.GetMethod("BobbedLastFrame");
         return method?.Invoke(null, null) is uint count ? count : -1;
     }

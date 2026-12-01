@@ -24,17 +24,64 @@ public sealed partial class NativeBuilder
     /// <param name="variant">"" for the editor's build; "Shipping" for a
     /// Shipping package's, with the shipping preset's toolkit, kept apart
     /// (Cache/Build/NativeShipping, AotShipping; ADR 0103).</param>
-    public NativeBuilder(Project project, string toolkitPath, string variant = "")
+    /// <param name="module">Which module: the game's (null), or a plugin's (ADR 0137).</param>
+    public NativeBuilder(Project project, string toolkitPath, string variant = "", NativeModule? module = null)
     {
         _variant = variant;
         _project = project;
         _toolkitPath = toolkitPath;
+        Module = module ?? GameModule(project, variant);
     }
 
-    /// <summary>The module's library name: "Diorama.Core" (ADR 0100).</summary>
-    public string LibraryName => $"{GameBuilder.Sanitize(_project.Name)}.Core";
+    /// <summary>The module it builds.</summary>
+    public NativeModule Module { get; }
 
-    public string Folder => Path.Combine(_project.CacheFolder, "Build", "Native" + _variant);
+    /// <summary>The game's module: Project/Native, as "Diorama.Core" (ADR 0074, 0100).</summary>
+    public static NativeModule GameModule(Project project, string variant = "")
+    {
+        string name = GameBuilder.Sanitize(project.Name);
+        return new NativeModule($"{name}.Core", project.NativeFolder, Path.Combine(project.CacheFolder, "Build", "Native" + variant),
+            char.ToLowerInvariant(name[0]) + name[1..], $"{name}.Interop", []);
+    }
+
+    /// <summary>
+    /// A project plugin's module (ADR 0137): Plugins/&lt;Name&gt;/Native, as
+    /// "&lt;Name&gt;.Native", built in the project's Cache; it may include the
+    /// headers of the plugins it uses (<paramref name="uses"/>).
+    /// </summary>
+    public static NativeModule PluginModule(Project project, Plugin plugin, IEnumerable<Plugin> uses, string variant = "")
+    {
+        string name = plugin.Name;
+        return new NativeModule($"{name}.Native", plugin.NativeFolder,
+            Path.Combine(project.CacheFolder, "Build", "NativePlugins" + variant, name),
+            char.ToLowerInvariant(name[0]) + name[1..], $"{name}.Interop", [.. uses.Select(used => used.NativeFolder).Where(Directory.Exists)]);
+    }
+
+    /// <summary>
+    /// Every module of a project, in the order they load (ADR 0137): its
+    /// plugins' (those with native code, each after the plugins it uses),
+    /// then the game's. Those without code are left out.
+    /// </summary>
+    public static IReadOnlyList<NativeBuilder> ModulesOf(Project project, string toolkitPath, string variant = "")
+    {
+        List<NativeBuilder> modules = [];
+        foreach (Plugin plugin in project.Plugins.Where(plugin => plugin.HasNative))
+        {
+            IEnumerable<Plugin> uses = plugin.Manifest.Uses.Select(project.PluginNamed).OfType<Plugin>();
+            modules.Add(new NativeBuilder(project, toolkitPath, variant, PluginModule(project, plugin, uses, variant)));
+        }
+        NativeBuilder game = new(project, toolkitPath, variant);
+        if (game.HasCode)
+        {
+            modules.Add(game);
+        }
+        return modules;
+    }
+
+    /// <summary>The module's library name: "Diorama.Core" (ADR 0100), "Dialogue.Native" (ADR 0137).</summary>
+    public string LibraryName => Module.LibraryName;
+
+    public string Folder => Module.Folder;
 
     public string ProjectFile => Path.Combine(Folder, "CMakeLists.txt");
 
@@ -42,7 +89,7 @@ public sealed partial class NativeBuilder
     public string OutputPath => Path.Combine(Folder, "bin", LibraryName + LibraryExtension);
 
     /// <summary>The bindings' C# for the game assembly; there only when the module exposes something.</summary>
-    public string BindingsPath => Path.Combine(Folder, "Bindings.g.cs");
+    public string BindingsPath => Module.BindingsPath;
 
     public static string LibraryExtension => OperatingSystem.IsWindows() ? ".dll" : ".so";
 
@@ -51,9 +98,7 @@ public sealed partial class NativeBuilder
         Path.Combine(Path.GetDirectoryName(executable) ?? "", "CrucibleModule.json");
 
     /// <summary>Whether the project has native code (a Native folder with .cpp files in it).</summary>
-    public bool HasCode =>
-        Directory.Exists(_project.NativeFolder) &&
-        Directory.EnumerateFiles(_project.NativeFolder, "*.cpp", SearchOption.AllDirectories).Any();
+    public bool HasCode => Module.HasCode;
 
     public bool IsBuilding => _running is { IsCompleted: false };
 
@@ -107,7 +152,7 @@ public sealed partial class NativeBuilder
     /// <summary>The CMake project's text, for this toolkit.</summary>
     public string ProjectText(ModuleToolkit toolkit)
     {
-        string native = Escape(_project.NativeFolder);
+        string native = Escape(Module.SourceFolder);
         bool exposes = ExposedHeaders().Any();
         StringBuilder text = new();
         text.Append("# Written by the Crucible editor (ADR 0074); rewritten before every build.\n");
@@ -123,7 +168,7 @@ public sealed partial class NativeBuilder
             text.Append("set(bindgen)\n");
             text.Append("foreach(header IN LISTS headers)\n    list(APPEND bindgen --header \"${header}\")\nendforeach()\n");
             text.Append("foreach(header IN LISTS engineHeaders)\n    list(APPEND bindgen --extern-header \"${header}\")\nendforeach()\n");
-            foreach (string directory in (string[])[_project.NativeFolder, .. toolkit.IncludeDirectories])
+            foreach (string directory in (string[])[Module.SourceFolder, .. Module.Includes, .. toolkit.IncludeDirectories])
             {
                 text.Append($"list(APPEND bindgen --include-dir \"{Escape(directory)}\")\n");
             }
@@ -134,8 +179,8 @@ public sealed partial class NativeBuilder
             text.Append("        --output-cpp \"${CMAKE_CURRENT_SOURCE_DIR}/Bindings.g.cpp\"\n");
             text.Append($"        --output-cs \"{Escape(BindingsPath)}\"\n");
             text.Append("        --depfile \"${CMAKE_CURRENT_BINARY_DIR}/Bindings.d\"\n");
-            text.Append($"        --library {LibraryName} --root-namespace {RootNamespace()}\n");
-            text.Append($"        --interop-namespace {GameBuilder.Sanitize(_project.Name)}.Interop\n");
+            text.Append($"        --library {LibraryName} --root-namespace {Module.RootNamespace}\n");
+            text.Append($"        --interop-namespace {Module.InteropNamespace}\n");
             text.Append("        --export-macro CRUCIBLE_MODULE_EXPORT --export-header crucible/Module.h\n");
             text.Append("        ${bindgen}\n");
             text.Append("    DEPENDS ${headers}\n");
@@ -149,7 +194,7 @@ public sealed partial class NativeBuilder
         text.Append("    LIBRARY_OUTPUT_DIRECTORY \"${CMAKE_CURRENT_SOURCE_DIR}/bin\"\n");
         text.Append("    RUNTIME_OUTPUT_DIRECTORY \"${CMAKE_CURRENT_SOURCE_DIR}/bin\")\n");
         text.Append($"target_include_directories({LibraryName} PRIVATE \"{native}\"");
-        foreach (string directory in toolkit.IncludeDirectories)
+        foreach (string directory in (string[])[.. Module.Includes, .. toolkit.IncludeDirectories])
         {
             text.Append($"\n    \"{Escape(directory)}\"");
         }
@@ -176,9 +221,12 @@ public sealed partial class NativeBuilder
     /// library and the runtime's libraries it lists, and the core's static
     /// libraries. On Linux the debug information is moved to its own file.
     /// </summary>
-    public string AotProjectText(ModuleToolkit toolkit, string executable, string gameLibrary, string linkInputs)
+    public string AotProjectText(ModuleToolkit toolkit, string executable, string gameLibrary, string linkInputs,
+        IReadOnlyList<NativeModule>? modules = null)
     {
-        string native = Escape(_project.NativeFolder);
+        // Every module with code, each its own object library: its entry
+        // points renamed so several sit in one executable (ADR 0137).
+        NativeModule[] linked = [.. (modules ?? (HasCode ? [Module] : [])).Where(module => module.HasCode)];
         StringBuilder text = new();
         text.Append("# Written by the Crucible editor (ADR 0101); rewritten before every build.\n");
         text.Append("cmake_minimum_required(VERSION 3.25)\n");
@@ -191,16 +239,10 @@ public sealed partial class NativeBuilder
             text.Append($"\n    \"{Escape(objectFile)}\"");
         }
         text.Append(")\n");
-        if (HasCode)
+        if (linked.Length > 0)
         {
-            text.Append($"file(GLOB_RECURSE sources CONFIGURE_DEPENDS \"{native}/*.cpp\")\n");
-            text.Append($"target_sources({executable} PRIVATE ${{sources}} \"${{CMAKE_CURRENT_SOURCE_DIR}}/LinkedModule.cpp\")\n");
-            string bindings = Path.Combine(Folder, "Bindings.g.cpp");
-            if (File.Exists(bindings))
-            {
-                text.Append($"target_sources({executable} PRIVATE \"{Escape(bindings)}\")\n");
-            }
-            text.Append($"target_include_directories({executable} PRIVATE \"{native}\"");
+            text.Append($"target_sources({executable} PRIVATE \"${{CMAKE_CURRENT_SOURCE_DIR}}/LinkedModule.cpp\")\n");
+            text.Append($"target_include_directories({executable} PRIVATE");
             foreach (string directory in toolkit.IncludeDirectories)
             {
                 text.Append($"\n    \"{Escape(directory)}\"");
@@ -214,6 +256,32 @@ public sealed partial class NativeBuilder
             {
                 text.Append($"target_compile_options({executable} PRIVATE {string.Join(' ', toolkit.CompileOptions)})\n");
             }
+        }
+        foreach (NativeModule module in linked)
+        {
+            string target = module.LinkSymbol + "_objects";
+            string native = Escape(module.SourceFolder);
+            text.Append($"\nfile(GLOB_RECURSE {target}_sources CONFIGURE_DEPENDS \"{native}/*.cpp\")\n");
+            text.Append($"add_library({target} OBJECT ${{{target}_sources}})\n");
+            string bindings = Path.Combine(module.Folder, "Bindings.g.cpp");
+            if (File.Exists(bindings))
+            {
+                text.Append($"target_sources({target} PRIVATE \"{Escape(bindings)}\")\n");
+            }
+            text.Append($"target_include_directories({target} PRIVATE \"{native}\"");
+            foreach (string directory in (string[])[.. module.Includes, .. toolkit.IncludeDirectories])
+            {
+                text.Append($"\n    \"{Escape(directory)}\"");
+            }
+            text.Append(")\n");
+            text.Append($"target_compile_definitions({target} PRIVATE crucibleModuleStart=crucibleModuleStart_{module.LinkSymbol} " +
+                        $"crucibleModuleStop=crucibleModuleStop_{module.LinkSymbol} {string.Join(' ', toolkit.CompileDefinitions)})\n");
+            if (toolkit.CompileOptions.Count > 0)
+            {
+                text.Append($"target_compile_options({target} PRIVATE {string.Join(' ', toolkit.CompileOptions)})\n");
+            }
+            text.Append($"set_target_properties({target} PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)\n");
+            text.Append($"target_sources({executable} PRIVATE $<TARGET_OBJECTS:{target}>)\n");
         }
         text.Append($"set_target_properties({executable} PROPERTIES\n");
         // Without the module's sources it's object files alone, which say no language.
@@ -260,8 +328,9 @@ public sealed partial class NativeBuilder
     /// and the runtime's link inputs, waiting for it; the result's assembly is
     /// the executable's path.
     /// </summary>
-    public GameBuild LinkAot(string executable, string gameLibrary, string linkInputs)
+    public GameBuild LinkAot(string executable, string gameLibrary, string linkInputs, IReadOnlyList<NativeModule>? modules = null)
     {
+        NativeModule[] linkedModules = [.. (modules ?? (HasCode ? [Module] : [])).Where(module => module.HasCode)];
         if (ReadToolkit() is not { AotObjects.Count: > 0 } toolkit)
         {
             return new GameBuild(false, null,
@@ -269,23 +338,33 @@ public sealed partial class NativeBuilder
         }
         Directory.CreateDirectory(AotFolder);
         string projectFile = Path.Combine(AotFolder, "CMakeLists.txt");
-        string text = AotProjectText(toolkit, executable, gameLibrary, linkInputs);
+        string text = AotProjectText(toolkit, executable, gameLibrary, linkInputs, linkedModules);
         if (!File.Exists(projectFile) || File.ReadAllText(projectFile) != text)
         {
             File.WriteAllText(projectFile, text);
         }
-        if (HasCode)
+        if (linkedModules.Length > 0)
         {
+            // Each module's entry points by their renamed names, linked in the
+            // order they'd load: plugins' first, then the game's (ADR 0137).
+            StringBuilder declared = new(), linking = new();
+            foreach (NativeModule module in linkedModules)
+            {
+                declared.Append($"extern \"C\" bool crucibleModuleStart_{module.LinkSymbol}();\n");
+                declared.Append($"extern \"C\" void crucibleModuleStop_{module.LinkSymbol}();\n");
+                linking.Append($"    crucible::linkModule(\"{module.LibraryName}\", &crucibleModuleStart_{module.LinkSymbol}, " +
+                               $"&crucibleModuleStop_{module.LinkSymbol});\n");
+            }
             string linked = $$"""
-                // Written by the Crucible editor (ADR 0101): the module linked into the
-                // NativeAOT executable, started where a loaded one would be.
+                // Written by the Crucible editor (ADR 0101, 0137): the modules linked into the
+                // NativeAOT executable, started where loaded ones would be, in the same order.
                 #include <crucible/Module.h>
 
-                extern "C" bool crucibleModuleStart();
-                extern "C" void crucibleModuleStop();
-
+                {{declared}}
                 namespace {
-                const bool linked = crucible::linkModule("{{LibraryName}}", &crucibleModuleStart, &crucibleModuleStop);
+                const bool linked = [] {
+                {{linking}}    return true;
+                }();
                 }
 
                 """;
@@ -340,18 +419,7 @@ public sealed partial class NativeBuilder
         }
     }
 
-    // The module's C++ namespace for its exposed declarations: its project's name, lowercased.
-    private string RootNamespace()
-    {
-        string name = GameBuilder.Sanitize(_project.Name);
-        return char.ToLowerInvariant(name[0]) + name[1..];
-    }
-
-    private IEnumerable<string> ExposedHeaders() =>
-        Directory.Exists(_project.NativeFolder)
-            ? Directory.EnumerateFiles(_project.NativeFolder, "*.h", SearchOption.AllDirectories)
-                .Where(header => File.ReadAllText(header).Contains("CRUCIBLE_EXPOSE", StringComparison.Ordinal))
-            : [];
+    private IEnumerable<string> ExposedHeaders() => Module.ExposedHeaders();
 
     private GameBuild Build()
     {
@@ -482,3 +550,30 @@ public sealed record ModuleToolkit(
 
 [System.Text.Json.Serialization.JsonSerializable(typeof(ModuleToolkit))]
 internal sealed partial class ModuleToolkitJson : System.Text.Json.Serialization.JsonSerializerContext;
+
+/// <summary>
+/// A native module (ADR 0074, 0137): the game's (Project/Native) or a
+/// project plugin's (Plugins/&lt;Name&gt;/Native). Its library's name, its
+/// sources, where it's built, its exposed declarations' C++ namespace and
+/// their C# bindings', and the folders of the plugins it uses, whose headers
+/// it may include.
+/// </summary>
+public sealed record NativeModule(
+    string LibraryName, string SourceFolder, string Folder, string RootNamespace, string InteropNamespace, IReadOnlyList<string> Includes)
+{
+    /// <summary>Whether it has code: .cpp files in its source folder.</summary>
+    public bool HasCode =>
+        Directory.Exists(SourceFolder) && Directory.EnumerateFiles(SourceFolder, "*.cpp", SearchOption.AllDirectories).Any();
+
+    /// <summary>Its bindings' C#, for its assembly (the game's or the plugin's), there when it exposes something.</summary>
+    public string BindingsPath => Path.Combine(Folder, "Bindings.g.cs");
+
+    /// <summary>Its entry points' suffix when it's linked into an executable beside others (ADR 0137): "crucibleModuleStart_Dialogue_Native".</summary>
+    public string LinkSymbol => LibraryName.Replace('.', '_');
+
+    internal IEnumerable<string> ExposedHeaders() =>
+        Directory.Exists(SourceFolder)
+            ? Directory.EnumerateFiles(SourceFolder, "*.h", SearchOption.AllDirectories)
+                .Where(header => File.ReadAllText(header).Contains("CRUCIBLE_EXPOSE", StringComparison.Ordinal))
+            : [];
+}
