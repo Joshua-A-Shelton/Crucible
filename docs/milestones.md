@@ -1592,8 +1592,14 @@ first:
 
      Tilemaps' drawing, collision, components, and importers moved into
      its plugin. Old scenes read through `[FormerlyNamed]`.
-   - **C. Editor tools as official plugins, one per feature:** the Sprite
-     Sheet Editor, chain editing (Edit Points), and 2D light gizmos.
+   - **C. Editor tools as official plugins** (ADR 0139). Built
+     (2026-11-30), names `*` until settled:
+     - `SpriteSheets`: the Sprite Sheet Editor;
+     - `Chains`: Edit Points, its Inspector button, and Create > Chain;
+     - `Lights2D`: the 2D light gizmos.
+
+     New hooks: component gizmos, `SettingsApplied`, the Inspector's
+     "Open in …" buttons, `ToolView.SelectAt`, and `ViewportTool.Delete`.
 
    Survey, kept for the steps above (the original note follows): survey what's
    built into the editor that a game could do without (2D tools, chains,

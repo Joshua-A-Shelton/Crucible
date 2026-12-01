@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The official plugin SpriteSheets (ADR 0139): the Sprite Sheet Editor
+       (ADR 0107), on the editor's public API alone. Built into the editor's
+       Plugins folder, where every project finds it. -->
+
+  <PropertyGroup>
+    <AssemblyName>SpriteSheets.Editor</AssemblyName>
+    <RootNamespace>Crucible.SpriteSheets.Editor</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <InternalsVisibleTo Include="SpriteSheets.Editor.Checks" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/managed/Crucible.Editor/Crucible.Editor.csproj" Private="false" />
+    <ProjectReference Include="../../src/managed/Crucible.Engine/Crucible.Engine.csproj" Private="false" />
+    <ProjectReference Include="../../src/managed/Crucible.Assets/Crucible.Assets.csproj" Private="false" />
+  </ItemGroup>
+
+  <Target Name="CopyToEditorPlugins" AfterTargets="Build">
+    <!-- Where the editor looks for its official plugins (OfficialPlugins.Folder);
+         the artifacts pivot is only known once the build has started. -->
+    <PropertyGroup>
+      <CrucibleOfficialPluginFolder>$(ArtifactsPath)/bin/Crucible.Editor/$(ArtifactsPivots)/Plugins/SpriteSheets</CrucibleOfficialPluginFolder>
+    </PropertyGroup>
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).pdb;SpriteSheets.crplugin"
+          DestinationFolder="$(CrucibleOfficialPluginFolder)" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

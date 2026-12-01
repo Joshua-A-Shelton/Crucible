@@ -24,11 +24,6 @@ internal sealed partial class Shell
 
     public UndoHistory History { get; } = new();
 
-    /// <summary>Edit Points: a Chain collider's points over the viewports (ADR 0095).</summary>
-    internal ChainHandles Chains => _chains ??= new ChainHandles(this);
-
-    private ChainHandles? _chains;
-
     /// <summary>The scene's own asset ID, written into its file.</summary>
     public AssetId SceneId { get; private set; } = AssetId.New();
 
@@ -71,10 +66,11 @@ internal sealed partial class Shell
         {
             Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.D),
         });
-        // With a chain's point selected (Edit Points, ADR 0095), the point.
+        // What a viewport's tool has selected of its own first (a chain's
+        // point with Edit Points, ADR 0095, 0139).
         Commands.Add(new Command("Edit.Delete", "Delete", () =>
         {
-            if (!Chains.DeleteSelected())
+            if (!ToolDeletes())
             {
                 // Past extensions and the map files' question first (ADR 0122).
                 DeleteWithChanges(Selection.Selected);

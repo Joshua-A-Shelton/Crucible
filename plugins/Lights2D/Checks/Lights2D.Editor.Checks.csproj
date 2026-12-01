@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Lights2D plugin's checks (ADR 0139): given the editor's internals
+       and the plugin's for their test helpers, which the plugin itself never
+       sees. Beside the plugin in every build but shipping ones, and loaded
+       when it's there. -->
+
+  <PropertyGroup>
+    <AssemblyName>Lights2D.Editor.Checks</AssemblyName>
+    <RootNamespace>Crucible.Lights2D.Editor</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Lights2D.Editor.csproj" Private="false" />
+    <ProjectReference Include="../../../src/managed/Crucible.Editor/Crucible.Editor.csproj" Private="false" />
+    <ProjectReference Include="../../../src/managed/Crucible.Engine/Crucible.Engine.csproj" Private="false" />
+    <ProjectReference Include="../../../src/managed/Crucible.Assets/Crucible.Assets.csproj" Private="false" />
+  </ItemGroup>
+
+  <Target Name="CopyToEditorPlugins" AfterTargets="Build" Condition="'$(CrucibleShipping)' != 'true'">
+    <PropertyGroup>
+      <CrucibleOfficialPluginFolder>$(ArtifactsPath)/bin/Crucible.Editor/$(ArtifactsPivots)/Plugins/Lights2D</CrucibleOfficialPluginFolder>
+    </PropertyGroup>
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).pdb" DestinationFolder="$(CrucibleOfficialPluginFolder)" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

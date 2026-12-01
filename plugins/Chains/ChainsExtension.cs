@@ -1,0 +1,112 @@
+using System.Numerics;
+using System.Text.Json.Nodes;
+using Crucible.Assets;
+using Crucible.Assets.Importers;
+using Crucible.Editor;
+using Crucible.Serialization;
+using Crucible.Physics2D;
+using Crucible.Platform;
+using Crucible.UI;
+
+namespace Crucible.Chains.Editor;
+
+/// <summary>
+/// The official plugin Chains (ADR 0139): Edit Points (P) on a Chain
+/// collider's points (ADR 0095, 0121), its button in the collider's
+/// Inspector, and Assets' Create > Chain. The Chain collider and its
+/// importer stay in the engine. Only the editor's public API.
+/// </summary>
+public sealed class ChainsExtension : EditorExtension
+{
+    internal const string ToolId = "Scene.EditPoints";
+
+    /// <summary>The running plugin (the checks drive it); null while it isn't running.</summary>
+    internal static ChainsExtension? Current { get; private set; }
+
+    /// <summary>The points being edited.</summary>
+    internal ChainHandles? Chains { get; private set; }
+
+    private EditorContext? _editor;
+
+    public override void Start(EditorContext editor)
+    {
+        _editor = editor;
+        Current = this;
+        ChainHandles chains = new(editor);
+        Chains = chains;
+        EditPointsTool tool = new(editor, chains);
+        chains.Stopped += tool.Stopped;
+        editor.Tools.Add(tool, new Shortcut(KeyModifiers.None, Keycode.P));
+        editor.Inspector.AddComponentDrawer(() => new Collider2DDrawer(editor, chains));
+        editor.Assets.AddCreate("Chain", (folder, _) => CreateChain(folder));
+    }
+
+    public override void Stop()
+    {
+        Chains?.Stop();
+        Chains = null;
+        _editor = null;
+        if (Current == this)
+        {
+            Current = null;
+        }
+    }
+
+    /// <summary>
+    /// A new chain in a folder of the Assets folder: "New Chain.crchain"
+    /// (numbered if taken), two points of ground solid below, written as one
+    /// undo step and imported. Its path; null if it can't be made.
+    /// </summary>
+    internal string? CreateChain(string folder)
+    {
+        if (_editor?.Assets.Project is not { } project)
+        {
+            return null;
+        }
+        string directory = project.FileOf(folder);
+        string name = "New Chain" + ChainImporter.FileExtension;
+        for (int n = 2; File.Exists(Path.Combine(directory, name)); ++n)
+        {
+            name = $"New Chain {n}{ChainImporter.FileExtension}";
+        }
+        string path = folder.Length == 0 ? name : $"{folder}/{name}";
+        string text = ChainHandles.Format(new JsonObject { ["$guid"] = AssetId.New().ToString(), ["Points"] = null, ["Loop"] = false },
+            [new Vector2(1, 0), new Vector2(-1, 0)]);
+        if (!_editor.Assets.WriteText(path, text, "Create Chain"))
+        {
+            return null;
+        }
+        _editor.Log($"Made {path}");
+        return path;
+    }
+}
+
+/// <summary>A Chain collider's Edit Points button, under its Chain field (ADR 0095, 0139).</summary>
+internal sealed class Collider2DDrawer(EditorContext editor, ChainHandles chains) : Drawer<Collider2D>
+{
+    private readonly Button _editPoints = new("Edit Points") { HorizontalAlignment = HorizontalAlignment.Start };
+
+    public override UIElement Build(DrawerContext<Collider2D> context)
+    {
+        StackPanel fields = new() { Spacing = 3 };
+        foreach (SerializedField field in Collider2D.SerializedFields)
+        {
+            if (context.Default(field.Name) is { } editorOfField)
+            {
+                fields.Add(editorOfField);
+            }
+            if (field.Name == "Chain")
+            {
+                _editPoints.Clicked += _ => editor.Tools.Activate(chains.IsEditing ? "Scene.Move" : ChainsExtension.ToolId);
+                fields.Add(_editPoints);
+            }
+        }
+        return fields;
+    }
+
+    public override void Update(DrawerContext<Collider2D> context)
+    {
+        _editPoints.Visibility = chains.CanEdit(context.Entity) ? Visibility.Visible : Visibility.Collapsed;
+        _editPoints.Classes.Set("on", chains.IsEditing && chains.Entity.Value == context.Entity.Value);
+    }
+}

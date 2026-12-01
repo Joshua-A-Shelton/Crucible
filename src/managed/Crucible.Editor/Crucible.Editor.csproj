@@ -15,6 +15,9 @@
     <InternalsVisibleTo Include="Crucible.Editor.Tests" />
     <!-- The official Tilemaps plugin's checks (ADR 0123); the plugin itself sees only the public API. -->
     <InternalsVisibleTo Include="Tilemaps.Editor.Checks" />
+    <InternalsVisibleTo Include="SpriteSheets.Editor.Checks" />
+    <InternalsVisibleTo Include="Chains.Editor.Checks" />
+    <InternalsVisibleTo Include="Lights2D.Editor.Checks" />
   </ItemGroup>
 
   <ItemGroup>

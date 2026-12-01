@@ -648,12 +648,17 @@ public sealed class ImportSettingsSection : UIElement, IFieldOwner
         body.Classes.Add("component");
         body.Add(header);
         body.Add(list);
-        if (inspector.Shell.Database?.Find(asset)?.Importer == "Texture")
+        // Each editor opening it (ADR 0139): "Open in Sprite Sheet Editor"
+        // on a texture, while the SpriteSheets plugin is on.
+        if (inspector.Shell.Database?.Find(asset) is { } entry)
         {
-            // Slicing and clips are edited where the sheet shows (ADR 0107).
-            SpriteSheetButton = new Button("Edit Sprite Sheet…") { HorizontalAlignment = HorizontalAlignment.Start };
-            SpriteSheetButton.Clicked += _ => Shell.ShowSpriteSheet(Asset);
-            body.Add(SpriteSheetButton);
+            foreach ((string id, string editorTitle) in inspector.Shell.EditorsFor(entry))
+            {
+                Button open = new($"Open in {editorTitle}") { HorizontalAlignment = HorizontalAlignment.Start };
+                open.Clicked += _ => Shell.OpenAsset(entry, id);
+                _openButtons.Add(open);
+                body.Add(open);
+            }
         }
         body.Add(buttons);
         AddChild(body);
@@ -670,8 +675,10 @@ public sealed class ImportSettingsSection : UIElement, IFieldOwner
 
     public Button RevertButton => _revert;
 
-    /// <summary>A texture's "Edit Sprite Sheet…", which opens the Sprite Sheet Editor; null for other assets.</summary>
-    public Button? SpriteSheetButton { get; }
+    /// <summary>"Open in …" for each editor opening the asset (ADR 0139).</summary>
+    public IReadOnlyList<Button> OpenButtons => _openButtons;
+
+    private readonly List<Button> _openButtons = [];
 
     internal Shell Shell => _inspector.Shell;
 
@@ -1859,7 +1866,7 @@ internal sealed class NameGrip : UIElement
 }
 
 /// <summary>A small button showing a Lucide icon (ADR 0124): a fold's chevron, a menu's dots, an arrow, a cross.</summary>
-internal sealed class IconButton : ButtonBase
+public sealed class IconButton : ButtonBase
 {
     private readonly Icon _icon;
 

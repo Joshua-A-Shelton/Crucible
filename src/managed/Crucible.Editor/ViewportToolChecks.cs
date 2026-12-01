@@ -71,7 +71,8 @@ internal sealed class ViewportToolChecks : GameSystem
         Shell shell = Shell.Current ?? throw new InvalidOperationException("No editor shell");
         shell.Logged += _logged.Add;
         string copy = Path.Combine(Path.GetFullPath(_folder), "viewport-tools-project");
-        AssetChecks.OpenCopy(shell, copy, Path.Combine("Assets", "Scenes", "Walk.crscene"), withoutEditorCode: true);
+        // The Chains plugin kept (ADR 0139): Edit Points is its tool.
+        AssetChecks.OpenCopy(shell, copy, Path.Combine("Assets", "Scenes", "Walk.crscene"), withoutEditorCode: true, "Chains");
         shell.RestoreLayout(null);
         yield return 3;
         string tools = Path.Combine(shell.Project!.CodeFolder, "Editor", "Marks.cs");
@@ -92,7 +93,7 @@ internal sealed class ViewportToolChecks : GameSystem
         // 0124); the extension's, without icons, as text.
         Check(viewport.ToolButtons.Select(button => button.Button.Text ?? $"icon: {button.Button.ToolTip}")
                   .SequenceEqual(["icon: Move (W)", "icon: Rotate (E)", "icon: Scale (R)", "icon: Edit Points (P)", "Place (B)", "Hog"]),
-            "the Viewport's toolbar has the editor's tools, then the extension's",
+            "the Viewport's toolbar has the editor's tools, the Chains plugin's, then the extension's",
             string.Join(", ", viewport.ToolButtons.Select(button => button.Button.Text)));
         Check(ToolId(viewport) == "Scene.Move", "Move is on to start with");
 

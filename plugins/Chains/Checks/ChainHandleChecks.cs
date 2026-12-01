@@ -14,12 +14,15 @@ using Crucible.UI;
 using H = Crucible.Editor.HierarchyChecks;
 using V = Crucible.Editor.ViewportChecks;
 
-namespace Crucible.Editor;
+using Crucible.Editor;
+
+namespace Crucible.Chains.Editor;
 
 /// <summary>
 /// A chain's point handles checking themselves (ADR 0095), for CTest's
 /// launcher.jit.chain-handles: run with the Walker's project and
-/// <c>--game-arg check-chain-handles=&lt;folder&gt;</c>. On a copy of the
+/// <c>--game-arg check-chain-handles=&lt;folder&gt;</c>. Shipped beside the
+/// official plugin Chains (ADR 0139). On a copy of the
 /// project (in the folder), Create > Chain makes a chain; a 2D entity's Chain
 /// collider uses it; Edit Points turns the handles on; dragging a middle dot
 /// inserts a point, dragging a point (Ctrl) moves it snapped, and Delete
@@ -27,8 +30,7 @@ namespace Crucible.Editor;
 /// imported at once, undoes and redoes, and leaves the scene saved. P turns
 /// the handles off. The window is saved as chain-handles.png while editing.
 /// </summary>
-[System(Phases.RenderPrepare)]
-internal sealed class ChainHandleChecks : GameSystem
+internal sealed class ChainHandleChecks : OfficialPluginChecks
 {
     private const int ScancodeDelete = 76, ScancodeP = 19;
 
@@ -38,11 +40,10 @@ internal sealed class ChainHandleChecks : GameSystem
     private int _failures;
     private string _folder = "";
 
-    public override void Start(FrameContext context)
+    public override void Start(Shell shell, FrameContext context)
     {
         if (!context.GameArguments.TryGetValue("check-chain-handles", out string? folder))
         {
-            Enabled = false;
             return;
         }
         _folder = folder;
@@ -50,7 +51,7 @@ internal sealed class ChainHandleChecks : GameSystem
         _wait = 3;
     }
 
-    public override void Run(FrameContext context)
+    public override void Run(Shell shell, FrameContext context)
     {
         if (_script is null || _wait-- > 0)
         {
@@ -93,10 +94,11 @@ internal sealed class ChainHandleChecks : GameSystem
         UIRoot root = shell.Main.Root;
         SceneView view = shell.Main.DockSpace.Panels.OfType<ViewportPanel>().Single().View;
         InspectorPanel inspector = shell.Main.DockSpace.Panels.OfType<InspectorPanel>().Single();
-        ChainHandles chains = shell.Chains;
+        ChainsExtension plugin = ChainsExtension.Current ?? throw new InvalidOperationException("The Chains plugin isn't running");
+        ChainHandles chains = plugin.Chains!;
 
         // Create > Chain: two points of ground, imported.
-        string? made = shell.CreateChain("");
+        string? made = plugin.CreateChain("");
         Check(made == "New Chain.crchain", "Create > Chain made New Chain.crchain", made ?? "nothing");
         AssetEntry? entry = database.Assets.FirstOrDefault(asset => asset.Path == made);
         Check(entry is { Importer: "Chain" }, "it's imported as a chain");
@@ -105,7 +107,7 @@ internal sealed class ChainHandleChecks : GameSystem
             yield break;
         }
         AssetId chain = entry.Id;
-        Check(shell.CreateChain("") == "New Chain 2.crchain", "a second is numbered");
+        Check(plugin.CreateChain("") == "New Chain 2.crchain", "a second is numbered");
 
         // A 2D entity at the origin with a Chain collider using it, seen face on.
         Entity ground = shell.CreateEmpty(Entity.Null);

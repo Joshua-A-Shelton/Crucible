@@ -121,56 +121,19 @@ internal sealed partial class Shell
     }
 
     /// <summary>
-    /// A new chain (ADR 0095) in a folder of the Assets folder: "New
-    /// Chain.crchain" (numbered if taken), two points of ground solid below,
-    /// imported at once. Returns its path in the Assets folder; null if it
-    /// can't be made.
-    /// </summary>
-    public string? CreateChain(string folder)
-    {
-        if (Project is not { } project || !CanChange(folder))
-        {
-            return null;
-        }
-        string directory = project.FileOf(folder);
-        string name = "New Chain" + ChainImporter.FileExtension;
-        for (int n = 2; File.Exists(Path.Combine(directory, name)); ++n)
-        {
-            name = $"New Chain {n}{ChainImporter.FileExtension}";
-        }
-        string file = Path.Combine(directory, name);
-        try
-        {
-            File.WriteAllText(file, ChainHandles.Format(
-                new JsonObject { ["$guid"] = AssetId.New().ToString(), ["Points"] = null, ["Loop"] = false },
-                [new System.Numerics.Vector2(1, 0), new System.Numerics.Vector2(-1, 0)]));
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            Log($"Can't make {name}: {exception.Message}");
-            return null;
-        }
-        RefreshAssets();
-        string path = folder.Length == 0 ? name : $"{folder}/{name}";
-        Log($"Made {path}");
-        return path;
-    }
-
-    /// <summary>
     /// An asset's import settings saved to its sidecar and imported with them
     /// (ADR 0087): the inspector's Apply, and the Collider's reimport button.
-    /// A texture becoming a sprite opens its Sprite Sheet Editor unless
-    /// <paramref name="openSheet"/> is false (a tileset's, ADR 0112, is cut by its own grid).
+    /// Extensions are told (<see cref="AssetSettingsApplied"/>) unless
+    /// <paramref name="announce"/> is false: an extension's own (a tileset's,
+    /// ADR 0112, is cut by its own grid).
     /// </summary>
-    public void ApplyImportSettings(AssetId id, JsonObject settings, bool openSheet = true)
+    public void ApplyImportSettings(AssetId id, JsonObject settings, bool announce = true)
     {
         if (Database is not { } database || database.Find(id) is not { } entry || !CanChange(entry.Path))
         {
             return;
         }
-        // A texture becoming a sprite opens its sheet, to slice (ADR 0107).
-        bool becomesSprite = openSheet && entry.Importer == "Texture" && IsSpriteUsage(settings) &&
-                             !IsSpriteUsage(database.SettingsOf(id));
+        JsonObject? before = database.SettingsOf(id);
         try
         {
             database.SetSettings(id, settings);
@@ -182,28 +145,23 @@ internal sealed partial class Shell
         }
         Log($"Applied {entry.Path}'s import settings");
         RefreshAssets();
-        if (becomesSprite)
+        // Extensions follow (ADR 0139): a texture becoming a sprite opens
+        // the Sprite Sheet Editor, to slice it (ADR 0107).
+        if (announce && database.Find(id) is { } applied)
         {
-            ShowSpriteSheet(id);
+            AssetSettingsApplied?.Invoke(applied, before);
         }
     }
 
-    private static bool IsSpriteUsage(JsonObject? settings) =>
-        settings?["Usage"]?.ToString() == nameof(Crucible.Importers.TextureUsage.Sprite);
+    /// <summary>
+    /// An asset's import settings applied by the person (the Inspector, a
+    /// menu, a drop), with the settings it had before (none for a new one):
+    /// for extensions (ADR 0139).
+    /// </summary>
+    public event Action<AssetEntry, JsonObject?>? AssetSettingsApplied;
 
-    /// <summary>The Sprite Sheet Editor (ADR 0107) on a texture, opened or brought to the front.</summary>
-    public void ShowSpriteSheet(AssetId texture)
-    {
-        if (!_open.ContainsKey("SpriteSheet"))
-        {
-            TogglePanel("SpriteSheet");
-        }
-        if (_open.GetValueOrDefault("SpriteSheet") is SpriteSheetPanel panel)
-        {
-            panel.Group?.Activate(panel);
-            panel.Show(texture);
-        }
-    }
+    /// <summary>Raises <see cref="AssetSettingsApplied"/> for an asset given its first settings (a dropped image, ADR 0139).</summary>
+    internal void AnnounceNewSettings(AssetEntry asset) => AssetSettingsApplied?.Invoke(asset, null);
 
     // What was imported again, reloaded where it's loaded. Shaders first, so
     // materials reloaded after them are checked against their new types;

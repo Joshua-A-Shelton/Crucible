@@ -8,7 +8,9 @@ using Crucible.Render;
 using Crucible.Serialization;
 using Crucible.UI;
 
-namespace Crucible.Editor;
+using Crucible.Editor;
+
+namespace Crucible.SpriteSheets.Editor;
 
 /// <summary>
 /// The Sprite Sheet Editor (ADR 0107): a texture's sprite sheet settings,
@@ -24,7 +26,7 @@ public sealed class SpriteSheetPanel : EditorPanel
 {
     private const int ScancodeDelete = 76, ScancodeBackspace = 42;
 
-    private readonly Shell _shell;
+    private readonly EditorContext _editor;
     private readonly Label _title = new() { Wrap = true };
     private readonly Label _status = new() { Wrap = true };
     private readonly ComboBox _slicing = new() { Options = ["Grid", "Rectangles"] };
@@ -47,9 +49,26 @@ public sealed class SpriteSheetPanel : EditorPanel
     private bool _refreshing;
     private double _lastTick;
 
-    internal SpriteSheetPanel(Shell shell) : base("SpriteSheet", "Sprite Sheet Editor")
+    // The editor's theme, for the views' colors (ADR 0129).
+    private static Theme? _theme;
+
+    /// <summary>A color token of the editor's theme; grey if it lacks it.</summary>
+    internal static Vector4 ThemeColor(string token)
     {
-        _shell = shell;
+        try
+        {
+            return _theme?.Color(token) ?? new Vector4(0.5f, 0.5f, 0.5f, 1);
+        }
+        catch (InvalidDataException)
+        {
+            return new Vector4(0.5f, 0.5f, 0.5f, 1);
+        }
+    }
+
+    internal SpriteSheetPanel(EditorContext editor) : base(SpriteSheetsExtension.PanelId, "Sprite Sheet Editor")
+    {
+        _editor = editor;
+        _theme = editor.Theme;
         _status.Classes.Add("hint");
         View = new SheetView(this);
         Preview = new PreviewView(this);
@@ -206,11 +225,11 @@ public sealed class SpriteSheetPanel : EditorPanel
         }
         ReleaseTexture();
         Asset = asset;
-        _applied = _shell.Database?.SettingsOf(asset);
+        _applied = _editor.Assets.Database?.SettingsOf(asset);
         _edited = _applied is null ? new TextureImportSettings() : FromJson(_applied);
         SelectedFrame = -1;
         SelectedClip = _edited.Clips.Count > 0 ? 0 : -1;
-        if (_applied is not null && _shell.Database?.ImportedFile(asset) is not null)
+        if (_applied is not null && _editor.Assets.Database?.ImportedFile(asset) is not null)
         {
             _texture = RenderAssets.AcquireTexture(asset);
         }
@@ -223,7 +242,7 @@ public sealed class SpriteSheetPanel : EditorPanel
     {
         if (HasChanges)
         {
-            _shell.ApplyImportSettings(Asset, ToJson(_edited));
+            _editor.Assets.ApplySettings(Asset, ToJson(_edited));
         }
     }
 
@@ -244,7 +263,7 @@ public sealed class SpriteSheetPanel : EditorPanel
         double now = _clock.Elapsed.TotalSeconds;
         Preview.Advance(now - _lastTick);
         _lastTick = now;
-        if (Asset.IsNone || _shell.Database is not { } database)
+        if (Asset.IsNone || _editor.Assets.Database is not { } database)
         {
             return;
         }
@@ -395,7 +414,7 @@ public sealed class SpriteSheetPanel : EditorPanel
     private void Refresh()
     {
         _refreshing = true;
-        AssetEntry? entry = Asset.IsNone ? null : _shell.Database?.Find(Asset);
+        AssetEntry? entry = Asset.IsNone ? null : _editor.Assets.Database?.Find(Asset);
         bool shown = entry is not null && _applied is not null;
         _title.Text = shown ? entry!.Path : "No texture: double-click one in the Assets panel, or use Edit Sprite Sheet… in its Inspector.";
         bool rectangles = _edited.Slicing == SpriteSlicing.Rectangles;
@@ -618,8 +637,8 @@ public sealed class SpriteSheetPanel : EditorPanel
         protected override void OnDraw(Canvas canvas)
         {
             Vector2 size = ActualSize;
-            Vector4 check = Shell.ThemeColor("panel"), accent = Shell.ThemeColor("accent");
-            canvas.FillRect(Vector2.Zero, size, Shell.ThemeColor("field"));
+            Vector4 check = ThemeColor("panel"), accent = ThemeColor("accent");
+            canvas.FillRect(Vector2.Zero, size, ThemeColor("field"));
             (int width, int height) = _panel.TextureSize;
             if (width <= 0)
             {
@@ -830,7 +849,7 @@ public sealed class SpriteSheetPanel : EditorPanel
         protected override void OnDraw(Canvas canvas)
         {
             Vector2 size = ActualSize;
-            canvas.FillRect(Vector2.Zero, size, Shell.ThemeColor("field"), 4);
+            canvas.FillRect(Vector2.Zero, size, ThemeColor("field"), 4);
             SpriteClipSettings? clip = Clip();
             IReadOnlyList<SpriteFrameSettings> frames = _panel.Frames;
             (int width, int height) = _panel.TextureSize;

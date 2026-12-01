@@ -160,8 +160,8 @@ internal sealed class DropChecks : GameSystem
             "the images are copied into Art with the usage chosen",
             $"{Usage(database, "Art/Hero.png")}, {Usage(database, "Art/Photo.png")}, {Usage(database, "Art/Odd.png")}");
         Check(new[] { "Art/Hero.png", "Art/Photo.png", "Art/Odd.png" }.All(path => Imported(database, path)), "and imported");
-        Check(shell.Windows.SelectMany(window => window.DockSpace.Panels).OfType<SpriteSheetPanel>().Any(),
-            "one image made pixel art opens the Sprite Sheet Editor");
+        Check(shell.Windows.SelectMany(window => window.DockSpace.Panels).Any(panel => panel.Id == "SpriteSheet"),
+            "one image made pixel art opens the Sprite Sheet Editor (the SpriteSheets plugin, ADR 0139)");
         AssetId heroId = database.Find("Art/Hero.png")!.Id;
 
         // Hero.png again: Keep Both, then (a new image) asked how; Replace keeps its GUID; Skip.

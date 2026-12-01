@@ -561,10 +561,12 @@ internal sealed partial class Shell
             shell.Log($"Dropped {copied} file{(copied == 1 ? "" : "s")} into {FolderLabel(folder)}");
             shell.Status($"Dropped {copied} file{(copied == 1 ? "" : "s")} into {FolderLabel(folder)}");
             PlaceDropped(database);
+            // A pixel-art image dropped alone was given a sprite's settings:
+            // extensions follow (the Sprite Sheet Editor opens it, ADR 0139).
             List<Copy> pixelArt = [.. _copies.Where(copy => copy.Kind == ImageKind.PixelArt)];
             if (pixelArt.Count == 1 && database.Find(pixelArt[0].To) is { } sheet)
             {
-                shell.ShowSpriteSheet(sheet.Id);
+                shell.AnnounceNewSettings(sheet);
             }
         }
 

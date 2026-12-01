@@ -15,8 +15,8 @@ namespace Crucible.Editor;
 /// hierarchy's Create > 2D makes a Point Light, a Spot Light, and an Ambient
 /// Light with their defaults, undoably, and deleted (the hierarchy shrinking
 /// under its focused row, which once crashed the editor); a scene with them saves and opens
-/// again with them; a selected spot's cone is drawn over the viewport (the
-/// window saved as lights-2d.png); a sorting layer marked Unlit reaches the
+/// again with them (a selected spot's cone is the Lights2D plugin's check,
+/// ADR 0139); a sorting layer marked Unlit reaches the
 /// renderer.
 /// </summary>
 [System(Phases.RenderPrepare)]
@@ -140,19 +140,6 @@ internal sealed class Light2DChecks : GameSystem
               SceneIds.Of(world).Entities.Count(e => world.Has(e, Components.Of<SpotLight2D>())) == 1 &&
               SceneIds.Of(world).Entities.Count(e => world.Has(e, Components.Of<AmbientLight2D>())) == 1,
             "the lights open again with the scene");
-
-        // A spot selected: its cone over the viewport, framed straight on.
-        spot = SceneIds.Of(world).Entities.First(e => world.Has(e, Components.Of<SpotLight2D>()));
-        shell.Selection.Selected = spot;
-        if (shell.Windows.SelectMany(window => window.DockSpace.Panels).OfType<ViewportPanel>().FirstOrDefault() is { } viewport)
-        {
-            viewport.View.Camera.Yaw = 0;
-            viewport.View.Camera.Pitch = 0;
-            viewport.View.Camera.Pivot = Vector3.Zero;
-            viewport.View.Camera.Distance = 8;
-        }
-        yield return 3;
-        V.Save(shell.Main.Surface, Path.Combine(_folder, "lights-2d.png"));
 
         // A sorting layer marked Unlit reaches the renderer.
         RuntimeSettings settings = RuntimeSettings.Current;

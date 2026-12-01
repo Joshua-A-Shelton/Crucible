@@ -193,17 +193,19 @@ public sealed class SceneView : UIElement
             return;
         }
         canvas.DrawImage(_texture, Vector2.Zero, ActualSize);
-        // Its tool's overlay (ADR 0121); text no longer drawn is let go.
+        // The selection's gizmos (ADR 0139), then its tool's overlay (ADR
+        // 0121) over them; text no longer drawn is let go.
+        _textsUsed.Clear();
+        ToolCanvas overlay = new(canvas, ToolView, _texts, _textsUsed);
+        _shell.DrawGizmos(this, ToolView, overlay);
         if (_tool is { } tool)
         {
-            _textsUsed.Clear();
-            ToolCanvas overlay = new(canvas, ToolView, _texts, _textsUsed);
             _shell.GuardTool(tool, "Draw", () => tool.Draw(ToolView, overlay));
-            foreach (string stale in _texts.Keys.Where(text => !_textsUsed.Contains(text)).ToArray())
-            {
-                _texts[stale].Detach();
-                _texts.Remove(stale);
-            }
+        }
+        foreach (string stale in _texts.Keys.Where(text => !_textsUsed.Contains(text)).ToArray())
+        {
+            _texts[stale].Detach();
+            _texts.Remove(stale);
         }
     }
 
@@ -274,6 +276,10 @@ public sealed class SceneView : UIElement
     }
 
     /// <summary>Asks what's drawn at a point; the answer comes once the GPU has drawn it (one request at a time: a newer replaces it).</summary>
+    // What's drawn at a point, selected as a click selects it (ToolView.SelectAt).
+    internal void SelectAt(Vector2 at) =>
+        Pick(at, result => _shell.Selection.Selected = _shell.Pickable(result.Hit ? result.Entity : Entity.Null));
+
     internal void Pick(Vector2 at, Action<PickResult> then)
     {
         if (_surface.Value == 0 || Root is not { } root)

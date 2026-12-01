@@ -268,7 +268,7 @@ internal sealed class AssetChecks : GameSystem
     /// editor code and plugins (a local Walker may have some), for checks of
     /// editor code and plugins.
     /// </remarks>
-    internal static void OpenCopy(Shell shell, string copy, string? scene, bool withoutEditorCode = false)
+    internal static void OpenCopy(Shell shell, string copy, string? scene, bool withoutEditorCode = false, params string[] official)
     {
         string file = SourceProjectFile(shell);
         if (Directory.Exists(copy))
@@ -278,7 +278,7 @@ internal sealed class AssetChecks : GameSystem
         CopyProject(Path.GetDirectoryName(file) ?? "", copy, IsWarm(shell));
         if (withoutEditorCode)
         {
-            LeaveOutLocalCode(copy);
+            LeaveOutLocalCode(copy, official);
         }
         shell.OpenProject(Path.Combine(copy, Path.GetFileName(file)));
         if (scene is not null)
@@ -291,9 +291,10 @@ internal sealed class AssetChecks : GameSystem
     /// A copy's own editor code and plugins taken out, and the official
     /// plugins left out of its project file (ADR 0123): a local Walker may
     /// have some, and the official ones add editors and extensions too, which
-    /// would add to what a check of extensions sees.
+    /// would add to what a check of extensions sees. An official plugin's
+    /// own checks keep theirs (<paramref name="official"/>, ADR 0139).
     /// </summary>
-    internal static void LeaveOutLocalCode(string copy)
+    internal static void LeaveOutLocalCode(string copy, params string[] official)
     {
         foreach (string folder in (string[])[Path.Combine(copy, "Code", GameBuilder.EditorFolder), Path.Combine(copy, "Plugins")])
         {
@@ -306,7 +307,7 @@ internal sealed class AssetChecks : GameSystem
         {
             if (System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file)) is System.Text.Json.Nodes.JsonObject project)
             {
-                project["Official"] = new System.Text.Json.Nodes.JsonArray();
+                project["Official"] = new System.Text.Json.Nodes.JsonArray([.. official.Select(name => System.Text.Json.Nodes.JsonValue.Create(name))]);
                 File.WriteAllText(file, project.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
             }
         }

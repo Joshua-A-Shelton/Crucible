@@ -4,19 +4,21 @@ using Crucible.Importers;
 using Crucible.Loop;
 using Crucible.UI;
 
-namespace Crucible.Editor;
+using Crucible.Editor;
+
+namespace Crucible.SpriteSheets.Editor;
 
 /// <summary>
 /// The Sprite Sheet Editor checking itself (ADR 0107), for CTest's
 /// launcher.jit.sprite-sheet: run with the Walker's project and
-/// <c>--game-arg check-sprite-sheet=&lt;folder&gt;</c>. On a copy of the
+/// <c>--game-arg check-sprite-sheet=&lt;folder&gt;</c>. Shipped beside the
+/// official plugin SpriteSheets (ADR 0139). On a copy of the
 /// project (in the folder) with a 32x16 sheet added: the Inspector's and the
 /// asset browser's Open in Sprite Sheet Editor open it, and so does a texture
 /// becoming a sprite; a grid cut, a clip made and previewed, applied into
 /// sub-assets; rectangles drawn and reverted.
 /// </summary>
-[System(Phases.RenderPrepare)]
-internal sealed class SpriteSheetChecks : GameSystem
+internal sealed class SpriteSheetChecks : OfficialPluginChecks
 {
     private IEnumerator<int>? _script;
     private int _wait;
@@ -24,11 +26,10 @@ internal sealed class SpriteSheetChecks : GameSystem
     private int _failures;
     private string _folder = "";
 
-    public override void Start(FrameContext context)
+    public override void Start(Shell shell, FrameContext context)
     {
         if (!context.GameArguments.TryGetValue("check-sprite-sheet", out string? folder))
         {
-            Enabled = false;
             return;
         }
         _folder = folder;
@@ -36,7 +37,7 @@ internal sealed class SpriteSheetChecks : GameSystem
         _wait = 3;
     }
 
-    public override void Run(FrameContext context)
+    public override void Run(Shell shell, FrameContext context)
     {
         if (_script is null || _wait-- > 0)
         {
@@ -72,7 +73,7 @@ internal sealed class SpriteSheetChecks : GameSystem
         }
         AssetChecks.CopyProject(source, copy, AssetChecks.IsWarm(shell));
         // No local editors of textures beside the Sprite Sheet Editor (ADR 0120).
-        AssetChecks.LeaveOutLocalCode(copy);
+        AssetChecks.LeaveOutLocalCode(copy, "SpriteSheets");
         // A sheet of 4x2 cells of 8x8, each its own color.
         File.WriteAllBytes(Path.Combine(copy, "Assets", "Hero.tga"),
             Tga(32, 16, (x, y) => ((byte)(x / 8 * 60), (byte)(y / 8 * 120), 200, 255)));
@@ -84,8 +85,8 @@ internal sealed class SpriteSheetChecks : GameSystem
         InspectorPanel inspector = shell.Main.DockSpace.Panels.OfType<InspectorPanel>().Single();
         shell.InspectedAsset = sheet;
         yield return 2;
-        Button? edit = inspector.ImportSettings?.SpriteSheetButton;
-        Check(edit is not null, "a texture's import settings offer Edit Sprite Sheet…");
+        Button? edit = inspector.ImportSettings?.OpenButtons.FirstOrDefault(button => button.Text == "Open in Sprite Sheet Editor");
+        Check(edit is not null, "a texture's import settings offer Open in Sprite Sheet Editor (ADR 0139)");
         if (edit is null)
         {
             yield break;
@@ -95,7 +96,7 @@ internal sealed class SpriteSheetChecks : GameSystem
         ViewportChecks.Click(edit.Root!, ViewportChecks.Center(edit));
         yield return 2;
         SpriteSheetPanel? panel = Panel(shell);
-        Check(panel is not null && panel.Asset == sheet, "Edit Sprite Sheet… opens the sheet");
+        Check(panel is not null && panel.Asset == sheet, "Open in Sprite Sheet Editor opens the sheet");
         if (panel is null)
         {
             yield break;

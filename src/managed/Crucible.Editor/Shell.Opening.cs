@@ -39,13 +39,6 @@ internal sealed partial class Shell
         owner?.OnStop(() => _componentOpeners.Remove(opener));
     }
 
-    // The editor's own (ADR 0107): textures' sprite sheets. (Map mode's are
-    // the Tilemaps plugin's, ADR 0123.)
-    private void RegisterOpeners()
-    {
-        AddAssetOpener("SpriteSheet", "Sprite Sheet Editor", "Texture", asset => ShowSpriteSheet(asset.Id));
-    }
-
     // An extension's workspace opening assets or a component's entities.
     internal bool AddWorkspaceOpener(EditorContext owner, string id, IReadOnlyList<string> kinds)
     {
@@ -75,6 +68,8 @@ internal sealed partial class Shell
     // An editor opening entities with component T (an extension's callback, ADR 0123).
     internal void AddComponentOpener<T>(string id, string title, Action<Entity> open, EditorContext owner) =>
         AddComponentOpener(id, title, Components.NameOf(typeof(T)), entity => HasComponent<T>(entity), open, owner);
+
+    internal bool HasComponentOf<T>(Entity entity) => HasComponent<T>(entity);
 
     private bool HasComponent<T>(Entity entity)
     {

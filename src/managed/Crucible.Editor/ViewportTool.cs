@@ -72,6 +72,13 @@ public abstract class ViewportTool
     public virtual void Draw(ToolView view, ToolCanvas canvas)
     {
     }
+
+    /// <summary>
+    /// Edit > Delete while it's on (ADR 0139): deletes what the tool has
+    /// selected of its own (Edit Points, a chain's point). True if it did, so
+    /// the selected entity stays.
+    /// </summary>
+    public virtual bool Delete() => false;
 }
 
 /// <summary>Where the pointer is in the view (in its units, from its top left), its button, keys held, and the wheel.</summary>
@@ -126,6 +133,12 @@ public sealed class ToolView
         ArgumentNullException.ThrowIfNull(then);
         View.Pick(at, result => then(result.Hit ? result.Entity : Entity.Null));
     }
+
+    /// <summary>
+    /// Selects what's drawn at a point as a click with Move does (ADR 0139):
+    /// a prefab instance's root for anything in it, nothing where nothing is.
+    /// </summary>
+    public void SelectAt(Vector2 at) => View.SelectAt(at);
 
     /// <summary>The world position of what's drawn at a point (null where nothing is), answered as <see cref="PickEntity"/> is.</summary>
     public void PickSurface(Vector2 at, Action<Vector3?> then)

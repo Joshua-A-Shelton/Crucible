@@ -308,6 +308,17 @@ public sealed class EditorScene
     public bool Rename(Entity entity, string name) => _shell.RenameForExtension(entity, name ?? "");
 
     /// <summary>
+    /// A gizmo (ADR 0139): <paramref name="draw"/> draws over every viewport
+    /// showing the scene, whatever tool is on, while the selected entity has
+    /// <typeparamref name="T"/> (a 2D light's range and cone).
+    /// </summary>
+    public void AddGizmo<T>(Action<Entity, ToolView, ToolCanvas> draw) where T : unmanaged
+    {
+        ArgumentNullException.ThrowIfNull(draw);
+        _shell.AddGizmo(entity => _shell.HasComponentOf<T>(entity), draw, _context);
+    }
+
+    /// <summary>
     /// An item in the Hierarchy's right-click Create menu, at a path
     /// ("2D/Tilemap"), given the entity clicked (the parent) or none.
     /// </summary>
@@ -372,10 +383,14 @@ public sealed class EditorAssets
         shell.AssetsChanged += changed;
         Action<AssetId> reimported = asset => _shell.GuardExtension(context, "Assets.Reimported", () => Reimported?.Invoke(asset));
         shell.AssetReimported += reimported;
+        Action<AssetEntry, System.Text.Json.Nodes.JsonObject?> applied = (asset, before) =>
+            _shell.GuardExtension(context, "Assets.SettingsApplied", () => SettingsApplied?.Invoke(asset, before));
+        shell.AssetSettingsApplied += applied;
         context.OnStop(() =>
         {
             shell.AssetsChanged -= changed;
             shell.AssetReimported -= reimported;
+            shell.AssetSettingsApplied -= applied;
             foreach (Crucible.Render.TextureHandle texture in _textures.Values)
             {
                 Crucible.Render.RenderAssets.ReleaseTexture(texture);
@@ -445,7 +460,7 @@ public sealed class EditorAssets
     public void ApplySettings(AssetId asset, System.Text.Json.Nodes.JsonObject settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        _shell.ApplyImportSettings(asset, settings, openSheet: false);
+        _shell.ApplyImportSettings(asset, settings, announce: false);
     }
 
     /// <summary>
@@ -463,6 +478,15 @@ public sealed class EditorAssets
     /// for it (the Tilemaps plugin, a map's tiles).
     /// </summary>
     public event Action<AssetId>? Reimported;
+
+    /// <summary>
+    /// Raised when the person applies an asset's import settings (the
+    /// Inspector's Apply, a menu) or a dropped image is given its first ones,
+    /// with the settings it had before (null for none) (ADR 0139): the Sprite
+    /// Sheet Editor opens a texture becoming a sprite. Not raised for an
+    /// extension's own <see cref="ApplySettings"/>.
+    /// </summary>
+    public event Action<AssetEntry, System.Text.Json.Nodes.JsonObject?>? SettingsApplied;
 
     internal void RaiseChanged() => Changed?.Invoke();
 

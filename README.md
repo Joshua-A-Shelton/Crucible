@@ -291,6 +291,10 @@ Longer explanations of decisions, written to be reread:
   naming what a system needs rather than the feature, callbacks with a
   user pointer, finding importers by type, renaming without breaking
   saves, and official plugins' C++ built with the engine.
+- [Editor tools as plugins](docs/learning/editor-tools-as-plugins.md) (ADR
+  0139): finding every way into a tool, hooks that name a situation,
+  gizmos, letting the active tool answer first, and keeping the runtime
+  where it is.
 - [Context menus](docs/learning/context-menus.md) (ADR 0136): menus about
   what was clicked, the same menu everywhere, order and groups, copy and
   paste as text, and a click versus a drag.

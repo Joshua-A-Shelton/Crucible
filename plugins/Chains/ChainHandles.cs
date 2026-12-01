@@ -9,7 +9,9 @@ using Crucible.Ecs;
 using Crucible.Physics2D;
 using Crucible.UI;
 
-namespace Crucible.Editor;
+using Crucible.Editor;
+
+namespace Crucible.Chains.Editor;
 
 /// <summary>
 /// Edits a Chain collider's points over the viewports (ADR 0095), while Edit
@@ -28,7 +30,23 @@ internal sealed class ChainHandles
     private static readonly Vector4 _dot = new(0.6f, 0.6f, 0.64f, 1), _hot = new(1f, 0.85f, 0.2f, 1);
     private static readonly Vector4 _edge = new(0.08f, 0.08f, 0.1f, 0.85f); // under everything, so it shows on light and dark
 
-    private readonly Shell _shell;
+    private readonly EditorContext _editor;
+
+    // The theme's accent, for the selected point; grey if it lacks one.
+    private Vector4 Accent
+    {
+        get
+        {
+            try
+            {
+                return _editor.Theme.Color("accent");
+            }
+            catch (InvalidDataException)
+            {
+                return new Vector4(0.5f, 0.5f, 0.5f, 1);
+            }
+        }
+    }
     private Entity _entity;
     private AssetId _chain;
     private List<Vector2> _points = [];
@@ -38,17 +56,17 @@ internal sealed class ChainHandles
     private List<Vector2>? _before;
     private string _title = "";
 
-    public ChainHandles(Shell shell)
+    public ChainHandles(EditorContext editor)
     {
-        _shell = shell;
-        _shell.Selection.Changed += selection =>
+        _editor = editor;
+        _editor.Selection.Changed += selection =>
         {
             if (selection.Selected.Value != _entity.Value)
             {
                 Stop();
             }
         };
-        _shell.AssetsChanged += () =>
+        _editor.Assets.Changed += () =>
         {
             if (IsEditing && _dragging < 0)
             {
@@ -85,7 +103,7 @@ internal sealed class ChainHandles
         }
         else
         {
-            Start(_shell.Selection.Selected);
+            Start(_editor.Selection.Selected);
         }
     }
 
@@ -106,8 +124,12 @@ internal sealed class ChainHandles
         return true;
     }
 
+    /// <summary>Raised when editing stops (the selection moved on, the collider changed).</summary>
+    public event Action? Stopped;
+
     public void Stop()
     {
+        bool was = IsEditing;
         if (_dragging >= 0 && _before is not null)
         {
             _points = _before; // a drag cut short changes nothing
@@ -119,25 +141,29 @@ internal sealed class ChainHandles
         _points = [];
         Selected = -1;
         Hot = null;
+        if (was)
+        {
+            Stopped?.Invoke();
+        }
     }
 
     // The chain asset of an entity's Chain collider, if it's one the database imports as a chain.
     private AssetId? ChainOf(Entity entity)
     {
-        World? world = _shell.HasWorld ? _shell.World : null;
+        World? world = _editor.Scene.World;
         if (world is null || entity.Value == 0 || !world.IsAlive(entity) || !world.Has(entity, Components.Of<Collider2D>()))
         {
             return null;
         }
         Collider2D collider = world.Read<Collider2D>(entity);
         return collider.Shape == ShapeKind2D.Chain && !collider.Chain.IsNone &&
-               _shell.Database?.Find(collider.Chain) is { Importer: "Chain" }
+               _editor.Assets.Database?.Find(collider.Chain) is { Importer: "Chain" }
             ? collider.Chain
             : null;
     }
 
     private string? FileOf(AssetId chain) =>
-        _shell.Project is { } project && _shell.Database?.Find(chain) is { } entry
+        _editor.Assets.Project is { } project && _editor.Assets.Database?.Find(chain) is { } entry
             ? project.FileOf(entry.Path)
             : null;
 
@@ -157,7 +183,7 @@ internal sealed class ChainHandles
         }
         catch (Exception exception) when (exception is IOException or JsonException or InvalidDataException)
         {
-            _shell.Log($"Can't edit {Path.GetFileName(file)}'s points: {exception.Message}");
+            _editor.Log($"Can't edit {Path.GetFileName(file)}'s points: {exception.Message}");
             return false;
         }
     }
@@ -176,12 +202,12 @@ internal sealed class ChainHandles
     {
         world = Matrix4x4.Identity;
         offset = default;
-        if (!IsEditing || !_shell.World.IsAlive(_entity))
+        if (!IsEditing || _editor.Scene.World is not { } scene || !scene.IsAlive(_entity))
         {
             return false;
         }
-        world = _shell.World.ComputeWorldTransform(_entity);
-        offset = _shell.World.Read<Collider2D>(_entity).Offset;
+        world = scene.ComputeWorldTransform(_entity);
+        offset = scene.Read<Collider2D>(_entity).Offset;
         return true;
     }
 
@@ -308,7 +334,7 @@ internal sealed class ChainHandles
         }
         if (TooClose(_points) is { } close)
         {
-            _shell.Log($"Points {close.A + 1} and {close.B + 1} would be too close together; the drag is undone");
+            _editor.Log($"Points {close.A + 1} and {close.B + 1} would be too close together; the drag is undone");
             _points = before;
             Selected = Math.Min(Selected, _points.Count - 1);
             return;
@@ -326,14 +352,14 @@ internal sealed class ChainHandles
         int fewest = _loop ? 3 : 2;
         if (_points.Count <= fewest)
         {
-            _shell.Log($"A {(_loop ? "loop" : "chain")} keeps at least {fewest} points");
+            _editor.Log($"A {(_loop ? "loop" : "chain")} keeps at least {fewest} points");
             return true;
         }
         List<Vector2> after = [.. _points];
         after.RemoveAt(Selected);
         if (TooClose(after) is { } close)
         {
-            _shell.Log($"Without it, points {close.A + 1} and {close.B + 1} would be too close together");
+            _editor.Log($"Without it, points {close.A + 1} and {close.B + 1} would be too close together");
             return true;
         }
         List<Vector2> before = [.. _points];
@@ -364,7 +390,7 @@ internal sealed class ChainHandles
     {
         if (Write(_chain, after))
         {
-            _shell.History.Push(new ChainEdit(this, title, _chain, before, after));
+            _editor.Undo.Push(new ChainEdit(this, title, _chain, before, after));
         }
         else
         {
@@ -385,7 +411,7 @@ internal sealed class ChainHandles
     // The .crchain's Points replaced (everything else kept), and imported at once.
     private bool Write(AssetId chain, List<Vector2> points)
     {
-        if (FileOf(chain) is not { } file || !_shell.CanChangeFile(file))
+        if (FileOf(chain) is not { } file || _editor.Assets.Database?.Find(chain) is not { } entry || !_editor.Assets.CanWrite(entry.Path))
         {
             return false;
         }
@@ -396,10 +422,10 @@ internal sealed class ChainHandles
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
-            _shell.Log($"Can't save {Path.GetFileName(file)}: {exception.Message}");
+            _editor.Log($"Can't save {Path.GetFileName(file)}: {exception.Message}");
             return false;
         }
-        _shell.Reimport(chain, quiet: true);
+        _editor.Assets.Reimport(chain);
         return true;
     }
 
@@ -467,7 +493,7 @@ internal sealed class ChainHandles
         {
             if (Shown(_points[i]) is { } point)
             {
-                Vector4 color = Hot == i ? _hot : Selected == i ? Shell.ThemeColor("accent") : _point;
+                Vector4 color = Hot == i ? _hot : Selected == i ? Accent : _point;
                 canvas.FillRect(point - new Vector2(PointPixels / 2 + 1.5f), new Vector2(PointPixels + 3), _edge,
                     PointPixels / 2 + 1.5f);
                 canvas.FillRect(point - new Vector2(PointPixels / 2), new Vector2(PointPixels), color, PointPixels / 2);

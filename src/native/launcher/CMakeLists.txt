@@ -612,6 +612,19 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "Light2DChecks: all [0-9]+ checks passed")
 
+    # The official Lights2D plugin's gizmos checking themselves (ADR 0139):
+    # on a copy of the Walker's project using only that plugin, a selected
+    # spot's cone and a point's range drawn whatever tool is on, nothing
+    # with nothing selected (the window saved as lights-2d.png).
+    add_test(NAME launcher.jit.lights-2d-gizmos
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${walkerWarm}/Walker.crproject"
+            --game-arg "check-lights-2d-gizmos=${CMAKE_CURRENT_BINARY_DIR}"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/lights-2d-gizmos-settings.json")
+    set_tests_properties(launcher.jit.lights-2d-gizmos PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "Lights2DChecks: all [0-9]+ checks passed")
+
     # Editor assemblies checking themselves (ADR 0116): on a copy of the
     # Walker's project, Code/Editor built into Walker.Editor.dll and loaded
     # in the game's context, reloaded with it, game code needing
@@ -879,6 +892,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.previews
         launcher.jit.drawers
         launcher.jit.character-editor
+        launcher.jit.lights-2d-gizmos
         samples.walker-package
         samples.walker-package-shipping
         APPEND PROPERTY FIXTURES_REQUIRED walker-warm)

@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The official plugin Lights2D (ADR 0139): the selected 2D light's range
+       and cone over the viewports (ADR 0113), on the editor's public API
+       alone. Built into the editor's Plugins folder, where every project
+       finds it. -->
+
+  <PropertyGroup>
+    <AssemblyName>Lights2D.Editor</AssemblyName>
+    <RootNamespace>Crucible.Lights2D.Editor</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <InternalsVisibleTo Include="Lights2D.Editor.Checks" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/managed/Crucible.Editor/Crucible.Editor.csproj" Private="false" />
+    <ProjectReference Include="../../src/managed/Crucible.Engine/Crucible.Engine.csproj" Private="false" />
+    <ProjectReference Include="../../src/managed/Crucible.Assets/Crucible.Assets.csproj" Private="false" />
+  </ItemGroup>
+
+  <Target Name="CopyToEditorPlugins" AfterTargets="Build">
+    <!-- Where the editor looks for its official plugins (OfficialPlugins.Folder);
+         the artifacts pivot is only known once the build has started. -->
+    <PropertyGroup>
+      <CrucibleOfficialPluginFolder>$(ArtifactsPath)/bin/Crucible.Editor/$(ArtifactsPivots)/Plugins/Lights2D</CrucibleOfficialPluginFolder>
+    </PropertyGroup>
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).pdb;Lights2D.crplugin"
+          DestinationFolder="$(CrucibleOfficialPluginFolder)" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

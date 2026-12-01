@@ -68,7 +68,8 @@ internal sealed class OpenWithChecks : GameSystem
         Shell shell = Shell.Current ?? throw new InvalidOperationException("No editor shell");
         shell.Logged += _logged.Add;
         string copy = Path.Combine(Path.GetFullPath(_folder), "open-with-project");
-        AssetChecks.OpenCopy(shell, copy, Path.Combine("Assets", "Scenes", "Walk.crscene"), withoutEditorCode: true);
+        // The SpriteSheets plugin kept (ADR 0139): its Sprite Sheet Editor is the other editor of textures.
+        AssetChecks.OpenCopy(shell, copy, Path.Combine("Assets", "Scenes", "Walk.crscene"), withoutEditorCode: true, "SpriteSheets");
         shell.RestoreLayout(null);
         shell.Settings.OpenWith.Clear();
         yield return 3;
@@ -87,7 +88,7 @@ internal sealed class OpenWithChecks : GameSystem
         }
         IReadOnlyList<(string Id, string Title)> editors = shell.EditorsFor(texture);
         Check(editors.Select(editor => editor.Id).SequenceEqual(["SpriteSheet", "Notes"]),
-            "two editors open textures, the editor's own first", string.Join(", ", editors.Select(editor => editor.Id)));
+            "two editors open textures, the SpriteSheets plugin's first", string.Join(", ", editors.Select(editor => editor.Id)));
 
         // Double-clicked: which? Notes, always.
         Check(shell.OpenAsset(texture) && shell.DropQuestion is { } question &&

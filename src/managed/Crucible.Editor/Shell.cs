@@ -70,7 +70,6 @@ internal sealed partial class Shell
         Add(Main);
         RegisterPanels();
         // What the editor's own editors open (ADR 0120), and its tools (ADR 0121).
-        RegisterOpeners();
         RegisterTools();
         RegisterDrawers();
         RegisterCommands();
@@ -813,7 +812,6 @@ internal sealed partial class Shell
         Panels.Register("Game", "Game", () => new GamePanel(this));
         Panels.Register("Log", "Log", () => new LogPanel());
         Panels.Register("BuildSettings", "Build Settings", () => new BuildSettingsPanel(this));
-        Panels.Register("SpriteSheet", "Sprite Sheet Editor", () => new SpriteSheetPanel(this));
     }
 
     // The open panel of an ID, made if it isn't open.

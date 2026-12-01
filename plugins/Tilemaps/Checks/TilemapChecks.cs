@@ -348,7 +348,8 @@ internal sealed class TilemapChecks : OfficialPluginChecks
         shell.Undo();
         yield return 2;
         Check(Cells(copy, map, 0).ContainsKey((4, 3)), "undo brings it back");
-        Check(Panel<SpriteSheetPanel>(shell) is null, "making tilesets opens no Sprite Sheet Editor");
+        Check(!shell.Windows.SelectMany(window => window.DockSpace.Panels).Any(panel => panel.Id == "SpriteSheet"),
+            "making tilesets opens no Sprite Sheet Editor");
         editor.SetBrush(1, 0, 0, 1, 0);
         editor.Track((6, 1));
         yield return 3;

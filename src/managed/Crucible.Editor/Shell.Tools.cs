@@ -33,7 +33,6 @@ internal sealed partial class Shell
         AddTool(DefaultTool, new Shortcut(KeyModifiers.None, Keycode.W), null);
         AddTool(new TransformTool(this, "Scene.Rotate", "Rotate", HandleMode.Rotate), new Shortcut(KeyModifiers.None, Keycode.E), null);
         AddTool(new TransformTool(this, "Scene.Scale", "Scale", HandleMode.Scale), new Shortcut(KeyModifiers.None, Keycode.R), null);
-        AddTool(new EditPointsTool(this), new Shortcut(KeyModifiers.None, Keycode.P), null);
     }
 
     internal bool AddTool(ViewportTool tool, Shortcut? shortcut, EditorContext? owner)
@@ -78,6 +77,11 @@ internal sealed partial class Shell
     internal ViewportTool? ToolForKey(KeyEvent e) => _tools.FirstOrDefault(known => known.Shortcut is { } key && key.Matches(e)).Tool;
 
     // Every scene view open: the Viewport's and workspaces'.
+    // Edit > Delete offered to the viewports' tools first (ADR 0139).
+    private bool ToolDeletes() =>
+        SceneViews().Select(view => view.Tool).OfType<ViewportTool>().Distinct()
+            .Any(tool => GuardTool(tool, "Delete", tool.Delete, false));
+
     private IEnumerable<SceneView> SceneViews()
     {
         foreach (EditorPanel panel in _open.Values)
@@ -114,17 +118,12 @@ internal sealed partial class Shell
         }
     }
 
-    // Each frame: the views' picks answered; Edit Points ended (the
-    // selection moved on) gives the Viewport back to Move.
+    // Each frame: the views' picks answered.
     private void TickTools()
     {
         foreach (SceneView view in SceneViews())
         {
             view.PollPick();
-            if (view.Tool is EditPointsTool && !Chains.IsEditing)
-            {
-                view.Tool = DefaultTool;
-            }
         }
     }
 
@@ -229,79 +228,7 @@ internal sealed class TransformTool(Shell shell, string id, string title, Handle
     {
         if (shell.SelectedTransform() is { } world)
         {
-            shell.DrawLight2D(canvas.Canvas, view.Camera, view.Size);
             view.View.Handles.Draw(canvas.Canvas, view.Camera, view.Size, world, _hot);
-        }
-    }
-}
-
-/// <summary>
-/// Edit Points (ADR 0095, 0121): a Chain collider's points, for the selected
-/// entity: drag a point, drag a segment's dot to insert one, Delete removes
-/// the selected one; a click away selects what's under it, ending it.
-/// </summary>
-internal sealed class EditPointsTool(Shell shell) : ViewportTool("Scene.EditPoints", "Edit Points")
-{
-    public override string? Icon => "spline";
-
-    private bool _dragging;
-
-    public override void Activated(ToolView view)
-    {
-        if (!shell.Chains.IsEditing)
-        {
-            shell.Chains.Start(shell.Selection.Selected);
-        }
-    }
-
-    public override void Deactivated(ToolView view) => shell.Chains.Stop();
-
-    public override bool PointerDown(ToolView view, ToolPointer pointer)
-    {
-        if (pointer.Button != PointerButton.Left || pointer.Alt)
-        {
-            return false;
-        }
-        if (shell.Chains.IsEditing && shell.Chains.BeginDrag(view.Camera, view.Size, pointer.Position))
-        {
-            _dragging = true;
-            return true;
-        }
-        view.PickEntity(pointer.Position, picked => shell.Selection.Selected = shell.Pickable(picked));
-        return true;
-    }
-
-    public override void PointerMove(ToolView view, ToolPointer pointer)
-    {
-        if (_dragging)
-        {
-            shell.Chains.Drag(view.Camera, view.Size, pointer.Position, pointer.Ctrl);
-        }
-        else if (shell.Chains.IsEditing && shell.Chains.Hover(view.Camera, view.Size, pointer.Position))
-        {
-            view.Redraw();
-        }
-    }
-
-    public override void PointerUp(ToolView view, ToolPointer pointer)
-    {
-        if (_dragging)
-        {
-            shell.Chains.EndDrag();
-            _dragging = false;
-        }
-    }
-
-    public override bool KeyDown(ToolView view, KeyEvent key) =>
-        key.Keycode == Keycode.Delete && (key.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Gui)) == 0 &&
-        shell.Chains.DeleteSelected();
-
-    public override void Draw(ToolView view, ToolCanvas canvas)
-    {
-        shell.Chains.Update();
-        if (shell.Chains.IsEditing)
-        {
-            shell.Chains.Draw(canvas.Canvas, view.Camera, view.Size);
         }
     }
 }

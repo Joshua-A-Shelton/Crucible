@@ -274,8 +274,7 @@ public sealed class AssetsPanel : EditorPanel
         // New assets beside it, or in it if it's a folder.
         string folder = tile.IsFolder ? tile.Path : AssetPaths.FolderOf(tile.Path);
         Menu create = new();
-        create.Add("Chain", () => _shell.CreateChain(folder));
-        // Extensions' (ADR 0123): the Tilemaps plugin's Tileset…, say.
+        // Extensions' (ADR 0123, 0139): the Chains plugin's Chain, the Tilemaps plugin's Tileset….
         _shell.AddAssetCreateItems(create, folder, tile.IsFolder ? null : tile.Asset);
         menu.Add(new MenuItem("Create") { Submenu = create });
         menu.Add("Refresh", _shell.RefreshAssets);

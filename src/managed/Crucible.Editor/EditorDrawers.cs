@@ -52,37 +52,3 @@ internal sealed class ColliderDrawer(Shell shell) : Drawer<Collider>
         }
     }
 }
-
-/// <summary>
-/// The Collider2D's section (ADR 0095, 0126): its generated fields, with
-/// Edit Points under its Chain, turning the Edit Points tool on (or Move
-/// back) while it's a chain.
-/// </summary>
-internal sealed class Collider2DDrawer(Shell shell) : Drawer<Collider2D>
-{
-    private readonly Button _editPoints = new("Edit Points") { HorizontalAlignment = HorizontalAlignment.Start };
-
-    public override UIElement Build(DrawerContext<Collider2D> context)
-    {
-        StackPanel fields = new() { Spacing = 3 };
-        foreach (SerializedField field in Collider2D.SerializedFields)
-        {
-            if (context.Default(field.Name) is { } editor)
-            {
-                fields.Add(editor);
-            }
-            if (field.Name == "Chain")
-            {
-                _editPoints.Clicked += _ => context.Editor.Tools.Activate(shell.Chains.IsEditing ? "Scene.Move" : "Scene.EditPoints");
-                fields.Add(_editPoints);
-            }
-        }
-        return fields;
-    }
-
-    public override void Update(DrawerContext<Collider2D> context)
-    {
-        _editPoints.Visibility = shell.Chains.CanEdit(context.Entity) ? Visibility.Visible : Visibility.Collapsed;
-        _editPoints.Classes.Set("on", shell.Chains.IsEditing && shell.Chains.Entity.Value == context.Entity.Value);
-    }
-}

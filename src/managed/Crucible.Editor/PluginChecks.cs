@@ -251,9 +251,13 @@ internal sealed class PluginChecks : GameSystem
         string chain = Path.Combine(folder, "Assets", "Paths", "Loop.crchain");
         if (!File.Exists(chain))
         {
-            File.WriteAllText(chain, ChainHandles.Format(
-                new JsonObject { ["$guid"] = AssetId.New().ToString(), ["Points"] = null, ["Loop"] = true },
-                [new System.Numerics.Vector2(1, 0), new System.Numerics.Vector2(0, 1), new System.Numerics.Vector2(-1, 0)]));
+            File.WriteAllText(chain, $$"""
+                {
+                  "$guid": "{{AssetId.New()}}",
+                  "Points": [[1, 0], [0, 1], [-1, 0]],
+                  "Loop": true
+                }
+                """);
         }
     }
 

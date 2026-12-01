@@ -17,6 +17,7 @@ internal sealed partial class Shell
     private readonly List<(string Path, Action<Entity> Create, EditorContext Owner)> _createItems = [];
     private readonly List<(string Path, Action<string, AssetEntry?> Create, EditorContext Owner)> _assetCreateItems = [];
     private readonly List<(string Kind, Func<World, AssetEntry, AssetPreview?> Fill, EditorContext Owner)> _assetPreviews = [];
+    private readonly List<(Func<Entity, bool> Has, Action<Entity, ToolView, ToolCanvas> Draw, EditorContext Owner)> _gizmos = [];
 
     // -----------------------------------------------------------------------
     // Extensions' own edits: no questions, no events
@@ -100,6 +101,30 @@ internal sealed partial class Shell
             }
         }
         return false;
+    }
+
+    internal void AddGizmo(Func<Entity, bool> has, Action<Entity, ToolView, ToolCanvas> draw, EditorContext owner)
+    {
+        (Func<Entity, bool>, Action<Entity, ToolView, ToolCanvas>, EditorContext) gizmo = (has, draw, owner);
+        _gizmos.Add(gizmo);
+        owner.OnStop(() => _gizmos.Remove(gizmo));
+    }
+
+    /// <summary>The selected entity's gizmos (ADR 0139), over a view showing the scene.</summary>
+    internal void DrawGizmos(SceneView view, ToolView tool, ToolCanvas canvas)
+    {
+        Entity selected = Selection.Selected;
+        if (view.World is not null || _gizmos.Count == 0 || !HasLive(selected))
+        {
+            return;
+        }
+        foreach ((Func<Entity, bool> has, Action<Entity, ToolView, ToolCanvas> draw, EditorContext owner) in _gizmos.ToArray())
+        {
+            if (has(selected))
+            {
+                Guard(owner, "Scene.AddGizmo", () => draw(selected, tool, canvas));
+            }
+        }
     }
 
     internal void AddAssetPreview(string kind, Func<World, AssetEntry, AssetPreview?> fill, EditorContext owner)
