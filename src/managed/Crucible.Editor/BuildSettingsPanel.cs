@@ -34,6 +34,11 @@ public sealed class BuildSettingsPanel : EditorPanel
     private readonly ComboBox _patchFrom = new();
     private string[] _releases = [];
     private readonly StackPanel _dlc = new() { Spacing = 8 };
+    // Steam (ADR 0145): the game's app ID, and this machine's Steamworks SDK.
+    private readonly TextField _steamAppId = new() { MinWidth = 120 };
+    private readonly TextField _steamSdk = new() { MinWidth = 240 };
+    private readonly Label _steamStatus = new() { Wrap = true };
+    private readonly UIElement _steamCard;
     private bool _refreshing;
     private Project? _shown;
 
@@ -115,6 +120,35 @@ public sealed class BuildSettingsPanel : EditorPanel
         AddDlcButton = new Button("Add DLC") { HorizontalAlignment = HorizontalAlignment.Start };
         AddDlcButton.Clicked += _ => Change(build => build.Dlc.Add(new DlcBuild { Name = NewDlcName(build) }));
 
+        _steamAppId.Committed += field =>
+        {
+            if (_refreshing)
+            {
+                return;
+            }
+            if (uint.TryParse(field.Text.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out uint app) ||
+                field.Text.Trim().Length == 0)
+            {
+                Change(build => build.SteamAppId = app);
+            }
+            else
+            {
+                _steamStatus.Text = $"\"{field.Text}\" isn't an app ID: Steamworks' number for the game, like 480.";
+                _steamStatus.Classes.Set("log-error", true);
+            }
+        };
+        _steamSdk.Committed += field =>
+        {
+            if (!_refreshing)
+            {
+                _shell.SetSteamworksSdk(field.Text.Trim());
+            }
+        };
+        SteamSdkButton = new Button("Choose…") { HorizontalAlignment = HorizontalAlignment.Start };
+        SteamSdkButton.Clicked += _ => _shell.ChooseSteamworksSdk();
+        _steamCard = new BuildCard("Steam", "Packages start Steam with the game's app ID. The Steamworks SDK is this machine's, from Valve.",
+            [ChoiceRow("App ID", _steamAppId), ChoiceRow("Steamworks SDK", _steamSdk), SteamSdkButton, _steamStatus], null, null);
+
         StackPanel page = new() { Spacing = 10 };
         ScenesCard = new BuildCard("Scenes", "The first one starts the game.", [_scenes, SceneAdder], TakesScene, AddScene);
         IncludeCard = new BuildCard("Always Include", "Assets game code loads by ID, packed whether or not anything names them.",
@@ -128,6 +162,7 @@ public sealed class BuildSettingsPanel : EditorPanel
             [ChoiceRow("Version", _version), _versionProblem, ChoiceRow("Patch From", _patchFrom), MarkReleaseButton], null, null));
         page.Add(new BuildCard("DLC", "Content in its own archive, which the game mounts when the player has it.",
             [_dlc, AddDlcButton], null, null));
+        page.Add(_steamCard);
         AddChild(new ScrollView { Content = page, Padding = new Thickness(8, 8, 8, 8) });
         Refresh();
     }
@@ -203,6 +238,15 @@ public sealed class BuildSettingsPanel : EditorPanel
         }
         _patchFrom.Options = patchOptions;
         _patchFrom.SelectedIndex = patching + 1;
+        // Steam's card, for a project using the official Steam plugin.
+        _steamCard.Visibility = project.PluginNamed("Steam") is { IsOfficial: true } ? Visibility.Visible : Visibility.Collapsed;
+        _steamAppId.Text = build.SteamAppId == 0 ? "" : build.SteamAppId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        _steamSdk.Text = _shell.Settings.SteamworksSdk ?? "";
+        string? sdkProblem = Packager.SteamLibraryProblem(_shell.Settings.SteamworksSdk);
+        _steamStatus.Text = build.SteamAppId == 0 ? "Not on Steam: no app ID."
+            : sdkProblem ?? $"Packages get {Path.GetFileName(Packager.SteamLibrary(_shell.Settings.SteamworksSdk!))} from the SDK" +
+              (project.Input.IsNone ? "." : ", and SteamInput/ Steam Input's in-game actions file to upload.");
+        _steamStatus.Classes.Set("log-error", build.SteamAppId != 0 && sdkProblem is not null);
         _refreshing = false;
         RefreshDlc(project);
         // ReadyToRun is the JIT's: NativeAOT compiles everything ahead anyway.
@@ -247,6 +291,16 @@ public sealed class BuildSettingsPanel : EditorPanel
     internal ComboBox PatchFromChoice => _patchFrom;
 
     internal Button MarkReleaseButton { get; }
+
+    internal TextField SteamAppIdField => _steamAppId;
+
+    internal TextField SteamSdkField => _steamSdk;
+
+    internal Button SteamSdkButton { get; }
+
+    internal Label SteamStatus => _steamStatus;
+
+    internal UIElement SteamCard => _steamCard;
 
     internal Button AddDlcButton { get; }
 
@@ -491,6 +545,7 @@ public sealed class BuildSettingsPanel : EditorPanel
         PatchFrom = build.PatchFrom,
         Dlc = [.. build.Dlc.Select(dlc => new DlcBuild { Name = dlc.Name, Scenes = [.. dlc.Scenes], Include = [.. dlc.Include] })],
         AllowMods = build.AllowMods,
+        SteamAppId = build.SteamAppId,
     };
 
     private static bool IsScene(string path) => path.EndsWith(Crucible.Scenes.Scene.Extension, StringComparison.OrdinalIgnoreCase);

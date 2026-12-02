@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The official Steam plugin's tests (ADR 0145), without Steam: its
+       reading of Steam's glyph PNGs, and Steam Input's in-game actions file
+       Build writes. JIT only. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Crucible.Tests.Steam</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TUnit" Version="1.76.28" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../plugins/Steam/Runtime/Steam.csproj" />
+    <ProjectReference Include="../../../src/managed/Crucible.Editor/Crucible.Editor.csproj" />
+    <ProjectReference Include="../../../src/managed/Crucible.Engine/Crucible.Engine.csproj" />
+    <ProjectReference Include="../../../src/managed/Crucible.Assets/Crucible.Assets.csproj" />
+  </ItemGroup>
+
+</Project>

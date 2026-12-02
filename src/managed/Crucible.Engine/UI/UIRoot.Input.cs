@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Numerics;
 using Crucible.Platform;
 
@@ -564,6 +565,13 @@ public sealed partial class UIRoot
             if (wanted)
             {
                 Platform.Api.StartTextInput(_window);
+                // From a gamepad, the store's on-screen keyboard (the Steam Deck's, ADR 0145).
+                if (Input.Api.LastDevice() == Input.DeviceKind.Gamepad && _focused is { } field && Crucible.Store.TextInput.IsAvailable)
+                {
+                    RectangleF bounds = field.Bounds;
+                    Crucible.Store.TextInput.ShowKeyboard(Rectangle.Round(new RectangleF(bounds.X * Scale, bounds.Y * Scale,
+                        bounds.Width * Scale, bounds.Height * Scale)), field is TextField { Multiline: true });
+                }
             }
             else
             {

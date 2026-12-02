@@ -81,7 +81,10 @@ internal sealed partial class Shell
         }
         folder = Path.GetFullPath(folder ?? project.PackageFolder);
         Log($"Building {project.Name} into {folder}…");
-        PackageResult result = new Packager(project, builder, _native, Cook, Log, Database).Package(folder);
+        PackageResult result = new Packager(project, builder, _native, Cook, Log, Database)
+        {
+            SteamworksSdk = Settings.SteamworksSdk,
+        }.Package(folder);
         LastBuild = (result, DateTime.Now);
         if (result.Succeeded)
         {

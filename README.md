@@ -310,6 +310,9 @@ Longer explanations of decisions, written to be reread:
 - [Mods](docs/learning/mods.md) (ADR 0144): what a mod can change, load
   order and conflicts, refusing what doesn't fit, a mod kit instead of the
   game's sources, and replacing an asset by its ID.
+- [Stores](docs/learning/stores.md) (ADR 0145): one API for any store,
+  bringing your own SDK, matching a C library's memory, starting through
+  Steam, Steam Input as another source of actions, and cloud saves.
 - [Context menus](docs/learning/context-menus.md) (ADR 0136): menus about
   what was clicked, the same menu everywhere, order and groups, copy and
   paste as text, and a click versus a drag.

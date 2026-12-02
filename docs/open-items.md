@@ -22,6 +22,12 @@ is, and record which version fixed it.
   the distance-field tests (`-tc="distance fields*"`), which don't
   rasterize. Recheck with current clang; run the whole suite once it
   passes. → 0057
+- **The Steam plugin is written against Steamworks SDK 1.65** (2026-07):
+  its interfaces' versions (`SteamUserStats_v013`, `SteamFriends_v018`,
+  `SteamUtils_v011`, `SteamInput_v007`) and Steam Input's one-byte
+  packing. With each new SDK, run `Steam.Tests` with
+  `CRUCIBLE_STEAMWORKS_SDK` set to it, check isteaminput.h's packing, and
+  try app 480 by hand. → 0145
 - **GCC's `-Warray-bounds` false positive** in HarfBuzz 11.2.1's USE
   shaper (`hb-ot-shaper-use.cc`, release builds, GCC 16.2) is silenced for that
   target. Recheck with each HarfBuzz or GCC update. → 0057

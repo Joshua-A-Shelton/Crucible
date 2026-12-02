@@ -90,6 +90,12 @@ public partial class BuildSettings
     /// folder's Mods/. Off: it never looks for any.
     /// </summary>
     public bool AllowMods;
+
+    /// <summary>
+    /// The game's Steam app ID (ADR 0145), from Steamworks; 0 when it isn't
+    /// on Steam. With the official Steam plugin, packages start Steam with it.
+    /// </summary>
+    public uint SteamAppId;
 }
 
 /// <summary>
@@ -184,7 +190,13 @@ public sealed class Project
     public AssetId Input { get; }
 
     /// <summary>What a running game needs of the project (ADR 0104, 0141): the sorting layers, the input actions.</summary>
-    public RuntimeSettings RuntimeSettings => new() { SortingLayers = [.. SortingLayers], Input = Input, AllowMods = Build.AllowMods };
+    public RuntimeSettings RuntimeSettings => new()
+    {
+        SortingLayers = [.. SortingLayers],
+        Input = Input,
+        AllowMods = Build.AllowMods,
+        SteamAppId = Build.SteamAppId,
+    };
 
     /// <summary>
     /// The folder Build writes the package to (ADR 0100, 0101, 0103):

@@ -323,3 +323,44 @@ TEST_CASE("Prompts know the last device and name an action's binding for it")
     button.type = InputEventType::GamepadButtonUp;
     frame({button});
 }
+
+TEST_CASE("Another source drives actions as one more binding and sets are listed by name")
+{
+    loadGame();
+    REQUIRE(actionSetCount() == 2);
+    CHECK(std::string(actionSetName(InputActionSet{1})) == "Gameplay");
+    CHECK(std::string(actionSetName(InputActionSet{2})) == "Menu");
+    CHECK(actionSetName(InputActionSet{3}).empty());
+
+    const InputAction jump = action("Jump");
+    const InputAction move = action("Move");
+    frame({keyEvent(InputEventType::KeyDown, keySpace)});
+    CHECK(lastDevice() == DeviceKind::KeyboardMouse);
+    frame({keyEvent(InputEventType::KeyUp, keySpace)});
+    // Steam Input's Jump: pressed from the next update, held until set to zero.
+    setExternalAction(jump, {1, 0});
+    CHECK(lastDevice() == DeviceKind::Gamepad);
+    frame();
+    CHECK(isHeld(jump));
+    CHECK(wasPressed(jump));
+    frame();
+    CHECK(isHeld(jump));
+    setExternalAction(jump, {});
+    frame();
+    CHECK(wasReleased(jump));
+    // Added to the bindings', and clamped as theirs are.
+    setExternalAction(move, {0.6f, 0});
+    frame({keyEvent(InputEventType::KeyDown, keyD)});
+    CHECK(actionVector(move).x == doctest::Approx(1));
+    frame({keyEvent(InputEventType::KeyUp, keyD)});
+    CHECK(actionVector(move).x == doctest::Approx(0.6f));
+    setExternalAction(move, {});
+    frame();
+    CHECK(actionValue(move) == 0);
+    // A disabled set's action reads nothing, whatever the source.
+    const InputAction back = action("Back");
+    setExternalAction(back, {1, 0});
+    frame();
+    CHECK_FALSE(isHeld(back));
+    setExternalAction(back, {});
+}

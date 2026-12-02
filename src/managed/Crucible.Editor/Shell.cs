@@ -217,6 +217,10 @@ internal sealed partial class Shell
                     {
                         PluginFolderChosen(answer);
                     }
+                    else if (SteamSdkChosen(answer))
+                    {
+                        // The Steamworks SDK's folder (ADR 0145).
+                    }
                     else if (ModDialogAnswered(answer))
                     {
                         // A mod kit, a mod project's place, or a game's asset's replacement (ADR 0144).

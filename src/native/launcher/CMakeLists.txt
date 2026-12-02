@@ -601,6 +601,20 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "ReleaseChecks: all [0-9]+ checks passed")
 
+    # Store integration checking itself (ADR 0145): on a copy of the Walker's
+    # project, which uses the official Steam plugin, Build Settings' Steam
+    # card, its app ID refused and set, a build refused without the
+    # Steamworks SDK, then built with a stand-in SDK (steam_api beside the
+    # game, steam_appid.txt), and run: Steam not starting, the game running on.
+    add_test(NAME launcher.jit.store
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${walkerWarm}/Walker.crproject"
+            --game-arg "check-store=${CMAKE_CURRENT_BINARY_DIR}/store"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/store-settings.json")
+    set_tests_properties(launcher.jit.store PROPERTIES LABELS "integration;gpu" TIMEOUT 600
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "StoreChecks: all [0-9]+ checks passed")
+
     # Making and playing a mod checking itself (ADR 0144): on a copy of the
     # Walker's project, taking mods, a JIT Development package and its mod
     # kit built; a mod project made with the kit, the Level replaced and
@@ -965,6 +979,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.lights-2d-gizmos
         launcher.jit.releases
         launcher.jit.mods
+        launcher.jit.store
         samples.walker-package
         samples.walker-package-shipping
         APPEND PROPERTY FIXTURES_REQUIRED walker-warm)

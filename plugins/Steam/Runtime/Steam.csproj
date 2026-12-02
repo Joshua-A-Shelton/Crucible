@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The official plugin Steam's runtime assembly (ADR 0145): Steam as the
+       game's store, through Valve's steam_api library, which the game's
+       developer brings (their Steamworks SDK, copied into packages by
+       Build). Nothing of Valve's is here: the flat C API is called through
+       function pointers looked up by name. Built into the editor's
+       Plugins/Steam, and packaged with games of projects using the plugin,
+       as a compiled plugin's runtime assembly is (ADR 0118). -->
+
+  <PropertyGroup>
+    <AssemblyName>Steam</AssemblyName>
+    <RootNamespace>Crucible.Steam</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Steam.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../src/managed/Crucible.Engine/Crucible.Engine.csproj" Private="false" />
+    <ProjectReference Include="../../../tools/Crucible.Generators/Crucible.Generators.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="CopyToEditorPlugins" AfterTargets="Build">
+    <PropertyGroup>
+      <CrucibleOfficialPluginFolder>$(ArtifactsPath)/bin/Crucible.Editor/$(ArtifactsPivots)/Plugins/Steam</CrucibleOfficialPluginFolder>
+    </PropertyGroup>
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).pdb;../Steam.crplugin" DestinationFolder="$(CrucibleOfficialPluginFolder)"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

@@ -47,6 +47,7 @@ struct ActionState
     Vector<Binding> defaults{tag};
     Vector<Binding> bindings{tag};
     Vector2 value{};
+    Vector2 external{}; // another source's (Steam Input's)
     bool held = false;
     bool suppressed = false; // enabled while held: waits for a release
     bool pressedFrame = false;
@@ -318,7 +319,7 @@ bool fromMouse(const Binding& binding)
 // The action's value from its bindings now.
 Vector2 evaluate(const ActionState& action)
 {
-    Vector2 sum{};
+    Vector2 sum = action.external;
     bool mouse = false;
     for (const Binding& binding : action.bindings)
     {
@@ -830,6 +831,29 @@ std::string_view bindingName(InputAction action, DeviceKind device)
         }
     }
     return state.name;
+}
+
+uint32_t actionSetCount()
+{
+    return static_cast<uint32_t>(state.sets.size());
+}
+
+std::string_view actionSetName(InputActionSet set)
+{
+    const SetState* found = setOf(set);
+    return found != nullptr ? nameAt(found->nameOffset, found->nameLength) : std::string_view{};
+}
+
+void setExternalAction(InputAction action, Vector2 value)
+{
+    if (ActionState* found = actionOf(action))
+    {
+        found->external = value;
+        if (value.x != 0 || value.y != 0)
+        {
+            state.lastDevice = DeviceKind::Gamepad;
+        }
+    }
 }
 
 void markEventHandled(uint32_t index)

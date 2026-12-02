@@ -37,6 +37,13 @@ public sealed class EditorSettings
     /// <summary>The Inspector's name column, as last dragged (ADR 0130).</summary>
     public float InspectorNameWidth { get; set; } = DefaultInspectorNameWidth;
 
+    /// <summary>
+    /// This machine's Steamworks SDK (ADR 0145): the folder unzipped from
+    /// Valve's download, whose steam_api library Build copies into the
+    /// packages of games on Steam. Null until it's set.
+    /// </summary>
+    public string? SteamworksSdk { get; set; }
+
     /// <summary>Add Component's groups folded shut, by category path (ADR 0131).</summary>
     public HashSet<string> CollapsedCategories { get; } = new(StringComparer.Ordinal);
 
@@ -93,6 +100,10 @@ public sealed class EditorSettings
                     }
                 }
             }
+            if (root["SteamworksSdk"] is JsonValue sdk && sdk.TryGetValue(out string? sdkFolder) && sdkFolder.Length > 0)
+            {
+                settings.SteamworksSdk = sdkFolder;
+            }
             if (root["OpenWith"] is JsonObject openWith)
             {
                 foreach ((string kind, JsonNode? editor) in openWith)
@@ -138,6 +149,10 @@ public sealed class EditorSettings
         {
             root["CollapsedCategories"] = new JsonArray(
                 [.. CollapsedCategories.Order(StringComparer.Ordinal).Select(group => (JsonNode)JsonValue.Create(group))]);
+        }
+        if (SteamworksSdk is { Length: > 0 } sdk)
+        {
+            root["SteamworksSdk"] = sdk;
         }
         if (OpenWith.Count > 0)
         {

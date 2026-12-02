@@ -162,6 +162,18 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE DeviceKind lastDevice();
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE GamepadFamily lastGamepadFamily();
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE std::string_view bindingName(InputAction action, DeviceKind device);
 
+// The loaded sets, numbered from 1 to their count, and their names: for a
+// source that has sets of its own (Steam Input, ADR 0145) to follow them.
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE uint32_t actionSetCount();
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE std::string_view actionSetName(InputActionSet set);
+
+// Another source's value for an action (ADR 0145): Steam Input's, for the
+// controllers it handles. It counts as one more binding (added to the
+// bindings', then clamped as theirs are) from the next updateActions until
+// it's set again; zero takes it away. Nonzero, the player's last device is
+// a gamepad.
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void setExternalAction(InputAction action, Vector2 value);
+
 // The UI used this frame's event at index: it doesn't reach the actions.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void markEventHandled(uint32_t index);
 

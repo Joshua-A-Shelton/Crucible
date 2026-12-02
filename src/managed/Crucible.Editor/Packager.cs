@@ -36,6 +36,26 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
     /// <summary>A JIT package's modules, in load order, one file name a line (Data/Modules.txt; ADR 0137).</summary>
     public const string ModuleListFile = "Modules.txt";
 
+    /// <summary>This machine's Steamworks SDK (ADR 0145), from the editor's settings; null if it isn't set.</summary>
+    public string? SteamworksSdk { get; init; }
+
+    // A game on Steam (ADR 0145): an app ID, and the official Steam plugin used.
+    private bool OnSteam => project.Build.SteamAppId != 0 && project.PluginNamed("Steam") is { IsOfficial: true };
+
+    /// <summary>The SDK's steam_api library for this platform: what a package of a game on Steam gets beside it.</summary>
+    public static string SteamLibrary(string sdk) => OperatingSystem.IsWindows()
+        ? Path.Combine(sdk, "redistributable_bin", "win64", "steam_api64.dll")
+        : Path.Combine(sdk, "redistributable_bin", "linux64", "libsteam_api.so");
+
+    /// <summary>Why an SDK folder can't give a package steam_api; null when it can.</summary>
+    public static string? SteamLibraryProblem(string? sdk) =>
+        sdk is not { Length: > 0 } ? "Set the Steamworks SDK's folder (Valve's download, unzipped): packages need its steam_api library."
+        : !File.Exists(SteamLibrary(sdk)) ? $"{sdk} isn't a Steamworks SDK: it has no {Path.GetRelativePath(sdk, SteamLibrary(sdk)).Replace('\\', '/')}."
+        : null;
+
+    /// <summary>Steam Input's in-game actions file for an app (ADR 0145), as Steam names it.</summary>
+    public static string SteamInputActionsFile(uint app) => $"game_actions_{app}.vdf";
+
     public PackageResult Package(string folder)
     {
         List<string> errors = [];
@@ -47,6 +67,10 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
         if (_native?.ReadToolkit() is not { } editorToolkit)
         {
             return Failed("the module toolkit isn't beside the editor (CrucibleModule.json): the engine's build writes it");
+        }
+        if (OnSteam && SteamLibraryProblem(SteamworksSdk) is { } steam)
+        {
+            return Failed($"the game is on Steam (app ID {project.Build.SteamAppId}): {steam}");
         }
         ModuleToolkit toolkit = editorToolkit;
         _modules = NativeBuilder.ModulesOf(project, NativeBuilder.ToolkitBeside(Environment.ProcessPath ?? ""));
@@ -126,6 +150,10 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
             {
                 File.Copy(launcher, Path.Combine(staging, executable));
                 File.Copy(core, Path.Combine(staging, Path.GetFileName(core)));
+            }
+            if (OnSteam && WriteSteam(staging) is { } steamProblem)
+            {
+                return Failed(steamProblem);
             }
             // Its icon (ADR 0140): the window's, the executable's, the desktop's.
             if (WriteIcons(staging, executable) is { } iconProblem)
@@ -227,6 +255,40 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
         file.Position = start + 4 + 20 + 68;
         BitConverter.TryWriteBytes(header, windowsGui);
         file.Write(header[..2]);
+    }
+
+    // Steam (ADR 0145): its library beside the executable; in a Development
+    // package, steam_appid.txt, so it runs under Steam without starting
+    // through it; and Steam Input's in-game actions, from the input asset,
+    // in SteamInput/ to upload. Null if all's well.
+    private string? WriteSteam(string staging)
+    {
+        string library = SteamLibrary(SteamworksSdk!);
+        File.Copy(library, Path.Combine(staging, Path.GetFileName(library)));
+        if (project.Build.Configuration == PackageConfiguration.Development)
+        {
+            File.WriteAllText(Path.Combine(staging, "steam_appid.txt"),
+                project.Build.SteamAppId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        if (project.Input.IsNone)
+        {
+            return null;
+        }
+        if (database?.Find(project.Input) is not { } input || !File.Exists(project.FileOf(input.Path)))
+        {
+            return $"the project's input actions ({project.Input}) aren't an asset, so Steam Input's actions can't be written";
+        }
+        try
+        {
+            string text = SteamInputActions.Write(File.ReadAllBytes(project.FileOf(input.Path)), project.Name);
+            Directory.CreateDirectory(Path.Combine(staging, "SteamInput"));
+            File.WriteAllText(Path.Combine(staging, "SteamInput", SteamInputActionsFile(project.Build.SteamAppId)), text);
+        }
+        catch (Exception exception) when (exception is System.Text.Json.JsonException or InvalidDataException)
+        {
+            return $"Steam Input's actions can't be written from {input.Path}: {exception.Message}";
+        }
+        return null;
     }
 
     private static void DeleteFolder(string folder)

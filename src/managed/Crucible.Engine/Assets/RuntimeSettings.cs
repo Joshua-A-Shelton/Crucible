@@ -42,6 +42,9 @@ public sealed partial class RuntimeSettings
     /// <summary>Whether the game takes players' mods (ADR 0144).</summary>
     public bool AllowMods;
 
+    /// <summary>The game's Steam app ID (ADR 0145); 0 when it isn't on Steam.</summary>
+    public uint SteamAppId;
+
     /// <summary>The running game's settings: "Default" alone until some are installed.</summary>
     public static RuntimeSettings Current { get; private set; } = Normalized(new RuntimeSettings());
 

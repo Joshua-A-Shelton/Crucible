@@ -14,6 +14,7 @@
     <Project Path="plugins/Chains/Checks/Chains.Editor.Checks.csproj" />
     <Project Path="plugins/Lights2D/Lights2D.Editor.csproj" />
     <Project Path="plugins/Lights2D/Checks/Lights2D.Editor.Checks.csproj" />
+    <Project Path="plugins/Steam/Runtime/Steam.csproj" />
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/Diorama/Crucible.Samples.Diorama.csproj" />
@@ -29,6 +30,7 @@
     <Project Path="tests/managed/Crucible.Engine.HotReloadTests/Crucible.Engine.HotReloadTests.csproj" />
     <Project Path="tests/managed/Crucible.Generators.Tests/Crucible.Generators.Tests.csproj" />
     <Project Path="tests/managed/Tilemaps.Tests/Tilemaps.Tests.csproj" />
+    <Project Path="tests/managed/Steam.Tests/Steam.Tests.csproj" />
     <Project Path="tests/managed/Crucible.RenderStepGame/Crucible.RenderStepGame.csproj" />
     <Project Path="tests/managed/Crucible.TestGame/Crucible.TestGame.V1.csproj" />
     <Project Path="tests/managed/Crucible.TestGame/Crucible.TestGame.V2.csproj" />
