@@ -42,10 +42,10 @@ public sealed class BuildSettingsPanel : EditorPanel
     // Packages for both platforms (ADR 0146): which, and the other machine.
     private readonly Toggle _linux = new("Linux");
     private readonly Toggle _windows = new("Windows");
-    private readonly TextField _remoteHost = new() { MinWidth = 200 };
-    private readonly TextField _remoteEditor = new() { MinWidth = 240 };
+    private readonly TextField _remoteHost = new() { MinWidth = 120 };
+    private readonly TextField _remoteEditor = new() { MinWidth = 120 };
     private readonly Label _remoteStatus = new() { Wrap = true };
-    private readonly UIElement _remoteCard;
+    private readonly UIElement _remoteSection;
     private bool _refreshing;
     private Project? _shown;
 
@@ -187,9 +187,11 @@ public sealed class BuildSettingsPanel : EditorPanel
             _remoteStatus.Text = _shell.CheckRemoteMachine();
             _remoteStatus.Classes.Set("log-error", !_remoteStatus.Text.StartsWith("Connected", StringComparison.Ordinal));
         };
-        _remoteCard = new BuildCard("Other Machine",
+        // Under the Platforms row, which it serves: shown while the other platform is ticked.
+        _remoteSection = new BuildCard("Other Machine",
             "Builds the other platform's package: an SSH host (user@pc), or wsl, and the Crucible editor there, the same build as this one.",
             [ChoiceRow("Host", _remoteHost), ChoiceRow("Crucible There", _remoteEditor), CheckConnectionButton, _remoteStatus], null, null);
+        _remoteSection.Classes.Add("remote-section");
         StackPanel platforms = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
         platforms.Add(_linux);
         platforms.Add(_windows);
@@ -201,13 +203,12 @@ public sealed class BuildSettingsPanel : EditorPanel
         page.Add(ScenesCard);
         page.Add(IncludeCard);
         page.Add(new BuildCard("Build", "Builds the code, cooks, and packages the game with .NET for this platform.",
-            [ChoiceRow("Platforms", platforms), ChoiceRow("Runtime", _runtime), ChoiceRow("Configuration", _configuration), ChoiceRow("Icon", _icon), _readyToRun, _allowMods, _where, _lastBuild,
+            [ChoiceRow("Platforms", platforms), _remoteSection, ChoiceRow("Runtime", _runtime), ChoiceRow("Configuration", _configuration), ChoiceRow("Icon", _icon), _readyToRun, _allowMods, _where, _lastBuild,
                 BuildButton], null, null));
         page.Add(new BuildCard("Release", "Updates ship the release's Game.crpak as it was and a patch of what changed since.",
             [ChoiceRow("Version", _version), _versionProblem, ChoiceRow("Patch From", _patchFrom), MarkReleaseButton], null, null));
         page.Add(new BuildCard("DLC", "Content in its own archive, which the game mounts when the player has it.",
             [_dlc, AddDlcButton], null, null));
-        page.Add(_remoteCard);
         page.Add(_steamCard);
         AddChild(new ScrollView { Content = page, Padding = new Thickness(8, 8, 8, 8) });
         Refresh();
@@ -287,7 +288,7 @@ public sealed class BuildSettingsPanel : EditorPanel
         // Platforms, and the other machine's card when one builds there.
         _linux.IsOn = project.PackagePlatforms.Contains(PackagePlatform.Linux);
         _windows.IsOn = project.PackagePlatforms.Contains(PackagePlatform.Windows);
-        _remoteCard.Visibility = project.PackagePlatforms.Any(platform => platform != Project.ThisPlatform) ? Visibility.Visible : Visibility.Collapsed;
+        _remoteSection.Visibility = project.PackagePlatforms.Any(platform => platform != Project.ThisPlatform) ? Visibility.Visible : Visibility.Collapsed;
         _remoteHost.Text = _shell.Settings.RemoteMachine?.Host ?? "";
         _remoteEditor.Text = _shell.Settings.RemoteMachine?.Editor ?? "";
         // Steam's card, for a project using the official Steam plugin.
@@ -360,7 +361,7 @@ public sealed class BuildSettingsPanel : EditorPanel
 
     internal Toggle WindowsToggle => _windows;
 
-    internal UIElement RemoteCard => _remoteCard;
+    internal UIElement RemoteSection => _remoteSection;
 
     internal TextField RemoteHostField => _remoteHost;
 

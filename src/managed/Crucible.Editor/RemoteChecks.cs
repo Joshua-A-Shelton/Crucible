@@ -10,7 +10,7 @@ namespace Crucible.Editor;
 /// launcher.jit.remote: run with the Walker's project and
 /// <c>--game-arg check-remote=&lt;folder&gt;</c>. On a copy of the project (in
 /// the folder): Build Settings' platforms, the other one turned on and the
-/// Other Machine card shown; a build with no other machine set, this
+/// Other Machine section shown; a build with no other machine set, this
 /// machine's package built and the other's refused, saying why; the other
 /// machine set to "local" (this machine, its projects in the folder, this
 /// editor its Crucible), checked; one answering with another build refused;
@@ -106,15 +106,15 @@ internal sealed class RemoteChecks : GameSystem
         PackagePlatform other = here == PackagePlatform.Linux ? PackagePlatform.Windows : PackagePlatform.Linux;
         Toggle hereToggle = here == PackagePlatform.Linux ? panel.LinuxToggle : panel.WindowsToggle;
         Toggle otherToggle = here == PackagePlatform.Linux ? panel.WindowsToggle : panel.LinuxToggle;
-        Check(hereToggle.IsOn && !otherToggle.IsOn && panel.RemoteCard.Visibility == Visibility.Collapsed,
-            "a project builds this machine's package alone, with no Other Machine card");
+        Check(hereToggle.IsOn && !otherToggle.IsOn && panel.RemoteSection.Visibility == Visibility.Collapsed,
+            "a project builds this machine's package alone, with no Other Machine section");
 
         // The other platform on: saved, and the card shown.
         otherToggle.IsOn = true;
         yield return 2;
         Check(project.PackagePlatforms.Count == 2 && Project.Open(projectFile).Build.Platforms.Contains(other) &&
-              panel.RemoteCard.Visibility == Visibility.Visible,
-            "turning the other platform on saves it and shows the Other Machine card", string.Join(",", project.PackagePlatforms));
+              panel.RemoteSection.Visibility == Visibility.Visible,
+            "turning the other platform on saves it and shows the Other Machine section", string.Join(",", project.PackagePlatforms));
 
         // No other machine: this machine's package built, the other's refused.
         PackageResult? first = shell.Build();
@@ -129,6 +129,8 @@ internal sealed class RemoteChecks : GameSystem
         shell.Settings.RemoteMachine!.Folder = builds;
         string status = shell.CheckRemoteMachine();
         Check(status == $"Connected: local builds {here} packages with this same Crucible build.", "Check Connection finds this same build", status);
+        Check(panel.RemoteHostField.Text == "local" && panel.RemoteEditorField.Text == editor,
+            "the section shows the machine set", panel.RemoteEditorField.Text);
         // One answering with another build, refused.
         shell.SetRemoteMachine("local", $"echo crucible-build 0123456789abcdef {here}");
         status = shell.CheckRemoteMachine();

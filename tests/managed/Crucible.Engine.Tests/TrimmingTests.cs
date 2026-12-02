@@ -115,6 +115,11 @@ public class TrimmingTests
         rig.Root.ClearFocus();
         rig.Layout();
         await Assert.That(field.ScrollX).IsEqualTo(0f);
+
+        // Text set from code, the field not being edited: still its start, not scrolled to the caret at its end.
+        field.Text = "/home/someone/a/long/path/to/an/editor/CrucibleEditor --managed-dir /another/long/path";
+        rig.Layout();
+        await Assert.That(field.ScrollX).IsEqualTo(0f);
     }
 
     [Test]

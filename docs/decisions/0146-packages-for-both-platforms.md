@@ -36,7 +36,7 @@ Decided by the owner (2026-12-01): every first option.
    alone. Build makes each: this machine's here, the other's there, each
    into `Project.PackageFolderFor(platform)` (`Build/<Platform>/…`).
 2. **The other machine** (`EditorSettings.RemoteMachine`, set in Build
-   Settings' Other Machine card, with Check Connection): its `Host`, an
+   Settings' Other Machine section, under the Platforms row, with Check Connection): its `Host`, an
    SSH host as the user's OpenSSH knows it, or `wsl` (WSL on this Windows
    PC, through wsl.exe), or `local` (this machine, for the checks); its
    `Editor`, the Crucible editor there with any options it needs; and its
@@ -80,7 +80,7 @@ Decided by the owner (2026-12-01): every first option.
   a CI workflow.
 - The checks: `RemoteBuildTests`, what's sent of a project and a send's
   deletions kept inside it; `launcher.jit.remote` (`RemoteChecks`), the
-  Platforms row and Other Machine card, a build refused with no other
+  Platforms row and Other Machine section, a build refused with no other
   machine, another build refused, a machine of the wrong platform
   refused, this platform's package built on `local` without a GPU,
   brought back, and run, then sending nothing, then a deletion sent; with

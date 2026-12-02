@@ -201,10 +201,15 @@ public class TextField : UIElement
         _isTrimmed = !IsFocused && !_multiline && _shaped.Layout is { } full &&
                      _trimmed.Fit(this, GlyphRendering.Exact, full, content.Width, TextTrimming.End);
         ClampScroll(content.Width);
+        // Only while it's edited: a field not being edited shows its start
+        // (above), whatever moved its caret (text set from code puts it at the end).
         if (_revealCaret)
         {
             _revealCaret = false;
-            Reveal(content);
+            if (IsFocused || _multiline)
+            {
+                Reveal(content);
+            }
         }
     }
 
