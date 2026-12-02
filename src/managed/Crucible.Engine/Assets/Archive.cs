@@ -1,10 +1,24 @@
 namespace Crucible.Assets;
 
+/// <summary>What an archive is to its game (ADR 0143); as the core's PackRole.</summary>
+public enum ArchiveRole
+{
+    /// <summary>The game's own, as released.</summary>
+    Game,
+
+    /// <summary>What changed since the release it names, layered over it.</summary>
+    Patch,
+
+    /// <summary>Content a game opens when the player has it.</summary>
+    Dlc,
+}
+
 /// <summary>
 /// A game's cooked assets (ADR 0099): an archive the editor's cooker wrote
 /// (Game.crpak), read by the core's ArchiveReader. Installed, it is the
 /// asset source (ADR 0076) every loader reads through; it must stay open
-/// while it is.
+/// while it is. Archives can be layered (ADR 0143): mounted over one
+/// another, the newest one's asset wins.
 /// </summary>
 public sealed class Archive : IDisposable
 {
@@ -34,8 +48,31 @@ public sealed class Archive : IDisposable
         return assets;
     }
 
-    /// <summary>Makes it the asset source, replacing whatever was installed.</summary>
+    /// <summary>What it is to its game.</summary>
+    public ArchiveRole Role => (ArchiveRole)Api.ArchiveRole(Reader);
+
+    /// <summary>This archive's build ID, new each cook.</summary>
+    public Guid BuildId => Api.ArchiveBuildId(Reader).Value;
+
+    /// <summary>A patch's: the game archive it was built against; empty otherwise.</summary>
+    public Guid BaseBuildId => Api.ArchiveBaseBuildId(Reader).Value;
+
+    /// <summary>The game's version: a game's or patch's own, or the one a DLC needs at least.</summary>
+    public Version GameVersion => new((int)Api.ArchiveGameVersion(Reader, 0), (int)Api.ArchiveGameVersion(Reader, 1),
+        (int)Api.ArchiveGameVersion(Reader, 2));
+
+    /// <summary>Makes it the asset source, the only layer, replacing whatever was installed.</summary>
     public void Install() => Api.InstallArchive(Reader);
+
+    /// <summary>
+    /// Mounts it over the archives mounted, so its assets win (ADR 0143), and
+    /// makes the layers the asset source. On the main thread. Throws
+    /// <see cref="CrucibleException"/> (Unsupported) past 32 layers.
+    /// </summary>
+    public void Mount() => Api.MountOpenedArchive(Reader);
+
+    /// <summary>Takes it off the layers; only while nothing loads from it (between levels, say).</summary>
+    public void Unmount() => Api.UnmountOpenedArchive(Reader);
 
     public void Dispose()
     {

@@ -279,6 +279,9 @@
     // hints, rows, and a primary Build.
     { "Selector": "BuildCard", "Set": { "Background": "@panel", "Padding": [10, 8, 10, 10], "BorderColor": "@accent" } },
     { "Selector": "BuildCard.drop-over", "Set": { "BorderWidth": 2 } },
+    // A DLC's section inside the DLC card (ADR 0143): outlined, not filled.
+    { "Selector": "BuildCard.dlc-section", "Set": { "Padding": [8, 6, 8, 8], "BorderWidth": 1, "BorderColor": "@control", "CornerRadii": "@small-radius" } },
+    { "Selector": "BuildCard.dlc-section.drop-over", "Set": { "BorderWidth": 2, "BorderColor": "@accent" } },
     { "Selector": "Label.card-title", "Set": { "FontSize": 15 } },
     { "Selector": "Label.hint", "Set": { "Foreground": "@muted", "FontSize": 12 } },
     { "Selector": "DockPanel.build-row", "Set": { "Background": "@control", "CornerRadii": "@small-radius", "Padding": [8, 2, 4, 2] } },

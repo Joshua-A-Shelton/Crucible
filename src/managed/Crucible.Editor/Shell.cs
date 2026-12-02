@@ -773,6 +773,8 @@ internal sealed partial class Shell
         Menu build = Main.MenuBar.Add("Build");
         build.Add(Commands.Find("Build.Settings")!);
         build.Add(Commands.Find("Build.Build")!);
+        build.AddSeparator();
+        build.Add(Commands.Find("Build.MarkRelease")!);
 
         Menu tools = Main.MenuBar.Add("Tools");
         tools.Add(Commands.Find("Tools.UnpackSave")!);

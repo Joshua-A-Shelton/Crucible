@@ -64,7 +64,8 @@ public static class ProjectStartup
             return;
         }
         OpenedArchive = archive;
-        archive.Install();
+        // Mounted, with its patch over it if it has one (ADR 0143).
+        GameArchives.MountGame(archive, path);
         // Its settings (ADR 0104), an entry beside its assets; an archive
         // cooked before them has none.
         int assets = archive.Count;
@@ -73,7 +74,12 @@ public static class ProjectStartup
             RuntimeSettings.Install(RuntimeSettings.FromJson(settings));
             --assets;
         }
-        AssetId start = archive.StartScene;
+        // The patch's start scene, if it changed it.
+        AssetId start = GameArchives.Mounted.Last(layer => layer.Role is ArchiveRole.Game or ArchiveRole.Patch).StartScene;
+        if (start.IsNone)
+        {
+            start = archive.StartScene;
+        }
         if (scene is not null && !AssetId.TryParse(scene, out start))
         {
             Diagnostics.Log.Error($"Crucible.Hosting: --scene names {scene}, which isn't an asset ID");

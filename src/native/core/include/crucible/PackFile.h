@@ -1,8 +1,9 @@
 #pragma once
 
-// A game's cooked assets (ADR 0098): one archive, written by the editor's
+// A game's cooked assets (ADR 0098): an archive, written by the editor's
 // cooker (C#, Crucible.Assets' ArchiveWriter) and read at run time
-// (crucible/ArchiveReader.h, ADR 0099).
+// (crucible/ArchiveReader.h, ADR 0099). A game has its own (Game.crpak),
+// and may have a patch and DLC layered over it (ADR 0143).
 //
 //   PackHeader, at 0
 //   each entry's bytes, starting on a packAlignment boundary
@@ -23,10 +24,18 @@
 namespace crucible::assets {
 
 inline constexpr uint32_t packFileKind = binary::tag("PACK");
-inline constexpr uint32_t packFileVersion = 2;
+inline constexpr uint32_t packFileVersion = 3;
 // Entries start on page boundaries, so a range of one can be read or mapped
 // on its own.
 inline constexpr uint64_t packAlignment = 4096;
+
+// What an archive is to its game (ADR 0143).
+enum class PackRole : uint32_t
+{
+    Game,  // the game's own, as released
+    Patch, // what changed since the release it names, layered over it
+    Dlc,   // content a game opens when the player has it
+};
 
 struct PackHeader
 {
@@ -37,8 +46,14 @@ struct PackHeader
     uint64_t indexOffset; // where the PackEntry table starts
     uint64_t fileSize;
     uint8_t startScene[16]; // the scene the game starts with (its ID); zero if none
+    PackRole role;
+    // The game's version (major, minor, patch): a game's or patch's own, or
+    // the one a DLC needs at least.
+    uint32_t gameVersion[3];
+    uint8_t buildId[16];     // this archive's, new each cook
+    uint8_t baseBuildId[16]; // a patch's: the game archive it was built against; zero otherwise
 };
-static_assert(sizeof(PackHeader) == 48);
+static_assert(sizeof(PackHeader) == 96);
 
 struct PackEntry
 {

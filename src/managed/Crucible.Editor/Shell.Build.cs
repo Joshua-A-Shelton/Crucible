@@ -14,6 +14,34 @@ internal sealed partial class Shell
     {
         Commands.Add(new Command("Build.Settings", "Build Settings…", ShowBuildSettings, () => Project is not null));
         Commands.Add(new Command("Build.Build", "Build", () => Build(), () => Project is not null));
+        Commands.Add(new Command("Build.MarkRelease", "Mark as Release", () => MarkRelease(), () => Project is not null));
+    }
+
+    /// <summary>
+    /// Build &gt; Mark as Release (ADR 0143): the last full build's Game.crpak
+    /// kept as it shipped in the project's Releases/&lt;version&gt;/ with its
+    /// record, for updates to patch. Returns the folder; null if it can't,
+    /// with why in the Log.
+    /// </summary>
+    internal string? MarkRelease(string? dataFolder = null)
+    {
+        if (Project is not { } project)
+        {
+            Log("Can't mark a release: no project is open.");
+            return null;
+        }
+        (string? folder, string? error) = ReleaseRecord.Mark(project, dataFolder);
+        if (folder is null)
+        {
+            LogError($"Can't mark a release: {error}");
+            return null;
+        }
+        Log($"Kept release {Path.GetFileName(folder)} in {folder}: updates set Patch From to it");
+        if (_open.GetValueOrDefault("BuildSettings") is BuildSettingsPanel panel)
+        {
+            panel.Refresh();
+        }
+        return folder;
     }
 
     private void ShowBuildSettings()
@@ -76,7 +104,7 @@ internal sealed partial class Shell
     /// </summary>
     internal CookResult? Cook(string folder)
     {
-        if (Database is not { } database)
+        if (Database is not { } database || Project is not { } project)
         {
             Log("Can't cook: no project is open.");
             return null;
@@ -86,6 +114,14 @@ internal sealed partial class Shell
         if (result.Succeeded)
         {
             Log($"Cooked {result.AssetCount} assets ({result.Size / 1024.0 / 1024.0:0.0} MiB) into {result.ArchivePath}");
+            if (result.Patched is int patched)
+            {
+                Log($"An update to release {project.Build.PatchFrom}: its Game.crpak as it shipped, and {patched} assets changed or new in {GameArchives.PatchFile}");
+            }
+            foreach ((string name, int count) in result.Dlc)
+            {
+                Log($"Cooked the DLC {name}: {count} assets");
+            }
         }
         else
         {

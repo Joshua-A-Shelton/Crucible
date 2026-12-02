@@ -304,6 +304,9 @@ Longer explanations of decisions, written to be reread:
 - [Save games](docs/learning/save-games.md) (ADR 0142): saving changes
   rather than the world, finding entities again by scene ID, writing
   safely, surviving game updates, and unpacking a save.
+- [Layered archives](docs/learning/layered-archives.md) (ADR 0143): why an
+  update doesn't rebuild the archive, layers read without locks, knowing
+  what changed since a release, refusing a patch or DLC that doesn't fit.
 - [Context menus](docs/learning/context-menus.md) (ADR 0136): menus about
   what was clicked, the same menu everywhere, order and groups, copy and
   paste as text, and a click versus a drag.

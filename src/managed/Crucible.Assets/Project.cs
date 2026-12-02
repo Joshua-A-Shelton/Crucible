@@ -61,6 +61,41 @@ public partial class BuildSettings
     /// </summary>
     [AssetKind(".crtexture")]
     public AssetId Icon;
+
+    /// <summary>
+    /// The game's version (ADR 0143), major.minor.patch: written into its
+    /// archives; a release is kept under it, and a DLC needs at least it.
+    /// </summary>
+    public string Version = "1.0.0";
+
+    /// <summary>
+    /// The release an update patches (ADR 0143), a version kept in
+    /// <c>Releases/</c>: the package gets that release's Game.crpak as it
+    /// shipped and a Patch.crpak of everything changed since. Empty: a full
+    /// build.
+    /// </summary>
+    public string PatchFrom = "";
+
+    /// <summary>The game's DLC (ADR 0143), each cooked into Data/DLC/&lt;Name&gt;.crpak.</summary>
+    public List<DlcBuild> Dlc = [];
+}
+
+/// <summary>
+/// A DLC (ADR 0143): its scenes and always-included assets, like the game's
+/// own. Its archive holds what they reach that the game's doesn't; the
+/// game's leaves out what only a DLC reaches.
+/// </summary>
+[Serialized]
+public partial class DlcBuild
+{
+    /// <summary>Its name, the archive's: letters, digits, '-', and '_'.</summary>
+    public string Name = "";
+
+    /// <summary>Its scenes, by ID.</summary>
+    public List<AssetId> Scenes = [];
+
+    /// <summary>Assets, or folders of them, always packed, by their paths inside <c>Assets/</c>.</summary>
+    public List<string> Include = [];
 }
 
 /// <summary>A package's configuration (ADR 0103).</summary>
@@ -139,6 +174,9 @@ public sealed class Project
     public string ProjectFilePath { get; }
     public string Root { get; }
     public string AssetsFolder => Path.Combine(Root, "Assets");
+
+    /// <summary>The releases kept for patching (ADR 0143): <c>Releases/&lt;Version&gt;/</c>, each its Game.crpak and Release.crrelease.</summary>
+    public string ReleasesFolder => Path.Combine(Root, "Releases");
     public string CodeFolder => Path.Combine(Root, "Code");
     public string NativeFolder => Path.Combine(Root, "Native");
     public string PluginsFolder => Path.Combine(Root, "Plugins");

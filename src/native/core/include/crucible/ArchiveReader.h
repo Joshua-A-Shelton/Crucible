@@ -5,7 +5,8 @@
 // and scene lists kept in memory, each asset read from the file when asked.
 // Installed as the asset source (ADR 0076), it serves the renderer, prefabs,
 // and everything else by ID. Reads are positional, so any thread may read
-// at once (the source is threadSafe).
+// at once (the source is threadSafe). Archives can be layered (ADR 0143): a
+// patch and DLC mounted over the game's, the newest layer's asset winning.
 
 #include <crucible/AssetSource.h>
 #include <crucible/Export.h>
@@ -43,6 +44,15 @@ public:
     std::span<const AssetId> sceneAssets(const AssetId& scene) const;
     // How many assets it holds.
     uint32_t count() const;
+    // What it is to its game (ADR 0143).
+    PackRole role() const;
+    // This archive's build ID, new each cook.
+    AssetId buildId() const;
+    // A patch's: the game archive it was built against; all zeros otherwise.
+    AssetId baseBuildId() const;
+    // The game's version: a game's or patch's own, or the one a DLC needs at
+    // least. part is 0 (major), 1 (minor), or 2 (patch).
+    uint32_t gameVersion(uint32_t part) const;
 
     ArchiveReader(const ArchiveReader&) = delete;
     ArchiveReader& operator=(const ArchiveReader&) = delete;
@@ -59,9 +69,18 @@ private:
     Vector<AssetId> sceneIds{MemoryTag::Assets};
 };
 
-// Installs the archive as the asset source (threadSafe). It must stay open
-// while installed.
+// Installs the archive as the asset source (threadSafe), the only layer,
+// unmounting any others. It must stay open while installed.
 CRUCIBLE_EXPORT void installArchiveSource(const ArchiveReader& reader);
+
+// Layers (ADR 0143): mounts the archive over those mounted, so its assets
+// win, and installs the layers as the asset source if they aren't already.
+// Main thread only; reads under way on jobs see the layers as they were.
+// Unsupported if 32 are mounted already. It must stay open while mounted.
+CRUCIBLE_EXPORT Result<void> mountArchive(const ArchiveReader& reader);
+// Takes it off, if it is mounted. Main thread only, and only while nothing
+// is loading from it (between levels, say).
+CRUCIBLE_EXPORT void unmountArchive(const ArchiveReader& reader);
 
 // C#'s Archive: the reader as an address (internal to the engine).
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL Result<uint64_t> openArchive(std::string_view utf8Path);
@@ -72,5 +91,11 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL uint32_t archiveAssetCount(uint64_t arc
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL uint32_t archiveSceneAssets(uint64_t archive, AssetId scene,
                                                                      std::span<AssetId> into);
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void installArchive(uint64_t archive);
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL Result<void> mountOpenedArchive(uint64_t archive);
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void unmountOpenedArchive(uint64_t archive);
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL uint32_t archiveRole(uint64_t archive);
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL AssetId archiveBuildId(uint64_t archive);
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL AssetId archiveBaseBuildId(uint64_t archive);
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL uint32_t archiveGameVersion(uint64_t archive, uint32_t part);
 
 } // namespace crucible::assets

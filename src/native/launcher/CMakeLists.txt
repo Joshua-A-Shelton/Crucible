@@ -586,6 +586,21 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "BuildSettingsChecks: all [0-9]+ checks passed")
 
+    # Releases, patches, and DLC checking themselves (ADR 0143): on a copy
+    # of the Walker's project, a JIT Development package built, run, and
+    # marked as a release; a version typed and Patch From set in the Build
+    # Settings window; an entity added, the update built as a patch and run
+    # (patched, the entity there); the patch made to name another release
+    # and refused; a DLC added and cooked.
+    add_test(NAME launcher.jit.releases
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${walkerWarm}/Walker.crproject"
+            --game-arg "check-releases=${CMAKE_CURRENT_BINARY_DIR}/releases"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/releases-settings.json")
+    set_tests_properties(launcher.jit.releases PROPERTIES LABELS "integration;gpu" TIMEOUT 600
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "ReleaseChecks: all [0-9]+ checks passed")
+
     # Import settings and engine messages checking themselves (ADR 0087): a
     # copy of the Walker's project (in the test's folder), a collider's
     # notice cooked, the core's warning in the Log, and the model's settings
@@ -933,6 +948,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.drawers
         launcher.jit.character-editor
         launcher.jit.lights-2d-gizmos
+        launcher.jit.releases
         samples.walker-package
         samples.walker-package-shipping
         APPEND PROPERTY FIXTURES_REQUIRED walker-warm)

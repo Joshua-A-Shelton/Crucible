@@ -9,13 +9,15 @@ namespace Crucible.Assets;
 /// a header, each asset's bytes on a 4 KiB boundary, an index sorted by
 /// asset ID, and each scene's asset list. Imported files are recompressed for shipping (zstd's high
 /// setting); files read as they are (scenes, prefabs) are stored as they are.
+/// The header says what the archive is to its game (ADR 0143): the game's
+/// own, a patch over the build it names, or DLC needing a game version.
 /// </summary>
 public sealed class ArchiveWriter
 {
     public static readonly uint Kind = Tag.Of("PACK");
-    public const uint Version = 2; // as packFileVersion
+    public const uint Version = 3; // as packFileVersion
     public const int Alignment = 4096; // as packAlignment
-    private const int HeaderSize = 48;
+    private const int HeaderSize = 96;
     private const int EntrySize = 48;
     private const int ExtensionSize = 16;
     private const int SceneSize = 24;
@@ -28,6 +30,30 @@ public sealed class ArchiveWriter
 
     /// <summary>The scene the game starts with (none for an archive that isn't a game's own).</summary>
     public AssetId StartScene { get; set; }
+
+    /// <summary>What it is to its game (ADR 0143).</summary>
+    public ArchiveRole Role { get; set; } = ArchiveRole.Game;
+
+    /// <summary>The game's version: a game's or patch's own, or the one a DLC needs at least.</summary>
+    public System.Version GameVersion { get; set; } = new(1, 0, 0);
+
+    /// <summary>This archive's build ID; a new one for each cook.</summary>
+    public Guid BuildId { get; set; } = Guid.NewGuid();
+
+    /// <summary>A patch's: the game archive it was built against.</summary>
+    public Guid BaseBuildId { get; set; }
+
+    /// <summary>Whether it holds the asset.</summary>
+    public bool Contains(AssetId id) => _entries.ContainsKey(id);
+
+    /// <summary>The bytes stored for the asset (imported files as recompressed).</summary>
+    public ReadOnlySpan<byte> Stored(AssetId id) => _entries[id].Bytes;
+
+    /// <summary>The assets it holds, sorted.</summary>
+    public IEnumerable<AssetId> Ids => _entries.Keys;
+
+    /// <summary>Takes an asset out (a patch keeps only what changed).</summary>
+    public void Remove(AssetId id) => _entries.Remove(id);
 
     /// <summary>
     /// Adds an asset's file, as the Cache holds it, under its kind
@@ -104,6 +130,12 @@ public sealed class ArchiveWriter
         BinaryPrimitives.WriteUInt64LittleEndian(header[16..], (ulong)indexOffset);
         BinaryPrimitives.WriteUInt64LittleEndian(header[24..], (ulong)file.Length);
         StartScene.Value.TryWriteBytes(header[32..]);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[48..], (uint)Role);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[52..], (uint)GameVersion.Major);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[56..], (uint)GameVersion.Minor);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[60..], (uint)Math.Max(GameVersion.Build, 0));
+        BuildId.TryWriteBytes(header[64..]);
+        BaseBuildId.TryWriteBytes(header[80..]);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         Files.WriteAtomically(path, file);
     }
@@ -113,6 +145,21 @@ public sealed class ArchiveWriter
     {
         ReadIndex(archive);
         return new AssetId(new Guid(archive.Slice(32, 16)));
+    }
+
+    /// <summary>What an archive's header says of it (ADR 0143): for tests and tools.</summary>
+    public static (ArchiveRole Role, System.Version GameVersion, Guid BuildId, Guid BaseBuildId) ReadHeader(ReadOnlySpan<byte> archive)
+    {
+        if (archive.Length < HeaderSize || BinaryPrimitives.ReadUInt32LittleEndian(archive) != Kind ||
+            BinaryPrimitives.ReadUInt32LittleEndian(archive[4..]) != Version)
+        {
+            throw new InvalidDataException("not a PACK archive of this version");
+        }
+        return ((ArchiveRole)BinaryPrimitives.ReadUInt32LittleEndian(archive[48..]),
+            new System.Version((int)BinaryPrimitives.ReadUInt32LittleEndian(archive[52..]),
+                (int)BinaryPrimitives.ReadUInt32LittleEndian(archive[56..]),
+                (int)BinaryPrimitives.ReadUInt32LittleEndian(archive[60..])),
+            new Guid(archive.Slice(64, 16)), new Guid(archive.Slice(80, 16)));
     }
 
     /// <summary>An archive's scenes and their asset lists: for tests and tools.</summary>

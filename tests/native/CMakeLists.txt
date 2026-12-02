@@ -1,5 +1,6 @@
 add_executable(crucible_native_tests
     Main.cpp
+    ArchiveLayerTests.cpp
     AudioContractTests.cpp
     AudioEffectTests.cpp
     AudioPauseTests.cpp

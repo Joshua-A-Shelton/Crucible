@@ -6,6 +6,7 @@
 #include <crucible/Memory.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <new>
 
@@ -121,21 +122,82 @@ int compare(const uint8_t* a, const uint8_t* b)
     return std::memcmp(a, b, 16);
 }
 
-const ArchiveReader* installedArchive = nullptr;
+// The mounted layers (ADR 0143), oldest first. Jobs read through them
+// while the main thread mounts, so a change makes a new snapshot and
+// publishes it; old snapshots stay until nothing is mounted, when no read
+// can be using one (unmounting asks that nothing loads from what goes).
+constexpr uint32_t maxLayers = 32;
 
-int32_t readInstalled(const AssetId* id, void* context, AssetDelivery deliver)
+struct Layers
 {
-    if (installedArchive == nullptr)
+    uint32_t count = 0;
+    const ArchiveReader* readers[maxLayers]{};
+};
+
+std::atomic<const Layers*> mounted{nullptr};
+Vector<Layers*>& snapshots()
+{
+    static Vector<Layers*> all(MemoryTag::Assets);
+    return all;
+}
+
+void publish(const Layers& next)
+{
+    if (next.count == 0)
+    {
+        mounted.store(nullptr, std::memory_order_release);
+        for (Layers* old : snapshots())
+        {
+            crucible::free(old, sizeof(Layers), MemoryTag::Assets);
+        }
+        snapshots().clear();
+        return;
+    }
+    Layers* snapshot = new (allocate(sizeof(Layers), alignof(Layers), MemoryTag::Assets)) Layers(next);
+    snapshots().pushBack(snapshot);
+    mounted.store(snapshot, std::memory_order_release);
+}
+
+Layers current()
+{
+    const Layers* layers = mounted.load(std::memory_order_acquire);
+    return layers != nullptr ? *layers : Layers{};
+}
+
+bool isMounted(const ArchiveReader& reader)
+{
+    const Layers layers = current();
+    return std::find(layers.readers, layers.readers + layers.count, &reader) != layers.readers + layers.count;
+}
+
+// The newest layer with the asset serves it.
+int32_t readMounted(const AssetId* id, void* context, AssetDelivery deliver)
+{
+    const Layers* layers = mounted.load(std::memory_order_acquire);
+    if (layers == nullptr)
     {
         return -1;
     }
-    Vector<uint8_t> bytes(MemoryTag::Assets);
-    if (!installedArchive->read(*id, bytes))
+    for (uint32_t i = layers->count; i-- > 0;)
     {
-        return -1;
+        if (!layers->readers[i]->contains(*id))
+        {
+            continue;
+        }
+        Vector<uint8_t> bytes(MemoryTag::Assets);
+        if (!layers->readers[i]->read(*id, bytes))
+        {
+            return -1;
+        }
+        deliver(context, bytes.data(), bytes.size());
+        return 0;
     }
-    deliver(context, bytes.data(), bytes.size());
-    return 0;
+    return -1;
+}
+
+bool layersInstalled()
+{
+    return assetSourceInstalled() && assetSource().read == readMounted;
 }
 
 ArchiveReader* fromAddress(uint64_t archive)
@@ -182,6 +244,10 @@ Result<ArchiveReader*> ArchiveReader::open(std::string_view utf8Path)
     if (header.version != packFileVersion)
     {
         return fail(Status::Unsupported);
+    }
+    if (static_cast<uint32_t>(header.role) > static_cast<uint32_t>(PackRole::Dlc))
+    {
+        return fail(Status::InvalidData);
     }
     // The index and scene lists, which end the file, read at once and checked.
     const uint64_t indexBytes = uint64_t{header.entryCount} * sizeof(PackEntry);
@@ -235,10 +301,10 @@ void ArchiveReader::close(ArchiveReader* reader)
     {
         return;
     }
-    if (installedArchive == reader)
+    if (isMounted(*reader))
     {
-        log::warning("an archive was closed while installed as the asset source");
-        installedArchive = nullptr;
+        log::warning("an archive was closed while mounted as the asset source");
+        unmountArchive(*reader);
     }
     reader->~ArchiveReader();
     crucible::free(reader, sizeof(ArchiveReader), MemoryTag::Assets);
@@ -318,10 +384,67 @@ uint32_t ArchiveReader::count() const
     return static_cast<uint32_t>(entries.size());
 }
 
+PackRole ArchiveReader::role() const
+{
+    return header.role;
+}
+
+AssetId ArchiveReader::buildId() const
+{
+    AssetId id;
+    std::memcpy(id.bytes, header.buildId, 16);
+    return id;
+}
+
+AssetId ArchiveReader::baseBuildId() const
+{
+    AssetId id;
+    std::memcpy(id.bytes, header.baseBuildId, 16);
+    return id;
+}
+
+uint32_t ArchiveReader::gameVersion(uint32_t part) const
+{
+    return part < 3 ? header.gameVersion[part] : 0;
+}
+
 void installArchiveSource(const ArchiveReader& reader)
 {
-    installedArchive = &reader;
-    installAssetSource({.read = readInstalled, .threadSafe = true});
+    publish(Layers{});
+    (void)mountArchive(reader);
+}
+
+Result<void> mountArchive(const ArchiveReader& reader)
+{
+    Layers next = current();
+    if (std::find(next.readers, next.readers + next.count, &reader) == next.readers + next.count)
+    {
+        if (next.count == maxLayers)
+        {
+            return Status::Unsupported;
+        }
+        next.readers[next.count++] = &reader;
+        publish(next);
+    }
+    if (!layersInstalled())
+    {
+        installAssetSource({.read = readMounted, .threadSafe = true});
+    }
+    return {};
+}
+
+void unmountArchive(const ArchiveReader& reader)
+{
+    Layers next = current();
+    const auto end = std::remove(next.readers, next.readers + next.count, &reader);
+    const uint32_t count = static_cast<uint32_t>(end - next.readers);
+    if (count == next.count)
+    {
+        return;
+    }
+    next.count = count;
+    std::fill(next.readers + count, next.readers + maxLayers, nullptr);
+    publish(next);
 }
 
 Result<uint64_t> openArchive(std::string_view utf8Path)
@@ -359,6 +482,36 @@ uint32_t archiveSceneAssets(uint64_t archive, AssetId scene, std::span<AssetId> 
 void installArchive(uint64_t archive)
 {
     installArchiveSource(*fromAddress(archive));
+}
+
+Result<void> mountOpenedArchive(uint64_t archive)
+{
+    return mountArchive(*fromAddress(archive));
+}
+
+void unmountOpenedArchive(uint64_t archive)
+{
+    unmountArchive(*fromAddress(archive));
+}
+
+uint32_t archiveRole(uint64_t archive)
+{
+    return static_cast<uint32_t>(fromAddress(archive)->role());
+}
+
+AssetId archiveBuildId(uint64_t archive)
+{
+    return fromAddress(archive)->buildId();
+}
+
+AssetId archiveBaseBuildId(uint64_t archive)
+{
+    return fromAddress(archive)->baseBuildId();
+}
+
+uint32_t archiveGameVersion(uint64_t archive, uint32_t part)
+{
+    return fromAddress(archive)->gameVersion(part);
 }
 
 } // namespace crucible::assets

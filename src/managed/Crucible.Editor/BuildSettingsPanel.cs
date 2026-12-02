@@ -8,8 +8,10 @@ namespace Crucible.Editor;
 /// section, edited, in three cards. Scenes (the first starts the game) and
 /// Always Include are added from a drop-down of the project's assets or by
 /// dropping them from the Assets panel; Build has the ReadyToRun checkbox,
-/// where the package goes, and the last build. Every change is saved into
-/// the project file at once.
+/// where the package goes, and the last build. Release has the game's
+/// version, the release an update patches, and Mark as Release; DLC has
+/// each DLC's name, scenes, and Always Include (ADR 0143). Every change is
+/// saved into the project file at once.
 /// </summary>
 public sealed class BuildSettingsPanel : EditorPanel
 {
@@ -24,6 +26,12 @@ public sealed class BuildSettingsPanel : EditorPanel
     // The game's icon (ADR 0140): Crucible's, or one of the project's images.
     private readonly ComboBox _icon = new();
     private AssetId[] _iconChoices = [];
+    // Release (ADR 0143): the version, and the release an update patches.
+    private readonly TextField _version = new() { MinWidth = 120 };
+    private readonly Label _versionProblem = new() { Wrap = true };
+    private readonly ComboBox _patchFrom = new();
+    private string[] _releases = [];
+    private readonly StackPanel _dlc = new() { Spacing = 8 };
     private bool _refreshing;
     private Project? _shown;
 
@@ -68,6 +76,36 @@ public sealed class BuildSettingsPanel : EditorPanel
             }
         };
 
+        _versionProblem.Classes.Add("log-error");
+        _version.Committed += field =>
+        {
+            if (_refreshing)
+            {
+                return;
+            }
+            if (ReleaseRecord.ParseVersion(field.Text) is { } version)
+            {
+                Change(build => build.Version = version.ToString(3));
+            }
+            else
+            {
+                _versionProblem.Text = $"\"{field.Text}\" isn't a version: major.minor.patch, like 1.2.0.";
+                _versionProblem.Visibility = Visibility.Visible;
+            }
+        };
+        _patchFrom.SelectionChanged += box =>
+        {
+            if (!_refreshing && box.SelectedIndex >= 0)
+            {
+                string release = box.SelectedIndex == 0 ? "" : _releases[box.SelectedIndex - 1];
+                Change(build => build.PatchFrom = release);
+            }
+        };
+        MarkReleaseButton = new Button("Mark as Release") { HorizontalAlignment = HorizontalAlignment.Start };
+        MarkReleaseButton.Clicked += _ => _shell.MarkRelease();
+        AddDlcButton = new Button("Add DLC") { HorizontalAlignment = HorizontalAlignment.Start };
+        AddDlcButton.Clicked += _ => Change(build => build.Dlc.Add(new DlcBuild { Name = NewDlcName(build) }));
+
         StackPanel page = new() { Spacing = 10 };
         ScenesCard = new BuildCard("Scenes", "The first one starts the game.", [_scenes, SceneAdder], TakesScene, AddScene);
         IncludeCard = new BuildCard("Always Include", "Assets game code loads by ID, packed whether or not anything names them.",
@@ -77,6 +115,10 @@ public sealed class BuildSettingsPanel : EditorPanel
         page.Add(new BuildCard("Build", "Builds the code, cooks, and packages the game with .NET for this platform.",
             [ChoiceRow("Runtime", _runtime), ChoiceRow("Configuration", _configuration), ChoiceRow("Icon", _icon), _readyToRun, _where, _lastBuild,
                 BuildButton], null, null));
+        page.Add(new BuildCard("Release", "Updates ship the release's Game.crpak as it was and a patch of what changed since.",
+            [ChoiceRow("Version", _version), _versionProblem, ChoiceRow("Patch From", _patchFrom), MarkReleaseButton], null, null));
+        page.Add(new BuildCard("DLC", "Content in its own archive, which the game mounts when the player has it.",
+            [_dlc, AddDlcButton], null, null));
         AddChild(new ScrollView { Content = page, Padding = new Thickness(8, 8, 8, 8) });
         Refresh();
     }
@@ -87,6 +129,7 @@ public sealed class BuildSettingsPanel : EditorPanel
         _shown = _shell.Project;
         _scenes.Clear();
         _include.Clear();
+        _dlc.Clear();
         _lastBuild.Visibility = Visibility.Collapsed;
         if (_shown is not { } project)
         {
@@ -137,7 +180,21 @@ public sealed class BuildSettingsPanel : EditorPanel
             chosen = _iconChoices.Length - 1;
         }
         _icon.SelectedIndex = chosen;
+        _version.Text = build.Version;
+        _versionProblem.Visibility = Visibility.Collapsed;
+        _releases = Releases(project);
+        string[] patchOptions = ["None (a full build)", .. _releases.Select(release => $"Release {release}")];
+        int patching = Array.IndexOf(_releases, build.PatchFrom);
+        if (patching < 0 && build.PatchFrom.Length > 0)
+        {
+            _releases = [.. _releases, build.PatchFrom];
+            patchOptions = [.. patchOptions, $"Release {build.PatchFrom} (not kept)"];
+            patching = _releases.Length - 1;
+        }
+        _patchFrom.Options = patchOptions;
+        _patchFrom.SelectedIndex = patching + 1;
         _refreshing = false;
+        RefreshDlc(project);
         // ReadyToRun is the JIT's: NativeAOT compiles everything ahead anyway.
         _readyToRun.State = (_readyToRun.State & ~UIState.Disabled) |
                             (build.Runtime == PackageRuntime.Jit ? 0 : UIState.Disabled);
@@ -146,7 +203,9 @@ public sealed class BuildSettingsPanel : EditorPanel
         {
             int problems = last.Result.Errors.Count;
             _lastBuild.Text = last.Result.Succeeded
-                ? $"Last build: {last.Result.Cook!.AssetCount} assets, {Size(last.Result.Size)} in all, at {last.At:HH:mm}"
+                ? last.Result.Cook!.Patched is int patched
+                    ? $"Last build: an update, {patched} assets in its patch, {Size(last.Result.Size)} in all, at {last.At:HH:mm}"
+                    : $"Last build: {last.Result.Cook!.AssetCount} assets, {Size(last.Result.Size)} in all, at {last.At:HH:mm}"
                 : $"Last build failed: {problems} {(problems == 1 ? "problem" : "problems")}, see the Log";
             _lastBuild.Classes.Set("log-error", !last.Result.Succeeded);
             _lastBuild.Visibility = Visibility.Visible;
@@ -171,8 +230,110 @@ public sealed class BuildSettingsPanel : EditorPanel
 
     internal ComboBox ConfigurationChoice => _configuration;
 
+    internal TextField VersionField => _version;
+
+    internal ComboBox PatchFromChoice => _patchFrom;
+
+    internal Button MarkReleaseButton { get; }
+
+    internal Button AddDlcButton { get; }
+
+    internal StackPanel DlcSections => _dlc;
+
+    // The releases kept in the project, oldest first.
+    private static string[] Releases(Project project) =>
+        Directory.Exists(project.ReleasesFolder)
+            ? [.. Directory.EnumerateDirectories(project.ReleasesFolder)
+                .Where(folder => File.Exists(Path.Combine(folder, ReleaseRecord.FileName)))
+                .Select(Path.GetFileName).OfType<string>()
+                .OrderBy(name => ReleaseRecord.ParseVersion(name) ?? new Version(0, 0, 0))]
+            : [];
+
+    private static string NewDlcName(BuildSettings build)
+    {
+        for (int n = 1; ; ++n)
+        {
+            string name = $"DLC{n}";
+            if (!build.Dlc.Any(dlc => string.Equals(dlc.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                return name;
+            }
+        }
+    }
+
+    // Each DLC: its name, its scenes and Always Include (added from
+    // drop-downs or dropped from the Assets panel), and Remove.
+    private void RefreshDlc(Project project)
+    {
+        List<DlcBuild> dlcs = project.Build.Dlc;
+        for (int d = 0; d < dlcs.Count; ++d)
+        {
+            int at = d;
+            DlcBuild dlc = dlcs[d];
+            TextField name = new() { Text = dlc.Name, MinWidth = 160 };
+            name.Committed += field => Change(build => build.Dlc[at].Name = field.Text.Trim());
+            Button remove = new("Remove DLC") { HorizontalAlignment = HorizontalAlignment.Start };
+            remove.Clicked += _ => Change(build => build.Dlc.RemoveAt(at));
+            StackPanel scenes = new() { Spacing = 3 };
+            for (int i = 0; i < dlc.Scenes.Count; ++i)
+            {
+                int scene = i;
+                AssetEntry? entry = _shell.Database?.Find(dlc.Scenes[i]);
+                scenes.Add(Row(null, entry is null ? dlc.Scenes[i].ToString() : Path.GetFileNameWithoutExtension(entry.Path),
+                    entry is null ? null : FolderOf(entry.Path), start: false, null, null,
+                    () => Change(build => build.Dlc[at].Scenes.RemoveAt(scene))));
+            }
+            StackPanel include = new() { Spacing = 3 };
+            for (int i = 0; i < dlc.Include.Count; ++i)
+            {
+                int included = i;
+                (string shown, string? detail) = IncludeRow(project, dlc.Include[i]);
+                include.Add(Row(null, shown, detail, start: false, null, null,
+                    () => Change(build => build.Dlc[at].Include.RemoveAt(included))));
+            }
+            AddPicker addScene = new("Add scene…", () => [.. (_shell.Database?.Assets ?? [])
+                .Where(asset => IsScene(asset.Path) && !dlc.Scenes.Contains(asset.Id))
+                .OrderBy(asset => asset.Path, StringComparer.Ordinal)
+                .Select(asset => (asset.Path, (Action)(() => Change(build => build.Dlc[at].Scenes.Add(asset.Id)))))]);
+            AddPicker addInclude = new("Add asset or folder…", () => [.. IncludeChoices()
+                .Select(choice => (choice.Label, (Action)(() =>
+                {
+                    string path = choice.Label.EndsWith('/') ? choice.Label[..^1] : choice.Label;
+                    Change(build =>
+                    {
+                        if (!build.Dlc[at].Include.Contains(path))
+                        {
+                            build.Dlc[at].Include.Add(path);
+                        }
+                    });
+                })))]);
+            BuildCard section = new(null, null, [ChoiceRow("Name", name), scenes, addScene, include, addInclude, remove],
+                payload => payload is AssetDrag drag && IsScene(drag.Path) || IncludePath(payload) is not null,
+                payload => Change(build =>
+                {
+                    if (payload is AssetDrag drag && IsScene(drag.Path))
+                    {
+                        if (!build.Dlc[at].Scenes.Contains(drag.Id))
+                        {
+                            build.Dlc[at].Scenes.Add(drag.Id);
+                        }
+                    }
+                    else if (IncludePath(payload) is { } path && !build.Dlc[at].Include.Contains(path))
+                    {
+                        build.Dlc[at].Include.Add(path);
+                    }
+                }));
+            section.Classes.Add("dlc-section");
+            _dlc.Add(section);
+        }
+        if (dlcs.Count == 0)
+        {
+            _dlc.Add(Hint("No DLC."));
+        }
+    }
+
     // A label beside its drop-down.
-    private static DockPanel ChoiceRow(string name, ComboBox choice)
+    private static DockPanel ChoiceRow(string name, UIElement choice)
     {
         DockPanel row = new();
         Label label = new(name) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
@@ -299,18 +460,25 @@ public sealed class BuildSettingsPanel : EditorPanel
         {
             return;
         }
-        BuildSettings build = new()
-        {
-            Scenes = [.. project.Build.Scenes],
-            Include = [.. project.Build.Include],
-            ReadyToRun = project.Build.ReadyToRun,
-            Runtime = project.Build.Runtime,
-            Configuration = project.Build.Configuration,
-        };
+        BuildSettings build = Copy(project.Build);
         change(build);
         project.SaveBuild(build);
         Refresh();
     }
+
+    // A copy to change: every field, so a change to one keeps the rest.
+    internal static BuildSettings Copy(BuildSettings build) => new()
+    {
+        Scenes = [.. build.Scenes],
+        Include = [.. build.Include],
+        ReadyToRun = build.ReadyToRun,
+        Runtime = build.Runtime,
+        Configuration = build.Configuration,
+        Icon = build.Icon,
+        Version = build.Version,
+        PatchFrom = build.PatchFrom,
+        Dlc = [.. build.Dlc.Select(dlc => new DlcBuild { Name = dlc.Name, Scenes = [.. dlc.Scenes], Include = [.. dlc.Include] })],
+    };
 
     private static bool IsScene(string path) => path.EndsWith(Crucible.Scenes.Scene.Extension, StringComparison.OrdinalIgnoreCase);
 
@@ -385,15 +553,18 @@ public sealed class BuildSettingsPanel : EditorPanel
         private readonly Func<object, bool>? _takes;
         private readonly Action<object>? _drop;
 
-        public BuildCard(string title, string? hint, UIElement[] content, Func<object, bool>? takes, Action<object>? drop)
+        public BuildCard(string? title, string? hint, UIElement[] content, Func<object, bool>? takes, Action<object>? drop)
         {
             _takes = takes;
             _drop = drop;
             AllowDrop = takes is not null;
             StackPanel body = new() { Spacing = 6 };
-            Label heading = new(title);
-            heading.Classes.Add("card-title");
-            body.Add(heading);
+            if (title is not null)
+            {
+                Label heading = new(title);
+                heading.Classes.Add("card-title");
+                body.Add(heading);
+            }
             if (hint is not null)
             {
                 body.Add(Hint(hint));
