@@ -1,8 +1,10 @@
 # 0145 — Store integration
 
 **Status:** Accepted (2026-12-01); the review's findings, order 1: store
-integration. Built 2026-12-01. Names drafted before building, placeholders
-until the owner settles them (docs/naming.md).
+integration. Built 2026-12-01; tried by hand with Valve's test app (480) on Linux, a
+Shipping package restarting through Steam and a Development one running
+under it with its overlay. Names settled by the owner 2026-12-01
+(docs/naming.md).
 
 ## Context
 

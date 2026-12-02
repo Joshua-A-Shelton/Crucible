@@ -2216,28 +2216,28 @@ are marked as such.
 ## Store integration (2026-12-01, ADR 0145)
 
 Names proposed before building and approved to build as drafted
-(2026-12-01); placeholders (`*`) until settled. Those added while building
+(2026-12-01); settled by the owner (2026-12-01). Those added while building
 are marked as such.
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0145 "Store integration"; `docs/learning/stores.md` * | Decision record, learning note | Stores |
-| `Crucible.Store`; `Store` (`Current`, `Name`, `IsAvailable`, `Install`) * | Namespace, static class | The store the game runs under; a quiet one without |
-| `StoreBackend` * | Abstract class | What a store implements |
-| `Achievements` (`Unlock`, `IsUnlocked`, `ShowProgress`, `Clear`) * | Static class | Achievements |
-| `Stats` (`GetInt`, `SetInt`, `GetFloat`, `SetFloat`, `Save`) * | Static class | Stats |
-| `Presence` (`Set`, `Clear`) * | Static class | Rich presence |
-| `Overlay` (`IsOpen`, `Changed`) * | Static class | The store's overlay |
-| `TextInput` (`IsAvailable`, `ShowKeyboard`) * | Static class | The on-screen keyboard |
-| `InputGlyphs.For` * | Static method | A prompt's picture |
-| `crucible::input::setExternalAction`; `actionSetCount`, `actionSetName` (added while building) * | Functions | Another source of actions; the sets by name |
-| `plugins/Steam`, `Steam.dll`; `SteamStore`; `SteamSystem`, `PngTexture` (added while building) * | Official plugin, classes | Steam as the store |
-| `SteamApi` * | Internal class | The flat C API's functions |
-| `SteamInputSource` * | Internal class | Steam Input driving the actions |
-| `SteamInputActions`; `game_actions_<AppId>.vdf` in `SteamInput/` * | Class, file | Steam Input's in-game actions file (the class in the editor, not the plugin, as built) |
-| `BuildSettings.SteamAppId`, `RuntimeSettings.SteamAppId`; Build Settings' "Steam" card * | Fields, card | The game's app ID |
-| `EditorSettings.SteamworksSdk`; "Steamworks SDK" in the Steam card (as built: the editor has no settings window) * | Setting | This machine's SDK |
-| `Packager.SteamworksSdk`, `SteamLibrary`, `SteamLibraryProblem`, `SteamInputActionsFile`; `Shell.ChooseSteamworksSdk`, `SetSteamworksSdk` (added while building) * | Members | Build's Steam step; the SDK set |
-| `steam_appid.txt` * | File | In Development packages |
-| `StoreTests`, `Steam.Tests`, `CRUCIBLE_STEAMWORKS_SDK`; `StoreChecks`, `check-store`, `launcher.jit.store` (all but `StoreTests` added while building) * | Tests | Stores without Steam |
+| ADR 0145 "Store integration"; `docs/learning/stores.md` | Decision record, learning note | Stores |
+| `Crucible.Store`; `Store` (`Current`, `Name`, `IsAvailable`, `Install`) | Namespace, static class | The store the game runs under; a quiet one without |
+| `StoreBackend` | Abstract class | What a store implements |
+| `Achievements` (`Unlock`, `IsUnlocked`, `ShowProgress`, `Clear`) | Static class | Achievements |
+| `Stats` (`GetInt`, `SetInt`, `GetFloat`, `SetFloat`, `Save`) | Static class | Stats |
+| `Presence` (`Set`, `Clear`) | Static class | Rich presence |
+| `Overlay` (`IsOpen`, `Changed`) | Static class | The store's overlay |
+| `TextInput` (`IsAvailable`, `ShowKeyboard`) | Static class | The on-screen keyboard |
+| `InputGlyphs.For` | Static method | A prompt's picture |
+| `crucible::input::setExternalAction`; `actionSetCount`, `actionSetName` (added while building) | Functions | Another source of actions; the sets by name |
+| `plugins/Steam`, `Steam.dll`; `SteamStore`; `SteamSystem`, `PngTexture` (added while building) | Official plugin, classes | Steam as the store |
+| `SteamApi` | Internal class | The flat C API's functions |
+| `SteamInputSource` | Internal class | Steam Input driving the actions |
+| `SteamInputActions`; `game_actions_<AppId>.vdf` in `SteamInput/` | Class, file | Steam Input's in-game actions file (the class in the editor, not the plugin, as built) |
+| `BuildSettings.SteamAppId`, `RuntimeSettings.SteamAppId`; Build Settings' "Steam" card | Fields, card | The game's app ID |
+| `EditorSettings.SteamworksSdk`; "Steamworks SDK" in the Steam card (as built: the editor has no settings window) | Setting | This machine's SDK |
+| `Packager.SteamworksSdk`, `SteamLibrary`, `SteamLibraryProblem`, `SteamInputActionsFile`; `Shell.ChooseSteamworksSdk`, `SetSteamworksSdk` (added while building) | Members | Build's Steam step; the SDK set |
+| `steam_appid.txt` | File | In Development packages |
+| `StoreTests`, `Steam.Tests`, `CRUCIBLE_STEAMWORKS_SDK`; `StoreChecks`, `check-store`, `launcher.jit.store` (all but `StoreTests` added while building) | Tests | Stores without Steam |
 

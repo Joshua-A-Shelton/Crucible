@@ -1646,12 +1646,12 @@ step with design questions first.
   (2026-12-01): Build Mod Kit (the game's code as compiled plugins, its
   assets cooked with a catalog); mod projects showing the game's assets
   read-only under Game: and running its code; Replace in Mod; Build Mod.
-- **Store integration** (ADR 0145). Built (2026-12-01), names drafted:
+- **Store integration** (ADR 0145). Built (2026-12-01), names settled:
   a store-neutral API in core (achievements, stats, presence, overlay,
   on-screen keyboard, glyphs); Steam as an official plugin, through the
   developer's own Steamworks SDK, restarting through Steam in Shipping;
   native Steam Input from the input asset; cloud saves by Auto-Cloud.
-  Steam itself is tried by hand with app 480.
+  Tried by hand with app 480 on Linux.
 
 ## After the review: the first game
 
