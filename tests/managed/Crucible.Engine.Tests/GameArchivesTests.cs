@@ -10,13 +10,13 @@ namespace Crucible.Tests;
 [NotInParallel("asset-source")]
 public class GameArchivesTests
 {
-    private static AssetId Id(int n) => AssetId.Parse($"7a000000-0000-4000-8000-{n:000000000000}");
+    internal static AssetId Id(int n) => AssetId.Parse($"7a000000-0000-4000-8000-{n:000000000000}");
 
     private static readonly Guid _release = Guid.Parse("11111111-0000-4000-8000-000000000001");
     private static readonly Guid _otherRelease = Guid.Parse("11111111-0000-4000-8000-000000000002");
 
     // A PACK file (crucible/PackFile.h) of text assets, without page alignment.
-    private static void Write(string path, ArchiveRole role, Version version, Guid build, Guid baseBuild,
+    internal static void Write(string path, ArchiveRole role, Version version, Guid build, Guid baseBuild,
         params (int Id, string Text)[] assets)
     {
         List<byte> file = [.. new byte[96]];
@@ -56,7 +56,7 @@ public class GameArchivesTests
         File.WriteAllBytes(path, all);
     }
 
-    private static string? Read(int id) => AssetSource.Read(Id(id)) is { } bytes ? Encoding.UTF8.GetString(bytes) : null;
+    internal static string? Read(int id) => AssetSource.Read(Id(id)) is { } bytes ? Encoding.UTF8.GetString(bytes) : null;
 
     [Test]
     public async Task APatchLayersOverItsReleaseAndDlcMountsWhenTheGameIsNewEnough()

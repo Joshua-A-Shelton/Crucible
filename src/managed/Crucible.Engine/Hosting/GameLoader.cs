@@ -234,7 +234,7 @@ public static class GameLoader
             : null;
 
     // The generated registrations (ADR 0036, 0041) the game has.
-    private static Registrations CreateRegistrations(Assembly assembly) => new(
+    internal static Registrations CreateRegistrations(Assembly assembly) => new(
         Create<ISystemRegistration>(assembly.GetCustomAttribute<SystemRegistrationAttribute>()?.RegistrationType),
         Create<IComponentRegistration>(assembly.GetCustomAttribute<ComponentRegistrationAttribute>()?.RegistrationType),
         Create<IServiceRegistration>(assembly.GetCustomAttribute<ServiceRegistrationAttribute>()?.RegistrationType));
@@ -288,6 +288,19 @@ public sealed class LoadedGame
         _entry = entry;
         _registrations = registrations;
         _driver = driver;
+    }
+
+    /// <summary>
+    /// Adds mods' registrations after the game's (ADR 0144): their
+    /// components, services, and systems join the game's, in the mods'
+    /// order. Before the game registers anything.
+    /// </summary>
+    internal void AddMods(IEnumerable<Assembly> mods)
+    {
+        if (_registrations is not null)
+        {
+            _registrations = [.. _registrations, .. mods.Select(GameLoader.CreateRegistrations)];
+        }
     }
 
     /// <summary>
@@ -383,6 +396,8 @@ public sealed class LoadedGame
         SavedComponents.Forget(context);
         // So would the render schedule's C# steps.
         RenderSchedule.Forget(context);
+        // And the scene-loaded handlers (ADR 0144).
+        Scenes.Scene.Forget(context);
         context.Unload();
         return weak;
     }
@@ -442,6 +457,8 @@ public sealed class LoadedPlugins
         _context = null;
         SavedComponents.Forget(context);
         RenderSchedule.Forget(context);
+        // And the scene-loaded handlers (ADR 0144).
+        Scenes.Scene.Forget(context);
         context.Unload();
         return weak;
     }

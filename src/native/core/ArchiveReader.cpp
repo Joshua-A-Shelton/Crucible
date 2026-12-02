@@ -245,7 +245,7 @@ Result<ArchiveReader*> ArchiveReader::open(std::string_view utf8Path)
     {
         return fail(Status::Unsupported);
     }
-    if (static_cast<uint32_t>(header.role) > static_cast<uint32_t>(PackRole::Dlc))
+    if (static_cast<uint32_t>(header.role) > static_cast<uint32_t>(PackRole::Mod))
     {
         return fail(Status::InvalidData);
     }
@@ -384,6 +384,16 @@ uint32_t ArchiveReader::count() const
     return static_cast<uint32_t>(entries.size());
 }
 
+AssetId ArchiveReader::assetAt(uint32_t index) const
+{
+    AssetId id{};
+    if (index < entries.size())
+    {
+        std::memcpy(id.bytes, entries[index].id, 16);
+    }
+    return id;
+}
+
 PackRole ArchiveReader::role() const
 {
     return header.role;
@@ -470,6 +480,11 @@ AssetId archiveStartScene(uint64_t archive)
 uint32_t archiveAssetCount(uint64_t archive)
 {
     return fromAddress(archive)->count();
+}
+
+AssetId archiveAssetAt(uint64_t archive, uint32_t index)
+{
+    return fromAddress(archive)->assetAt(index);
 }
 
 uint32_t archiveSceneAssets(uint64_t archive, AssetId scene, std::span<AssetId> into)

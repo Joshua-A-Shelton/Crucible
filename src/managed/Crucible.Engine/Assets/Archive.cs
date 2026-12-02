@@ -11,6 +11,9 @@ public enum ArchiveRole
 
     /// <summary>Content a game opens when the player has it.</summary>
     Dlc,
+
+    /// <summary>A player's mod, layered over the game in their order (ADR 0144).</summary>
+    Mod,
 }
 
 /// <summary>
@@ -38,6 +41,20 @@ public sealed class Archive : IDisposable
 
     /// <summary>How many assets it holds.</summary>
     public int Count => (int)Api.ArchiveAssetCount(Reader);
+
+    /// <summary>The assets it holds, in ID order.</summary>
+    public AssetId[] AssetIds
+    {
+        get
+        {
+            AssetId[] ids = new AssetId[Count];
+            for (int i = 0; i < ids.Length; ++i)
+            {
+                ids[i] = Api.ArchiveAssetAt(Reader, (uint)i);
+            }
+            return ids;
+        }
+    }
 
     /// <summary>What a scene needs, to load it ahead; empty if the archive hasn't the scene.</summary>
     public AssetId[] SceneAssets(AssetId scene)

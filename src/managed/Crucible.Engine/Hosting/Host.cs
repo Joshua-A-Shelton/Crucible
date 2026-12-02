@@ -117,7 +117,15 @@ public static class Host
         using World world = new();
         // --game: the game's systems join the engine's (ADR 0036).
         // Components first (systems use them from Start), then services.
+        Dictionary<string, string> arguments = GameArguments();
+        // A packaged game's archives, its patch, and the player's mods
+        // (ADR 0143, 0144) before its code: mods' code joins the game's.
+        if (!options.Editor)
+        {
+            ProjectStartup.OpenArchives(arguments);
+        }
         LoadedGame? game = LoadGame();
+        game?.AddMods(Mods.ModLoader.Assemblies);
         game?.RegisterComponents();
         Services services = new();
         game?.RegisterServices(services);
@@ -129,7 +137,6 @@ public static class Host
         ScheduleBuilder builder = ScheduleBuilder.CreateDefault();
         builder.IncludeGameplaySystems = !options.Editor;
         game?.RegisterSystems(builder);
-        Dictionary<string, string> arguments = GameArguments();
         // --project and --scene: the project's scene, there before the game's
         // systems start (ADR 0073); the editor opens its own.
         if (!options.Editor)

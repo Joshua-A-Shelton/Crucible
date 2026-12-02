@@ -119,7 +119,32 @@ public static class Scene
                 }
             }
         }
-        return new SceneLoad(file.Id, roots, [.. loader.Skipped.Distinct()]);
+        SceneLoad loaded = new(file.Id, roots, [.. loader.Skipped.Distinct()]);
+        Loaded?.Invoke(world, loaded);
+        return loaded;
+    }
+
+    /// <summary>
+    /// Raised after each scene is loaded into a world (by <see cref="Load"/>,
+    /// and so by <see cref="LoadAsync"/> once its entities are added, and
+    /// as a game starts), before its first frame: for mods and games to
+    /// change a scene as it loads (ADR 0144). On the main thread. The editor
+    /// raises it too, opening scenes; an unloaded game's handlers are
+    /// removed with it.
+    /// </summary>
+    public static event Action<World, SceneLoad>? Loaded;
+
+    // Handlers from a game's or plugins' load context, dropped as it unloads
+    // so they don't keep it alive.
+    internal static void Forget(System.Runtime.Loader.AssemblyLoadContext context)
+    {
+        foreach (Delegate handler in Loaded?.GetInvocationList() ?? [])
+        {
+            if (System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(handler.Method.Module.Assembly) == context)
+            {
+                Loaded -= (Action<World, SceneLoad>)handler;
+            }
+        }
     }
 
     /// <summary>

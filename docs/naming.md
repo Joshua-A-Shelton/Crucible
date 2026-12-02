@@ -2182,3 +2182,24 @@ Names proposed before building, settled as drafted by the owner
 | Build Settings' Release card (Version, Patch From, Mark as Release) and DLC card (Name, Add DLC, Remove DLC) | Editor UI | Updates and DLC |
 | `ArchiveLayerTests`, `LayeredArchiveTests`, `GameArchivesTests`, `ReleaseChecks` (`check-releases`), CTest `launcher.jit.releases` | Tests | Layered archives |
 | docs/learning/layered-archives.md | Learning note | Layered archives |
+
+## Mods (2026-12-01, ADR 0144)
+
+Names proposed before building and approved to build as drafted
+(2026-12-01); placeholders (`*`) until settled. Those added while building
+are marked as such.
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0144 "Mods" * | Decision record | The review's findings, order 1: mods |
+| `BuildSettings.AllowMods`, `RuntimeSettings.AllowMods`; "Take players' mods" * | Field, setting, toggle | Opt-in |
+| `PackRole::Mod`, `ArchiveRole.Mod` * | Enum values | A mod's archive |
+| `Mods/<Name>/`: `<Name>.crmod`, `<Name>.crpak`, `<Name>.dll` * | Files | A mod |
+| `Mods.json` * | File | The player's list and order |
+| `Crucible.Mods`; `ModLoader` (`Folder`, `Installed`, `Loaded`, `SetEnabled`, `Move`, `Save`, `ListFile`, `ManifestExtension`) * | Namespace, static class | Players' mods (the constants added while building) |
+| `ModInfo` (`Name`, `Folder`, `Manifest`, `Version`, `GameVersion`, `Enabled`, `IsLoaded`, `Problem`) * | Class | One mod found (`Manifest` added while building) |
+| `ModManifest` (`Name`, `Version`, `Game`, `GameVersion`, `Crucible`, `Requires`, `After`, `HasCode`); `ModList`, `ModListEntry` (`Name`, `Enabled`) (added while building) * | Types | The manifest's and the list's contents |
+| `Scene.Loaded` * | Event | After each scene load |
+| `PlayerData.Folder` * | Property | The player data folder |
+| `ProjectStartup.OpenArchives`, `Archive.AssetIds`, `ArchiveReader::assetAt`, `archiveAssetAt` (added while building) * | Members | Archives before code; an archive's assets, for conflicts |
+| `ModLoaderTests` * | Tests | Loading mods |

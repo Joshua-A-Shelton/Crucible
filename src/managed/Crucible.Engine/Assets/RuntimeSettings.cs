@@ -39,6 +39,9 @@ public sealed partial class RuntimeSettings
     /// <summary>The game's input actions (ADR 0141), an input asset the Input phase loads; none for none.</summary>
     public AssetId Input;
 
+    /// <summary>Whether the game takes players' mods (ADR 0144).</summary>
+    public bool AllowMods;
+
     /// <summary>The running game's settings: "Default" alone until some are installed.</summary>
     public static RuntimeSettings Current { get; private set; } = Normalized(new RuntimeSettings());
 

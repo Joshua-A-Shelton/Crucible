@@ -74,24 +74,7 @@ public sealed class InputActionsSystem : GameSystem
     /// package (the editor, a run from a project): bindings changed there
     /// last until it stops.
     /// </summary>
-    public static string? PlayerBindingsPath
-    {
-        get
-        {
-            if (Hosting.ProjectStartup.OpenedArchive is null || Environment.ProcessPath is not { } process)
-            {
-                return null;
-            }
-            string? data = OperatingSystem.IsWindows()
-                ? Environment.GetEnvironmentVariable("LOCALAPPDATA")
-                : Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } xdg && xdg.StartsWith('/')
-                    ? xdg
-                    : Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } home
-                        ? Path.Combine(home, ".local", "share")
-                        : null;
-            return data is null ? null : Path.Combine(data, Path.GetFileNameWithoutExtension(process), "Input.json");
-        }
-    }
+    public static string? PlayerBindingsPath => PlayerData.Folder is { } data ? Path.Combine(data, "Input.json") : null;
 }
 
 /// <summary>

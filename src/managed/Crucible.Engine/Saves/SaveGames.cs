@@ -42,7 +42,7 @@ public static class SaveGames
 
     internal static readonly uint Kind = Tag.Of("SAVE");
     internal const uint KindVersion = 1;
-    private static readonly uint HeadSection = Tag.Of("HEAD"), DataSection = Tag.Of("DATA");
+    private static readonly uint _headSection = Tag.Of("HEAD"), _dataSection = Tag.Of("DATA");
 
     // What the game no longer has, kept to write back: services by name,
     // components by entity scene ID and name.
@@ -217,8 +217,8 @@ public static class SaveGames
         {
             using (ImportedFileWriter writer = new(Kind, KindVersion))
             {
-                writer.Add(HeadSection, 1, Json.Serialize(header));
-                writer.Add(DataSection, 1, Encoding.UTF8.GetBytes(data.ToJsonString()));
+                writer.Add(_headSection, 1, Json.Serialize(header));
+                writer.Add(_dataSection, 1, Encoding.UTF8.GetBytes(data.ToJsonString()));
                 writer.Write(temp, Compression.Fast);
             }
             return File.ReadAllBytes(temp);
@@ -232,18 +232,18 @@ public static class SaveGames
     internal static SaveHeader ReadHeader(byte[] file)
     {
         using ImportedFile parsed = ImportedFile.Parse(file, Kind, KindVersion);
-        return Json.Deserialize<SaveHeader>(parsed.Read(parsed.Find(HeadSection)));
+        return Json.Deserialize<SaveHeader>(parsed.Read(parsed.Find(_headSection)));
     }
 
     internal static (SaveHeader Header, JsonObject Data) Decode(byte[] file)
     {
         using ImportedFile parsed = ImportedFile.Parse(file, Kind, KindVersion);
-        SaveHeader header = Json.Deserialize<SaveHeader>(parsed.Read(parsed.Find(HeadSection)));
+        SaveHeader header = Json.Deserialize<SaveHeader>(parsed.Read(parsed.Find(_headSection)));
         if (header.FormatVersion > FormatVersion || header.Encoding != SaveEncoding.JsonZstd)
         {
             throw new CrucibleException(Status.Unsupported, "Crucible.Saves: the save was written by a newer Crucible");
         }
-        JsonObject data = JsonNode.Parse(parsed.Read(parsed.Find(DataSection))) as JsonObject
+        JsonObject data = JsonNode.Parse(parsed.Read(parsed.Find(_dataSection))) as JsonObject
                           ?? throw new JsonException("a save's data is an object");
         return (header, data);
     }
@@ -285,16 +285,9 @@ public static class SaveGames
 
     private static string? DefaultFolder()
     {
-        if (Hosting.ProjectStartup.OpenedArchive is not null && Environment.ProcessPath is { } process)
+        if (Hosting.ProjectStartup.OpenedArchive is not null)
         {
-            string? data = OperatingSystem.IsWindows()
-                ? Environment.GetEnvironmentVariable("LOCALAPPDATA")
-                : Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } xdg && xdg.StartsWith('/')
-                    ? xdg
-                    : Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } home
-                        ? Path.Combine(home, ".local", "share")
-                        : null;
-            return data is null ? null : Path.Combine(data, Path.GetFileNameWithoutExtension(process), "Saves");
+            return PlayerData.Folder is { } data ? Path.Combine(data, "Saves") : null;
         }
         return Hosting.ProjectStartup.ProjectFile is { } project
             ? Path.Combine(Path.GetDirectoryName(project)!, "Cache", "Saves")

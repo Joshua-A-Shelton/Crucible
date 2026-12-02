@@ -78,6 +78,12 @@ public partial class BuildSettings
 
     /// <summary>The game's DLC (ADR 0143), each cooked into Data/DLC/&lt;Name&gt;.crpak.</summary>
     public List<DlcBuild> Dlc = [];
+
+    /// <summary>
+    /// Whether the game takes players' mods (ADR 0144), from its player data
+    /// folder's Mods/. Off: it never looks for any.
+    /// </summary>
+    public bool AllowMods;
 }
 
 /// <summary>
@@ -157,7 +163,7 @@ public sealed class Project
     public AssetId Input { get; }
 
     /// <summary>What a running game needs of the project (ADR 0104, 0141): the sorting layers, the input actions.</summary>
-    public RuntimeSettings RuntimeSettings => new() { SortingLayers = [.. SortingLayers], Input = Input };
+    public RuntimeSettings RuntimeSettings => new() { SortingLayers = [.. SortingLayers], Input = Input, AllowMods = Build.AllowMods };
 
     /// <summary>
     /// The folder Build writes the package to (ADR 0100, 0101, 0103):

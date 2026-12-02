@@ -24,12 +24,62 @@ public static class ProjectStartup
     /// <summary>The project file a game runs from (not packaged); null otherwise.</summary>
     public static string? ProjectFile { get; private set; }
 
+    // An archive run's archive, as opened: its path and how many assets.
+    private static string? _archivePath;
+    private static int _archiveAssets;
+
+    /// <summary>
+    /// For a run from an archive (<c>archive=</c>): opens it, mounts its
+    /// patch (ADR 0143), installs its settings, and, if the game takes them,
+    /// loads the player's mods (ADR 0144). Before the game's code loads, so
+    /// mods' code joins it; <see cref="Open"/> then loads the start scene.
+    /// Does nothing for other runs, or once done.
+    /// </summary>
+    public static void OpenArchives(IReadOnlyDictionary<string, string> arguments)
+    {
+        if (OpenedArchive is not null || !arguments.TryGetValue("archive", out string? path))
+        {
+            return;
+        }
+        Archive archive;
+        try
+        {
+            archive = Archive.Open(path);
+        }
+        catch (CrucibleException exception)
+        {
+            Diagnostics.Log.Error(exception.Status == Status.Unsupported
+                ? $"Crucible.Hosting: the archive {path} was cooked by another version of Crucible: cook it again"
+                : $"Crucible.Hosting: can't open the archive {path}: {exception.Status}");
+            return;
+        }
+        OpenedArchive = archive;
+        _archivePath = path;
+        // Mounted, with its patch over it if it has one (ADR 0143).
+        GameArchives.MountGame(archive, path);
+        // Its settings (ADR 0104), an entry beside its assets; an archive
+        // cooked before them has none.
+        _archiveAssets = archive.Count;
+        if (AssetSource.Read(RuntimeSettings.Id) is { } settings)
+        {
+            RuntimeSettings.Install(RuntimeSettings.FromJson(settings));
+            --_archiveAssets;
+        }
+        // The player's mods over it all, if the game takes them (ADR 0144).
+        if (RuntimeSettings.Current.AllowMods && PlayerData.Folder is { } data && Environment.ProcessPath is { } process)
+        {
+            Mods.ModLoader.Start(Path.Combine(data, "Mods"), Path.GetFileNameWithoutExtension(process), GameArchives.GameVersion,
+                System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported);
+        }
+    }
+
     /// <summary>Opens the project and loads the scene; null if the arguments name no project and scene.</summary>
     public static AssetCache? Open(World world, IReadOnlyDictionary<string, string> arguments)
     {
-        if (arguments.TryGetValue("archive", out string? archive))
+        if (arguments.ContainsKey("archive"))
         {
-            OpenArchive(world, archive, arguments.GetValueOrDefault("scene"));
+            OpenArchives(arguments);
+            LoadStartScene(world, arguments.GetValueOrDefault("scene"));
             return null;
         }
         if (!arguments.TryGetValue("project", out string? project) ||
@@ -48,31 +98,12 @@ public static class ProjectStartup
         return assets;
     }
 
-    // The archive as the asset source (replacing any), and its scene.
-    private static void OpenArchive(World world, string path, string? scene)
+    // The archive's start scene, or the one --scene names by ID.
+    private static void LoadStartScene(World world, string? scene)
     {
-        Archive archive;
-        try
+        if (OpenedArchive is not { } archive || _archivePath is not { } path)
         {
-            archive = Archive.Open(path);
-        }
-        catch (CrucibleException exception)
-        {
-            Diagnostics.Log.Error(exception.Status == Status.Unsupported
-                ? $"Crucible.Hosting: the archive {path} was cooked by another version of Crucible: cook it again"
-                : $"Crucible.Hosting: can't open the archive {path}: {exception.Status}");
             return;
-        }
-        OpenedArchive = archive;
-        // Mounted, with its patch over it if it has one (ADR 0143).
-        GameArchives.MountGame(archive, path);
-        // Its settings (ADR 0104), an entry beside its assets; an archive
-        // cooked before them has none.
-        int assets = archive.Count;
-        if (AssetSource.Read(RuntimeSettings.Id) is { } settings)
-        {
-            RuntimeSettings.Install(RuntimeSettings.FromJson(settings));
-            --assets;
         }
         // The patch's start scene, if it changed it.
         AssetId start = GameArchives.Mounted.Last(layer => layer.Role is ArchiveRole.Game or ArchiveRole.Patch).StartScene;
@@ -90,7 +121,7 @@ public static class ProjectStartup
             Diagnostics.Log.Error($"Crucible.Hosting: {Path.GetFileName(path)} has no scene {start}");
             return;
         }
-        Diagnostics.Log.Info($"Crucible.Hosting: reading {assets} assets from {Path.GetFileName(path)}");
+        Diagnostics.Log.Info($"Crucible.Hosting: reading {_archiveAssets} assets from {Path.GetFileName(path)}");
         Load(world, bytes, start.ToString());
     }
 

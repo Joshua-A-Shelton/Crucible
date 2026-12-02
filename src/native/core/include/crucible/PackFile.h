@@ -35,6 +35,7 @@ enum class PackRole : uint32_t
     Game,  // the game's own, as released
     Patch, // what changed since the release it names, layered over it
     Dlc,   // content a game opens when the player has it
+    Mod,   // a player's mod, layered over the game in their order (ADR 0144)
 };
 
 struct PackHeader

@@ -44,6 +44,8 @@ public:
     std::span<const AssetId> sceneAssets(const AssetId& scene) const;
     // How many assets it holds.
     uint32_t count() const;
+    // Its index-th asset, in ID order (index < count()).
+    AssetId assetAt(uint32_t index) const;
     // What it is to its game (ADR 0143).
     PackRole role() const;
     // This archive's build ID, new each cook.
@@ -87,6 +89,7 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL Result<uint64_t> openArchive(std::strin
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void closeArchive(uint64_t archive);
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL AssetId archiveStartScene(uint64_t archive);
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL uint32_t archiveAssetCount(uint64_t archive);
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL AssetId archiveAssetAt(uint64_t archive, uint32_t index);
 // Copies up to into.size() of the scene's assets; returns how many it has.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL uint32_t archiveSceneAssets(uint64_t archive, AssetId scene,
                                                                      std::span<AssetId> into);

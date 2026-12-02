@@ -21,6 +21,8 @@ public sealed class BuildSettingsPanel : EditorPanel
     private readonly Label _where = new() { Wrap = true };
     private readonly Label _lastBuild = new() { Wrap = true };
     private readonly Toggle _readyToRun = new("Precompile (ReadyToRun)");
+    // Mods (ADR 0144): whether the game takes players' mods.
+    private readonly Toggle _allowMods = new("Take players' mods");
     private readonly ComboBox _runtime = new() { Options = ["JIT (allows mods)", "NativeAOT (one executable, no mods)"] };
     private readonly ComboBox _configuration = new() { Options = ["Shipping", "Development (every message)"] };
     // The game's icon (ADR 0140): Crucible's, or one of the project's images.
@@ -64,6 +66,13 @@ public sealed class BuildSettingsPanel : EditorPanel
             if (!_refreshing)
             {
                 Change(build => build.ReadyToRun = toggle.IsOn);
+            }
+        };
+        _allowMods.Changed += toggle =>
+        {
+            if (!_refreshing)
+            {
+                Change(build => build.AllowMods = toggle.IsOn);
             }
         };
 
@@ -113,7 +122,7 @@ public sealed class BuildSettingsPanel : EditorPanel
         page.Add(ScenesCard);
         page.Add(IncludeCard);
         page.Add(new BuildCard("Build", "Builds the code, cooks, and packages the game with .NET for this platform.",
-            [ChoiceRow("Runtime", _runtime), ChoiceRow("Configuration", _configuration), ChoiceRow("Icon", _icon), _readyToRun, _where, _lastBuild,
+            [ChoiceRow("Runtime", _runtime), ChoiceRow("Configuration", _configuration), ChoiceRow("Icon", _icon), _readyToRun, _allowMods, _where, _lastBuild,
                 BuildButton], null, null));
         page.Add(new BuildCard("Release", "Updates ship the release's Game.crpak as it was and a patch of what changed since.",
             [ChoiceRow("Version", _version), _versionProblem, ChoiceRow("Patch From", _patchFrom), MarkReleaseButton], null, null));
@@ -164,6 +173,7 @@ public sealed class BuildSettingsPanel : EditorPanel
         }
         _refreshing = true;
         _readyToRun.IsOn = build.ReadyToRun;
+        _allowMods.IsOn = build.AllowMods;
         _runtime.SelectedIndex = build.Runtime == PackageRuntime.NativeAot ? 1 : 0;
         _configuration.SelectedIndex = build.Configuration == PackageConfiguration.Development ? 1 : 0;
         // Crucible's, then the project's images by path.
@@ -223,6 +233,8 @@ public sealed class BuildSettingsPanel : EditorPanel
     internal Button BuildButton { get; }
 
     internal Toggle ReadyToRunToggle => _readyToRun;
+
+    internal Toggle AllowModsToggle => _allowMods;
 
     internal ComboBox IconChoice => _icon;
 
@@ -478,6 +490,7 @@ public sealed class BuildSettingsPanel : EditorPanel
         Version = build.Version,
         PatchFrom = build.PatchFrom,
         Dlc = [.. build.Dlc.Select(dlc => new DlcBuild { Name = dlc.Name, Scenes = [.. dlc.Scenes], Include = [.. dlc.Include] })],
+        AllowMods = build.AllowMods,
     };
 
     private static bool IsScene(string path) => path.EndsWith(Crucible.Scenes.Scene.Extension, StringComparison.OrdinalIgnoreCase);
