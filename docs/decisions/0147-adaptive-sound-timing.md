@@ -51,7 +51,8 @@ override, offline tests and the log.
 4. **Seen:** `MixerStats::scheduleDelay` (now) and `scheduleDelayPeak` (the
    largest it was raised to); a game's run ends with a log line, "audio:
    sounds 9 ms after their events at the end (adaptive, at most 41 ms), 0
-   late".
+   late"; the editor's Stop logs the same for that Play ("Audio: …, at
+   most N ms while playing").
 
 ## Consequences
 

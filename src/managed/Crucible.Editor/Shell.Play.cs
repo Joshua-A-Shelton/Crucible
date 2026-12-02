@@ -346,6 +346,8 @@ internal sealed partial class Shell
             .Where(entity => SceneIds.IdOf(world, entity) == 0).Select(entity => entity.Value)];
         _historyAtPlay = History.Save();
         IsPlaying = true;
+        _playDelayPeak = 0;
+        _lateAtPlay = Audio.AudioMixer.Stats.LateStarts;
         if (IsPaused)
         {
             // Started paused: the first tick runs, then it holds.
@@ -413,7 +415,20 @@ internal sealed partial class Shell
         ShowPlaying();
         PlayStateChanged?.Invoke();
         Log("Stopped: the scene is as it was");
+        // The sound timing this Play had (ADR 0147), as a game's run ends with it.
+        if (Audio.AudioMixer.Stats is { ScheduleDelay: > 0 } mixed)
+        {
+            Log($"Audio: sounds {mixed.ScheduleDelay * 1000:0} ms after their events at the end (" +
+                (Audio.AudioMixer.AdaptiveScheduleDelay
+                    ? $"adaptive, at most {MathF.Max(_playDelayPeak, mixed.ScheduleDelay) * 1000:0} ms while playing"
+                    : "fixed") +
+                $"), {mixed.LateStarts - _lateAtPlay} late");
+        }
     }
+
+    // The schedule delay's largest this Play, and the late starts before it (ADR 0147).
+    private float _playDelayPeak;
+    private uint _lateAtPlay;
 
     // The game's systems in a schedule of their own, phase by phase; started.
     private void StartSystems()
@@ -471,6 +486,10 @@ internal sealed partial class Shell
     /// </summary>
     internal void RunPlayPhase(string phase, FrameContext context)
     {
+        if (phase == Phases.EndFrame)
+        {
+            _playDelayPeak = MathF.Max(_playDelayPeak, Audio.AudioMixer.Stats.ScheduleDelay);
+        }
         if (!IsPlaying)
         {
             return;
