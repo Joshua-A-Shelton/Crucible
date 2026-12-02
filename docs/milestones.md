@@ -1638,8 +1638,8 @@ step with design questions first.
   refused over another; DLC the game mounts, refused by an older game;
   releases kept in the project with Mark as Release; cumulative patches;
   DLC in Build Settings.
-- **Mods** (ADR 0144). Step A (loading) built (2026-12-01), names
-  drafted: opt-in per game, from the player data folder, in the
+- **Mods** (ADR 0144). Built (2026-12-01), names settled. Step A
+  (loading): opt-in per game, from the player data folder, in the
   player's order after what each needs; refused with a reason when they
   don't fit; archives layered and code joining the game's; scenes
   changed by code as they load. Step B (authoring) built
