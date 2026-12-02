@@ -154,3 +154,23 @@ the first results.
   when asked for two, but paced Fifo measured the same as paced Mailbox
   (present done 10.5 vs 10.8 ms median at 144 Hz): with max frame latency 1
   the extra images never queue a frame.
+
+## Amendment (2026-12-02): pacing under Mailbox, on both backends
+
+Decided by the owner, the review's findings (Platform: frame timing on
+Windows):
+
+- **Pacing stays on by default under Mailbox:** one frame per refresh,
+  input read late; unpaced Mailbox (`--no-pacing`, or a game turning
+  pacing off) stays available, uncapped, for games and players who want
+  it. The present mode stays the player's.
+- **D3D12 paces as Vulkan does** (Slag 1.1.2, its ADR 0057's amendment):
+  its frame wait now waits until the frame before was shown, so D3D12
+  Mailbox no longer comes in bursts. Measured on an RTX 2070 SUPER at
+  60 Hz: frame interval 16.67 ms median (was 0.8), "present done" 25.4 ms
+  after input (Vulkan 23.9). Slag's default max frame latency is now 1;
+  Crucible sets 1 regardless.
+- **Late latching: measure first.** Input waits about half a frame to be
+  read (8 ms at 60 Hz); latching the camera could win it back. Decided
+  once a game's camera can be measured (open items).
+

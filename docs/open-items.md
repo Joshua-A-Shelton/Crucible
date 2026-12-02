@@ -287,20 +287,6 @@ plugin should cost what it cost in the core. The editor may pay a little
   systems are new objects, so the old ones' fields are lost. Migrate them
   like component values if games keep much state in systems. → 0036
 
-- Whether pacing stays on by default under `Mailbox`. → 0003 [M2,
-  decide] Measured with the latency harness (RADV, KDE Wayland, 144 Hz,
-  clear-only frames): paced Mailbox reads input 3.9 ms after it arrives
-  (median) and completes the present 10.8 ms after (p95 13.6), one frame per
-  refresh. Unpaced Mailbox reads input in 0.05 ms and finishes on the GPU in
-  0.2 ms at ~10,000 fps, but when its frames reach the screen is unknown
-  without present timing (a Slag after-1.0 feature) or a photodiode. The
-  fallback pacing (wait for the previous GPU frame) is decided (ADR 0015's
-  amendment). On Windows (RTX 2070 SUPER, 60 Hz), Vulkan paces the same way
-  (present done 24.8 ms median), but D3D12's latency waitable under Mailbox
-  doesn't hold frames to the refresh: they come in bursts (interval median
-  0.8 ms, p95 16.2), and "present done" there marks when DXGI accepts
-  another frame, not when one reached the screen. So the harness's present
-  column is only meaningful on Vulkan for now.
 - Gamepad timestamp accuracy, with the injected-input check
   (`tests/native/InputTimingTests.cpp`), when gamepad input lands; Steam
   Deck input timestamps (gamescope, often XWayland). → 0018 [gamepad
@@ -310,7 +296,11 @@ plugin should cost what it cost in the core. The editor may pay a little
   and raw mouse motion passes X server milliseconds through as nanoseconds.
   Report or fix upstream; until then Crucible flags X11
   (`eventTimestampsAreArrivals`). → 0018
-- Late latching of the camera: tentatively in. → 0003 [M5]
+- Late latching of the camera: decided to measure first (owner,
+  2026-12-02). With pacing on both backends, input waits about half a
+  frame to be read (8 ms median at 60 Hz, measured 2026-12-02); latching
+  the camera could win that back. Decide with a game's camera to measure.
+  → 0003
 - JSON as the authored text format. → 0021 [M4]
 - No AOT-analyzer opt-out for game code: expected to stay, but confirm
   with real game code. → 0001 [M10]

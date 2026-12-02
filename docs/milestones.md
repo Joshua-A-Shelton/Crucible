@@ -1662,6 +1662,11 @@ step with design questions first.
   144 fps, from a fixed 50), raised at once on a hitch, eased down
   slowly; `audio::now` for sounds that want the next block; a fixed delay
   as an override; the delay in the log at a run's end.
+- **Frame timing on Windows** (ADR 0003's amendment). Built (2026-12-02):
+  Slag 1.1.2's D3D12 frame wait waits for the display as Vulkan's does,
+  so paced Mailbox runs one frame per refresh on both (16.67 ms at 60 Hz,
+  was bursts); pacing stays on by default; late latching measured, then
+  decided later.
 
 ## After the review: the first game
 

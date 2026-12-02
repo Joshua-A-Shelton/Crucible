@@ -106,6 +106,24 @@ when DXGI would take another frame, not when one reached the screen. The
 present column is only trustworthy on Vulkan until Slag has present
 timing.
 
+### After Slag 1.1.2 (2026-12-02)
+
+Slag's D3D12 frame wait now waits, as Vulkan's does, until the frame
+before has actually been shown (DXGI's frame statistics, checked after
+each vertical blank). Same machine, paced, max frame latency 1:
+
+| Run | read | gpu_done | present_done | frame interval (median, p95) |
+|---|---|---|---|---|
+| D3D12 Mailbox | 8.6 | 9.9 | 25.4 | 16.67, 16.75 |
+| Vulkan Mailbox | 7.5 | 9.0 | 23.9 | 16.65, 18.26 |
+| D3D12 Fifo | 9.5 | 10.9 | 26.5 | 16.67, 16.76 |
+| D3D12 Mailbox, unpaced | 6.7 | 23.3 | (not recorded) | 2.41, 16.20 |
+
+Both backends now run one frame per refresh, and "present done" means the
+same on both. Unpaced, frames are still uncapped. Input waits about half a
+frame to be read (8 ms at 60 Hz), which is what late latching could win
+back for the camera.
+
 ## How accurate are input timestamps?
 
 The harness measures from "SDL has the event", and its synthetic markers

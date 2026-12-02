@@ -15,8 +15,8 @@ include(FetchContent)
 # built on (ADR 0015, 0048).
 set(SLAG_BUILD_RENDERGRAPH ON)
 FetchContent_Declare(Slag
-    URL https://github.com/Joshua-A-Shelton/Slag/archive/refs/tags/v1.1.1.tar.gz
-    URL_HASH SHA256=b2ce76750e4ab8800e3de86985d642f9866e6a4b7943cfc8951b8ae458dec848)
+    URL https://github.com/Joshua-A-Shelton/Slag/archive/refs/tags/v1.1.2.tar.gz
+    URL_HASH SHA256=99e7eab9cfc93fe785804c4622aaf2fb784f401dd849aefafb576dabce137177)
 FetchContent_MakeAvailable(Slag)
 
 # The D3D12 Agility SDK (Slag's pinned D3D12 runtime) loads only in an
