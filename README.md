@@ -307,6 +307,9 @@ Longer explanations of decisions, written to be reread:
 - [Layered archives](docs/learning/layered-archives.md) (ADR 0143): why an
   update doesn't rebuild the archive, layers read without locks, knowing
   what changed since a release, refusing a patch or DLC that doesn't fit.
+- [Mods](docs/learning/mods.md) (ADR 0144): what a mod can change, load
+  order and conflicts, refusing what doesn't fit, a mod kit instead of the
+  game's sources, and replacing an asset by its ID.
 - [Context menus](docs/learning/context-menus.md) (ADR 0136): menus about
   what was clicked, the same menu everywhere, order and groups, copy and
   paste as text, and a click versus a drag.

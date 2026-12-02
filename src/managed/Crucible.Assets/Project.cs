@@ -26,6 +26,12 @@ public partial class ProjectFile
     /// <summary>The game's input actions (ADR 0141), an input asset; none for none.</summary>
     [AssetKind(".crinp")]
     public AssetId Input;
+
+    /// <summary>
+    /// A mod project's mod kit (ADR 0144): its folder, relative to the
+    /// project's or absolute. Empty for a game's own project.
+    /// </summary>
+    public string ModKit = "";
 }
 
 /// <summary>What cooking packs (ADR 0098): the project file's "Build" section.</summary>
@@ -136,9 +142,10 @@ public sealed class Project
 
     private Project(string projectFile, string name, IReadOnlyList<string>? physicsLayers = null,
         BuildSettings? build = null, IReadOnlyList<SortingLayer>? sortingLayers = null, IReadOnlyList<string>? official = null,
-        AssetId input = default)
+        AssetId input = default, ModKit? modKit = null)
     {
         Input = input;
+        ModKit = modKit;
         Official = official ?? [Crucible.Assets.OfficialPlugins.All];
         ProjectFilePath = Path.GetFullPath(projectFile);
         Root = Path.GetDirectoryName(ProjectFilePath)!;
@@ -149,6 +156,20 @@ public sealed class Project
     }
 
     public string Name { get; }
+
+    /// <summary>A mod project's mod kit (ADR 0144): the game it mods; null for a game's own project.</summary>
+    public ModKit? ModKit { get; }
+
+    /// <summary>Whether it's a mod project (ADR 0144): made with a mod kit, it builds a mod, not a game.</summary>
+    public bool IsMod => ModKit is not null;
+
+    /// <summary>The root of the game's assets' paths in a mod project (ADR 0144): "Game:Models/Walker.gltf".</summary>
+    public const string GameRoot = GameRootName + ":";
+
+    internal const string GameRootName = "Game";
+
+    /// <summary>Where a mod project keeps its kit's assets, extracted (ADR 0144): Cache/Game.</summary>
+    public string GameAssetsFolder => Path.Combine(CacheFolder, "Game");
 
     /// <summary>The physics layers' names, by layer (ADR 0075): what layer masks show.</summary>
     public IReadOnlyList<string> PhysicsLayers { get; }
@@ -208,8 +229,19 @@ public sealed class Project
     {
         List<string> problems = [];
         IReadOnlyList<Plugin> official = Crucible.Assets.OfficialPlugins.Read(Crucible.Assets.OfficialPlugins.Folder, Official, problems);
-        (Plugins, IReadOnlyList<string> more) = ProjectPlugins.Read(PluginsFolder, reserved: Name, official);
-        PluginProblems = [.. problems, .. more];
+        if (ModKit is { } kit)
+        {
+            // The game's code (ADR 0144), as compiled plugins its own may use.
+            (IReadOnlyList<Plugin> games, IReadOnlyList<string> kitProblems) =
+                ProjectPlugins.Read(kit.AssembliesFolder, reserved: Name, official, games: true);
+            official = games;
+            problems.AddRange(kitProblems.Select(problem => "The mod kit: " + problem));
+        }
+        (IReadOnlyList<Plugin> plugins, IReadOnlyList<string> more) = ProjectPlugins.Read(PluginsFolder, reserved: Name, official);
+        // "Game" names the game's assets' root in a mod project.
+        Plugins = IsMod ? [.. plugins.Where(plugin => plugin.Name != GameRootName)] : plugins;
+        PluginProblems = [.. problems, .. more, .. IsMod && plugins.Any(plugin => plugin.Name == GameRootName)
+            ? ["Plugins/Game can't be a plugin in a mod project: Game: is the game's assets"] : Array.Empty<string>()];
     }
 
     /// <summary>A plugin by name, if it's one that can be used.</summary>
@@ -225,6 +257,7 @@ public sealed class Project
     {
         string root = AssetPaths.PluginOf(assetPath) is { } plugin
             ? plugin == EditorRootName && EditorAssetsFolder is { } editor ? editor
+            : plugin == GameRootName && IsMod ? Path.Combine(GameAssetsFolder, "Assets")
             : PluginNamed(plugin)?.AssetsFolder ?? Path.Combine(PluginsFolder, plugin, "Assets")
             : AssetsFolder;
         string within = AssetPaths.WithinRoot(assetPath);
@@ -236,7 +269,7 @@ public sealed class Project
     {
         string file = Path.GetFullPath(fullPath);
         StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        foreach ((string root, string prefix) in AssetRoots())
+        foreach ((string root, string prefix) in IsMod ? [.. AssetRoots(), (Path.Combine(GameAssetsFolder, "Assets"), GameRoot)] : AssetRoots())
         {
             string folder = Path.GetFullPath(root);
             if (file.Equals(folder, comparison))
@@ -271,13 +304,27 @@ public sealed class Project
 
     /// <summary>Whether an asset path is in a compiled plugin, whose assets the editor doesn't change (ADR 0118), or the editor's own.</summary>
     public bool IsReadOnly(string assetPath) =>
-        AssetPaths.PluginOf(assetPath) is { } name && (name == EditorRootName || PluginNamed(name) is { IsCompiled: true });
+        AssetPaths.PluginOf(assetPath) is { } name &&
+        (name == EditorRootName || name == GameRootName && IsMod || PluginNamed(name) is { IsCompiled: true });
 
     public static Project Open(string projectFile)
     {
         ProjectFile file = Json.Deserialize<ProjectFile>(File.ReadAllBytes(projectFile));
+        ModKit? kit = null;
+        if (file.ModKit.Length > 0)
+        {
+            string folder = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(projectFile))!, file.ModKit));
+            kit = File.Exists(Path.Combine(folder, ModKit.FileName))
+                ? ModKit.Read(folder)
+                : throw new InvalidDataException($"its mod kit, {folder}, isn't there (or has no {ModKit.FileName})");
+            if (!CrucibleVersion.Accepts(kit.File.Crucible))
+            {
+                throw new InvalidDataException(
+                    $"its mod kit was built with Crucible {CrucibleVersion.LineOf(kit.File.Crucible) ?? kit.File.Crucible}; this is {CrucibleVersion.Line}");
+            }
+        }
         Project project = new(projectFile, file.Name, [.. file.PhysicsLayers.Take(32)], file.Build,
-            [.. file.SortingLayers.Take(32)], [.. file.Official], file.Input);
+            [.. file.SortingLayers.Take(32)], [.. file.Official], file.Input, kit);
         Directory.CreateDirectory(project.AssetsFolder);
         Directory.CreateDirectory(project.CacheFolder);
         project.RefreshPlugins();
@@ -303,16 +350,44 @@ public sealed class Project
         string projectFile = Path.Combine(folder, name + Extension);
         Files.WriteAtomically(projectFile, Json.Serialize(new ProjectFile { Name = name }));
         Project project = new(projectFile, name);
+        MakeFolders(project);
+        return project;
+    }
+
+    /// <summary>
+    /// Makes a mod project (ADR 0144) in <paramref name="folder"/>, made with
+    /// the mod kit in <paramref name="kitFolder"/>: its file names the kit
+    /// (relative to it where it can), and it uses the official plugins the
+    /// game does. Throws if the kit can't be read.
+    /// </summary>
+    public static Project CreateMod(string folder, string name, string kitFolder)
+    {
+        ModKit kit = ModKit.Read(kitFolder);
+        Directory.CreateDirectory(folder);
+        string projectFile = Path.Combine(folder, name + Extension);
+        Files.WriteAtomically(projectFile, Json.Serialize(new ProjectFile
+        {
+            Name = name,
+            ModKit = Path.GetRelativePath(Path.GetFullPath(folder), kit.Folder).Replace('\\', '/'),
+            Official = [.. kit.File.Official],
+        }));
+        Project project = Open(projectFile);
+        MakeFolders(project);
+        return project;
+    }
+
+    // Its folders, and a .gitignore keeping the cache and builds out.
+    private static void MakeFolders(Project project)
+    {
         foreach (string child in (string[])[project.AssetsFolder, project.CodeFolder, project.PluginsFolder, project.CacheFolder])
         {
             Directory.CreateDirectory(child);
         }
-        string ignore = Path.Combine(folder, ".gitignore");
+        string ignore = Path.Combine(project.Root, ".gitignore");
         if (!File.Exists(ignore))
         {
             File.WriteAllText(ignore, "/Cache/\n/Build/\n");
         }
-        return project;
     }
 }
 

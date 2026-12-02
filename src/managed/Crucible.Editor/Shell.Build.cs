@@ -13,8 +13,8 @@ internal sealed partial class Shell
     private void RegisterBuildCommands()
     {
         Commands.Add(new Command("Build.Settings", "Build Settings…", ShowBuildSettings, () => Project is not null));
-        Commands.Add(new Command("Build.Build", "Build", () => Build(), () => Project is not null));
-        Commands.Add(new Command("Build.MarkRelease", "Mark as Release", () => MarkRelease(), () => Project is not null));
+        Commands.Add(new Command("Build.Build", "Build", () => Build(), () => Project is { IsMod: false }));
+        Commands.Add(new Command("Build.MarkRelease", "Mark as Release", () => MarkRelease(), () => Project is { IsMod: false }));
     }
 
     /// <summary>
@@ -72,6 +72,11 @@ internal sealed partial class Shell
         if (Project is not { } project || _builder is not { } builder)
         {
             Log("Can't build: no project is open.");
+            return null;
+        }
+        if (project.IsMod)
+        {
+            LogError("Can't build: a mod project builds a mod (Build > Build Mod), not a game");
             return null;
         }
         folder = Path.GetFullPath(folder ?? project.PackageFolder);

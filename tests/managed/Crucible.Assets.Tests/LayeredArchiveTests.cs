@@ -7,7 +7,7 @@ namespace Crucible.Tests;
 // what changed since it, and DLC holding what only it reaches.
 public class LayeredArchiveTests
 {
-    private static Project CopyWalker()
+    internal static Project CopyWalker()
     {
         string walker = Environment.GetEnvironmentVariable("CRUCIBLE_WALKER_PROJECT")
             ?? throw new InvalidOperationException("CRUCIBLE_WALKER_PROJECT isn't set: run these tests through CTest");
@@ -27,7 +27,7 @@ public class LayeredArchiveTests
         return Project.Open(Path.Combine(root, "Walker.crproject"));
     }
 
-    private static AssetDatabase Open(Project project) => AssetDatabase.Open(Project.Open(project.ProjectFilePath),
+    internal static AssetDatabase Open(Project project) => AssetDatabase.Open(Project.Open(project.ProjectFilePath),
         [new TextureImporter(), new MeshImporter(), new StateMachineImporter(), new SoundImporter(), new ChainImporter()]);
 
     private static AssetId Id(AssetDatabase database, string path) =>

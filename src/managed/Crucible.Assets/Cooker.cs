@@ -57,28 +57,8 @@ public sealed class Cooker(AssetDatabase database)
         BuildSettings build = database.Project.Build;
         Walk walk = new();
         List<string> errors = walk.Errors;
-        if (build.Scenes.Count == 0)
-        {
-            errors.Add("the build settings name no scenes");
-        }
+        ArchiveWriter archive = PackGame(walk);
         Version? version = ReleaseRecord.ParseVersion(build.Version);
-        if (version is null)
-        {
-            errors.Add($"the build settings' version, \"{build.Version}\", isn't major.minor.patch (1.0.0)");
-        }
-
-        ArchiveWriter archive = new()
-        {
-            StartScene = build.Scenes.FirstOrDefault(),
-            GameVersion = version ?? new Version(1, 0, 0),
-        };
-        List<(AssetId, string)> roots = [.. build.Scenes.Select(scene => (scene, "the build settings' scenes"))];
-        // The input actions the game loads as it starts (ADR 0141).
-        if (!database.Project.Input.IsNone)
-        {
-            roots.Add((database.Project.Input, "the project's input actions"));
-        }
-        Pack(archive, walk, roots, build.Include, "the build settings' include list");
 
         // Each DLC: what its roots reach that the game's don't.
         List<(DlcBuild Dlc, ArchiveWriter Archive, List<AssetId> Scenes)> dlcs = [];
@@ -182,6 +162,128 @@ public sealed class Cooker(AssetDatabase database)
             cookedDlc.Add((dlc.Name, writer.Count));
         }
         return new CookResult(path, assets, new FileInfo(path).Length) { Patched = patched, Dlc = cookedDlc };
+    }
+
+    // The game's own archive: what its scenes, its input actions, and its
+    // include list reach.
+    private ArchiveWriter PackGame(Walk walk)
+    {
+        BuildSettings build = database.Project.Build;
+        if (database.Project.IsMod)
+        {
+            walk.Errors.Add("a mod project builds a mod: Build > Build Mod");
+        }
+        if (build.Scenes.Count == 0)
+        {
+            walk.Errors.Add("the build settings name no scenes");
+        }
+        Version? version = ReleaseRecord.ParseVersion(build.Version);
+        if (version is null)
+        {
+            walk.Errors.Add($"the build settings' version, \"{build.Version}\", isn't major.minor.patch (1.0.0)");
+        }
+        ArchiveWriter archive = new()
+        {
+            StartScene = build.Scenes.FirstOrDefault(),
+            GameVersion = version ?? new Version(1, 0, 0),
+        };
+        List<(AssetId, string)> roots = [.. build.Scenes.Select(scene => (scene, "the build settings' scenes"))];
+        // The input actions the game loads as it starts (ADR 0141).
+        if (!database.Project.Input.IsNone)
+        {
+            roots.Add((database.Project.Input, "the project's input actions"));
+        }
+        Pack(archive, walk, roots, build.Include, "the build settings' include list");
+        return archive;
+    }
+
+    /// <summary>
+    /// Cooks a mod kit's assets (ADR 0144) into <paramref name="folder"/>:
+    /// <c>Game.crpak</c> as a full build packs the game (no patch, no DLC),
+    /// and <c>Catalog.json</c> saying what each asset is: its path (a
+    /// plugin's under Plugins/&lt;Name&gt;/), kind, and what it names. With
+    /// errors, nothing is written.
+    /// </summary>
+    public CookResult CookModKit(string folder)
+    {
+        Walk walk = new();
+        ArchiveWriter archive = PackGame(walk);
+        string path = Path.Combine(folder, ArchiveName);
+        if (walk.Errors.Count > 0)
+        {
+            return new CookResult(path, 0, 0) { Errors = walk.Errors };
+        }
+        ModCatalog catalog = new();
+        HashSet<string> paths = new(StringComparer.OrdinalIgnoreCase);
+        foreach (AssetId id in archive.Ids)
+        {
+            AssetEntry entry = database.Find(id)!;
+            string catalogPath = entry.Parent.IsNone ? ModKit.CatalogPathOf(entry.Path) : "";
+            catalog.Assets.Add(new ModCatalogEntry
+            {
+                Id = id,
+                // Two paths one apart only in case (a plugin's and the game's
+                // Plugins folder's) would be one file: the second is kept by ID alone.
+                Path = catalogPath.Length == 0 || paths.Add(catalogPath) ? catalogPath : "",
+                Kind = database.KindOf(id),
+                Parent = entry.Parent,
+                Name = entry.SubAssetName,
+                References = [.. walk.Links.GetValueOrDefault(id) ?? []],
+            });
+        }
+        archive.Write(path);
+        Files.WriteAtomically(Path.Combine(folder, ModKit.CatalogFileName), Json.Serialize(catalog));
+        return new CookResult(path, archive.Count, new FileInfo(path).Length);
+    }
+
+    /// <summary>
+    /// Cooks a mod project's mod (ADR 0144) into
+    /// <c>&lt;folder&gt;/&lt;name&gt;.crpak</c>, an archive of role
+    /// <see cref="ArchiveRole.Mod"/>: every asset of its own (in Assets/), and
+    /// what they reach that the game hasn't; a game's asset it replaces (its
+    /// own with that ID) too. Nothing is written when it has no assets (a
+    /// mod of code alone), nor with errors.
+    /// </summary>
+    public CookResult CookMod(string folder, string name)
+    {
+        Walk walk = new();
+        if (database.Project.ModKit is not { } kit)
+        {
+            return new CookResult("", 0, 0) { Errors = ["the project isn't a mod project"] };
+        }
+        // The game has them: what isn't replaced is left out.
+        foreach (AssetId id in database.GameAssetIds)
+        {
+            walk.Seen.Add(id);
+        }
+        List<(AssetId, string)> roots = [];
+        foreach (AssetEntry entry in database.Assets.Where(entry => AssetPaths.PluginOf(entry.Path) is null &&
+                                                                     (entry.Importer.Length > 0 || IsReadAsItIs(entry.Path))))
+        {
+            roots.Add((entry.Id, "the mod's assets"));
+            roots.AddRange(database.SubAssetsOf(entry.Id).Select(sub => (sub.Id, "the mod's assets")));
+        }
+        ArchiveWriter archive = new()
+        {
+            Role = ArchiveRole.Mod,
+            GameVersion = ReleaseRecord.ParseVersion(kit.File.GameVersion) ?? new Version(1, 0, 0),
+        };
+        Pack(archive, walk, roots, [], "");
+        string path = Path.Combine(folder, name + ".crpak");
+        if (walk.Errors.Count > 0)
+        {
+            return new CookResult(path, 0, 0) { Errors = walk.Errors };
+        }
+        if (archive.Count == 0)
+        {
+            return new CookResult(path, 0, 0);
+        }
+        foreach (AssetId scene in walk.Scenes)
+        {
+            archive.SetSceneAssets(scene, Reached(scene, walk.Links, walk.Scenes));
+        }
+        archive.Write(path);
+        return new CookResult(path, archive.Count, new FileInfo(path).Length);
     }
 
     // Walks from the roots and the include list to everything they need, the

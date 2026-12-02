@@ -84,13 +84,17 @@ internal sealed partial class Shell
     /// executable as a player would start it, with only <paramref name="extra"/>
     /// options. For the checks.
     /// </summary>
-    internal bool RunPackage(string folder, params string[] extra)
+    internal bool RunPackage(string folder, params string[] extra) =>
+        _builder is { } builder && RunPackageOf(builder.AssemblyName, folder, extra);
+
+    /// <summary>As <see cref="RunPackage"/>, for the game named <paramref name="game"/>, another project's (a mod's game, ADR 0144).</summary>
+    internal bool RunPackageOf(string game, string folder, params string[] extra)
     {
-        if (Project is null || _builder is not { } builder)
+        if (Project is null)
         {
             return false;
         }
-        string executable = Path.Combine(folder, builder.AssemblyName + (OperatingSystem.IsWindows() ? ".exe" : ""));
+        string executable = Path.Combine(folder, game + (OperatingSystem.IsWindows() ? ".exe" : ""));
         try
         {
             _standalone.Start(executable, extra, folder);

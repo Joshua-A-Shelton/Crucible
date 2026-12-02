@@ -49,11 +49,12 @@ public sealed class AssetsPanel : EditorPanel
         {
             string path = _folderPaths[row.Node];
             row.Text = RowText(path);
-            // A folder's icon, a plugin's root its own (ADR 0133).
+            // A folder's icon, a plugin's root its own (ADR 0133), the game's in a mod project (ADR 0144).
             bool plugin = path.Length > 0 && path[^1] == AssetPaths.PluginSeparator;
+            bool game = path == Project.GameRoot && _shell.Project is { IsMod: true };
             row.Icon.IconFont = EditorIcons.Font;
-            row.Icon.Glyph = EditorIcons.Glyph(plugin ? "puzzle" : "folder");
-            row.Icon.ToolTip = plugin ? "A plugin's assets" : "";
+            row.Icon.Glyph = EditorIcons.Glyph(game ? "gamepad-2" : plugin ? "puzzle" : "folder");
+            row.Icon.ToolTip = game ? "The game's assets, read-only: Replace in Mod to change one" : plugin ? "A plugin's assets" : "";
         };
         _folders.SetExpanded(1, true);
         _folders.SelectionChanged += tree =>
@@ -247,6 +248,13 @@ public sealed class AssetsPanel : EditorPanel
         {
             _shell.AddOpenItems(menu, editable);
         }
+        // A game's asset in a mod project (ADR 0144): the mod's own copy, replacing it.
+        if (tile.Asset is { IsGames: true, Parent.IsNone: true } games && _shell.Database?.Find(games.Id) is { IsGames: true })
+        {
+            bool text = games.Path.EndsWith(Scene.Extension, StringComparison.OrdinalIgnoreCase) ||
+                        games.Path.EndsWith(Prefab.Extension, StringComparison.OrdinalIgnoreCase);
+            menu.Add(text ? "Replace in Mod" : "Replace in Mod…", () => _shell.ReplaceInMod(games.Id));
+        }
         if (tile.Asset is { Importer.Length: > 0 } asset)
         {
             menu.Add("Reimport", () => _shell.Reimport(asset.Id));
@@ -297,8 +305,10 @@ public sealed class AssetsPanel : EditorPanel
     {
         if (node is null)
         {
-            // Assets, then each plugin's (ADR 0118).
-            return _shell.Project is not { } open ? [] : [1, .. open.Plugins.Select(plugin => FolderId(plugin.AssetRoot))];
+            // Assets, the game's in a mod project (ADR 0144), then each plugin's (ADR 0118).
+            return _shell.Project is not { } open ? []
+                : [1, .. open.IsMod ? [FolderId(Project.GameRoot)] : Array.Empty<ulong>(),
+                    .. open.Plugins.Where(plugin => !plugin.IsGames).Select(plugin => FolderId(plugin.AssetRoot))];
         }
         if (_shell.Project is not { } project || !_folderPaths.TryGetValue(node.Value, out string? folder))
         {

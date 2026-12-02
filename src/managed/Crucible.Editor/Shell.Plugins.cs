@@ -133,7 +133,9 @@ internal sealed partial class Shell
         {
             return true;
         }
-        LogWarning($"{AssetPaths.PluginOf(assetPath)} is a compiled plugin; its assets can't be changed here");
+        LogWarning(project.IsMod && AssetPaths.PluginOf(assetPath) == "Game"
+            ? $"{assetPath} is the game's: Replace in Mod (its menu in Assets) to change it"
+            : $"{AssetPaths.PluginOf(assetPath)} is a compiled plugin; its assets can't be changed here");
         return false;
     }
 

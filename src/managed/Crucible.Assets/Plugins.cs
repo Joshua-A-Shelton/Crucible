@@ -31,11 +31,12 @@ public sealed class Plugin
 {
     public const string Extension = ".crplugin";
 
-    internal Plugin(string folder, PluginManifest manifest, bool isOfficial = false)
+    internal Plugin(string folder, PluginManifest manifest, bool isOfficial = false, bool isGames = false)
     {
         Folder = folder;
         Manifest = manifest;
         IsOfficial = isOfficial;
+        IsGames = isGames;
     }
 
     public string Name => Manifest.Name;
@@ -52,6 +53,13 @@ public sealed class Plugin
     /// used by a project unless its file leaves it out.
     /// </summary>
     public bool IsOfficial { get; }
+
+    /// <summary>
+    /// The game's code in a mod project (ADR 0144): the game's assembly or one
+    /// of its plugins', compiled, from the project's mod kit. Its assets are
+    /// the kit's, under <see cref="Project.GameRoot"/>, not its own.
+    /// </summary>
+    public bool IsGames { get; }
 
     /// <summary>
     /// Built and shared as assemblies (its manifest names the Crucible it was
@@ -110,8 +118,9 @@ public static class ProjectPlugins
     /// </summary>
     /// <param name="reserved">Names a plugin can't have: the game's assembly's, so the two don't clash.</param>
     /// <param name="official">The official plugins the project uses (<see cref="OfficialPlugins.Read"/>); their names are taken too.</param>
+    /// <param name="games">Whether they're a mod kit's (ADR 0144): the game's code, <see cref="Plugin.IsGames"/>.</param>
     public static (IReadOnlyList<Plugin> Plugins, IReadOnlyList<string> Problems) Read(string pluginsFolder, string? reserved = null,
-        IReadOnlyList<Plugin>? official = null)
+        IReadOnlyList<Plugin>? official = null, bool games = false)
     {
         List<string> problems = [];
         Dictionary<string, Plugin> found = new(StringComparer.Ordinal);
@@ -128,12 +137,14 @@ public static class ProjectPlugins
                 {
                     continue;
                 }
-                if (found.TryGetValue(name, out Plugin? taken) && taken.IsOfficial)
+                if (found.TryGetValue(name, out Plugin? taken) && (taken.IsOfficial || taken.IsGames))
                 {
-                    problems.Add($"Plugins/{name} has the name of an official plugin; rename it");
+                    problems.Add(taken.IsOfficial
+                        ? $"Plugins/{name} has the name of an official plugin; rename it"
+                        : $"Plugins/{name} has the name of the game's code ({name}); rename it");
                     continue;
                 }
-                if (ReadOne(folder, name, reserved, problems) is { } plugin)
+                if (ReadOne(folder, name, reserved, problems, games: games) is { } plugin)
                 {
                     found[plugin.Name] = plugin;
                 }
@@ -142,7 +153,8 @@ public static class ProjectPlugins
         return (Order(found, problems), problems);
     }
 
-    internal static Plugin? ReadOne(string folder, string name, string? reserved, List<string> problems, bool official = false)
+    internal static Plugin? ReadOne(string folder, string name, string? reserved, List<string> problems, bool official = false,
+        bool games = false)
     {
         string manifestPath = Path.Combine(folder, name + Plugin.Extension);
         if (!File.Exists(manifestPath))
@@ -175,7 +187,7 @@ public static class ProjectPlugins
                 : $"{name} can't be a plugin's name: it's the game's");
             return null;
         }
-        Plugin plugin = new(folder, manifest, official);
+        Plugin plugin = new(folder, manifest, official, games);
         if (plugin.IsCompiled && !official)
         {
             if (CrucibleVersion.LineOf(manifest.Crucible) is not { } line)

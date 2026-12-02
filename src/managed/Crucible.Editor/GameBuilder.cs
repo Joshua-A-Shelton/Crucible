@@ -364,6 +364,33 @@ public sealed partial class GameBuilder
         return RunDotnet(["publish", PackageProjectFile, "-c", "Release", "-o", folder], assembly);
     }
 
+    /// <summary>
+    /// Whether the project's Code folder has code of its own, outside its
+    /// Editor folders: a mod's (ADR 0144), which ships with it.
+    /// </summary>
+    public bool HasOwnCode =>
+        Directory.Exists(_project.CodeFolder) &&
+        Directory.EnumerateFiles(_project.CodeFolder, "*.cs", SearchOption.AllDirectories).Any(file => !IsEditorSourceIn(_project.CodeFolder, file));
+
+    /// <summary>The project file a mod's code is built from (ADR 0144): Cache/Build/Mod/&lt;Name&gt;.csproj.</summary>
+    public string ModProjectFile => Path.Combine(_project.CacheFolder, "Build", "Mod", AssemblyName + ".csproj");
+
+    /// <summary>
+    /// Builds a mod project's code as its mod ships (ADR 0144): in Release,
+    /// without <c>CRUCIBLE_EDITOR</c>, against the game's assemblies from its
+    /// kit (compiled plugins), which aren't shipped with it. Waits; the
+    /// result's assembly is &lt;Name&gt;.dll, alone in its folder but for the game's.
+    /// </summary>
+    public GameBuild BuildMod()
+    {
+        _running?.Wait();
+        _running = null;
+        Write(ModProjectFile, ProjectText(editorSymbol: false));
+        WritePlugins(package: false, editorSymbol: false);
+        string output = Path.Combine(Path.GetDirectoryName(ModProjectFile)!, "bin", AssemblyName + ".dll");
+        return RunDotnet(["build", ModProjectFile, "-c", "Release"], output);
+    }
+
     /// <summary>Where a NativeAOT build happens (ADR 0101): Cache/Build/Aot.</summary>
     public string AotFolder => Path.Combine(_project.CacheFolder, "Build", "Aot" + Variant);
 

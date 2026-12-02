@@ -1642,7 +1642,10 @@ step with design questions first.
   drafted: opt-in per game, from the player data folder, in the
   player's order after what each needs; refused with a reason when they
   don't fit; archives layered and code joining the game's; scenes
-  changed by code as they load. Step B (authoring) next.
+  changed by code as they load. Step B (authoring) built
+  (2026-12-01): Build Mod Kit (the game's code as compiled plugins, its
+  assets cooked with a catalog); mod projects showing the game's assets
+  read-only under Game: and running its code; Replace in Mod; Build Mod.
 
 ## After the review: the first game
 

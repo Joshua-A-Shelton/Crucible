@@ -217,6 +217,10 @@ internal sealed partial class Shell
                     {
                         PluginFolderChosen(answer);
                     }
+                    else if (ModDialogAnswered(answer))
+                    {
+                        // A mod kit, a mod project's place, or a game's asset's replacement (ADR 0144).
+                    }
                     else if (_savingAs)
                     {
                         SaveDialogAnswered(answer);
@@ -677,6 +681,7 @@ internal sealed partial class Shell
         RegisterStandaloneCommands();
         RegisterBuildCommands();
         RegisterPluginCommands();
+        RegisterModCommands();
         // A save as readable JSON, beside it (ADR 0142).
         Commands.Add(new Command("Tools.UnpackSave", "Unpack Save…", () =>
         {
@@ -734,6 +739,7 @@ internal sealed partial class Shell
         _recentItem.Submenu = _recentMenu;
         file.Add(_recentItem);
         RebuildRecent();
+        file.Add(Commands.Find("File.NewModProject")!);
         file.AddSeparator();
         file.Add(Commands.Find("File.NewScene")!);
         file.Add(Commands.Find("File.OpenScene")!);
@@ -775,6 +781,9 @@ internal sealed partial class Shell
         build.Add(Commands.Find("Build.Build")!);
         build.AddSeparator();
         build.Add(Commands.Find("Build.MarkRelease")!);
+        build.AddSeparator();
+        build.Add(Commands.Find("Build.ModKit")!);
+        build.Add(Commands.Find("Build.Mod")!);
 
         Menu tools = Main.MenuBar.Add("Tools");
         tools.Add(Commands.Find("Tools.UnpackSave")!);

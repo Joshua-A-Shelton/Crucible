@@ -25,6 +25,18 @@ public sealed record AssetEntry(AssetId Id, string Path, string Importer)
     // The canonical settings JSON, and the source's content hash.
     internal byte[] Settings { get; init; } = [];
     internal string Hash { get; init; } = "";
+
+    /// <summary>
+    /// One of the game's, in a mod project (ADR 0144): from its mod kit,
+    /// cooked, under <see cref="Project.GameRoot"/>; never changed or built
+    /// into the mod. A mod's own asset with its ID replaces it.
+    /// </summary>
+    public bool IsGames => GameFile is not null;
+
+    // A game's asset's file, extracted from the kit, its kind, and what it names.
+    internal string? GameFile { get; init; }
+    internal string GameKind { get; init; } = "";
+    internal IReadOnlyList<AssetId> GameReferences { get; init; } = [];
 }
 
 /// <summary>Something the database noticed while scanning, for the editor to show.</summary>
@@ -146,6 +158,9 @@ public sealed class AssetDatabase
 
     public AssetEntry? Find(AssetId id) => _byId.GetValueOrDefault(id);
 
+    // A mod project's game's assets (ADR 0144) its own don't replace.
+    internal IEnumerable<AssetId> GameAssetIds => _byId.Values.Where(entry => entry.IsGames).Select(entry => entry.Id);
+
     /// <summary>An asset's sub-assets, by name.</summary>
     public IEnumerable<AssetEntry> SubAssetsOf(AssetId id) =>
         Find(id) is { } entry
@@ -176,6 +191,10 @@ public sealed class AssetDatabase
         if (Find(id) is not { } entry)
         {
             return "";
+        }
+        if (entry.IsGames)
+        {
+            return entry.GameKind;
         }
         if (!entry.Parent.IsNone)
         {
@@ -380,6 +399,67 @@ public sealed class AssetDatabase
                 "this sidecar's file is missing: if it was moved, move the sidecar with it to keep its GUID"));
         }
         Files.WriteAtomically(StampsPath, Json.Serialize(newStamps));
+        AddGameAssets();
+    }
+
+    // A mod project's game's assets (ADR 0144), from its kit, extracted into
+    // the Cache if they aren't there yet; after the mod's own, whose assets
+    // with a game asset's ID replace it.
+    private void AddGameAssets()
+    {
+        if (Project.ModKit is not { } kit)
+        {
+            return;
+        }
+        ModCatalog catalog;
+        try
+        {
+            catalog = kit.ReadCatalog();
+            kit.Extract(catalog, Project.GameAssetsFolder);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException
+                                              or System.Text.Json.JsonException)
+        {
+            _warnings.Add(new AssetWarning(Project.GameRoot, $"the mod kit's assets can't be read: {exception.Message}"));
+            return;
+        }
+        Dictionary<AssetId, string> paths = [];
+        Dictionary<AssetId, Dictionary<string, AssetId>> subAssets = [];
+        foreach (ModCatalogEntry item in catalog.Assets)
+        {
+            if (item.Parent.IsNone)
+            {
+                paths[item.Id] = Project.GameRoot + item.Path;
+            }
+            else
+            {
+                (subAssets.TryGetValue(item.Parent, out Dictionary<string, AssetId>? named)
+                    ? named
+                    : subAssets[item.Parent] = new Dictionary<string, AssetId>(StringComparer.Ordinal))[item.Name] = item.Id;
+            }
+        }
+        foreach (ModCatalogEntry item in catalog.Assets)
+        {
+            string? path = item.Parent.IsNone ? paths[item.Id] : paths.GetValueOrDefault(item.Parent);
+            if (path is null || ModKit.ExtractedPath(Project.GameAssetsFolder, item) is not { } file)
+            {
+                continue;
+            }
+            AssetEntry entry = new(item.Id, path, "")
+            {
+                Parent = item.Parent,
+                SubAssetName = item.Name,
+                SubAssets = subAssets.GetValueOrDefault(item.Id) ?? new Dictionary<string, AssetId>(),
+                GameFile = file,
+                GameKind = item.Kind,
+                GameReferences = item.References,
+            };
+            _byId.TryAdd(item.Id, entry);
+            if (item.Parent.IsNone)
+            {
+                _byPath.TryAdd(path, entry);
+            }
+        }
     }
 
     private string HashWithStamp(string fullPath, string path, StampFile old, StampFile updated)
@@ -544,6 +624,88 @@ public sealed class AssetDatabase
         _byPath[path] = entry;
     }
 
+    /// <summary>
+    /// The extensions of the files that import as <paramref name="kind"/>
+    /// (".crtexture": "png", "jpg"…), without dots: what can replace a game's
+    /// asset of that kind (ADR 0144).
+    /// </summary>
+    public IReadOnlyList<string> SourceExtensionsOf(string kind) =>
+        [.. _importersByName.Values.Where(importer => importer.OutputExtension == kind)
+            .SelectMany(importer => importer.Extensions).Select(extension => extension.TrimStart('.')).Order(StringComparer.Ordinal)];
+
+    /// <summary>
+    /// Gives a mod project its own copy of one of the game's assets (ADR
+    /// 0144), which replaces it in the game when the mod is built: a scene or
+    /// prefab as the kit has it, keeping its ID; another kind, cooked in the
+    /// kit without its source, from <paramref name="source"/>, a file that
+    /// imports as that kind, copied in with the game's asset's ID (and its
+    /// sub-assets', by name) in its sidecar. Into Assets/ at the game's
+    /// asset's folder. Returns the new asset's path, which the next
+    /// <see cref="Refresh"/> finds; throws <see cref="ArgumentException"/>
+    /// saying why it can't.
+    /// </summary>
+    public string ReplaceGameAsset(AssetId id, string? source = null)
+    {
+        if (Find(id) is not { } found || !_byPath.Values.Any(entry => entry.Id == id && entry.IsGames))
+        {
+            throw new ArgumentException($"{id} isn't one of the game's assets", nameof(id));
+        }
+        if (!found.IsGames)
+        {
+            throw new ArgumentException($"{found.Path} replaces it already", nameof(id));
+        }
+        string within = AssetPaths.WithinRoot(found.Path);
+        string target;
+        if (found.GameKind is Scene.Extension or Prefab.Extension)
+        {
+            // Text holding its own ID, as it is.
+            target = FullPath(Project.AssetsFolder, within);
+            if (File.Exists(target))
+            {
+                throw new ArgumentException($"{within} is in Assets/ already", nameof(id));
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(found.GameFile!, target);
+            return within;
+        }
+        if (source is null)
+        {
+            throw new ArgumentException($"{found.Path} is cooked in the mod kit: choose a file to replace it with", nameof(source));
+        }
+        string extension = Path.GetExtension(source).ToLowerInvariant();
+        if (!_importersByExtension.TryGetValue(extension, out Importer? importer) || importer.OutputExtension != found.GameKind)
+        {
+            throw new ArgumentException(
+                $"{Path.GetFileName(source)} doesn't import as {found.GameKind}: use a {string.Join(", ", SourceExtensionsOf(found.GameKind))} file",
+                nameof(source));
+        }
+        string folder = AssetPaths.FolderOf(within);
+        string path = folder.Length == 0 ? Path.GetFileName(source) : folder + "/" + Path.GetFileName(source);
+        target = FullPath(Project.AssetsFolder, path);
+        if (File.Exists(target))
+        {
+            throw new ArgumentException($"{path} is in Assets/ already", nameof(source));
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        if (importer.IsText)
+        {
+            // Its ID is inside: the game's asset's instead.
+            string text = File.ReadAllText(source);
+            AssetId own = Scene.ReadId(Encoding.UTF8.GetBytes(text));
+            int at = own.IsNone ? -1 : text.IndexOf(own.ToString(), StringComparison.OrdinalIgnoreCase);
+            if (at < 0)
+            {
+                throw new ArgumentException($"{Path.GetFileName(source)} has no {Scene.GuidProperty} as its first property", nameof(source));
+            }
+            File.WriteAllText(target, text.Remove(at, 36).Insert(at, id.ToString()));
+            return path;
+        }
+        File.Copy(source, target);
+        Sidecar sidecar = new(id, importer.Name, importer.DefaultSettings(path)) { SubAssets = found.SubAssets };
+        Files.WriteAtomically(target + Sidecar.Extension, sidecar.Write(importer));
+        return path;
+    }
+
     // ---------------------------------------------------------------------
     // Importing
     // ---------------------------------------------------------------------
@@ -590,7 +752,8 @@ public sealed class AssetDatabase
     /// importer reported them; empty if it isn't imported or names none.
     /// </summary>
     public IReadOnlyList<AssetId> ReferencesOf(AssetId id) =>
-        _records.Assets.TryGetValue(id.ToString(), out ImportRecord? record)
+        Find(id) is { IsGames: true } games ? games.GameReferences
+        : _records.Assets.TryGetValue(id.ToString(), out ImportRecord? record)
             ? [.. record.References.Select(AssetId.Parse)]
             : [];
 
@@ -598,6 +761,10 @@ public sealed class AssetDatabase
     public string? ImportedFile(AssetId id)
     {
         AssetEntry? entry = Find(id);
+        if (entry is { GameFile: { } extracted })
+        {
+            return File.Exists(extracted) ? extracted : null;
+        }
         if (entry is { Parent.IsNone: false })
         {
             // Up to date with its parent: its key is made from the parent's.
@@ -623,6 +790,13 @@ public sealed class AssetDatabase
 
     private ImportResult Import(AssetEntry entry, bool force = false)
     {
+        if (entry.GameFile is { } extracted)
+        {
+            // Cooked already, in the kit.
+            return File.Exists(extracted)
+                ? new ImportResult(entry.Id, entry.Path, ImportOutcome.UpToDate, extracted, null)
+                : new ImportResult(entry.Id, entry.Path, ImportOutcome.Failed, null, "it's missing from the mod kit's extracted assets");
+        }
         if (!entry.Parent.IsNone)
         {
             // Made by its parent's import.
