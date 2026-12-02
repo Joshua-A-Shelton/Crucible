@@ -46,14 +46,28 @@ public static class Host
             }
 #endif
             Diagnostics.Log.Info($"Crucible.Hosting: {EngineInfo.Name} running on .NET {Environment.Version}" +
-                              (options.Headless ? ", headless" : ""));
-            return options.Headless ? RunHeadless(options) : RunWindowed(options);
+                              (options.NoGpu ? ", without a GPU" : options.Headless ? ", headless" : ""));
+            return options.NoGpu ? RunWithoutGpu() : options.Headless ? RunHeadless(options) : RunWindowed(options);
         }
         catch (Exception exception)
         {
             Diagnostics.Log.Error($"Crucible.Hosting: unhandled exception: {exception}");
             return 1;
         }
+    }
+
+    // --no-gpu (ADR 0146): no renderer, no frames; the game's NoGpuEntry runs.
+    private static int RunWithoutGpu()
+    {
+        if (LoadGame()?.Assembly?.GetCustomAttributes(typeof(NoGpuEntryAttribute), false).OfType<NoGpuEntryAttribute>()
+                .FirstOrDefault() is not { } attribute)
+        {
+            Diagnostics.Log.Error("Crucible.Hosting: --no-gpu runs a game's NoGpuEntry, and this game has none");
+            return 1;
+        }
+        INoGpuEntry entry = (INoGpuEntry)(Activator.CreateInstance(attribute.EntryType) ??
+                                          throw new InvalidOperationException($"Could not create {attribute.EntryType}."));
+        return entry.Run(GameArguments());
     }
 
     // No window: the frames render into an offscreen surface of the default

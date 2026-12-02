@@ -333,14 +333,20 @@ internal sealed partial class Shell
         ImportAssets(Project);
     }
 
+    /// <summary>The editor's own importers, without the plugins'.</summary>
+    internal static Importer[] BuiltInImporters() =>
+    [
+        new TextureImporter(), new MeshImporter(), new ShaderImporter(), new MaterialImporter(), new FontImporter(), new StyleImporter(),
+        new StateMachineImporter(), new SoundImporter(), new ChainImporter(), new InputImporter(),
+    ];
+
     // Everything changed since the last import, imported now; the renderer
     // reads imported files from the database (step 5 watches for changes).
     private void ImportAssets(Project project)
     {
         Importer[] importers =
         [
-            new TextureImporter(), new MeshImporter(), new ShaderImporter(), new MaterialImporter(), new FontImporter(), new StyleImporter(),
-            new StateMachineImporter(), new SoundImporter(), new ChainImporter(), new InputImporter(),
+            .. BuiltInImporters(),
             // The plugins' (ADR 0138): Tilemaps' Tileset and Tilemap, say.
             .. PluginImporters(project),
         ];

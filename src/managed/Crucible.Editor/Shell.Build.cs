@@ -62,14 +62,17 @@ internal sealed partial class Shell
     internal (PackageResult Result, DateTime At)? LastBuild { get; private set; }
 
     /// <summary>
-    /// Builds the project's package into <paramref name="folder"/> (its
-    /// <see cref="Project.PackageFolder"/> by default), waiting for it, and
-    /// logs what it did; null without a project. What a failed step would
-    /// have replaced is left as it was.
+    /// Builds the project's packages, waiting for them, and logs what it
+    /// did; null without a project. With <paramref name="folder"/>, this
+    /// machine's package alone, there; else each of the build settings'
+    /// platforms (ADR 0146) into its <see cref="Project.PackageFolderFor"/>:
+    /// this machine's here, the other's on the other machine. Returns this
+    /// machine's result if it built one, else the other's. What a failed
+    /// step would have replaced is left as it was.
     /// </summary>
     public PackageResult? Build(string? folder = null)
     {
-        if (Project is not { } project || _builder is not { } builder)
+        if (Project is not { } project || _builder is null)
         {
             Log("Can't build: no project is open.");
             return null;
@@ -79,16 +82,65 @@ internal sealed partial class Shell
             LogError("Can't build: a mod project builds a mod (Build > Build Mod), not a game");
             return null;
         }
-        folder = Path.GetFullPath(folder ?? project.PackageFolder);
+        if (folder is not null)
+        {
+            return Built(project, BuildHere(project, Path.GetFullPath(folder)), Project.ThisPlatform);
+        }
+        PackageResult? here = null, there = null;
+        foreach (PackagePlatform platform in project.PackagePlatforms)
+        {
+            if (platform == Project.ThisPlatform)
+            {
+                here = Built(project, BuildHere(project, project.PackageFolderFor(platform)), platform);
+            }
+            else
+            {
+                there = BuildRemote(platform);
+            }
+        }
+        return here ?? there;
+    }
+
+    /// <summary>
+    /// Builds the project's package for <paramref name="platform"/>, the other
+    /// machine's, there (ADR 0146), into <paramref name="folder"/> here (its
+    /// <see cref="Project.PackageFolderFor"/> by default), waiting for it.
+    /// </summary>
+    internal PackageResult? BuildRemote(PackagePlatform platform, string? folder = null)
+    {
+        if (Project is not { } project)
+        {
+            Log("Can't build: no project is open.");
+            return null;
+        }
+        folder = Path.GetFullPath(folder ?? project.PackageFolderFor(platform));
+        if (Settings.RemoteMachine is not { } machine)
+        {
+            return Built(project, new PackageResult(false, folder,
+                [$"the {platform} package is built on another machine: set it in Build Settings' Other Machine"], null, 0), platform);
+        }
+        Log($"Building {project.Name} for {platform} on {machine.Host}, into {folder}…");
+        return Built(project, new RemoteBuild(machine, Log).Package(project, platform, folder), platform);
+    }
+
+    private PackageResult BuildHere(Project project, string folder)
+    {
         Log($"Building {project.Name} into {folder}…");
-        PackageResult result = new Packager(project, builder, _native, Cook, Log, Database)
+        return new Packager(project, _builder!, _native, Cook, Log, Database)
         {
             SteamworksSdk = Settings.SteamworksSdk,
         }.Package(folder);
+    }
+
+    // A build's end: logged, kept as the last, and the window shown it.
+    private PackageResult Built(Project project, PackageResult result, PackagePlatform platform)
+    {
         LastBuild = (result, DateTime.Now);
         if (result.Succeeded)
         {
-            Log($"Built {project.Name}: {result.Cook!.AssetCount} assets, {result.Size / 1024.0 / 1024.0:0.0} MiB in all, into {folder}");
+            Log(result.Cook is { } cook
+                ? $"Built {project.Name}: {cook.AssetCount} assets, {result.Size / 1024.0 / 1024.0:0.0} MiB in all, into {result.Folder}"
+                : $"Built {project.Name} for {platform} on the other machine: {result.Size / 1024.0 / 1024.0:0.0} MiB in all, into {result.Folder}");
         }
         else
         {

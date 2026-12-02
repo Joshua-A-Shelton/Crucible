@@ -39,6 +39,13 @@ public sealed class BuildSettingsPanel : EditorPanel
     private readonly TextField _steamSdk = new() { MinWidth = 240 };
     private readonly Label _steamStatus = new() { Wrap = true };
     private readonly UIElement _steamCard;
+    // Packages for both platforms (ADR 0146): which, and the other machine.
+    private readonly Toggle _linux = new("Linux");
+    private readonly Toggle _windows = new("Windows");
+    private readonly TextField _remoteHost = new() { MinWidth = 200 };
+    private readonly TextField _remoteEditor = new() { MinWidth = 240 };
+    private readonly Label _remoteStatus = new() { Wrap = true };
+    private readonly UIElement _remoteCard;
     private bool _refreshing;
     private Project? _shown;
 
@@ -149,6 +156,44 @@ public sealed class BuildSettingsPanel : EditorPanel
         _steamCard = new BuildCard("Steam", "Packages start Steam with the game's app ID. The Steamworks SDK is this machine's, from Valve.",
             [ChoiceRow("App ID", _steamAppId), ChoiceRow("Steamworks SDK", _steamSdk), SteamSdkButton, _steamStatus], null, null);
 
+        foreach (Toggle toggle in (Toggle[])[_linux, _windows])
+        {
+            toggle.Changed += _ =>
+            {
+                if (!_refreshing)
+                {
+                    Change(build => build.Platforms = [.. (_linux.IsOn ? [PackagePlatform.Linux] : Array.Empty<PackagePlatform>()),
+                        .. _windows.IsOn ? [PackagePlatform.Windows] : Array.Empty<PackagePlatform>()]);
+                }
+            };
+        }
+        _remoteHost.Committed += _ =>
+        {
+            if (!_refreshing)
+            {
+                _shell.SetRemoteMachine(_remoteHost.Text.Trim(), _remoteEditor.Text.Trim());
+            }
+        };
+        _remoteEditor.Committed += _ =>
+        {
+            if (!_refreshing)
+            {
+                _shell.SetRemoteMachine(_remoteHost.Text.Trim(), _remoteEditor.Text.Trim());
+            }
+        };
+        CheckConnectionButton = new Button("Check Connection") { HorizontalAlignment = HorizontalAlignment.Start };
+        CheckConnectionButton.Clicked += _ =>
+        {
+            _remoteStatus.Text = _shell.CheckRemoteMachine();
+            _remoteStatus.Classes.Set("log-error", !_remoteStatus.Text.StartsWith("Connected", StringComparison.Ordinal));
+        };
+        _remoteCard = new BuildCard("Other Machine",
+            "Builds the other platform's package: an SSH host (user@pc), or wsl, and the Crucible editor there, the same build as this one.",
+            [ChoiceRow("Host", _remoteHost), ChoiceRow("Crucible There", _remoteEditor), CheckConnectionButton, _remoteStatus], null, null);
+        StackPanel platforms = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
+        platforms.Add(_linux);
+        platforms.Add(_windows);
+
         StackPanel page = new() { Spacing = 10 };
         ScenesCard = new BuildCard("Scenes", "The first one starts the game.", [_scenes, SceneAdder], TakesScene, AddScene);
         IncludeCard = new BuildCard("Always Include", "Assets game code loads by ID, packed whether or not anything names them.",
@@ -156,12 +201,13 @@ public sealed class BuildSettingsPanel : EditorPanel
         page.Add(ScenesCard);
         page.Add(IncludeCard);
         page.Add(new BuildCard("Build", "Builds the code, cooks, and packages the game with .NET for this platform.",
-            [ChoiceRow("Runtime", _runtime), ChoiceRow("Configuration", _configuration), ChoiceRow("Icon", _icon), _readyToRun, _allowMods, _where, _lastBuild,
+            [ChoiceRow("Platforms", platforms), ChoiceRow("Runtime", _runtime), ChoiceRow("Configuration", _configuration), ChoiceRow("Icon", _icon), _readyToRun, _allowMods, _where, _lastBuild,
                 BuildButton], null, null));
         page.Add(new BuildCard("Release", "Updates ship the release's Game.crpak as it was and a patch of what changed since.",
             [ChoiceRow("Version", _version), _versionProblem, ChoiceRow("Patch From", _patchFrom), MarkReleaseButton], null, null));
         page.Add(new BuildCard("DLC", "Content in its own archive, which the game mounts when the player has it.",
             [_dlc, AddDlcButton], null, null));
+        page.Add(_remoteCard);
         page.Add(_steamCard);
         AddChild(new ScrollView { Content = page, Padding = new Thickness(8, 8, 8, 8) });
         Refresh();
@@ -238,6 +284,12 @@ public sealed class BuildSettingsPanel : EditorPanel
         }
         _patchFrom.Options = patchOptions;
         _patchFrom.SelectedIndex = patching + 1;
+        // Platforms, and the other machine's card when one builds there.
+        _linux.IsOn = project.PackagePlatforms.Contains(PackagePlatform.Linux);
+        _windows.IsOn = project.PackagePlatforms.Contains(PackagePlatform.Windows);
+        _remoteCard.Visibility = project.PackagePlatforms.Any(platform => platform != Project.ThisPlatform) ? Visibility.Visible : Visibility.Collapsed;
+        _remoteHost.Text = _shell.Settings.RemoteMachine?.Host ?? "";
+        _remoteEditor.Text = _shell.Settings.RemoteMachine?.Editor ?? "";
         // Steam's card, for a project using the official Steam plugin.
         _steamCard.Visibility = project.PluginNamed("Steam") is { IsOfficial: true } ? Visibility.Visible : Visibility.Collapsed;
         _steamAppId.Text = build.SteamAppId == 0 ? "" : build.SteamAppId.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -256,7 +308,9 @@ public sealed class BuildSettingsPanel : EditorPanel
         if (_shell.LastBuild is { } last)
         {
             int problems = last.Result.Errors.Count;
-            _lastBuild.Text = last.Result.Succeeded
+            _lastBuild.Text = last.Result.Succeeded && last.Result.Cook is null
+                ? $"Last build: on the other machine, {Size(last.Result.Size)} in all, at {last.At:HH:mm}"
+                : last.Result.Succeeded
                 ? last.Result.Cook!.Patched is int patched
                     ? $"Last build: an update, {patched} assets in its patch, {Size(last.Result.Size)} in all, at {last.At:HH:mm}"
                     : $"Last build: {last.Result.Cook!.AssetCount} assets, {Size(last.Result.Size)} in all, at {last.At:HH:mm}"
@@ -301,6 +355,20 @@ public sealed class BuildSettingsPanel : EditorPanel
     internal Label SteamStatus => _steamStatus;
 
     internal UIElement SteamCard => _steamCard;
+
+    internal Toggle LinuxToggle => _linux;
+
+    internal Toggle WindowsToggle => _windows;
+
+    internal UIElement RemoteCard => _remoteCard;
+
+    internal TextField RemoteHostField => _remoteHost;
+
+    internal TextField RemoteEditorField => _remoteEditor;
+
+    internal Button CheckConnectionButton { get; }
+
+    internal Label RemoteStatus => _remoteStatus;
 
     internal Button AddDlcButton { get; }
 
@@ -546,6 +614,7 @@ public sealed class BuildSettingsPanel : EditorPanel
         Dlc = [.. build.Dlc.Select(dlc => new DlcBuild { Name = dlc.Name, Scenes = [.. dlc.Scenes], Include = [.. dlc.Include] })],
         AllowMods = build.AllowMods,
         SteamAppId = build.SteamAppId,
+        Platforms = [.. build.Platforms],
     };
 
     private static bool IsScene(string path) => path.EndsWith(Crucible.Scenes.Scene.Extension, StringComparison.OrdinalIgnoreCase);

@@ -1652,6 +1652,11 @@ step with design questions first.
   developer's own Steamworks SDK, restarting through Steam in Shipping;
   native Steam Input from the input asset; cloud saves by Auto-Cloud.
   Tried by hand with app 480 on Linux.
+- **Packages for both platforms** (ADR 0146). Built (2026-12-01), names
+  drafted: Build makes each platform's package, the other's on another
+  machine (over the user's own SSH, or WSL) with the same Crucible build
+  (a hash of the engine's sources), sending only what changed, built there
+  without a GPU (`--no-gpu`). Tried: Walker's Windows package from Linux.
 
 ## After the review: the first game
 

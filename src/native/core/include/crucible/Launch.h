@@ -21,6 +21,7 @@ struct CRUCIBLE_EXPOSE LaunchOptions
     bool editor;         // the editor launcher: the editor opens --project and --scene itself (ADR 0073)
     uint32_t frameRate;  // --frame-rate N: frames start 1/N s apart, in real time; 0 runs as fast as pacing lets
     bool fixedClock;     // --fixed-clock: the clock moves on exactly 1/frameRate s a frame, never waiting (ADR 0105)
+    bool noGpu;          // --no-gpu: no renderer and no frames; the game's NoGpuEntry runs instead (ADR 0146)
 };
 
 // --latency <file>: where the latency harness writes its CSV. Strings can't

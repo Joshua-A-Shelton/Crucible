@@ -41,13 +41,18 @@ internal sealed partial class Shell
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = JitOnly)]
     [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = JitOnly)]
     [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = JitOnly)]
-    private List<Importer> PluginImporters(Project project)
+    private List<Importer> PluginImporters(Project project) => ImportersIn(
+    [
+        .. project.OfficialPlugins.Select(plugin => _officialEditors.GetValueOrDefault(plugin.Name)).OfType<Assembly>(),
+        .. _compiledPlugins?.EditorAssemblies ?? [],
+    ], LogError);
+
+    /// <summary>The importers in assemblies: each concrete Importer with a constructor taking nothing.</summary>
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = JitOnly)]
+    [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = JitOnly)]
+    [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = JitOnly)]
+    internal static List<Importer> ImportersIn(IEnumerable<Assembly> assemblies, Action<string> logError)
     {
-        Assembly[] assemblies =
-        [
-            .. project.OfficialPlugins.Select(plugin => _officialEditors.GetValueOrDefault(plugin.Name)).OfType<Assembly>(),
-            .. _compiledPlugins?.EditorAssemblies ?? [],
-        ];
         List<Importer> importers = [];
         foreach (Type type in assemblies.SelectMany(assembly => assembly.GetTypes())
                      .Where(type => type is { IsClass: true, IsAbstract: false } && type.IsSubclassOf(typeof(Importer)) &&
@@ -59,7 +64,7 @@ internal sealed partial class Shell
             }
             catch (TargetInvocationException exception)
             {
-                LogError($"The importer {type.Name} can't be made: {exception.InnerException?.Message}");
+                logError($"The importer {type.Name} can't be made: {exception.InnerException?.Message}");
             }
         }
         return importers;

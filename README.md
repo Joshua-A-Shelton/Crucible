@@ -313,6 +313,9 @@ Longer explanations of decisions, written to be reread:
 - [Stores](docs/learning/stores.md) (ADR 0145): one API for any store,
   bringing your own SDK, matching a C library's memory, starting through
   Steam, Steam Input as another source of actions, and cloud saves.
+- [Remote builds](docs/learning/remote-builds.md) (ADR 0146): why packages
+  are built on their own OS, asking another machine over ssh, the same
+  engine on both sides, sending only what changed, and building without a GPU.
 - [Context menus](docs/learning/context-menus.md) (ADR 0136): menus about
   what was clicked, the same menu everywhere, order and groups, copy and
   paste as text, and a click versus a drag.

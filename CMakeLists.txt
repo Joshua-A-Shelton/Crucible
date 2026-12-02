@@ -96,7 +96,7 @@ add_subdirectory(plugins)
 crucible_add_dotnet_build(crucible_managed "${CMAKE_CURRENT_SOURCE_DIR}/Crucible.slnx")
 # The engine compiles the generated C# bindings, and Crucible.Assets the
 # importers' (whose tests load the importers' library).
-add_dependencies(crucible_managed crucible_bindings crucible_importers_bindings crucible_importers)
+add_dependencies(crucible_managed crucible_bindings crucible_importers_bindings crucible_importers crucible_build_id)
 # And the official plugins' runtime assemblies theirs (ADR 0138).
 foreach(module IN LISTS CRUCIBLE_OFFICIAL_MODULES)
     add_dependencies(crucible_managed ${module}_bindings)

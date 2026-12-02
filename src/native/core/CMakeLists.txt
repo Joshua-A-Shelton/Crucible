@@ -10,6 +10,17 @@ set(CRUCIBLE_GENERATED_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/include")
 configure_file("${PROJECT_SOURCE_DIR}/cmake/Version.h.in" "${CRUCIBLE_GENERATED_INCLUDE_DIR}/crucible/Version.h" @ONLY)
 # And the engine's CrucibleVersion (ADR 0118), which compiled plugins are checked against.
 configure_file("${PROJECT_SOURCE_DIR}/cmake/CrucibleVersion.g.cs.in" "${CRUCIBLE_GENERATED_DIR}/managed/CrucibleVersion.g.cs" @ONLY)
+# And this build's identity (ADR 0146), a hash of the engine's sources: now,
+# and again at every build (crucible_build_id).
+set(CRUCIBLE_BUILD_ID_FILE "${CRUCIBLE_GENERATED_DIR}/managed/CrucibleBuild.g.cs")
+execute_process(COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${PROJECT_SOURCE_DIR}" "-DOUT=${CRUCIBLE_BUILD_ID_FILE}"
+    -P "${PROJECT_SOURCE_DIR}/cmake/CrucibleBuildId.cmake")
+add_custom_target(crucible_build_id
+    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${PROJECT_SOURCE_DIR}" "-DOUT=${CRUCIBLE_BUILD_ID_FILE}"
+        -P "${PROJECT_SOURCE_DIR}/cmake/CrucibleBuildId.cmake"
+    BYPRODUCTS "${CRUCIBLE_BUILD_ID_FILE}"
+    COMMENT "Hashing the engine's sources (CrucibleVersion.Build)"
+    VERBATIM)
 
 target_include_directories(crucible_core_objects PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/include"

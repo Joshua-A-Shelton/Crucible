@@ -60,6 +60,7 @@ public static class GameLoader
         Registrations[] registrations = [.. plugins.Select(CreateRegistrations), CreateRegistrations(game)];
         return new LoadedGame(context, CreateEntry(game), registrations, DriverOf(game))
         {
+            Assembly = game,
             EditorAssembly = editor,
             Plugins = plugins,
             PluginEditorAssemblies = pluginEditors ?? [],
@@ -365,6 +366,9 @@ public sealed class LoadedGame
     private Registrations[] Live =>
         _registrations ?? throw new InvalidOperationException("The game has been unloaded.");
 
+    /// <summary>The game's own assembly; dropped as it unloads, or its context would never be collected.</summary>
+    internal Assembly? Assembly { get; set; }
+
     /// <summary>The project's editor assembly loaded beside the game (ADR 0116), or null.</summary>
     public Assembly? EditorAssembly { get; internal set; }
 
@@ -389,6 +393,7 @@ public sealed class LoadedGame
         _registrations = null;
         _driver = null;
         EditorAssembly = null;
+        Assembly = null;
         Plugins = [];
         PluginEditorAssemblies = [];
         _context = null;

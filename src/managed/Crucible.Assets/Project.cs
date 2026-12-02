@@ -96,6 +96,20 @@ public partial class BuildSettings
     /// on Steam. With the official Steam plugin, packages start Steam with it.
     /// </summary>
     public uint SteamAppId;
+
+    /// <summary>
+    /// The platforms Build makes packages for (ADR 0146): this machine's
+    /// here, the other's on the other machine (the editor's settings). Empty:
+    /// this machine's alone.
+    /// </summary>
+    public List<PackagePlatform> Platforms = [];
+}
+
+/// <summary>A package's platform (ADR 0146).</summary>
+public enum PackagePlatform
+{
+    Linux,
+    Windows,
 }
 
 /// <summary>
@@ -204,9 +218,18 @@ public sealed class Project
     /// in the project, for the platform it runs on and the build settings'
     /// runtime and configuration.
     /// </summary>
-    public string PackageFolder => Path.Combine(Root, "Build", OperatingSystem.IsWindows() ? "Windows" : "Linux",
+    public string PackageFolder => PackageFolderFor(ThisPlatform);
+
+    /// <summary>The folder Build writes a platform's package to (ADR 0146): <c>Build/&lt;Platform&gt;/JIT</c>, and so on.</summary>
+    public string PackageFolderFor(PackagePlatform platform) => Path.Combine(Root, "Build", platform.ToString(),
         (Build.Runtime == PackageRuntime.NativeAot ? "AOT" : "JIT") +
         (Build.Configuration == PackageConfiguration.Development ? "-Development" : ""));
+
+    /// <summary>The platform the editor runs on: the one it packages for itself.</summary>
+    public static PackagePlatform ThisPlatform => OperatingSystem.IsWindows() ? PackagePlatform.Windows : PackagePlatform.Linux;
+
+    /// <summary>The platforms Build makes packages for: the build settings', or this one.</summary>
+    public IReadOnlyList<PackagePlatform> PackagePlatforms => Build.Platforms.Count > 0 ? [.. Build.Platforms.Distinct()] : [ThisPlatform];
 
     /// <summary>Where a package keeps its archive, assemblies, and runtime: its <c>Data</c> folder.</summary>
     public string PackageDataFolder => Path.Combine(PackageFolder, "Data");

@@ -147,6 +147,15 @@ bool parseCount(ArgumentView text, uint32_t& count)
     return true;
 }
 
+// The renderer's shutdown, when it was started (not with --no-gpu).
+void shutdownRenderer(const crucible::LaunchOptions& options)
+{
+    if (!options.noGpu)
+    {
+        crucible::render::shutdown();
+    }
+}
+
 int run(int argc, ArgumentChar** argv)
 {
     crucible::launcher::checkCpu();
@@ -172,7 +181,9 @@ int run(int argc, ArgumentChar** argv)
     // (repeatable) loads a project's native module (ADR 0074) once the
     // engine's native side is up, before the C# engine builds its schedule.
     // --build <folder> (the game argument build=) has the editor build the
-    // project's package into the folder and quit (ADR 0100). --archive <file>
+    // project's package into the folder and quit (ADR 0100); with --no-gpu
+    // the renderer never starts and no frame runs, so it builds on a machine
+    // without a GPU Slag can use (WSL, a server; ADR 0146). --archive <file>
     // (the game argument archive=) runs a game from its cooked archive,
     // starting the scene the archive names, or the one --scene names by ID
     // (ADR 0099). Beside a Data folder, the launcher is a package's (ADR
@@ -210,6 +221,12 @@ int run(int argc, ArgumentChar** argv)
         if (option == CRUCIBLE_ARGUMENT("--fixed-clock"))
         {
             options.fixedClock = true;
+            continue;
+        }
+        if (option == CRUCIBLE_ARGUMENT("--no-gpu"))
+        {
+            options.noGpu = true;
+            options.headless = true;
             continue;
         }
         if (i + 1 >= argc)
@@ -426,8 +443,22 @@ int run(int argc, ArgumentChar** argv)
         return 1;
     }
 
+    // Without a GPU there may be no display either (WSL, a server): SDL's
+    // offscreen video driver, unless one is chosen already.
+    if (options.noGpu)
+    {
+#if defined(_WIN32)
+        if (std::getenv("SDL_VIDEO_DRIVER") == nullptr)
+        {
+            _putenv_s("SDL_VIDEO_DRIVER", "offscreen");
+        }
+#else
+        setenv("SDL_VIDEO_DRIVER", "offscreen", 0);
+#endif
+    }
+
     // Platform, job system, and renderer setup and shutdown belong to the
-    // launcher (ADR 0011), in that order and in reverse.
+    // launcher (ADR 0011), in that order and in reverse; --no-gpu has no renderer.
     if (!crucible::platform::initialize())
     {
         std::fprintf(stderr, "crucible: the platform layer could not start\n");
@@ -443,17 +474,17 @@ int run(int argc, ArgumentChar** argv)
         crucible::platform::shutdown();
         return 1;
     }
-    if (!crucible::render::initialize(backend, presentMode))
+    if (!options.noGpu && !crucible::render::initialize(backend, presentMode))
     {
         std::fprintf(stderr, "crucible: the renderer could not start\n");
         crucible::jobs::shutdown();
         crucible::platform::shutdown();
         return 1;
     }
-    if (msaa != 0 && !crucible::render::setMsaaSamples(msaa))
+    if (!options.noGpu && msaa != 0 && !crucible::render::setMsaaSamples(msaa))
     {
         std::fprintf(stderr, "crucible: this device can't render with %ux MSAA\n", msaa);
-        crucible::render::shutdown();
+        shutdownRenderer(options);
         crucible::jobs::shutdown();
         crucible::platform::shutdown();
         return 1;
@@ -462,7 +493,7 @@ int run(int argc, ArgumentChar** argv)
     // A NativeAOT game's C++ module, linked in (ADR 0101), then any loaded.
     if (!crucible::startLinkedModules())
     {
-        crucible::render::shutdown();
+        shutdownRenderer(options);
         crucible::jobs::shutdown();
         crucible::platform::shutdown();
         return 1;
@@ -471,7 +502,7 @@ int run(int argc, ArgumentChar** argv)
     {
         if (!crucible::loadModule({reinterpret_cast<const char*>(module.data()), module.size()}))
         {
-            crucible::render::shutdown();
+            shutdownRenderer(options);
             crucible::jobs::shutdown();
             crucible::platform::shutdown();
             return 1;
@@ -479,7 +510,7 @@ int run(int argc, ArgumentChar** argv)
     }
     const crucible::Result<int> result = crucible::launcher::runEngine(managedDirectory, application, options);
     crucible::stopModules();
-    crucible::render::shutdown();
+    shutdownRenderer(options);
     crucible::text::shutdown();
     crucible::jobs::shutdown();
     crucible::platform::shutdown();

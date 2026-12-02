@@ -44,6 +44,12 @@ public sealed class EditorSettings
     /// </summary>
     public string? SteamworksSdk { get; set; }
 
+    /// <summary>
+    /// The other machine (ADR 0146), which builds the other platform's
+    /// packages: this machine's way to it. Null until it's set.
+    /// </summary>
+    public RemoteMachine? RemoteMachine { get; set; }
+
     /// <summary>Add Component's groups folded shut, by category path (ADR 0131).</summary>
     public HashSet<string> CollapsedCategories { get; } = new(StringComparer.Ordinal);
 
@@ -104,6 +110,17 @@ public sealed class EditorSettings
             {
                 settings.SteamworksSdk = sdkFolder;
             }
+            if (root["RemoteMachine"] is JsonObject remote && remote["Host"] is JsonValue host &&
+                host.TryGetValue(out string? hostName) && hostName.Length > 0)
+            {
+                settings.RemoteMachine = new RemoteMachine
+                {
+                    Host = hostName,
+                    Editor = remote["Editor"] is JsonValue editor && editor.TryGetValue(out string? command) ? command : "",
+                    Folder = remote["Folder"] is JsonValue folder && folder.TryGetValue(out string? where) && where.Length > 0
+                        ? where : RemoteMachine.DefaultFolder,
+                };
+            }
             if (root["OpenWith"] is JsonObject openWith)
             {
                 foreach ((string kind, JsonNode? editor) in openWith)
@@ -154,6 +171,10 @@ public sealed class EditorSettings
         {
             root["SteamworksSdk"] = sdk;
         }
+        if (RemoteMachine is { } machine)
+        {
+            root["RemoteMachine"] = new JsonObject { ["Host"] = machine.Host, ["Editor"] = machine.Editor, ["Folder"] = machine.Folder };
+        }
         if (OpenWith.Count > 0)
         {
             JsonObject openWith = [];
@@ -177,4 +198,28 @@ public sealed class EditorSettings
             RecentProjects.RemoveRange(MaxRecentProjects, RecentProjects.Count - MaxRecentProjects);
         }
     }
+}
+
+/// <summary>
+/// The other machine (ADR 0146): how to reach it and its Crucible, which
+/// builds the other platform's packages.
+/// </summary>
+public sealed class RemoteMachine
+{
+    /// <summary>Where projects go there, relative to its home unless absolute.</summary>
+    public const string DefaultFolder = "crucible-builds";
+
+    /// <summary>
+    /// How to reach it: an SSH host as the user's OpenSSH knows it
+    /// ("user@pc", or a Host from ~/.ssh/config), with their own keys; or
+    /// "wsl", WSL on this Windows PC; or "local", this machine itself, in a
+    /// folder of its own (for the checks).
+    /// </summary>
+    public string Host { get; set; } = "";
+
+    /// <summary>Its Crucible editor there: the executable, with any options it needs (a build tree's --managed-dir).</summary>
+    public string Editor { get; set; } = "";
+
+    /// <summary>Where projects go there (<see cref="DefaultFolder"/>).</summary>
+    public string Folder { get; set; } = DefaultFolder;
 }
