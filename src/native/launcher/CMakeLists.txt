@@ -615,6 +615,19 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "RemoteChecks: all [0-9]+ checks passed")
 
+    # Autosave and recovery checking themselves (ADR 0148): on a copy of the
+    # Walker's project, the scene kept for recovery before Play, offered
+    # after an imitated crash and restored; kept once edits settle; offered
+    # and discarded; a stale copy removed; Don't Save removing it.
+    add_test(NAME launcher.jit.recovery
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${walkerWarm}/Walker.crproject"
+            --game-arg "check-recovery=${CMAKE_CURRENT_BINARY_DIR}/recovery"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/recovery-settings.json")
+    set_tests_properties(launcher.jit.recovery PROPERTIES LABELS "integration;gpu" TIMEOUT 600
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "RecoveryChecks: all [0-9]+ checks passed")
+
     # Store integration checking itself (ADR 0145): on a copy of the Walker's
     # project, which uses the official Steam plugin, Build Settings' Steam
     # card, its app ID refused and set, a build refused without the
@@ -994,6 +1007,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.releases
         launcher.jit.mods
         launcher.jit.store
+        launcher.jit.recovery
         launcher.jit.remote
         samples.walker-package
         samples.walker-package-shipping

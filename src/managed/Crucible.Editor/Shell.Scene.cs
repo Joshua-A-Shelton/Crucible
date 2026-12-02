@@ -203,6 +203,7 @@ internal sealed partial class Shell
         }
         ScenePath = Path.GetFullPath(path);
         History.MarkSaved();
+        DiscardRecovery();
         Log($"Saved {SceneName}");
         after?.Invoke();
         return true;
@@ -235,11 +236,15 @@ internal sealed partial class Shell
             }
             else if (choice == 1)
             {
+                DiscardRecovery(); // let go: nothing to recover
                 then();
             }
         };
         _confirm.Open(Main.Root);
     }
+
+    /// <summary>The unsaved-changes dialog while it's open, for the checks.</summary>
+    internal Dialog? ConfirmDialog => _confirm?.IsOpen == true ? _confirm : null;
 
     /// <summary>Quits, after asking about unsaved changes.</summary>
     public void RequestQuit() => ConfirmDiscard("quitting", () =>

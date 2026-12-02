@@ -1667,6 +1667,10 @@ step with design questions first.
   so paced Mailbox runs one frame per refresh on both (16.67 ms at 60 Hz,
   was bursts); pacing stays on by default; late latching measured, then
   decided later.
+- **Autosave and recovery** (ADR 0148). Built (2026-12-02), names drafted:
+  the open scene kept in Cache/Recovery before Play and after edits
+  settle, never over its file; offered back when the project or scene
+  opens; gone on Save, Don't Save, or a clean quit.
 
 ## After the review: the first game
 

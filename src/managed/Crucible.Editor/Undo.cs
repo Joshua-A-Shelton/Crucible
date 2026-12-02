@@ -156,6 +156,13 @@ public sealed class UndoHistory
     }
 
     /// <summary>What's done now is what's saved.</summary>
+    /// <summary>Unsaved until the next <see cref="MarkSaved"/>, whatever is done or undone (a restored recovery copy, ADR 0148).</summary>
+    public void MarkUnsaved()
+    {
+        _savedLost = true;
+        Changed?.Invoke(this);
+    }
+
     public void MarkSaved()
     {
         _saved = NewestSceneStep();

@@ -47,6 +47,7 @@ internal sealed partial class Shell
     {
         Current = this;
         _context = context;
+        History.Changed += _ => HistoryChangedForRecovery();
         _settingsPath = settingsPath;
         // Crucible's official plugins (ADR 0123), built beside the editor.
         Crucible.Assets.OfficialPlugins.Folder = Path.Combine(Path.GetDirectoryName(GameBuilder.EditorAssembly())!, "Plugins");
@@ -269,6 +270,8 @@ internal sealed partial class Shell
             return;
         }
         _stopped = true;
+        // A clean quit: the open scene's recovery copy goes (ADR 0148).
+        DiscardRecovery();
         foreach (PreviewView preview in _previews.ToArray())
         {
             preview.Dispose();
@@ -331,6 +334,7 @@ internal sealed partial class Shell
         UpdateTitle();
         Log($"Opened {Project.Name}");
         ImportAssets(Project);
+        OfferRecoveryForProject();
     }
 
     /// <summary>The editor's own importers, without the plugins'.</summary>
@@ -430,6 +434,7 @@ internal sealed partial class Shell
             Log("No project is open: the scene's models and textures can't be found");
         }
         SceneReplaced();
+        OfferRecoveryForScene();
     }
 
     // Every entity a scene made (they carry scene IDs); children go with their parents.
@@ -478,6 +483,7 @@ internal sealed partial class Shell
         PollNative();
         PollCode();
         PollStandalone();
+        PollRecovery();
         UpdatePlacement();
         if (_open.GetValueOrDefault("Hierarchy") is HierarchyPanel hierarchy)
         {

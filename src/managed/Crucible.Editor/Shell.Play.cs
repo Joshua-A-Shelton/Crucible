@@ -342,6 +342,8 @@ internal sealed partial class Shell
         }
         World world = World;
         _playSnapshot = Scene.Save(world, SceneId, Prefabs);
+        // Kept for recovery first (ADR 0148): a crash in Play loses nothing since.
+        WriteRecovery(_playSnapshot);
         _keptAtPlay = [.. world.Contents().Select(item => item.Entity)
             .Where(entity => SceneIds.IdOf(world, entity) == 0).Select(entity => entity.Value)];
         _historyAtPlay = History.Save();

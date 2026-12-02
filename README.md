@@ -319,6 +319,9 @@ Longer explanations of decisions, written to be reread:
 - [Sound timing](docs/learning/sound-timing.md) (ADR 0147): two clocks, on
   time or on schedule, measuring the delay instead of guessing, and when
   response beats rhythm.
+- [Autosave](docs/learning/autosave.md) (ADR 0148): why the editor can
+  crash, a recovery copy instead of your file, when to write it, and
+  getting it back.
 - [Context menus](docs/learning/context-menus.md) (ADR 0136): menus about
   what was clicked, the same menu everywhere, order and groups, copy and
   paste as text, and a click versus a drag.
