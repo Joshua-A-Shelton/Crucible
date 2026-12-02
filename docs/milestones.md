@@ -1671,7 +1671,7 @@ step with design questions first.
   the open scene kept in Cache/Recovery before Play and after edits
   settle, never over its file; offered back when the project or scene
   opens; gone on Save, Don't Save, or a clean quit.
-- **Multi-select** (ADR 0149). Built (2026-12-02), names to settle:
+- **Multi-select** (ADR 0149). Built (2026-12-02), names settled:
   Ctrl and Shift in the Hierarchy, Ctrl+click and a box in the viewport,
   Select All; Delete, Duplicate, Cut, Copy, Paste on several; the handles
   about the selection's middle or the active one; the Inspector's shared

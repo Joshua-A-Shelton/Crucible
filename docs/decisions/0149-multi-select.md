@@ -1,8 +1,8 @@
 # 0149 — Multi-select
 
 **Status:** Accepted (2026-12-02); the review's findings, order 4:
-multi-select. Built 2026-12-02; names are placeholders until the owner
-settles them (docs/naming.md).
+multi-select. Built 2026-12-02; tried by the owner. Names settled by the
+owner 2026-12-02 (docs/naming.md).
 
 ## Context
 

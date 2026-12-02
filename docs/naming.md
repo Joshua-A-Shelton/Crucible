@@ -2301,18 +2301,18 @@ are marked as such.
 ## Multi-select (2026-12-02, ADR 0149)
 
 Names proposed before building and approved to build as drafted
-(2026-12-02); placeholders (`*`) until settled. Those added while building
+(2026-12-02); settled by the owner (2026-12-02). Those added while building
 are marked as such.
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0149 "Multi-select"; `docs/learning/multi-select.md` * | Decision record, learning note | Multi-select |
-| `Selection.All`, `Count`, `Contains`, `Add`, `Remove`, `Toggle`, `Set`, `Clear` * | Members | The whole selection, in the order picked; `Selected` stays the active one |
-| Edit > Select All (`Edit.SelectAll`, Ctrl+A); Escape clears * | Command | Selecting the top-level entities, or nothing |
-| Box select (no public name) * | Viewport | A drag from off the handles with Move, Rotate, or Scale |
-| `PivotMode` (`Center`, `Active`), `Shell.Pivot`, `EditorSettings.Pivot`; the toolbar's "Pivot: Center / Active" * | Enum, members, toggle | Where the handles act from |
-| "—" * | Inspector | A field whose values differ across the selection |
-| `TreeView.MultiSelect`, `SelectedNodes`, `SetSelection` (added while building) * | Members | A tree selecting several rows (the Hierarchy's) |
-| `FieldEditor.IsMixed`; `NumberField.IsMixed`, `ComboBox.IsMixed` (internal) (added while building) * | Members | A field, number, or drop-down showing "—" |
-| `Shell.TopmostOf`, `BeginHandleDrag`, `EndHandleDrag`; `UndoStep.IsIndependentOf`; `UIRoot.Modifiers`, `IsPressing` (internal) (added while building) * | Members | Commands on several; a drag of several; undo merging; the tree's clicks |
-| `MultiSelectChecks`, `check-multi-select`, `launcher.jit.multi-select`; `SelectionTests` * | Tests | Multi-select |
+| ADR 0149 "Multi-select"; `docs/learning/multi-select.md` | Decision record, learning note | Multi-select |
+| `Selection.All`, `Count`, `Contains`, `Add`, `Remove`, `Toggle`, `Set`, `Clear` | Members | The whole selection, in the order picked; `Selected` stays the active one |
+| Edit > Select All (`Edit.SelectAll`, Ctrl+A); Escape clears | Command | Selecting the top-level entities, or nothing |
+| Box select (no public name) | Viewport | A drag from off the handles with Move, Rotate, or Scale |
+| `PivotMode` (`Center`, `Active`), `Shell.Pivot`, `EditorSettings.Pivot`; the toolbar's "Pivot: Center / Active" | Enum, members, toggle | Where the handles act from |
+| "—" | Inspector | A field whose values differ across the selection |
+| `TreeView.MultiSelect`, `SelectedNodes`, `SetSelection` (added while building) | Members | A tree selecting several rows (the Hierarchy's) |
+| `FieldEditor.IsMixed`; `NumberField.IsMixed`, `ComboBox.IsMixed` (internal) (added while building) | Members | A field, number, or drop-down showing "—" |
+| `Shell.TopmostOf`, `BeginHandleDrag`, `EndHandleDrag`; `UndoStep.IsIndependentOf`; `UIRoot.Modifiers`, `IsPressing` (internal) (added while building) | Members | Commands on several; a drag of several; undo merging; the tree's clicks |
+| `MultiSelectChecks`, `check-multi-select`, `launcher.jit.multi-select`; `SelectionTests` | Tests | Multi-select |
