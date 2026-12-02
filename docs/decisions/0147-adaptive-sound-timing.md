@@ -1,8 +1,8 @@
 # 0147 — Adaptive sound timing
 
 **Status:** Accepted (2026-12-02); the review's findings, order 2: the
-50 ms sound delay. Built 2026-12-02. Names drafted before building,
-placeholders until the owner settles them (docs/naming.md).
+50 ms sound delay. Built 2026-12-02; tried by the owner on a device.
+Names settled by the owner 2026-12-02 (docs/naming.md).
 
 ## Context
 

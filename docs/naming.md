@@ -2265,18 +2265,18 @@ are marked as such.
 ## Adaptive sound timing (2026-12-02, ADR 0147)
 
 Names proposed before building and approved to build as drafted
-(2026-12-02); placeholders (`*`) until settled. Those added while building
+(2026-12-02); settled by the owner (2026-12-02). Those added while building
 are marked as such.
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0147 "Adaptive sound timing"; `docs/learning/sound-timing.md` * | Decision record, learning note | Sound timing |
-| `audio::now`; `AudioMixer.Now` * | Constants | A one-shot's time for "the next block, no delay" |
-| `setScheduleDelay`; `AudioMixer.ScheduleDelay` (its setter fixes it) * | Function, property | A fixed delay, as an override |
-| `useAdaptiveScheduleDelay`, `isScheduleDelayAdaptive`; `AudioMixer.AdaptiveScheduleDelay` * | Functions, property | The adaptive delay on, or asked |
-| `minScheduleDelay`, `maxScheduleDelay`, `scheduleDelayMargin`, `scheduleDelayFall` * | Constants | Its limits |
-| `MixerStats::scheduleDelay`, `scheduleDelayPeak` * | Fields | The delay now; the largest it was raised to |
-| "audio: sounds N ms after their events at the end (adaptive, at most M ms), K late" * | Log line | What a run ended with |
-| `adaptiveWindows`, `adaptiveWindowSeconds` (internal, added while building) * | Constants | The measuring windows |
-| `AudioMixer.DefaultScheduleDelay` (added while building) * | Constant | As crucible/Audio.h's, for the samples' checks |
+| ADR 0147 "Adaptive sound timing"; `docs/learning/sound-timing.md` | Decision record, learning note | Sound timing |
+| `audio::now`; `AudioMixer.Now` | Constants | A one-shot's time for "the next block, no delay" |
+| `setScheduleDelay`; `AudioMixer.ScheduleDelay` (its setter fixes it) | Function, property | A fixed delay, as an override |
+| `useAdaptiveScheduleDelay`, `isScheduleDelayAdaptive`; `AudioMixer.AdaptiveScheduleDelay` | Functions, property | The adaptive delay on, or asked |
+| `minScheduleDelay`, `maxScheduleDelay`, `scheduleDelayMargin`, `scheduleDelayFall` | Constants | Its limits |
+| `MixerStats::scheduleDelay`, `scheduleDelayPeak` | Fields | The delay now; the largest it was raised to |
+| "audio: sounds N ms after their events at the end (adaptive, at most M ms), K late" | Log line | What a run ended with |
+| `adaptiveWindows`, `adaptiveWindowSeconds` (internal, added while building) | Constants | The measuring windows |
+| `AudioMixer.DefaultScheduleDelay` (added while building) | Constant | As crucible/Audio.h's, for the samples' checks |
 
