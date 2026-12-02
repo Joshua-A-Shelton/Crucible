@@ -2283,17 +2283,17 @@ are marked as such.
 ## Autosave and recovery (2026-12-02, ADR 0148)
 
 Names proposed before building and approved to build as drafted
-(2026-12-02); placeholders (`*`) until settled. Those added while building
+(2026-12-02); settled by the owner (2026-12-02). Those added while building
 are marked as such.
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0148 "Autosave and recovery"; `docs/learning/autosave.md` * | Decision record, learning note | Autosave |
-| `Cache/Recovery/<scene ID>.crscene`, `<scene ID>.crrecovery` * | Files | A recovery copy (named by the scene's ID, as built; the draft had `<name>`) |
-| `SceneRecovery` (`Folder`, `Write`, `Find`, `Discard`, `All`, `InfoExtension`); `RecoveryCopy` (`IsStale`) (`All`, `InfoExtension`, `RecoveryCopy` added while building) * | Class, record | Writing, finding, removing copies |
-| `SceneRecovery.SettleSeconds`, `MinimumInterval` * | Constants | When it autosaves |
-| "Restore unsaved changes to Level from 14:32?" (Restore, Discard, Not Now) * | Dialog | Offering a copy |
-| "Kept unsaved changes to Level for recovery" * | Log line | An autosave |
-| `UndoHistory.MarkUnsaved`; `Shell.WriteRecovery`, `OfferRecovery`, `RecoveryDialog`, `ConfirmDialog`, `RecoveryMinimumInterval` (added while building) * | Members | Restored as unsaved; the checks' handles |
-| `SceneRecoveryTests`; `RecoveryChecks`, `check-recovery`, `launcher.jit.recovery` * | Tests | Autosave and recovery |
+| ADR 0148 "Autosave and recovery"; `docs/learning/autosave.md` | Decision record, learning note | Autosave |
+| `Cache/Recovery/<scene ID>.crscene`, `<scene ID>.crrecovery` | Files | A recovery copy (named by the scene's ID, as built; the draft had `<name>`) |
+| `SceneRecovery` (`Folder`, `Write`, `Find`, `Discard`, `All`, `InfoExtension`); `RecoveryCopy` (`IsStale`) (`All`, `InfoExtension`, `RecoveryCopy` added while building) | Class, record | Writing, finding, removing copies |
+| `SceneRecovery.SettleSeconds`, `MinimumInterval` | Constants | When it autosaves |
+| "Restore unsaved changes to Level from 14:32?" (Restore, Discard, Not Now) | Dialog | Offering a copy |
+| "Kept unsaved changes to Level for recovery" | Log line | An autosave |
+| `UndoHistory.MarkUnsaved`; `Shell.WriteRecovery`, `OfferRecovery`, `RecoveryDialog`, `ConfirmDialog`, `RecoveryMinimumInterval` (added while building) | Members | Restored as unsaved; the checks' handles |
+| `SceneRecoveryTests`; `RecoveryChecks`, `check-recovery`, `launcher.jit.recovery` | Tests | Autosave and recovery |
 

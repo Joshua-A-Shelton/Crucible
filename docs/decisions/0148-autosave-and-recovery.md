@@ -1,8 +1,9 @@
 # 0148 — Autosave and recovery
 
 **Status:** Accepted (2026-12-02); the review's findings, order 3:
-autosave and recovery. Built 2026-12-02. Names drafted before building,
-placeholders until the owner settles them (docs/naming.md).
+autosave and recovery. Built 2026-12-02; tried by the owner (the editor
+killed during Play, then restored). Names settled by the owner 2026-12-02
+(docs/naming.md).
 
 ## Context
 
