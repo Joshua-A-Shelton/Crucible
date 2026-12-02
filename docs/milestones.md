@@ -1657,6 +1657,11 @@ step with design questions first.
   machine (over the user's own SSH, or WSL) with the same Crucible build
   (a hash of the engine's sources), sending only what changed, built there
   without a GPU (`--no-gpu`). Tried: Walker's Windows package from Linux.
+- **Adaptive sound timing** (ADR 0147). Built (2026-12-02), names drafted:
+  the schedule delay measured and kept at what sounds need (about 9 ms at
+  144 fps, from a fixed 50), raised at once on a hitch, eased down
+  slowly; `audio::now` for sounds that want the next block; a fixed delay
+  as an override; the delay in the log at a run's end.
 
 ## After the review: the first game
 

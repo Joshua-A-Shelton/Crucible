@@ -316,6 +316,9 @@ Longer explanations of decisions, written to be reread:
 - [Remote builds](docs/learning/remote-builds.md) (ADR 0146): why packages
   are built on their own OS, asking another machine over ssh, the same
   engine on both sides, sending only what changed, and building without a GPU.
+- [Sound timing](docs/learning/sound-timing.md) (ADR 0147): two clocks, on
+  time or on schedule, measuring the delay instead of guessing, and when
+  response beats rhythm.
 - [Context menus](docs/learning/context-menus.md) (ADR 0136): menus about
   what was clicked, the same menu everywhere, order and groups, copy and
   paste as text, and a click versus a drag.

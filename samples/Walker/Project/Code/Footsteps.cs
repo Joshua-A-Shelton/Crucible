@@ -65,6 +65,8 @@ public sealed class FootstepSystem : GameSystem
         _start = Crucible.Platform.Api.TimestampNow();
         if (_check)
         {
+            // A known, fixed delay (ADR 0147): each step is measured against it.
+            AudioMixer.ScheduleDelay = 0.05f;
             AudioApi.StartOfflineMixing(_start);
         }
     }

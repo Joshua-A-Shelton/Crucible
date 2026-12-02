@@ -46,10 +46,24 @@ inline constexpr uint32_t maxVoices = 128;
 inline constexpr uint32_t maxBuses = 16;
 inline constexpr uint32_t reverbBus = maxBuses - 1;
 inline constexpr uint32_t musicBus = 1;
-// How long after its timestamp a scheduled sound starts: enough to cover a
-// frame at 30 fps (events are timestamped up to a frame in the past) and
-// the trip to the audio thread, so every sound is late by the same amount.
+// How long after its timestamp a scheduled sound starts, so every sound is
+// late by the same amount and rhythm is exact: long enough to cover a frame
+// (events are timestamped up to a frame in the past) and the trip to the
+// audio thread. Adaptive by default (ADR 0147): the mixer measures how far
+// behind its clock sounds' times are as they arrive, and keeps the delay at
+// the largest of the last two seconds plus a margin, within min and max;
+// raised at once, so no sound is late, eased down by at most
+// scheduleDelayFall a second, so spacing barely moves. It starts at
+// defaultScheduleDelay. setScheduleDelay fixes it instead.
 inline constexpr float defaultScheduleDelay = 0.05f;
+inline constexpr float minScheduleDelay = 0.005f;
+inline constexpr float maxScheduleDelay = 0.1f;
+inline constexpr float scheduleDelayMargin = 0.002f;
+inline constexpr float scheduleDelayFall = 0.01f; // seconds of delay a second
+// A one-shot's time meaning now (ADR 0147): it starts with the next block
+// mixed, ignoring the delay; least latency, its timing off by up to a frame.
+// For sounds where response matters more than rhythm (a menu's click).
+inline constexpr uint64_t now = 0;
 
 enum class CRUCIBLE_EXPOSE Rolloff : uint32_t
 {
@@ -121,7 +135,8 @@ CRUCIBLE_EXPORT void installAudio(const AudioService& service);
 CRUCIBLE_EXPORT const AudioService& audioService();
 
 // Plays a clip once, at atNs on the input clock (platform::timestampNow,
-// ADR 0028's sample-accurate scheduling; 0: now), at a position (heard
+// ADR 0028's sample-accurate scheduling, after the schedule delay; now: at
+// once, ADR 0147), at a position (heard
 // from everywhere if it's the listener's). Returns its voice, for stop.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE uint32_t playOneShot(assets::AssetId clip, uint64_t atNs, Vector3 position,
                                                      float volume, uint32_t bus);
@@ -160,6 +175,8 @@ struct CRUCIBLE_EXPOSE MixerStats
     float latencyEstimate;    // seconds from mixing to the speaker: the device's buffer and what's queued
     uint32_t droppedCommands; // commands the full queue turned away
     uint32_t starvedBlocks;   // blocks a Vorbis voice had nothing decoded for (ADR 0083)
+    float scheduleDelay;      // seconds: the schedule delay now (ADR 0147)
+    float scheduleDelayPeak;  // the largest the adaptive delay has been raised to, since mixing started
 };
 
 // Opens the default audio device and installs the mixer; false (the null
@@ -172,7 +189,12 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void startOfflineMixing(uint64_t startNs);
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void mixOffline(std::span<float> into);
 // Closes the device (or offline mixing) and puts the null audio back.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void stopMixing();
+// A fixed schedule delay, turning the adaptive one off (ADR 0147): a rhythm
+// game wanting a known value. useAdaptiveScheduleDelay turns it back on.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void setScheduleDelay(float seconds);
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void useAdaptiveScheduleDelay();
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE bool isScheduleDelayAdaptive();
+// The delay now: the mixer's (adaptive, or fixed), else the one set.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE float scheduleDelay();
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE MixerStats mixerStats();
 

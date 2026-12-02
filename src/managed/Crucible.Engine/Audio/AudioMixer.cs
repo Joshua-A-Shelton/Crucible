@@ -17,14 +17,43 @@ public static class AudioMixer
     public const uint ReverbBus = 15;
     public const uint NoBus = 0xFFFFFFFF;
 
+    /// <summary>The schedule delay a mixer starts at, 50 ms; adaptive, it moves from there (ADR 0147).</summary>
+    public const float DefaultScheduleDelay = 0.05f;
+
     /// <summary>
-    /// Seconds after its timestamp a scheduled sound starts (50 ms by
-    /// default): long enough that every sound is late by the same amount.
+    /// A one-shot's time meaning now (ADR 0147): it starts with the next
+    /// block mixed, ignoring the delay; least latency, its timing off by up
+    /// to a frame. For sounds where response matters more than rhythm.
+    /// </summary>
+    public const ulong Now = 0;
+
+    /// <summary>
+    /// Seconds after its timestamp a scheduled sound starts, so every sound
+    /// is late by the same amount. Adaptive by default (ADR 0147): about a
+    /// frame and the trip to the audio thread, measured. Setting it fixes
+    /// it, turning <see cref="AdaptiveScheduleDelay"/> off.
     /// </summary>
     public static float ScheduleDelay
     {
         get => Api.ScheduleDelay();
         set => Api.SetScheduleDelay(value);
+    }
+
+    /// <summary>Whether the schedule delay adapts (ADR 0147): on by default, off once <see cref="ScheduleDelay"/> is set.</summary>
+    public static bool AdaptiveScheduleDelay
+    {
+        get => Api.IsScheduleDelayAdaptive();
+        set
+        {
+            if (value)
+            {
+                Api.UseAdaptiveScheduleDelay();
+            }
+            else
+            {
+                Api.SetScheduleDelay(Api.ScheduleDelay());
+            }
+        }
     }
 
     /// <summary>Voices playing, late starts, estimated dropouts and latency.</summary>

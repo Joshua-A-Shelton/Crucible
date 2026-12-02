@@ -214,6 +214,13 @@ public:
     int64_t cachedBlock[maxVoices][2];
     int16_t cache[maxVoices][2][assets::maxAdpcmBlockFrames * 2];
     std::atomic<float> delaySeconds{defaultScheduleDelay};
+    // The adaptive delay (ADR 0147): on, and the largest it has been; on
+    // the audio thread, the needs measured in the last few windows.
+    std::atomic<bool> adaptive{true};
+    std::atomic<float> delayPeak{0};
+    float needs[adaptiveWindows]{};
+    uint32_t window = 0;
+    double windowStartNs = 0;
     std::atomic<uint32_t> playing{0};
     std::atomic<uint32_t> lateStarts{0};
     std::atomic<uint32_t> underruns{0};
@@ -278,14 +285,64 @@ int64_t frameAt(const Mixer& mixer, uint64_t ns)
            std::llround((static_cast<double>(ns) - mixer.cursorNs) * mixRate / 1e9);
 }
 
+// The adaptive delay (ADR 0147): what a sound needed, how far its time is
+// behind the cursor as it arrives, kept in this window; and the delay raised
+// at once to the largest need of the last few windows and a margin, before
+// the sound is scheduled, so it isn't late.
+void measure(Mixer& mixer, uint64_t atNs)
+{
+    if (!mixer.adaptive.load() || mixer.paused)
+    {
+        return;
+    }
+    const float need = static_cast<float>(std::max(mixer.cursorNs - static_cast<double>(atNs), 0.0) / 1e9);
+    float& kept = mixer.needs[mixer.window];
+    kept = std::max(kept, need);
+    const float wanted = std::clamp(need + scheduleDelayMargin, minScheduleDelay, maxScheduleDelay);
+    if (wanted > mixer.delaySeconds.load())
+    {
+        mixer.delaySeconds = wanted;
+        mixer.delayPeak = std::max(mixer.delayPeak.load(), wanted);
+    }
+}
+
+// Each callback: windows move on, and the delay eases down towards what the
+// last few windows needed, by at most scheduleDelayFall a second, so the
+// spacing of sounds barely moves while it settles.
+void adapt(Mixer& mixer, uint32_t frames)
+{
+    if (!mixer.adaptive.load())
+    {
+        return;
+    }
+    if (mixer.cursorNs - mixer.windowStartNs >= adaptiveWindowSeconds * 1e9)
+    {
+        mixer.window = (mixer.window + 1) % adaptiveWindows;
+        mixer.needs[mixer.window] = 0;
+        mixer.windowStartNs = mixer.cursorNs;
+    }
+    float needed = 0;
+    for (const float need : mixer.needs)
+    {
+        needed = std::max(needed, need);
+    }
+    const float target = std::clamp(needed + scheduleDelayMargin, minScheduleDelay, maxScheduleDelay);
+    const float current = mixer.delaySeconds.load();
+    if (current > target)
+    {
+        mixer.delaySeconds = std::max(target, current - scheduleDelayFall * static_cast<float>(frames) / mixRate);
+    }
+}
+
 // When a scheduled sound starts: its time plus the delay, or now if that's
 // passed (counted, so a check can catch it).
 uint64_t scheduled(Mixer& mixer, uint64_t atNs)
 {
-    if (atNs == 0)
+    if (atNs == now)
     {
         return mixer.cursor;
     }
+    measure(mixer, atNs);
     const uint64_t delayNs = static_cast<uint64_t>(mixer.delaySeconds.load() * 1e9);
     const int64_t frame = frameAt(mixer, atNs + delayNs);
     if (frame < static_cast<int64_t>(mixer.cursor))
@@ -823,7 +880,18 @@ bool receive(Mixer& mixer, Feedback& feedback)
 
 void setDelay(Mixer& mixer, float seconds)
 {
+    mixer.adaptive = false;
     mixer.delaySeconds = std::max(seconds, 0.0f);
+}
+
+void setAdaptive(Mixer& mixer)
+{
+    mixer.adaptive = true;
+}
+
+bool isAdaptive(const Mixer& mixer)
+{
+    return mixer.adaptive.load();
 }
 
 float delay(const Mixer& mixer)
@@ -833,8 +901,8 @@ float delay(const Mixer& mixer)
 
 MixerStats stats(const Mixer& mixer)
 {
-    return {mixer.playing.load(), mixer.lateStarts.load(), mixer.underruns.load(),
-            mixer.latency.load(), mixer.dropped.load(),    mixer.starved.load()};
+    return {mixer.playing.load(), mixer.lateStarts.load(), mixer.underruns.load(),    mixer.latency.load(),
+            mixer.dropped.load(), mixer.starved.load(),    mixer.delaySeconds.load(), mixer.delayPeak.load()};
 }
 
 void noteUnderrun(Mixer& mixer)
@@ -856,6 +924,7 @@ void mix(Mixer& mixer, float* out, uint32_t frames, uint64_t nowNs)
     if (!mixer.anchored)
     {
         mixer.cursorNs = now;
+        mixer.windowStartNs = now;
         mixer.anchored = true;
     }
     else
@@ -865,6 +934,7 @@ void mix(Mixer& mixer, float* out, uint32_t frames, uint64_t nowNs)
         mixer.cursorNs = std::fabs(error) > 2e8 ? now : predicted + error * 0.02;
     }
     mixer.lastFrames = frames;
+    adapt(mixer, frames);
 
     Command command;
     while (mixer.commands.pop(command))

@@ -213,6 +213,14 @@ public static class Host
             return 1;
         }
         Diagnostics.Log.Info($"Crucible.Hosting: ran {frames} frames");
+        // The sound timing it ended with (ADR 0147), when the mixer ran: what to judge on a device.
+        if (Audio.AudioMixer.Stats is { ScheduleDelay: > 0 } mixed)
+        {
+            bool adaptive = Audio.AudioMixer.AdaptiveScheduleDelay;
+            Diagnostics.Log.Info($"Crucible.Hosting: audio: sounds {mixed.ScheduleDelay * 1000:0} ms after their events at the end (" +
+                                 (adaptive ? $"adaptive, at most {MathF.Max(mixed.ScheduleDelayPeak, mixed.ScheduleDelay) * 1000:0} ms" : "fixed") +
+                                 $"), {mixed.LateStarts} late");
+        }
         return 0;
     }
 

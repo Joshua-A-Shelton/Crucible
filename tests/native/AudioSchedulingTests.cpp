@@ -76,3 +76,85 @@ TEST_CASE("The delay can be changed and now means now")
     mixer.mixSeconds(0.1);
     CHECK(mixer.onset(0.1f, frameOf(0.15)) == static_cast<int64_t>(frameOf(0.2)));
 }
+
+namespace {
+
+// A game's frames (ADR 0147): each frame's audio mixed, then a click asked
+// for at the frame's start, as a sound from an event early in the frame is;
+// one every `every` frames. Returns the last click's time.
+double frames(Offline& mixer, const TestSound& sound, double from, double seconds, double frameSeconds, int every)
+{
+    double time = from;
+    for (int frame = 0; time + frameSeconds <= from + seconds; ++frame)
+    {
+        const double start = time;
+        time += frameSeconds;
+        mixer.mix(frameOf(time) - mixer.frames);
+        if (frame % every == 0)
+        {
+            (void)playOneShot(sound.id, mixer.at(start), here, 1, masterBus);
+        }
+    }
+    return time;
+}
+
+} // namespace
+
+TEST_CASE("The adaptive delay settles near what a fast game's sounds need and none starts late")
+{
+    Offline mixer;
+    useAdaptiveScheduleDelay();
+    CHECK(isScheduleDelayAdaptive());
+    const TestSound sound(click());
+    // 144 fps: each click arrives a frame after its time (6.9 ms), so the
+    // delay eases from 50 ms to that and the margin, 8.9 ms.
+    frames(mixer, sound, 0, 6, 1.0 / 144, 36);
+    CHECK(scheduleDelay() == doctest::Approx(1.0 / 144 + scheduleDelayMargin).epsilon(0.05));
+    CHECK(mixerStats().scheduleDelay == scheduleDelay());
+    CHECK(mixerStats().lateStarts == 0);
+}
+
+TEST_CASE("A hitch raises the adaptive delay at once so its sound is on time and it eases back")
+{
+    Offline mixer;
+    useAdaptiveScheduleDelay();
+    const TestSound sound(click());
+    double time = frames(mixer, sound, 0, 6, 1.0 / 144, 36);
+    // One 60 ms frame: its click arrives 60 ms after its time.
+    const double hitch = time;
+    time += 0.06;
+    mixer.mix(frameOf(time) - mixer.frames);
+    (void)playOneShot(sound.id, mixer.at(hitch), here, 1, masterBus);
+    mixer.mix(frameOf(0.1));
+    time += 0.1;
+    const float raised = 0.06f + scheduleDelayMargin;
+    CHECK(scheduleDelay() == doctest::Approx(raised).epsilon(0.01));
+    CHECK(mixerStats().scheduleDelayPeak >= scheduleDelay());
+    CHECK(mixerStats().lateStarts == 0);
+    CHECK(mixer.onset(0.1f, frameOf(hitch)) == static_cast<int64_t>(frameOf(hitch + scheduleDelay())));
+    // Held while the hitch is among the last windows (two seconds), then eased back.
+    time = frames(mixer, sound, time, 1, 1.0 / 144, 36);
+    CHECK(scheduleDelay() == doctest::Approx(raised).epsilon(0.01));
+    frames(mixer, sound, time, 9, 1.0 / 144, 36);
+    CHECK(scheduleDelay() == doctest::Approx(1.0 / 144 + scheduleDelayMargin).epsilon(0.05));
+    CHECK(mixerStats().lateStarts == 0);
+}
+
+TEST_CASE("A fixed delay stays fixed whatever arrives and now ignores it")
+{
+    Offline mixer; // the tests' mixer has its delay set: fixed
+    CHECK_FALSE(isScheduleDelayAdaptive());
+    const TestSound sound(click());
+    // A 30 fps game against a fixed 20 ms: its sounds arrive late, and are counted.
+    setScheduleDelay(0.02f);
+    frames(mixer, sound, 0, 1, 1.0 / 30, 3);
+    CHECK(scheduleDelay() == 0.02f);
+    CHECK(mixerStats().lateStarts > 0);
+    // Now: the next block, whatever the delay.
+    const uint64_t before = mixer.frames;
+    (void)playOneShot(sound.id, now, here, 1, masterBus);
+    mixer.mixSeconds(0.1);
+    CHECK(mixer.onset(0.1f, before) == static_cast<int64_t>(before));
+    useAdaptiveScheduleDelay();
+    CHECK(isScheduleDelayAdaptive());
+}

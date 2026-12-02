@@ -49,6 +49,7 @@ SDL_AudioStream* stream = nullptr;
 uint64_t offlineStart = 0;
 uint64_t offlineFrames = 0;
 float pendingDelay = defaultScheduleDelay;
+bool pendingAdaptive = true; // ADR 0147
 uint32_t nextVoice = 1;
 uint32_t createdSounds = 0;
 
@@ -597,7 +598,14 @@ void start(Mode next)
 {
     assets::registerLoadStarter(startSoundLoads);
     mixer = createMixer();
-    setDelay(*mixer, pendingDelay);
+    if (pendingAdaptive)
+    {
+        setAdaptive(*mixer); // from defaultScheduleDelay, a fresh mixer's
+    }
+    else
+    {
+        setDelay(*mixer, pendingDelay);
+    }
     mode = next;
     sourceStates.clear();
     sourceWorld = nullptr;
@@ -760,7 +768,14 @@ bool startMixing()
         return false;
     }
     mixer = made;
-    setDelay(*mixer, pendingDelay);
+    if (pendingAdaptive)
+    {
+        setAdaptive(*mixer); // from defaultScheduleDelay, a fresh mixer's
+    }
+    else
+    {
+        setDelay(*mixer, pendingDelay);
+    }
     mode = Mode::Device;
     sourceStates.clear();
     sourceWorld = nullptr;
@@ -831,15 +846,30 @@ void stopMixing()
 void setScheduleDelay(float seconds)
 {
     pendingDelay = std::max(seconds, 0.0f);
+    pendingAdaptive = false;
     if (mixer != nullptr)
     {
         setDelay(*mixer, pendingDelay);
     }
 }
 
+void useAdaptiveScheduleDelay()
+{
+    pendingAdaptive = true;
+    if (mixer != nullptr)
+    {
+        setAdaptive(*mixer);
+    }
+}
+
+bool isScheduleDelayAdaptive()
+{
+    return mixer != nullptr ? isAdaptive(*mixer) : pendingAdaptive;
+}
+
 float scheduleDelay()
 {
-    return pendingDelay;
+    return mixer != nullptr ? delay(*mixer) : pendingDelay;
 }
 
 MixerStats mixerStats()

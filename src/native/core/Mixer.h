@@ -150,8 +150,14 @@ void destroyMixer(Mixer* mixer);
 // Main thread.
 bool send(Mixer& mixer, const Command& command);
 bool receive(Mixer& mixer, Feedback& feedback);
+// A fixed delay (turning adaptive off); adaptive again (ADR 0147).
 void setDelay(Mixer& mixer, float seconds);
+void setAdaptive(Mixer& mixer);
+bool isAdaptive(const Mixer& mixer);
 float delay(const Mixer& mixer);
+// The adaptive delay's windows: the needs of the last few, each this long.
+inline constexpr uint32_t adaptiveWindows = 4;
+inline constexpr double adaptiveWindowSeconds = 0.5;
 MixerStats stats(const Mixer& mixer);
 void noteUnderrun(Mixer& mixer);
 void setLatencyEstimate(Mixer& mixer, float seconds);

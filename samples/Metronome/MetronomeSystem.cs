@@ -66,6 +66,8 @@ public sealed class MetronomeSystem : GameSystem
         _nextClick = _start + 200_000_000;
         if (_check)
         {
+            // A known, fixed delay (ADR 0147): each click is measured against it.
+            AudioMixer.ScheduleDelay = AudioMixer.DefaultScheduleDelay;
             AudioApi.StartOfflineMixing(_start);
         }
 
