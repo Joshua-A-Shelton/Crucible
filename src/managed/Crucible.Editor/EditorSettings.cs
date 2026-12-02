@@ -37,6 +37,9 @@ public sealed class EditorSettings
     /// <summary>The Inspector's name column, as last dragged (ADR 0130).</summary>
     public float InspectorNameWidth { get; set; } = DefaultInspectorNameWidth;
 
+    /// <summary>Where the handles act from with several selected (ADR 0149), as the Viewport's toggle last set it.</summary>
+    public PivotMode Pivot { get; set; }
+
     /// <summary>
     /// This machine's Steamworks SDK (ADR 0145): the folder unzipped from
     /// Valve's download, whose steam_api library Build copies into the
@@ -106,6 +109,11 @@ public sealed class EditorSettings
                     }
                 }
             }
+            if (root["Pivot"] is JsonValue pivot && pivot.TryGetValue(out string? pivotName) &&
+                Enum.TryParse(pivotName, out PivotMode pivotMode) && Enum.IsDefined(pivotMode))
+            {
+                settings.Pivot = pivotMode;
+            }
             if (root["SteamworksSdk"] is JsonValue sdk && sdk.TryGetValue(out string? sdkFolder) && sdkFolder.Length > 0)
             {
                 settings.SteamworksSdk = sdkFolder;
@@ -166,6 +174,10 @@ public sealed class EditorSettings
         {
             root["CollapsedCategories"] = new JsonArray(
                 [.. CollapsedCategories.Order(StringComparer.Ordinal).Select(group => (JsonNode)JsonValue.Create(group))]);
+        }
+        if (Pivot != PivotMode.Center)
+        {
+            root["Pivot"] = Pivot.ToString();
         }
         if (SteamworksSdk is { Length: > 0 } sdk)
         {

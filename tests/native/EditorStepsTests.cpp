@@ -152,6 +152,32 @@ TEST_SUITE("gpu")
                 CHECK(count(pixels, isOrange) > 10);
                 CHECK(isRed(pixelOf(pixels, view, {-3, 0, 0}))); // the inside isn't painted
                 render::setSurfaceSelection(surface, {});
+                // Any number outlined (ADR 0149): forty off to the side first,
+                // then the right quad, the 41st, outlined too; the left one not.
+                std::vector<Entity> many;
+                for (int i = 0; i < 40; ++i)
+                {
+                    many.push_back(scene.quad(redQuad, {100.0f + static_cast<float>(i), 0, 0}, 1));
+                }
+                many.push_back(right);
+                render::setSurfaceSelection(surface, many);
+                scene.render(surface);
+                pixels = readPixels(surface, width, height);
+                size_t rightOrange = 0, leftOrange = 0;
+                for (uint32_t py = 0; py < height; ++py)
+                {
+                    for (uint32_t px = 0; px < width; ++px)
+                    {
+                        const size_t at = (static_cast<size_t>(py) * width + px) * 4;
+                        if (isOrange({pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]}))
+                        {
+                            (px >= width / 2 ? rightOrange : leftOrange) += 1;
+                        }
+                    }
+                }
+                CHECK(rightOrange > 10);
+                CHECK(leftOrange == 0);
+                render::setSurfaceSelection(surface, {});
 
                 // The grid on the ground, seen from above it.
                 REQUIRE(render::setSurfaceCamera(surface, {0, 3, -10}, {0, 0, 0, 1}, camera));

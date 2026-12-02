@@ -75,7 +75,10 @@ inline constexpr uint32_t pixelDepthDescriptor = pixelBehindDescriptor + framesI
 // and the light buffer as sprites read it.
 inline constexpr uint32_t lights2DDescriptor = pixelDepthDescriptor + framesInFlight;  // + frame slot
 inline constexpr uint32_t lightBufferDescriptor = lights2DDescriptor + framesInFlight; // + frame slot
-inline constexpr uint32_t stepDescriptors = lightBufferDescriptor + framesInFlight;    // + frame slot * per frame
+// The editor's SelectionOutline (ADR 0149): the outlined entities, a bit
+// each by index plus one (StructuredBuffer<uint>).
+inline constexpr uint32_t outlineBitsDescriptor = lightBufferDescriptor + framesInFlight; // + frame slot
+inline constexpr uint32_t stepDescriptors = outlineBitsDescriptor + framesInFlight;       // + frame slot * per frame
 static_assert(stepDescriptors + stepDescriptorsPerFrame * framesInFlight <= descriptorsPerSurface);
 // 8 surfaces from slot 8, below the loaded assets'.
 static_assert(8 + 8 * descriptorsPerSurface <= firstAssetDescriptor);

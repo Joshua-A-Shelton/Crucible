@@ -23,11 +23,11 @@ internal sealed partial class Shell
 
     private void RegisterEntityCommands()
     {
-        Commands.Add(new Command("Edit.Cut", "Cut", () => Cut(Selection.Selected), HasSelection)
+        Commands.Add(new Command("Edit.Cut", "Cut", () => Cut(Selection.All), HasSelection)
         {
             Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.X),
         });
-        Commands.Add(new Command("Edit.Copy", "Copy", () => Copy(Selection.Selected), HasSelection)
+        Commands.Add(new Command("Edit.Copy", "Copy", () => Copy(Selection.All), HasSelection)
         {
             Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.C),
         });
@@ -39,8 +39,16 @@ internal sealed partial class Shell
         {
             Shortcut = new Shortcut(KeyModifiers.Ctrl | KeyModifiers.Shift, Keycode.V),
         });
-        Commands.Add(new Command("Hierarchy.MoveToTopLevel", "Move to Top Level", () => MoveToTopLevel(Selection.Selected),
-            () => HasSelection() && !World.ParentOf(Selection.Selected).IsNull));
+        Commands.Add(new Command("Hierarchy.MoveToTopLevel", "Move to Top Level", () =>
+        {
+            Entity[] moving = [.. TopmostOf(Selection.All).Where(entity => !World.ParentOf(entity).IsNull)];
+            History.BeginGroup(moving.Length > 1 ? $"Move {moving.Length} to Top Level" : "Move to Top Level");
+            foreach (Entity entity in moving)
+            {
+                MoveToTopLevel(entity);
+            }
+            History.EndGroup();
+        }, () => HasSelection() && Selection.All.Any(entity => World.IsAlive(entity) && !World.ParentOf(entity).IsNull)));
         Commands.Add(new Command("View.Frame", "Frame in Viewport", FrameInViewport));
         Commands.Add(new Command("Hierarchy.AddComponent", "Add Component…", () => AddComponentTo(Selection.Selected), HasSelection));
         Commands.Add(new Command("Hierarchy.ShowPrefab", "Show Prefab in Assets", () => ShowPrefabOf(Selection.Selected),
@@ -134,7 +142,10 @@ internal sealed partial class Shell
     /// </summary>
     internal ContextMenu EntityMenu(Entity entity)
     {
-        Selection.Selected = entity;
+        if (!Selection.Contains(entity))
+        {
+            Selection.Selected = entity; // on one of several selected, it acts on them all
+        }
         ContextMenu menu = new();
         menu.Add(new MenuItem("Create") { Submenu = CreateMenu(entity) });
         menu.AddSeparator();
@@ -192,25 +203,38 @@ internal sealed partial class Shell
     // -----------------------------------------------------------------------
 
     /// <summary>An entity and what's under it on the clipboard, as scene text (prefab instances as instances).</summary>
-    public void Copy(Entity entity)
+    public void Copy(Entity entity) => Copy([entity]);
+
+    /// <summary>
+    /// Entities and what's under each on the clipboard (ADR 0149), in the
+    /// Hierarchy's order: each as scene text after its own header line
+    /// (JSON can't hold that line, so it splits them).
+    /// </summary>
+    public void Copy(IEnumerable<Entity> entities)
     {
-        if (!HasLive(entity))
+        Entity[] roots = TopmostOf(entities);
+        if (roots.Length == 0)
         {
             return;
         }
-        Clipboard.Text = ClipboardHeader + "\n" + Encoding.UTF8.GetString(SceneIds.Capture(World, entity, Prefabs));
-        Status($"Copied {LabelOf(entity)}");
+        Clipboard.Text = string.Join("\n", roots.Select(root =>
+            ClipboardHeader + "\n" + Encoding.UTF8.GetString(SceneIds.Capture(World, root, Prefabs))));
+        Status(roots.Length == 1 ? $"Copied {LabelOf(roots[0])}" : $"Copied {roots.Length} entities");
     }
 
     /// <summary>Copy, then Delete (past extensions, as Delete is).</summary>
-    public void Cut(Entity entity)
+    public void Cut(Entity entity) => Cut([entity]);
+
+    /// <summary>Copy, then Delete, on several (ADR 0149).</summary>
+    public void Cut(IEnumerable<Entity> entities)
     {
-        if (!HasLive(entity) || RefuseInsideInstance(entity, "cut"))
+        Entity[] roots = [.. TopmostOf(entities).Where(entity => !RefuseInsideInstance(entity, "cut"))];
+        if (roots.Length == 0)
         {
             return;
         }
-        Copy(entity);
-        DeleteWithChanges(entity);
+        Copy(roots);
+        DeleteWithChanges(roots);
     }
 
     /// <summary>Whether the clipboard holds entities.</summary>
@@ -228,7 +252,8 @@ internal sealed partial class Shell
         {
             return Entity.Null;
         }
-        byte[] subtree = Encoding.UTF8.GetBytes(Clipboard.Text[(ClipboardHeader.Length + 1)..]);
+        byte[][] subtrees = [.. Clipboard.Text[(ClipboardHeader.Length + 1)..]
+            .Split("\n" + ClipboardHeader + "\n").Select(Encoding.UTF8.GetBytes)];
         Entity selected = HasLive(Selection.Selected) ? Selection.Selected : Entity.Null;
         if (!selected.IsNull && RefuseInsideInstance(asChild ? selected : World.ParentOf(selected), "paste into"))
         {
@@ -239,18 +264,29 @@ internal sealed partial class Shell
         Entity made = Entity.Null;
         RunChange(new SceneChange([]), "Paste", _ => { }, () =>
         {
-            try
+            List<Entity> pasted = [];
+            foreach (byte[] subtree in subtrees)
             {
-                made = SceneIds.Restore(World, subtree, SceneIds.IdOf(World, parent), index, Prefabs, newIds: true);
+                try
+                {
+                    // In the clipboard's order, each after the last.
+                    Entity root = SceneIds.Restore(World, subtree, SceneIds.IdOf(World, parent), index < 0 ? -1 : index + pasted.Count,
+                        Prefabs, newIds: true);
+                    RecordCreated("Paste", root);
+                    pasted.Add(root);
+                }
+                catch (Exception exception) when (exception is InvalidDataException or System.Text.Json.JsonException)
+                {
+                    LogError($"Can't paste: {exception.Message}");
+                }
             }
-            catch (Exception exception) when (exception is InvalidDataException or System.Text.Json.JsonException)
+            if (pasted.Count == 0)
             {
-                LogError($"Can't paste: {exception.Message}");
                 return null;
             }
-            RecordCreated("Paste", made);
-            Selection.Selected = made;
-            (Entity Original, Entity Copy)[] copies = [(made, made)];
+            made = pasted[0];
+            Selection.Set(pasted);
+            (Entity Original, Entity Copy)[] copies = [.. pasted.Select(root => (root, root))];
             return scene => scene.RaiseDuplicated(copies);
         });
         return made;
@@ -285,10 +321,14 @@ internal sealed partial class Shell
         {
             return;
         }
-        Selection.Selected = entity;
+        if (!Selection.Contains(entity))
+        {
+            Selection.Selected = entity; // one of several selected: added to them all (ADR 0149)
+        }
         OpenPanel("Inspector");
         if (_open.GetValueOrDefault("Inspector") is InspectorPanel inspector)
         {
+            inspector.Update(); // the selection as it is now
             inspector.ShowAddMenu();
         }
     }

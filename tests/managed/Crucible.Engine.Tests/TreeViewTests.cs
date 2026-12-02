@@ -214,6 +214,78 @@ public class TreeViewTests
         await Assert.That(tree.SelectedNode).IsEqualTo(2UL);
     }
 
+    private static InputEvent Held(InputEvent input, KeyModifiers held)
+    {
+        input.Modifiers = (uint)held;
+        return input;
+    }
+
+    private static string Selected(TreeView tree) => string.Join(",", tree.SelectedNodes);
+
+    // Rows marked selected, in order.
+    private static string Marked(TreeView tree) =>
+        string.Join(",", Enumerable.Range(0, tree.RowCount).Select(tree.RowNode)
+            .Where(node => tree.RowOf(node)?.Parent is { } item && item.Classes.Contains("selected")));
+
+    [Test]
+    public async Task MultiSelectTreesTakeCtrlAndShiftAndKeepSeveralForADrag()
+    {
+        using Rig rig = new();
+        TreeView tree = rig.Add(Sample());
+        tree.MultiSelect = true;
+        tree.CanDrag = true;
+        tree.SetExpanded(1, true);
+        rig.Layout();
+        List<TreeDrop> drops = [];
+        tree.Dropped += (_, drop) => drops.Add(drop);
+        void Click(ulong node, KeyModifiers held = KeyModifiers.None)
+        {
+            Vector2 at = RowPoint(tree, node, 0.5f);
+            rig.Send(Held(Motion(at), held), Held(Button(at, true), held), Held(Button(at, false), held));
+        }
+
+        // A click selects one; Ctrl+click adds one, the active last, and takes it out again.
+        Click(1);
+        await Assert.That(Selected(tree)).IsEqualTo("1");
+        Click(11, KeyModifiers.Ctrl);
+        await Assert.That(Selected(tree)).IsEqualTo("1,11");
+        await Assert.That(tree.SelectedNode).IsEqualTo(11UL);
+        await Assert.That(Marked(tree)).IsEqualTo("1,11");
+        Click(1, KeyModifiers.Ctrl);
+        await Assert.That(Selected(tree)).IsEqualTo("11");
+
+        // Shift+click: the rows from the last one clicked, the clicked one active.
+        Click(2, KeyModifiers.Shift);
+        await Assert.That(Selected(tree)).IsEqualTo("1,10,11,2");
+        await Assert.That(Marked(tree)).IsEqualTo("1,10,11,2");
+
+        // A press on one of several, dragged: all stay selected and it drops; released without moving: just it.
+        Vector2 from = RowPoint(tree, 10, 0.5f), to = RowPoint(tree, 2, 0.9f);
+        rig.Send(Motion(from), Button(from, true), Motion(from + new Vector2(0, 10)), Motion(to), Button(to, false));
+        await Assert.That(Selected(tree)).IsEqualTo("1,10,11,2");
+        await Assert.That(drops.Count).IsEqualTo(1);
+        Click(10);
+        await Assert.That(Selected(tree)).IsEqualTo("10");
+
+        // Shift with the arrows goes on from there; Ctrl with them moves focus alone.
+        rig.Send(Held(Key(Down), KeyModifiers.Shift));
+        await Assert.That(Selected(tree)).IsEqualTo("10,11");
+        rig.Send(Held(Key(Down), KeyModifiers.Ctrl));
+        await Assert.That(Selected(tree)).IsEqualTo("10,11");
+        await Assert.That(rig.Root.FocusedElement is ListItem { Index: 3 }).IsTrue();
+
+        // Set from outside: these, the last active, raising one change.
+        int changes = 0;
+        tree.SelectionChanged += _ => ++changes;
+        tree.SetSelection([2, 1, 2]);
+        await Assert.That(Selected(tree)).IsEqualTo("1,2");
+        await Assert.That(tree.SelectedNode).IsEqualTo(2UL);
+        tree.SetSelection([1, 2]);
+        await Assert.That(changes).IsEqualTo(1);
+        tree.SelectedNode = 11;
+        await Assert.That(Selected(tree)).IsEqualTo("11");
+    }
+
     [Test]
     public async Task RowsRenameInlineAndEscapeKeepsTheOldText()
     {

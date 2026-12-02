@@ -30,6 +30,12 @@ public abstract class UndoStep
     /// of one entity becoming one); false keeps both.
     /// </summary>
     internal virtual bool TryMerge(UndoStep later) => false;
+
+    /// <summary>
+    /// Whether a later step touches nothing this one does, so in a group it
+    /// can merge with a step before this one (several entities dragged, ADR 0149).
+    /// </summary>
+    internal virtual bool IsIndependentOf(UndoStep later) => false;
 }
 
 /// <summary>
@@ -77,7 +83,18 @@ public sealed class UndoHistory
         ArgumentNullException.ThrowIfNull(step);
         if (_open is not null)
         {
-            if (_open.Steps.Count == 0 || !_open.Steps[^1].TryMerge(step))
+            // Back past steps it's independent of, so a drag of several
+            // entities keeps one step each, not one each a frame.
+            bool merged = false;
+            for (int i = _open.Steps.Count - 1; i >= 0 && !merged; --i)
+            {
+                merged = _open.Steps[i].TryMerge(step);
+                if (!merged && !_open.Steps[i].IsIndependentOf(step))
+                {
+                    break;
+                }
+            }
+            if (!merged)
             {
                 _open.Steps.Add(step);
             }

@@ -90,6 +90,26 @@ public class NumberField : TextField
 
     public event Action<NumberField>? ValueChanged;
 
+    private bool _mixed;
+
+    /// <summary>
+    /// Several values at once (the Inspector with several selected, ADR
+    /// 0149): it shows "—" until a value is typed, scrubbed, or stepped,
+    /// and a typed value counts even if it's <see cref="Value"/> already.
+    /// </summary>
+    internal bool IsMixed
+    {
+        get => _mixed;
+        set
+        {
+            if (_mixed != value)
+            {
+                _mixed = value;
+                ShowValue();
+            }
+        }
+    }
+
     /// <summary>A value as the field shows it: with at least as many decimals as <see cref="Step"/> has, up to six.</summary>
     public string Format(double value)
     {
@@ -110,14 +130,22 @@ public class NumberField : TextField
             return;
         }
         double before = _value;
-        if (double.TryParse(Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double typed) &&
-            double.IsFinite(typed))
+        bool mixed = _mixed;
+        bool typedNumber = double.TryParse(Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double typed) &&
+                           double.IsFinite(typed);
+        if (typedNumber)
         {
+            _mixed = false;
             Value = typed;
         }
         ShowValue(); // tidied, or put back if it wasn't a number
         if (_value != before)
         {
+            MarkCommitted();
+        }
+        else if (mixed && typedNumber)
+        {
+            ValueChanged?.Invoke(this); // the value the others now take too
             MarkCommitted();
         }
     }
@@ -182,6 +210,7 @@ public class NumberField : TextField
             _scrubbing |= MathF.Abs(moved) >= ScrubThreshold;
             if (_scrubbing)
             {
+                _mixed = false;
                 double steps = MathF.Round(moved / ScrubUnitsPerStep) * ((e.Modifiers & KeyModifiers.Shift) != 0 ? 10 : 1);
                 Value = _scrubStartValue + steps * _step;
                 SelectAll();
@@ -219,6 +248,7 @@ public class NumberField : TextField
     private void Nudge(int direction, KeyModifiers modifiers)
     {
         double before = _value;
+        _mixed = false;
         Value = _value + direction * _step * ((modifiers & KeyModifiers.Shift) != 0 ? 10 : 1);
         SelectAll();
         if (_value != before)
@@ -230,7 +260,7 @@ public class NumberField : TextField
     // The text shows the value, without counting as typing.
     private void ShowValue()
     {
-        string text = Format(_value);
+        string text = _mixed ? "—" : Format(_value);
         if (text != Text)
         {
             _settingText = true;

@@ -30,6 +30,7 @@ public sealed class InspectorPanel : EditorPanel
     private readonly StackPanel _empty = new() { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly DockPanel _header = new();
     private Entity _entity;
+    private Entity[] _entities = [];
     private string? _shape; // the entity and its component names, when the sections were made (null: not yet)
     private bool _stale = true;
     private PrefabValues? _prefab;
@@ -109,8 +110,14 @@ public sealed class InspectorPanel : EditorPanel
         }
     }
 
-    /// <summary>The selected entity being shown, or <see cref="Entity.Null"/>.</summary>
+    /// <summary>The selected entity being shown (the active one, with several), or <see cref="Entity.Null"/>.</summary>
     public Entity Entity => _entity;
+
+    /// <summary>
+    /// Every selected entity shown (ADR 0149): their shared components, a
+    /// field whose values differ marked "—", an edit made to them all.
+    /// </summary>
+    internal IReadOnlyList<Entity> Entities => _entities;
 
     public IReadOnlyList<ComponentSection> Sections => [.. _sections.Children.OfType<ComponentSection>()];
 
@@ -166,17 +173,19 @@ public sealed class InspectorPanel : EditorPanel
         Entity selected = _shell.HasWorld && _shell.Selection.Selected.Value != 0 && _shell.World.IsAlive(_shell.Selection.Selected)
             ? _shell.Selection.Selected
             : Entity.Null;
+        Entity[] all = selected.IsNull ? [] : [.. _shell.Selection.All.Where(_shell.World.IsAlive)];
         AssetEntry? asset = selected.IsNull ? _shell.Database?.Find(_shell.InspectedAsset) : null;
-        string shape = !selected.IsNull ? $"{selected.Value}:{string.Join(",", Components(selected))}:drawers {_shell.DrawersVersion}"
+        string shape = !selected.IsNull
+            ? $"{string.Join(",", all.Select(entity => entity.Value))}:{string.Join(",", Components(all))}:drawers {_shell.DrawersVersion}"
             : asset is not null ? $"asset:{asset.Id}"
             : "";
         if (shape != _shape || (_stale && selected.Value != _entity.Value))
         {
-            Rebuild(selected, asset, shape);
+            Rebuild(selected, all, asset, shape);
         }
         else if (_stale)
         {
-            _prefab = selected.IsNull ? null : PrefabValues.Of(_shell.World, selected, _shell.Prefabs);
+            _prefab = selected.IsNull || _entities.Length > 1 ? null : PrefabValues.Of(_shell.World, selected, _shell.Prefabs);
             if (asset is not null && ImportSettings is { } settings)
             {
                 settings.Reload(_shell.Database!.SettingsOf(asset.Id));
@@ -186,7 +195,7 @@ public sealed class InspectorPanel : EditorPanel
         _add.Visibility = selected.IsNull ? Visibility.Collapsed : Visibility.Visible;
         // No header over the empty state: it would be an empty strip.
         _header.Visibility = selected.IsNull && asset is null ? Visibility.Collapsed : Visibility.Visible;
-        _title.Text = !selected.IsNull ? _shell.LabelOf(selected) : asset?.Path ?? "";
+        _title.Text = _entities.Length > 1 ? $"{_entities.Length} entities" : !selected.IsNull ? _shell.LabelOf(selected) : asset?.Path ?? "";
         foreach (ComponentSection section in _sections.Children.OfType<ComponentSection>())
         {
             section.Update();
@@ -197,22 +206,23 @@ public sealed class InspectorPanel : EditorPanel
     /// <summary>The inspected asset's import settings section, if one is shown.</summary>
     public ImportSettingsSection? ImportSettings => _sections.Children.OfType<ImportSettingsSection>().FirstOrDefault();
 
-    // The saved components it has, the transform first, then by name.
-    private string[] Components(Entity entity)
+    // The saved components they all have, the transform first, then by name.
+    private string[] Components(IReadOnlyList<Entity> entities)
     {
         World world = _shell.World;
         return
         [
-            .. SavedComponents.All().Where(saved => world.Has(entity, saved.Id))
+            .. SavedComponents.All().Where(saved => entities.All(entity => world.Has(entity, saved.Id)))
                 .OrderBy(saved => saved.Type != typeof(LocalTransform) && saved.Type != typeof(Transform2D))
                 .ThenBy(saved => saved.Name, StringComparer.Ordinal)
                 .Select(saved => saved.Name),
         ];
     }
 
-    private void Rebuild(Entity entity, AssetEntry? asset, string shape)
+    private void Rebuild(Entity entity, Entity[] entities, AssetEntry? asset, string shape)
     {
         _entity = entity;
+        _entities = entities;
         _shape = shape;
         _sections.Clear();
         if (entity.IsNull)
@@ -234,8 +244,9 @@ public sealed class InspectorPanel : EditorPanel
             }
             return;
         }
-        _prefab = PrefabValues.Of(_shell.World, entity, _shell.Prefabs);
-        foreach (string name in Components(entity))
+        // A prefab's values (overrides, Revert) are one instance's: shown with one selected.
+        _prefab = entities.Length > 1 ? null : PrefabValues.Of(_shell.World, entity, _shell.Prefabs);
+        foreach (string name in Components(entities))
         {
             if (SavedComponents.Find(name) is { } saved)
             {
@@ -244,7 +255,8 @@ public sealed class InspectorPanel : EditorPanel
         }
     }
 
-    // Add Component's dialog (ADR 0127): the saved components it hasn't.
+    // Add Component's dialog (ADR 0127): the saved components it hasn't
+    // (with several, any of them hasn't; added to those, ADR 0149).
     internal void ShowAddMenu()
     {
         if (_entity.IsNull || Root is not { } root)
@@ -252,7 +264,9 @@ public sealed class InspectorPanel : EditorPanel
             return;
         }
         World world = _shell.World;
-        Picker = new ComponentPicker(_shell, _entity, SavedComponents.All().Where(saved => !world.Has(_entity, saved.Id)));
+        Entity[] entities = _entities.Length > 0 ? _entities : [_entity];
+        Picker = new ComponentPicker(_shell, entities,
+            SavedComponents.All().Where(saved => entities.Any(entity => !world.Has(entity, saved.Id))));
         Picker.Show(_shell.Main.Root);
     }
 
@@ -305,6 +319,7 @@ public sealed class ComponentSection : UIElement, IFieldOwner
     // Its editors (ADR 0120), an icon naming them in its tooltip (ADR 0124).
     private readonly IconButton _open = new("square-arrow-out-up-right", "Open") { Visibility = Visibility.Collapsed };
     private JsonNode? _value;
+    private JsonNode?[] _values = []; // every selected entity's, with several (ADR 0149)
 
     internal ComponentSection(InspectorPanel inspector, SavedComponent saved)
     {
@@ -352,7 +367,8 @@ public sealed class ComponentSection : UIElement, IFieldOwner
         body.Add(header);
         body.Add(_fields);
         AddChild(body);
-        if (inspector.Shell.ComponentDrawer(saved.Type) is { } registration)
+        // A custom inspector draws one entity's: with several, the fields are shown as generated.
+        if (inspector.Entities.Count <= 1 && inspector.Shell.ComponentDrawer(saved.Type) is { } registration)
         {
             DrawerHost host = new(this, saved.Type.Name, [], saved.Fields, () => _value,
                 (value, title) =>
@@ -433,6 +449,9 @@ public sealed class ComponentSection : UIElement, IFieldOwner
     internal void Update()
     {
         _value = SceneIds.Read(Shell.World, Entity, Component);
+        _values = _inspector.Entities.Count > 1
+            ? [.. _inspector.Entities.Select(entity => Shell.World.IsAlive(entity) ? SceneIds.Read(Shell.World, entity, Component) : null)]
+            : [];
         IReadOnlyList<(string Id, string Title)> editors = Shell.EditorsFor(Entity, Component);
         _open.Visibility = editors.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _open.ToolTip = editors.Count == 1 ? $"Open in {editors[0].Title}" : "Open…";
@@ -449,13 +468,22 @@ public sealed class ComponentSection : UIElement, IFieldOwner
         {
             JsonNode? value = (_value as JsonObject)?[editor.Field.Name];
             bool overridden = added || (prefab is not null && !JsonNode.DeepEquals(value, prefab[editor.Field.Name]));
-            editor.Update(value, overridden);
+            editor.Update(value, overridden, _values.Length > 1 ? [.. _values.Select(each => (each as JsonObject)?[editor.Field.Name])] : null);
         }
     }
 
     /// <summary>Sets the value at a path inside the component (keys and list indices) and records it.</summary>
     internal void Edit(IReadOnlyList<object> path, JsonNode? value, string title)
     {
+        if (_inspector.Entities.Count > 1)
+        {
+            // What changed from the value shown goes to each (ADR 0149): a
+            // vector's one number, a list's added item; the rest of each's stays.
+            JsonNode? shown = Json.Get(_value, path);
+            bool same = JsonNode.DeepEquals(shown, value); // a "—" field set to the active one's value
+            EditEach(path, each => same ? value?.DeepClone() : Json.Patch(shown, value, each), title);
+            return;
+        }
         if (_value?.DeepClone() is not JsonNode whole)
         {
             return;
@@ -465,6 +493,22 @@ public sealed class ComponentSection : UIElement, IFieldOwner
             return;
         }
         Shell.SetComponent(Entity, Component, whole, title);
+        Update();
+    }
+
+    /// <summary>Sets the value at a path in each selected entity's component from what it is there, as one step.</summary>
+    internal void EditEach(IReadOnlyList<object> path, Func<JsonNode?, JsonNode?> change, string title)
+    {
+        Shell.History.BeginGroup(title);
+        foreach (Entity entity in _inspector.Entities.Count > 1 ? _inspector.Entities : [Entity])
+        {
+            if (Shell.World.IsAlive(entity) && SceneIds.Read(Shell.World, entity, Component) is JsonNode whole &&
+                Json.Set(whole, path, change(Json.Get(whole, path))))
+            {
+                Shell.SetComponent(entity, Component, whole, title);
+            }
+        }
+        Shell.History.EndGroup();
         Update();
     }
 
@@ -483,6 +527,11 @@ public sealed class ComponentSection : UIElement, IFieldOwner
     JsonNode? IFieldOwner.ValueAt(IReadOnlyList<object> path) => Json.Get(_value, path);
 
     void IFieldOwner.Edit(IReadOnlyList<object> path, JsonNode? value, string title) => Edit(path, value, title);
+
+    void IFieldOwner.EditEach(IReadOnlyList<object> path, Func<JsonNode?, JsonNode?> change, string title) =>
+        EditEach(path, change, title);
+
+    bool IFieldOwner.IsSeveral => _inspector.Entities.Count > 1;
 
     void IFieldOwner.Revert(string field) => Revert(field);
 
@@ -506,7 +555,16 @@ public sealed class ComponentSection : UIElement, IFieldOwner
         {
             menu.AddSeparator();
         }
-        menu.Add("Remove Component", () => Shell.RemoveComponent(entity, component));
+        Entity[] all = [.. _inspector.Entities.Count > 1 ? _inspector.Entities : [entity]];
+        menu.Add("Remove Component", () =>
+        {
+            Shell.History.BeginGroup("Remove Component");
+            foreach (Entity each in all)
+            {
+                Shell.RemoveComponent(each, component);
+            }
+            Shell.History.EndGroup();
+        });
         if (InPrefab && !JsonNode.DeepEquals(PrefabValue, _value))
         {
             JsonNode? prefab = PrefabValue?.DeepClone();
@@ -543,6 +601,55 @@ public sealed class ComponentSection : UIElement, IFieldOwner
             return node;
         }
 
+        /// <summary>
+        /// <paramref name="target"/> with what changed from <paramref name="shown"/>
+        /// to <paramref name="edited"/> (ADR 0149): objects and lists item by
+        /// item, items added or taken off the end; anything else, the edited value.
+        /// </summary>
+        public static JsonNode? Patch(JsonNode? shown, JsonNode? edited, JsonNode? target)
+        {
+            if (shown is JsonArray before && edited is JsonArray after && target is JsonArray each)
+            {
+                JsonArray result = (JsonArray)each.DeepClone();
+                for (int i = 0; i < Math.Min(before.Count, after.Count) && i < result.Count; ++i)
+                {
+                    if (!JsonNode.DeepEquals(before[i], after[i]))
+                    {
+                        result[i] = Patch(before[i], after[i], result[i]);
+                    }
+                }
+                for (int i = after.Count; i < before.Count && result.Count > 0; ++i)
+                {
+                    result.RemoveAt(result.Count - 1);
+                }
+                for (int i = before.Count; i < after.Count; ++i)
+                {
+                    result.Add(after[i]?.DeepClone());
+                }
+                return result;
+            }
+            if (shown is JsonObject was && edited is JsonObject now && target is JsonObject theirs)
+            {
+                JsonObject result = (JsonObject)theirs.DeepClone();
+                foreach ((string key, JsonNode? value) in now)
+                {
+                    if (!JsonNode.DeepEquals(was[key], value))
+                    {
+                        result[key] = Patch(was[key], value, theirs[key]);
+                    }
+                }
+                foreach ((string key, _) in was)
+                {
+                    if (!now.ContainsKey(key))
+                    {
+                        result.Remove(key);
+                    }
+                }
+                return result;
+            }
+            return edited?.DeepClone();
+        }
+
         public static bool Set(JsonNode root, IReadOnlyList<object> path, JsonNode? value)
         {
             if (Get(root, path.Take(path.Count - 1).ToArray()) is not { } parent)
@@ -577,6 +684,12 @@ internal interface IFieldOwner
 
     /// <summary>Sets the value at a path (keys and list indices).</summary>
     void Edit(IReadOnlyList<object> path, JsonNode? value, string title);
+
+    /// <summary>Sets the value at a path from what it is, in each entity edited (ADR 0149); one undo step.</summary>
+    void EditEach(IReadOnlyList<object> path, Func<JsonNode?, JsonNode?> change, string title);
+
+    /// <summary>Whether it edits several entities at once (ADR 0149).</summary>
+    bool IsSeveral { get; }
 
     /// <summary>A top-level field back to its reference value (the prefab's, the applied settings').</summary>
     void Revert(string field);
@@ -740,6 +853,11 @@ public sealed class ImportSettingsSection : UIElement, IFieldOwner
         }
     }
 
+    void IFieldOwner.EditEach(IReadOnlyList<object> path, Func<JsonNode?, JsonNode?> change, string title) =>
+        ((IFieldOwner)this).Edit(path, change(ComponentSection.Json.Get(_edited, path)), title);
+
+    bool IFieldOwner.IsSeveral => false;
+
     void IFieldOwner.Revert(string field)
     {
         _edited[field] = _applied[field]?.DeepClone();
@@ -782,6 +900,7 @@ public sealed class FieldEditor : UIElement
     private bool _grouped; // an undo group is open for a drag
     private Quaternion _shownRotation = new(float.NaN, 0, 0, 0);
     private JsonNode? _value;
+    private JsonNode?[]? _all; // every selected entity's value, with several (ADR 0149)
     // A custom inspector (ADR 0126) for its type or its [Drawer] name.
     private readonly DrawerHost? _host;
     private readonly IDrawerInstance? _drawer;
@@ -865,6 +984,15 @@ public sealed class FieldEditor : UIElement
     /// <summary>The value shown, as JSON.</summary>
     public JsonNode? Value => _value;
 
+    /// <summary>Whether the selected entities' values differ (ADR 0149): it shows "—" (class <c>mixed</c>).</summary>
+    public bool IsMixed => _all is { Length: > 1 } all && all.Any(each => !JsonNode.DeepEquals(each, all[0]));
+
+    // Whether they differ at one item of a list (a vector's number).
+    private bool IsMixedAt(int index) =>
+        _all is { Length: > 1 } all && all.Any(each => !JsonNode.DeepEquals(ItemOf(each, index), ItemOf(all[0], index)));
+
+    private static JsonNode? ItemOf(JsonNode? value, int index) => value is JsonArray list && index < list.Count ? list[index] : null;
+
     /// <summary>The controls in the row: number fields, a toggle, a drop-down, a swatch.</summary>
     public IEnumerable<UIElement> Controls => _row.Children.Where(child => child != _name);
 
@@ -881,9 +1009,11 @@ public sealed class FieldEditor : UIElement
     /// <summary>The editors inside it: a nested type's fields, or a list's items.</summary>
     public IReadOnlyList<FieldEditor> Nested => [.. _children.Children.OfType<FieldEditor>()];
 
-    internal void Update(JsonNode? value, bool overridden)
+    internal void Update(JsonNode? value, bool overridden, JsonNode?[]? all = null)
     {
         _value = value;
+        _all = all;
+        _name.Classes.Set("mixed", IsMixed);
         if (IsOverridden != overridden)
         {
             InvalidateVisual(); // its edge bar
@@ -903,7 +1033,8 @@ public sealed class FieldEditor : UIElement
             JsonObject? item = value as JsonObject;
             for (int i = 0; i < _items.Count; ++i)
             {
-                _items[i].Update(item?[_items[i].Field.Name], overridden);
+                string name = _items[i].Field.Name;
+                _items[i].Update(item?[name], overridden, all?.Select(each => (each as JsonObject)?[name]).ToArray());
             }
         }
         else if (Field.Kind is FieldKind.List or FieldKind.Array or FieldKind.FixedArray)
@@ -915,7 +1046,8 @@ public sealed class FieldEditor : UIElement
             }
             for (int i = 0; i < _items.Count; ++i)
             {
-                _items[i].Update(list![i], overridden);
+                int index = i;
+                _items[i].Update(list![i], overridden, all?.Select(each => ItemOf(each, index)).ToArray());
             }
         }
     }
@@ -1006,7 +1138,9 @@ public sealed class FieldEditor : UIElement
                     _show = value =>
                     {
                         showing = true;
-                        toggle.IsOn = value?.GetValueKind() == System.Text.Json.JsonValueKind.True;
+                        // Mixed: off, so a click turns them all on.
+                        toggle.IsOn = !IsMixed && value?.GetValueKind() == System.Text.Json.JsonValueKind.True;
+                        toggle.Classes.Set("mixed", IsMixed);
                         showing = false;
                     };
                     break;
@@ -1090,6 +1224,7 @@ public sealed class FieldEditor : UIElement
                             double shown = value is JsonValue v && v.TryGetValue(out double d) ? d : 0;
                             if (!number.IsFocused)
                             {
+                                number.IsMixed = IsMixed;
                                 number.Value = shown;
                             }
                             showing = true;
@@ -1104,6 +1239,7 @@ public sealed class FieldEditor : UIElement
                         {
                             if (!number.IsFocused)
                             {
+                                number.IsMixed = IsMixed;
                                 number.Value = value is JsonValue v && v.TryGetValue(out double d) ? d : 0;
                             }
                         };
@@ -1126,7 +1262,7 @@ public sealed class FieldEditor : UIElement
                     {
                         if (!text.IsFocused)
                         {
-                            text.Text = value is JsonValue v && v.TryGetValue(out string? s) ? s : "";
+                            text.Text = IsMixed ? "—" : value is JsonValue v && v.TryGetValue(out string? s) ? s : "";
                         }
                     };
                     break;
@@ -1166,6 +1302,7 @@ public sealed class FieldEditor : UIElement
                         float[] f = ReadFloats(value, Field.Kind == FieldKind.Vector4 ? 4 : 3);
                         showing = true;
                         color.Color = new Vector4(f[0], f[1], f[2], f.Length > 3 ? f[3] : 1);
+                        color.Classes.Set("mixed", IsMixed);
                         showing = false;
                     };
                     break;
@@ -1210,7 +1347,7 @@ public sealed class FieldEditor : UIElement
                         inner.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
                         if (value is not null)
                         {
-                            inner.Update(value, IsOverridden);
+                            inner.Update(value, IsOverridden, _all);
                         }
                     };
                     break;
@@ -1252,7 +1389,9 @@ public sealed class FieldEditor : UIElement
                     Add(remove);
                     Add(add);
                     Add(count);
-                    _show = value => count.Text = $"{(value as JsonArray)?.Count ?? 0} items";
+                    _show = value => count.Text = _all is { Length: > 1 } all && all.Select(each => (each as JsonArray)?.Count ?? 0).Distinct().Count() > 1
+                        ? "— items"
+                        : $"{(value as JsonArray)?.Count ?? 0} items";
                     break;
                 }
             case FieldKind.FixedArray:
@@ -1353,11 +1492,12 @@ public sealed class FieldEditor : UIElement
         Refresh();
         _show = value =>
         {
-            if (Array.IndexOf(values, current(value)) < 0)
+            if (!IsMixed && Array.IndexOf(values, current(value)) < 0)
             {
                 Refresh(); // set elsewhere (undo, a drop): its label, too
             }
             showing = true;
+            box.IsMixed = IsMixed;
             box.SelectedIndex = Array.IndexOf(values, current(value));
             showing = false;
         };
@@ -1601,7 +1741,8 @@ public sealed class FieldEditor : UIElement
         _show = value =>
         {
             showing = true;
-            box.SelectedIndex = Array.IndexOf(values, current(value));
+            box.IsMixed = IsMixed;
+            box.SelectedIndex = IsMixed ? -1 : Array.IndexOf(values, current(value));
             showing = false;
         };
     }
@@ -1616,6 +1757,17 @@ public sealed class FieldEditor : UIElement
             int component = i;
             fields[i] = Number(0.01, double.NegativeInfinity, double.PositiveInfinity, value =>
             {
+                if (_section.IsSeveral)
+                {
+                    // Each keeps its other numbers (ADR 0149).
+                    _section.EditEach(_path, each =>
+                    {
+                        float[] theirs = ReadFloats(each, count);
+                        theirs[component] = (float)value;
+                        return Floats(theirs);
+                    }, $"Edit {_label}");
+                    return;
+                }
                 float[] floats = ReadFloats(_value, count);
                 floats[component] = (float)value;
                 Commit(Floats(floats));
@@ -1631,6 +1783,7 @@ public sealed class FieldEditor : UIElement
             {
                 if (!fields[i].IsFocused)
                 {
+                    fields[i].IsMixed = IsMixedAt(i);
                     fields[i].Value = Math.Round(floats[i], 4);
                 }
             }
@@ -1650,6 +1803,21 @@ public sealed class FieldEditor : UIElement
             int axis = i;
             fields[i] = Number(1, double.NegativeInfinity, double.PositiveInfinity, value =>
             {
+                if (_section.IsSeveral)
+                {
+                    // Each keeps its other two angles (ADR 0149).
+                    _section.EditEach(_path, each =>
+                    {
+                        float[] q = ReadFloats(each, 4);
+                        Vector3 theirs = EulerDegrees(new Quaternion(q[0], q[1], q[2], q[3]));
+                        theirs[axis] = (float)value;
+                        Vector3 turned = theirs * (MathF.PI / 180);
+                        Quaternion result = Quaternion.CreateFromYawPitchRoll(turned.Y, turned.X, turned.Z);
+                        return Floats([result.X, result.Y, result.Z, result.W]);
+                    }, $"Edit {_label}");
+                    _shownRotation = new Quaternion(float.NaN, 0, 0, 0); // shown again from the active one's
+                    return;
+                }
                 angles[axis] = (float)value;
                 Vector3 radians = angles * (MathF.PI / 180);
                 Quaternion rotation = Quaternion.CreateFromYawPitchRoll(radians.Y, radians.X, radians.Z);
@@ -1669,10 +1837,12 @@ public sealed class FieldEditor : UIElement
                 angles = EulerDegrees(rotation);
                 _shownRotation = rotation;
             }
+            bool mixed = IsMixed;
             for (int i = 0; i < 3; ++i)
             {
                 if (!fields[i].IsFocused)
                 {
+                    fields[i].IsMixed = mixed;
                     fields[i].Value = Math.Round(angles[i], 2);
                 }
             }

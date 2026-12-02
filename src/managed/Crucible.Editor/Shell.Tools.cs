@@ -1,5 +1,6 @@
 using System.Numerics;
 using Crucible.Ecs;
+using Crucible.Scenes;
 using Crucible.Platform;
 using Crucible.UI;
 
@@ -159,7 +160,9 @@ internal sealed partial class Shell
 
 /// <summary>
 /// Move, Rotate, Scale (ADR 0067, 0121): the selection's handles in that
-/// mode, dragged as one undo step; a click off them selects what's under it.
+/// mode, dragged as one undo step; a click off them selects what's under it,
+/// Ctrl+click adds or takes it out, and dragging off them draws a box that
+/// selects what's in it (Ctrl adds), ADR 0149.
 /// </summary>
 internal sealed class TransformTool(Shell shell, string id, string title, HandleMode mode) : ViewportTool(id, title)
 {
@@ -170,8 +173,17 @@ internal sealed class TransformTool(Shell shell, string id, string title, Handle
         _ => "move",
     };
 
+    private const float BoxThreshold = 4; // how far a press moves before it's a box
+
     private HandlePart _hot;
     private bool _dragging;
+    private Vector2? _pressedAt; // a press off the handles: a click, or a box once it moves
+    private Vector2 _boxTo;
+    private bool _boxing;
+
+    // The box's fill and edge: the selection outline's orange, faint and solid.
+    private static readonly Vector4 _boxFill = new(1.0f, 0.5f, 0.1f, 0.12f);
+    private static readonly Vector4 _boxEdge = new(1.0f, 0.5f, 0.1f, 0.9f);
 
     public HandleMode Mode => mode;
 
@@ -189,12 +201,15 @@ internal sealed class TransformTool(Shell shell, string id, string title, Handle
             handles.HitTest(view.Camera, view.Size, world, pointer.Position) is var part && part != HandlePart.None)
         {
             handles.BeginDrag(part, view.Camera, view.Size, world, pointer.Position);
+            shell.BeginHandleDrag();
             _dragging = true;
             // The drag's moves undo as one (ADR 0068).
             shell.History.BeginGroup(mode.ToString());
             return true;
         }
-        view.PickEntity(pointer.Position, picked => shell.Selection.Selected = shell.Pickable(picked));
+        _pressedAt = pointer.Position;
+        _boxTo = pointer.Position;
+        _boxing = false;
         return true;
     }
 
@@ -204,6 +219,16 @@ internal sealed class TransformTool(Shell shell, string id, string title, Handle
         if (_dragging)
         {
             shell.SetSelectedTransform(handles.Drag(view.Camera, view.Size, pointer.Position, pointer.Ctrl));
+            return;
+        }
+        if (_pressedAt is { } from)
+        {
+            _boxTo = pointer.Position;
+            _boxing |= Vector2.Distance(from, pointer.Position) >= BoxThreshold;
+            if (_boxing)
+            {
+                view.Redraw();
+            }
             return;
         }
         HandlePart hot = shell.SelectedTransform() is { } world ? handles.HitTest(view.Camera, view.Size, world, pointer.Position) : HandlePart.None;
@@ -219,9 +244,57 @@ internal sealed class TransformTool(Shell shell, string id, string title, Handle
         if (_dragging)
         {
             view.View.Handles.EndDrag();
+            shell.EndHandleDrag();
             shell.History.EndGroup();
             _dragging = false;
         }
+        if (_pressedAt is not { } from)
+        {
+            return;
+        }
+        _pressedAt = null;
+        if (_boxing)
+        {
+            _boxing = false;
+            view.Redraw();
+            SelectInBox(view, Vector2.Min(from, pointer.Position), Vector2.Max(from, pointer.Position), pointer.Ctrl);
+            return;
+        }
+        bool toggle = pointer.Ctrl;
+        view.PickEntity(from, picked =>
+        {
+            Entity entity = shell.Pickable(picked);
+            if (!toggle)
+            {
+                shell.Selection.Selected = entity;
+            }
+            else if (!entity.IsNull)
+            {
+                shell.Selection.Toggle(entity);
+            }
+        });
+    }
+
+    // What a box takes: each entity a click could pick (the top-level ones)
+    // whose place is inside it, as the view shows it.
+    private void SelectInBox(ToolView view, Vector2 min, Vector2 max, bool add)
+    {
+        if (!shell.HasWorld)
+        {
+            return;
+        }
+        World world = shell.World;
+        List<Entity> inside = add ? [.. shell.Selection.All] : [];
+        foreach (Entity entity in RootOrder.RootsOf(world))
+        {
+            if ((world.Has(entity, Components.Of<LocalTransform>()) || world.Has(entity, Components.Of<Transform2D>())) &&
+                view.Project(world.ComputeWorldTransform(entity).Translation) is { } at &&
+                at.X >= min.X && at.Y >= min.Y && at.X <= max.X && at.Y <= max.Y)
+            {
+                inside.Add(entity);
+            }
+        }
+        shell.Selection.Set(inside);
     }
 
     public override void Draw(ToolView view, ToolCanvas canvas)
@@ -230,5 +303,17 @@ internal sealed class TransformTool(Shell shell, string id, string title, Handle
         {
             view.View.Handles.Draw(canvas.Canvas, view.Camera, view.Size, world, _hot);
         }
+        if (_boxing && _pressedAt is { } from)
+        {
+            Vector2 min = Vector2.Min(from, _boxTo), size = Vector2.Abs(_boxTo - from);
+            canvas.Rect(min, size, _boxFill);
+            canvas.Rect(min, size, _boxEdge, 1);
+        }
+    }
+
+    public override void Deactivated(ToolView view)
+    {
+        _pressedAt = null;
+        _boxing = false;
     }
 }

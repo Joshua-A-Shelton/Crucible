@@ -471,9 +471,9 @@ public sealed class SceneView : UIElement
         {
             Tool = _shell.DefaultTool;
         }
-        else if (e.Scancode == ScancodeEscape && _shell.Selection.Selected.Value != 0)
+        else if (e.Scancode == ScancodeEscape && _shell.Selection.Count > 0)
         {
-            _shell.Selection.Selected = Entity.Null;
+            _shell.Selection.Clear();
         }
         else
         {

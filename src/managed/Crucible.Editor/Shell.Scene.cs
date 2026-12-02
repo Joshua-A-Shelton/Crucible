@@ -62,7 +62,7 @@ internal sealed partial class Shell
         {
             Shortcut = new Shortcut(KeyModifiers.None, Keycode.F2),
         });
-        Commands.Add(new Command("Edit.Duplicate", "Duplicate", () => DuplicateWithChanges(Selection.Selected), HasSelection)
+        Commands.Add(new Command("Edit.Duplicate", "Duplicate", () => DuplicateWithChanges(Selection.All), HasSelection)
         {
             Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.D),
         });
@@ -73,11 +73,16 @@ internal sealed partial class Shell
             if (!ToolDeletes())
             {
                 // Past extensions and the map files' question first (ADR 0122).
-                DeleteWithChanges(Selection.Selected);
+                DeleteWithChanges(Selection.All);
             }
         }, HasSelection)
         {
             Shortcut = new Shortcut(KeyModifiers.None, Keycode.Delete),
+        });
+        // The top-level entities: a click picks those, and what's under them goes with them (ADR 0149).
+        Commands.Add(new Command("Edit.SelectAll", "Select All", () => Selection.Set(RootOrder.RootsOf(World)), () => _context.HasWorld)
+        {
+            Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.A),
         });
         Commands.Add(new Command("Hierarchy.CreateEmpty", "Create Empty", () => CreateEmpty(Entity.Null))
         {
@@ -86,6 +91,67 @@ internal sealed partial class Shell
     }
 
     private bool HasSelection() => _context.HasWorld && Selection.Selected.Value != 0 && World.IsAlive(Selection.Selected);
+
+    /// <summary>
+    /// The live ones of these, each once, without any inside another of them
+    /// (it goes with that one), in the Hierarchy's order (ADR 0149): what
+    /// commands on several act on.
+    /// </summary>
+    internal Entity[] TopmostOf(IEnumerable<Entity> entities)
+    {
+        if (!_context.HasWorld)
+        {
+            return [];
+        }
+        World world = World;
+        HashSet<ulong> all = [.. entities.Where(world.IsAlive).Select(entity => entity.Value)];
+        List<Entity> topmost = [];
+        foreach (ulong value in all)
+        {
+            Entity entity = new() { Value = value };
+            bool inside = false;
+            for (Entity parent = world.ParentOf(entity); !parent.IsNull && !inside; parent = world.ParentOf(parent))
+            {
+                inside = all.Contains(parent.Value);
+            }
+            if (!inside)
+            {
+                topmost.Add(entity);
+            }
+        }
+        return [.. topmost.OrderBy(entity => HierarchyPath(world, entity), HierarchyOrder.Instance)];
+    }
+
+    // Where an entity is in the Hierarchy: its index among its siblings, from the top down.
+    private static int[] HierarchyPath(World world, Entity entity)
+    {
+        List<int> path = [];
+        for (Entity at = entity; !at.IsNull; at = world.ParentOf(at))
+        {
+            path.Add(SceneIds.SiblingIndex(world, at));
+        }
+        path.Reverse();
+        return [.. path];
+    }
+
+    private sealed class HierarchyOrder : IComparer<int[]>
+    {
+        public static readonly HierarchyOrder Instance = new();
+
+        public int Compare(int[]? x, int[]? y)
+        {
+            x ??= [];
+            y ??= [];
+            for (int i = 0; i < Math.Min(x.Length, y.Length); ++i)
+            {
+                if (x[i] != y[i])
+                {
+                    return x[i].CompareTo(y[i]);
+                }
+            }
+            return x.Length.CompareTo(y.Length);
+        }
+    }
 
     // -----------------------------------------------------------------------
     // The document
@@ -430,10 +496,7 @@ internal sealed partial class Shell
         }
         SubtreeEdit step = new("Delete", SceneIds.IdOf(World, entity), SceneIds.Capture(World, entity, Prefabs),
             SceneIds.IdOf(World, World.ParentOf(entity)), SceneIds.SiblingIndex(World, entity), created: false, Prefabs);
-        if (Selection.Selected.Value == entity.Value)
-        {
-            Selection.Selected = Entity.Null;
-        }
+        Selection.Remove(entity); // and anything under it selected, pruned each frame
         World.Destroy(entity);
         History.Push(step);
     }

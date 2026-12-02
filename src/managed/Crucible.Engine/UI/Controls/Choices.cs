@@ -232,5 +232,18 @@ public class ComboBox : ButtonBase
 
     protected override void OnDetached(UIRoot root) => _popup.Close();
 
-    private void Show() => _value.Text = SelectedOption ?? "";
+    private bool _mixed;
+
+    /// <summary>Several values at once (ADR 0149): with none chosen, it shows "—".</summary>
+    internal bool IsMixed
+    {
+        get => _mixed;
+        set
+        {
+            _mixed = value;
+            Show();
+        }
+    }
+
+    private void Show() => _value.Text = SelectedOption ?? (_mixed ? "—" : "");
 }

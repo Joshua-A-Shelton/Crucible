@@ -24,7 +24,7 @@ public sealed class ComponentPicker : Popup
     private const float Indent = 14;
 
     private readonly Shell _shell;
-    private readonly Entity _entity;
+    private readonly Entity[] _entities;
     private readonly List<Choice> _all;
     private readonly List<Choice?> _shown = []; // null rows are headings
     private readonly List<(string Group, int Depth)> _rows = [];
@@ -33,10 +33,10 @@ public sealed class ComponentPicker : Popup
     /// <summary>One component it offers.</summary>
     public sealed record Choice(string Name, string Title, string Category, string Description, string Icon = "");
 
-    internal ComponentPicker(Shell shell, Entity entity, IEnumerable<SavedComponent> components)
+    internal ComponentPicker(Shell shell, IReadOnlyList<Entity> entities, IEnumerable<SavedComponent> components)
     {
         _shell = shell;
-        _entity = entity;
+        _entities = [.. entities];
         IsModal = true;
         _all = [.. components.Select(Describe).OrderBy(choice => choice.Category, StringComparer.Ordinal)
             .ThenBy(choice => choice.Title, StringComparer.Ordinal)];
@@ -127,7 +127,13 @@ public sealed class ComponentPicker : Popup
     /// <summary>Adds a component, as a click or Enter on it does.</summary>
     public void Pick(Choice choice)
     {
-        _shell.AddComponent(_entity, choice.Name);
+        // To each selected that hasn't it (ADR 0149), as one step.
+        _shell.History.BeginGroup("Add Component");
+        foreach (Entity entity in _entities)
+        {
+            _shell.AddComponent(entity, choice.Name);
+        }
+        _shell.History.EndGroup();
         Picked?.Invoke(choice.Name);
         Close();
     }

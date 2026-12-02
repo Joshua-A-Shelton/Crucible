@@ -30,13 +30,13 @@ public sealed class HierarchyPanel : EditorPanel
     {
         ShowScene(shell.SceneName, shell.IsDirty, shell.ScenePath);
         _shell = shell;
-        Tree = new TreeView { CanDrag = true, ChildrenOf = ChildrenOf, BindRow = BindRow };
+        Tree = new TreeView { CanDrag = true, MultiSelect = true, ChildrenOf = ChildrenOf, BindRow = BindRow };
         Tree.Classes.Add("hierarchy");
         Tree.SelectionChanged += tree =>
         {
             if (!_syncing)
             {
-                _shell.Selection.Selected = tree.SelectedNode is { } node ? EntityOf(node) : Entity.Null;
+                _shell.Selection.Set(tree.SelectedNodes.Select(EntityOf));
             }
         };
         Tree.Renamed += (_, node, text) => _shell.RenameWithChanges(EntityOf(node), text);
@@ -91,7 +91,7 @@ public sealed class HierarchyPanel : EditorPanel
         _stale = false;
         _syncing = true;
         Tree.Refresh();
-        Tree.SelectedNode = _shell.Selection.Selected.Value != 0 ? _shell.Selection.Selected.Value : null;
+        Tree.SetSelection(_shell.Selection.All.Select(entity => entity.Value));
         _syncing = false;
         ShowEmpty();
     }
@@ -137,7 +137,7 @@ public sealed class HierarchyPanel : EditorPanel
         {
             Reveal(selected);
         }
-        Tree.SelectedNode = selected.Value != 0 ? selected.Value : null;
+        Tree.SetSelection(selection.All.Select(entity => entity.Value));
         _syncing = false;
     }
 
@@ -197,7 +197,10 @@ public sealed class HierarchyPanel : EditorPanel
         row.Mark.ToolTip = instance ? "A prefab instance" : "";
     }
 
-    // Before or after a row: beside it, under its parent; inside: its last child.
+    // Before or after a row: beside it, under its parent; inside: its last
+    // child. A selected row dragged takes the others selected with it (ADR
+    // 0149), in the hierarchy's order, as one step to undo; ones inside
+    // another dragged go with it, and the target and what holds it stay.
     private void Move(TreeDrop drop)
     {
         if (!_shell.HasWorld)
@@ -205,26 +208,69 @@ public sealed class HierarchyPanel : EditorPanel
             return;
         }
         World world = _shell.World;
-        Entity entity = EntityOf(drop.Node), target = EntityOf(drop.Target);
-        if (!world.IsAlive(entity) || !world.IsAlive(target))
+        Entity target = EntityOf(drop.Target);
+        if (!world.IsAlive(EntityOf(drop.Node)) || !world.IsAlive(target))
         {
             return;
         }
+        List<Entity> moving = [EntityOf(drop.Node)];
+        if (Tree.SelectedNodes.Contains(drop.Node))
+        {
+            moving = [.. Tree.SelectedNodes.Select(EntityOf).Where(world.IsAlive)];
+            moving.RemoveAll(entity => IsWithin(world, target, entity) || moving.Exists(other =>
+                other.Value != entity.Value && IsWithin(world, entity, other)));
+            moving.Sort((a, b) => RowIndex(a).CompareTo(RowIndex(b)));
+        }
+        if (moving.Count == 0)
+        {
+            return;
+        }
+        _shell.History.BeginGroup(moving.Count > 1 ? $"Move {moving.Count} in Hierarchy" : "Move in Hierarchy");
+        bool moved = false;
         if (drop.Position == TreeDropPosition.Inside)
         {
-            if (_shell.Reparent(entity, target, -1))
+            foreach (Entity entity in moving)
+            {
+                moved |= _shell.Reparent(entity, target, -1);
+            }
+            if (moved)
             {
                 Tree.SetExpanded(target.Value, true);
             }
-            return;
         }
-        Entity parent = world.ParentOf(target);
-        // Among the parent's children, or the top-level entities (ADR 0130).
-        Entity[] others = [.. (parent.IsNull ? RootOrder.RootsOf(world) : SceneIds.ChildrenOf(world, parent))
-            .Where(child => child.Value != entity.Value)];
-        int index = Array.IndexOf(others, target) + (drop.Position == TreeDropPosition.After ? 1 : 0);
-        _shell.Reparent(entity, parent, index);
+        else
+        {
+            Entity parent = world.ParentOf(target);
+            // Among the parent's children, or the top-level entities (ADR 0130), in order after the last placed.
+            Entity after = target;
+            bool first = true;
+            foreach (Entity entity in moving)
+            {
+                Entity[] others = [.. (parent.IsNull ? RootOrder.RootsOf(world) : SceneIds.ChildrenOf(world, parent))
+                    .Where(child => child.Value != entity.Value)];
+                int index = Array.IndexOf(others, after) + (!first || drop.Position == TreeDropPosition.After ? 1 : 0);
+                moved |= _shell.Reparent(entity, parent, index);
+                after = entity;
+                first = false;
+            }
+        }
+        _shell.History.EndGroup();
     }
+
+    // Whether an entity is another or inside it.
+    private static bool IsWithin(World world, Entity entity, Entity other)
+    {
+        for (Entity at = entity; !at.IsNull; at = world.ParentOf(at))
+        {
+            if (at.Value == other.Value)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int RowIndex(Entity entity) => Tree.IndexOf(entity.Value) is var index and >= 0 ? index : int.MaxValue;
 
     private static Entity EntityOf(ulong node) => new() { Value = node };
 

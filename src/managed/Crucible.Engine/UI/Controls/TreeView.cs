@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Numerics;
+using Crucible.Platform;
 
 namespace Crucible.UI;
 
@@ -187,7 +188,10 @@ public sealed class TreeRow : UIElement
 /// and <see cref="BindRow"/> fills a row for one. It's a <see cref="ListBox"/>
 /// over the nodes in view, so it's virtualized the same way; call
 /// <see cref="Refresh"/> when the nodes change, which keeps what's expanded
-/// and selected. One node is selected, following focus. Right expands (then
+/// and selected. One node is selected, following focus; with
+/// <see cref="MultiSelect"/>, Ctrl+click adds or takes out one, Shift+click
+/// (or Shift with the arrows) selects the rows from the last one clicked,
+/// and dragging a selected row drags them all (ADR 0149). Right expands (then
 /// goes to the first child), Left collapses (then goes to the parent).
 /// Optionally, rows rename inline (<see cref="BeginRename"/>) and drag onto
 /// one another (<see cref="Dropped"/>), with an indicator showing where.
@@ -201,7 +205,11 @@ public class TreeView : UIElement
     private readonly List<(ulong Node, int Depth, bool HasChildren)> _rows = [];
     private readonly Dictionary<ulong, int> _indexOf = [];
     private readonly HashSet<ulong> _expanded = [];
-    private ulong? _selected;
+    private ulong? _selected; // the active node, the last of _selection
+    private readonly List<ulong> _selection = [];
+    private readonly HashSet<ulong> _selectionSet = [];
+    private ulong? _anchor; // where a Shift range starts
+    private ulong? _collapseTo; // a plain press on one of several selected: just it, unless dragged
     private bool _syncing;
     private ulong? _pressed;
     private Vector2 _pressedAt;
@@ -219,18 +227,46 @@ public class TreeView : UIElement
         };
         _list.SelectionChanged += list =>
         {
-            if (!_syncing && list.SelectedIndex >= 0)
+            if (_syncing)
+            {
+                return;
+            }
+            if (MultiSelect)
+            {
+                // Presses select here, so the list's one stays the active node.
+                SyncList();
+            }
+            else if (list.SelectedIndex >= 0)
             {
                 Select(_rows[list.SelectedIndex].Node);
             }
         };
         _list.ItemFocused = index =>
         {
-            if (index >= 0 && index < _rows.Count)
+            if (index < 0 || index >= _rows.Count)
             {
-                Select(_rows[index].Node);
+                return;
             }
+            if (MultiSelect && Root is { } root)
+            {
+                KeyModifiers held = root.Modifiers;
+                if (root.IsPressing)
+                {
+                    return; // the press selects (OnPointerDown)
+                }
+                if ((held & KeyModifiers.Shift) != 0)
+                {
+                    SelectRange(_rows[index].Node, (held & KeyModifiers.Ctrl) != 0);
+                    return;
+                }
+                if ((held & KeyModifiers.Ctrl) != 0)
+                {
+                    return; // Ctrl with the arrows moves focus alone
+                }
+            }
+            Select(_rows[index].Node);
         };
+        _list.AlsoSelected = index => index < _rows.Count && _selectionSet.Contains(_rows[index].Node);
         AddChild(_list);
         AddChild(_indicator);
     }
@@ -268,6 +304,15 @@ public class TreeView : UIElement
 
     public event Action<TreeView>? SelectionChanged;
 
+    /// <summary>Whether more than one node can be selected (ADR 0149).</summary>
+    public bool MultiSelect { get; set; }
+
+    /// <summary>Every selected node, in the order selected; the active one, <see cref="SelectedNode"/>, last.</summary>
+    public IReadOnlyList<ulong> SelectedNodes => _selection;
+
+    /// <summary>Selects exactly these (each once), the last active, without expanding their parents.</summary>
+    public void SetSelection(IEnumerable<ulong> nodes) => Apply(nodes);
+
     /// <summary>A rename finished with new text: the node and its text. The tree shows the old text until refreshed.</summary>
     public event Action<TreeView, ulong, string>? Renamed;
 
@@ -298,8 +343,8 @@ public class TreeView : UIElement
         }
         _syncing = true;
         _list.ItemCount = _rows.Count;
-        _list.SelectedIndex = _selected is { } selected ? IndexOf(selected) : -1;
         _syncing = false;
+        SyncList();
         _drop = null;
         _indicator.Show(null);
     }
@@ -349,15 +394,57 @@ public class TreeView : UIElement
 
     private void Select(ulong? node)
     {
-        if (node == _selected)
+        _anchor = node;
+        Apply(node is { } n ? [n] : []);
+    }
+
+    private void Apply(IEnumerable<ulong> nodes)
+    {
+        List<ulong> next = [];
+        foreach (ulong node in nodes)
+        {
+            next.Remove(node);
+            next.Add(node);
+        }
+        if (next.SequenceEqual(_selection))
         {
             return;
         }
-        _selected = node;
-        _syncing = true;
-        _list.SelectedIndex = node is { } n ? IndexOf(n) : -1;
-        _syncing = false;
+        _selection.Clear();
+        _selection.AddRange(next);
+        _selectionSet.Clear();
+        _selectionSet.UnionWith(next);
+        _selected = next.Count > 0 ? next[^1] : null;
+        SyncList();
         SelectionChanged?.Invoke(this);
+    }
+
+    // The rows from the anchor to this node, the node last (active); added to what's selected, or instead of it.
+    private void SelectRange(ulong node, bool add)
+    {
+        int to = IndexOf(node);
+        int from = _anchor is { } anchor && IndexOf(anchor) >= 0 ? IndexOf(anchor) : to;
+        if (to < 0)
+        {
+            return;
+        }
+        List<ulong> next = add ? [.. _selection] : [];
+        int step = to >= from ? 1 : -1;
+        for (int i = from; i != to + step; i += step)
+        {
+            next.Remove(_rows[i].Node);
+            next.Add(_rows[i].Node);
+        }
+        _anchor ??= node;
+        Apply(next);
+    }
+
+    private void SyncList()
+    {
+        _syncing = true;
+        _list.SelectedIndex = _selected is { } selected ? IndexOf(selected) : -1;
+        _list.MarkSelection();
+        _syncing = false;
     }
 
     protected override void OnNavigate(NavigationEvent e)
@@ -404,10 +491,15 @@ public class TreeView : UIElement
         int index = _list.IndexAt(e.Position);
         _pressed = null;
         _dragging = false;
+        _collapseTo = null;
         if (e.Button == PointerButton.Left && index >= 0)
         {
             _pressed = _rows[index].Node;
             _pressedAt = e.Position;
+            if (MultiSelect)
+            {
+                PressSelect(_rows[index].Node, e.Modifiers);
+            }
         }
         else if (e.Button == PointerButton.Right)
         {
@@ -416,9 +508,41 @@ public class TreeView : UIElement
             if (node is { } n)
             {
                 FocusNode(n);
-                Select(n);
+                if (!_selectionSet.Contains(n))
+                {
+                    Select(n); // a menu on one of several selected acts on them all
+                }
             }
             ContextRequested?.Invoke(this, node, e.Position);
+        }
+    }
+
+    private void PressSelect(ulong node, KeyModifiers held)
+    {
+        if ((held & KeyModifiers.Shift) != 0)
+        {
+            SelectRange(node, (held & KeyModifiers.Ctrl) != 0);
+        }
+        else if ((held & KeyModifiers.Ctrl) != 0)
+        {
+            _anchor = node;
+            if (_selectionSet.Contains(node))
+            {
+                Apply(_selection.Where(selected => selected != node).ToList());
+                _pressed = null; // what's taken out isn't dragged
+            }
+            else
+            {
+                Apply([.. _selection, node]);
+            }
+        }
+        else if (_selectionSet.Contains(node) && _selection.Count > 1)
+        {
+            _collapseTo = node; // on release, unless it's a drag of them all
+        }
+        else
+        {
+            Select(node);
         }
     }
 
@@ -442,10 +566,16 @@ public class TreeView : UIElement
     {
         bool dragged = _dragging;
         TreeDrop? drop = _drop;
+        ulong? collapseTo = _collapseTo;
         _pressed = null;
         _dragging = false;
         _drop = null;
+        _collapseTo = null;
         _indicator.Show(null);
+        if (!dragged && collapseTo is { } only)
+        {
+            Select(only);
+        }
         if (dragged)
         {
             e.Handled = true;

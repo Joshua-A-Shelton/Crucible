@@ -186,6 +186,9 @@ internal sealed class ComponentEdit(string title, ulong entity, string component
         }
     }
 
+    internal override bool IsIndependentOf(UndoStep later) =>
+        later is ComponentEdit edit && (edit.Entity != Entity || edit.Component != Component);
+
     internal override bool TryMerge(UndoStep later)
     {
         if (later is not ComponentEdit edit || edit.Entity != Entity || edit.Component != Component)

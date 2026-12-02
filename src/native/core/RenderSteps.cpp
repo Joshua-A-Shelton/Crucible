@@ -1132,8 +1132,12 @@ constexpr uint32_t readbackSize = 1024;
 struct EditorView
 {
     bool grid = false;
-    std::array<uint32_t, maxOutlined> selected{}; // the outlined entities' indices plus one
-    uint32_t selectedCount = 0;
+    // The outlined entities (ADR 0149): a bit each, by index plus one, and
+    // per frame slot the buffer the outline reads them from.
+    Vector<uint32_t> selectedBits{MemoryTag::Render};
+    bool anySelected = false;
+    std::array<slag::Buffer*, framesInFlight> bits{};
+    std::array<uint32_t, framesInFlight> bitsCapacity{};
     bool pickWanted = false;
     Vector<uint32_t> excluded{MemoryTag::Render}; // entity indices picking looks through
     uint32_t pickX = 0;
@@ -1249,7 +1253,7 @@ Result<void> preparePick(slag::GraphicsDevice& device, void*)
 void addPick(RenderStepContext& context, void*)
 {
     EditorView* editor = editorView(context.surface);
-    if (editor == nullptr || (!editor->pickWanted && editor->selectedCount == 0))
+    if (editor == nullptr || (!editor->pickWanted && !editor->anySelected))
     {
         return;
     }
@@ -1387,8 +1391,8 @@ Result<void> prepareOutline(slag::GraphicsDevice& device, void*)
 // The selection's edges, from EntityIds, over the finished image.
 void addSelectionOutline(RenderStepContext& context, void*)
 {
-    const EditorView* editor = editorView(context.surface);
-    if (editor == nullptr || editor->selectedCount == 0)
+    EditorView* editor = editorView(context.surface);
+    if (editor == nullptr || !editor->anySelected)
     {
         return;
     }
@@ -1397,12 +1401,11 @@ void addSelectionOutline(RenderStepContext& context, void*)
     const uint32_t firstSlot = surfaceDescriptor(context, entityIdsDescriptor);
     struct OutlineConstants
     {
-        uint32_t ids, count, pad0, pad1;
+        uint32_t ids, bits, words, pad;
         float color[4];
-        uint32_t selected[maxOutlined];
     };
-    OutlineConstants outline{0, editor->selectedCount, 0, 0, {1.0f, 0.42f, 0.05f, 1.0f}, {}}; // orange, linear
-    std::copy(editor->selected.begin(), editor->selected.end(), outline.selected);
+    OutlineConstants outline{0, 0, 0, 0, {1.0f, 0.42f, 0.05f, 1.0f}}; // orange, linear
+    const uint32_t firstBitsSlot = surfaceDescriptor(context, outlineBitsDescriptor);
     static_assert(sizeof(OutlineConstants) <= 128);
     slag::GraphicsDevice* device = &context.device;
     context.graph.addPass(
@@ -1416,6 +1419,37 @@ void addSelectionOutline(RenderStepContext& context, void*)
             device->writeTexture(slot, {.texture = pass.texture(ids)});
             OutlineConstants constants = outline;
             constants.ids = slot;
+            // The bits, into this frame slot's buffer, grown (the old one
+            // freed after the frame) when the selection outgrows it.
+            const uint32_t words = static_cast<uint32_t>(editor->selectedBits.size());
+            slag::Buffer*& bits = editor->bits[pass.frameSlot()];
+            uint32_t& capacity = editor->bitsCapacity[pass.frameSlot()];
+            if (bits == nullptr || capacity < words)
+            {
+                if (bits != nullptr)
+                {
+                    destroyAfterFrame(bits);
+                    bits = nullptr;
+                }
+                const uint32_t wanted = std::max(words, 1024u);
+                slag::Result<slag::Buffer*> created =
+                    device->createBuffer({.size = uint64_t{wanted} * sizeof(uint32_t),
+                                          .placement = slag::Placement::automatic(slag::MemoryKind::Upload),
+                                          .debugName = "crucible selection outline"});
+                if (!created)
+                {
+                    capacity = 0;
+                    return;
+                }
+                bits = created.value();
+                capacity = wanted;
+            }
+            std::copy(editor->selectedBits.begin(), editor->selectedBits.end(),
+                      static_cast<uint32_t*>(bits->mappedData()));
+            const uint32_t bitsSlot = firstBitsSlot + pass.frameSlot();
+            device->writeStructuredBuffer(bitsSlot, {.buffer = bits, .count = capacity, .stride = sizeof(uint32_t)});
+            constants.bits = bitsSlot;
+            constants.words = words;
             commands->bindPipeline(outlinePipeline);
             commands->pushConstants(&constants, sizeof(constants));
             commands->draw(3, 1);
@@ -1429,6 +1463,13 @@ void releaseEditorView(uint32_t surface)
     if (EditorView* editor = editorView(surface))
     {
         for (slag::Buffer*& buffer : editor->readback)
+        {
+            if (buffer != nullptr)
+            {
+                renderDevice()->destroy(buffer);
+            }
+        }
+        for (slag::Buffer*& buffer : editor->bits)
         {
             if (buffer != nullptr)
             {
@@ -1478,13 +1519,21 @@ void setSurfaceSelection(SurfaceHandle surface, std::span<const ecs::Entity> ent
 {
     if (EditorView* editor = editorView(surface.value))
     {
-        editor->selectedCount = 0;
+        editor->selectedBits.clear();
+        editor->anySelected = false;
         for (const ecs::Entity entity : entities)
         {
-            if (entity != ecs::nullEntity && editor->selectedCount < maxOutlined)
+            if (entity == ecs::nullEntity)
             {
-                editor->selected[editor->selectedCount++] = ecs::indexOf(entity) + 1;
+                continue;
             }
+            const uint32_t id = ecs::indexOf(entity) + 1;
+            if (editor->selectedBits.size() <= id / 32)
+            {
+                editor->selectedBits.resize(id / 32 + 1); // new words zero
+            }
+            editor->selectedBits[id / 32] |= 1u << (id % 32);
+            editor->anySelected = true;
         }
     }
 }

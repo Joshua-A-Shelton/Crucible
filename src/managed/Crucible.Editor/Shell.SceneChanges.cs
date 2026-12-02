@@ -252,45 +252,64 @@ internal sealed partial class Shell
     }
 
     /// <summary>Delete (the command, the Hierarchy): past extensions and the editor's own map question first.</summary>
-    internal void DeleteWithChanges(Entity entity)
+    internal void DeleteWithChanges(Entity entity) => DeleteWithChanges([entity]);
+
+    /// <summary>Delete on several (ADR 0149), as one change and one undo step; what's under another goes with it.</summary>
+    internal void DeleteWithChanges(IEnumerable<Entity> entities)
     {
-        if (!HasLive(entity) || RefuseInsideInstance(entity, "delete"))
+        Entity[] roots = [.. TopmostOf(entities).Where(entity => !RefuseInsideInstance(entity, "delete"))];
+        if (roots.Length == 0)
         {
             return;
         }
-        SceneChange change = new([entity]);
-        RunChange(change, "Delete", scene => scene.RaiseDeleting(change), () =>
+        SceneChange change = new(roots);
+        RunChange(change, roots.Length > 1 ? $"Delete {roots.Length}" : "Delete", scene => scene.RaiseDeleting(change), () =>
         {
-            if (!HasLive(entity))
+            Entity[] live = [.. roots.Where(HasLive)];
+            if (live.Length == 0)
             {
                 return null;
             }
-            ulong[] ids = [.. SubtreeOf(entity).Select(under => SceneIds.IdOf(World, under))];
-            Delete(entity);
+            ulong[] ids = [.. live.SelectMany(SubtreeOf).Select(under => SceneIds.IdOf(World, under))];
+            foreach (Entity entity in live)
+            {
+                Delete(entity);
+            }
             return scene => scene.RaiseDeleted(ids);
         });
     }
 
     /// <summary>Duplicate (the command): past extensions first; they're told each copy after.</summary>
-    internal Entity DuplicateWithChanges(Entity entity)
+    internal Entity DuplicateWithChanges(Entity entity) => DuplicateWithChanges([entity]) is [var copy, ..] ? copy : Entity.Null;
+
+    /// <summary>Duplicate on several (ADR 0149): each just after its original, as one undo step; the copies selected after.</summary>
+    internal Entity[] DuplicateWithChanges(IEnumerable<Entity> entities)
     {
-        if (!HasLive(entity) || RefuseInsideInstance(entity, "duplicate"))
+        Entity[] roots = [.. TopmostOf(entities).Where(entity => !RefuseInsideInstance(entity, "duplicate"))];
+        if (roots.Length == 0)
         {
-            return Entity.Null;
+            return [];
         }
-        SceneChange change = new([entity]);
-        Entity made = Entity.Null;
-        RunChange(change, "Duplicate", scene => scene.RaiseDuplicating(change), () =>
+        SceneChange change = new(roots);
+        List<(Entity Original, Entity Copy)> copies = [];
+        RunChange(change, roots.Length > 1 ? $"Duplicate {roots.Length}" : "Duplicate", scene => scene.RaiseDuplicating(change), () =>
         {
-            if (!HasLive(entity) || Duplicate(entity) is not { IsNull: false } copy)
+            foreach (Entity entity in roots.Where(HasLive))
+            {
+                if (Duplicate(entity) is { IsNull: false } copy)
+                {
+                    copies.Add((entity, copy));
+                }
+            }
+            if (copies.Count == 0)
             {
                 return null;
             }
-            made = copy;
-            (Entity Original, Entity Copy)[] copies = [(entity, copy)];
-            return scene => scene.RaiseDuplicated(copies);
+            Selection.Set(copies.Select(pair => pair.Copy));
+            (Entity Original, Entity Copy)[] made = [.. copies];
+            return scene => scene.RaiseDuplicated(made);
         });
-        return made;
+        return [.. copies.Select(pair => pair.Copy)];
     }
 
     /// <summary>A rename (the Hierarchy, F2): past extensions first; they're told the names after.</summary>

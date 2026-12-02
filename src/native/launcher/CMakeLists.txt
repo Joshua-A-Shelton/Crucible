@@ -628,6 +628,20 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "RecoveryChecks: all [0-9]+ checks passed")
 
+    # Multi-select checking itself (ADR 0149): on a copy of the Diorama's
+    # village, Ctrl and Shift in the Hierarchy, Select All, Delete,
+    # Duplicate, Copy and Paste on several, the handles about their middle,
+    # the Inspector's shared components and mixed values, a box in the
+    # viewport, and several rows dragged at once.
+    add_test(NAME launcher.jit.multi-select
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${dioramaWarm}/Diorama.crproject"
+            --game-arg "check-multi-select=${CMAKE_CURRENT_BINARY_DIR}/multi-select"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/multi-select-settings.json")
+    set_tests_properties(launcher.jit.multi-select PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "MultiSelectChecks: all [0-9]+ checks passed")
+
     # Store integration checking itself (ADR 0145): on a copy of the Walker's
     # project, which uses the official Steam plugin, Build Settings' Steam
     # card, its app ID refused and set, a build refused without the

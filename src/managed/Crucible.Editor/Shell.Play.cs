@@ -393,7 +393,7 @@ internal sealed partial class Shell
         IsPlaying = false;
         GameInput = null;
         World world = World;
-        ulong selected = SceneIds.IdOf(world, Selection.Selected);
+        ulong[] selected = [.. Selection.All.Select(entity => SceneIds.IdOf(world, entity))];
         // Everything made since Play goes, then the scene comes back with its IDs.
         foreach (Entity entity in world.Contents().Select(item => item.Entity).ToArray())
         {
@@ -411,7 +411,7 @@ internal sealed partial class Shell
         {
             History.Restore(saved);
         }
-        Selection.Selected = SceneIds.Find(world, selected);
+        Selection.Set([.. selected.Select(id => SceneIds.Find(world, id))]);
         SceneChanged?.Invoke();
         UpdateTitle();
         ShowPlaying();

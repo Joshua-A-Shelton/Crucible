@@ -174,6 +174,13 @@ public class ListBox : UIElement
 
     internal Action<int>? ItemFocused { get; set; }
 
+    // A multi-select tree's (ADR 0149): more rows marked selected than the one.
+    internal Func<int, bool>? AlsoSelected { get; set; }
+
+    private bool IsMarked(int index) => index == _selected || (AlsoSelected?.Invoke(index) ?? false);
+
+    internal void MarkSelection() => _panel.MarkSelection();
+
     internal void Activate(int index)
     {
         SelectedIndex = index;
@@ -239,7 +246,7 @@ public class ListBox : UIElement
         {
             foreach ((int index, ListItem row) in Realized)
             {
-                row.Classes.Set("selected", index == list._selected);
+                row.Classes.Set("selected", list.IsMarked(index));
             }
         }
 
@@ -364,7 +371,7 @@ public class ListBox : UIElement
             {
                 row.Index = index;
                 list.BindItem?.Invoke(row.Content, index);
-                row.Classes.Set("selected", index == list._selected);
+                row.Classes.Set("selected", list.IsMarked(index));
                 row.MarkDirty(); // measured right after; its content's own changes ask for another pass
             }
             return row;

@@ -132,6 +132,10 @@ public sealed partial class UIRoot
         {
             return;
         }
+        if (!gamepad)
+        {
+            Modifiers = (KeyModifiers)input.Modifiers;
+        }
         switch (input.Type)
         {
             case InputEventType.MouseMotion:
@@ -224,31 +228,9 @@ public sealed partial class UIRoot
                 return;
             }
             UIElement? target = HitEnabled(position);
-            // Focus goes to the nearest focusable element pressed, or nowhere.
-            UIElement? focusable = target;
-            while (focusable is not null && !focusable.IsFocusable)
-            {
-                focusable = focusable.Parent;
-            }
-            if (focusable is not null)
-            {
-                SetFocus(focusable);
-            }
-            else
-            {
-                ClearFocus();
-            }
-            if (target is null)
-            {
-                return;
-            }
-            if (_capture is null)
-            {
-                _capture = target;
-                _captureButton = button;
-                target.State |= UIState.Pressed;
-            }
-            HandledPointer |= Bubble(target, UIElement.EventKind.PointerDown, Pointer(target, position, button, default, modifiers));
+            IsPressing = true;
+            PressFocusAndDispatch(target, position, button, modifiers);
+            IsPressing = false;
             return;
         }
         UIElement? released = _capture ?? HitEnabled(position);
@@ -268,6 +250,45 @@ public sealed partial class UIRoot
                 HandledPointer |= Bubble(captured, UIElement.EventKind.Activate, Plain(captured));
             }
         }
+    }
+
+    /// <summary>The modifier keys held at the last key or pointer input.</summary>
+    internal KeyModifiers Modifiers { get; private set; }
+
+    /// <summary>
+    /// True while a pointer press moves focus and is dispatched, so what
+    /// focus moving does (a tree selecting a row) can leave the press to
+    /// its own handler (ADR 0149).
+    /// </summary>
+    internal bool IsPressing { get; private set; }
+
+    private void PressFocusAndDispatch(UIElement? target, Vector2 position, PointerButton button, KeyModifiers modifiers)
+    {
+        // Focus goes to the nearest focusable element pressed, or nowhere.
+        UIElement? focusable = target;
+        while (focusable is not null && !focusable.IsFocusable)
+        {
+            focusable = focusable.Parent;
+        }
+        if (focusable is not null)
+        {
+            SetFocus(focusable);
+        }
+        else
+        {
+            ClearFocus();
+        }
+        if (target is null)
+        {
+            return;
+        }
+        if (_capture is null)
+        {
+            _capture = target;
+            _captureButton = button;
+            target.State |= UIState.Pressed;
+        }
+        HandledPointer |= Bubble(target, UIElement.EventKind.PointerDown, Pointer(target, position, button, default, modifiers));
     }
 
     // A press soon after the last, near it, with the same button, counts one more.

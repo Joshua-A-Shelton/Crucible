@@ -6,11 +6,10 @@ ConstantBuffer<ViewConstants> view : register(b1);
 struct OverlayConstants
 {
     uint ids;   // SelectionOutline: the Pick step's EntityIds (Texture2D<uint>)
-    uint count; // how many entities are outlined
-    uint pad0;
-    uint pad1;
-    float4 color;        // the outline's, linear
-    uint4 selected[4];   // their indices plus one (16)
+    uint bits;  // the outlined entities, a bit each by index plus one (StructuredBuffer<uint>, ADR 0149)
+    uint words; // how many of its words hold bits
+    uint pad;
+    float4 color; // the outline's, linear
 };
 [[vk::push_constant]] ConstantBuffer<OverlayConstants> overlay;
 
@@ -90,16 +89,11 @@ GridOutput gridPixel(float4 position : SV_Position)
     return output;
 }
 
+// Whether an entity (its index plus one; 0 is nothing) is outlined: its bit.
 bool isSelected(uint id)
 {
-    for (uint i = 0; i < overlay.count; ++i)
-    {
-        if (overlay.selected[i / 4][i % 4] == id)
-        {
-            return true;
-        }
-    }
-    return false;
+    StructuredBuffer<uint> bits = ResourceDescriptorHeap[overlay.bits];
+    return id / 32 < overlay.words && ((bits[id / 32] >> (id % 32)) & 1u) != 0;
 }
 
 // The selection's outline: pixels within two of an edge between the

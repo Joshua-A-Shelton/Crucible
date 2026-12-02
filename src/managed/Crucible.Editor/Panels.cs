@@ -165,6 +165,7 @@ public sealed class ViewportPanel : EditorPanel
     private readonly StackPanel _toolButtons = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
     private readonly List<(Button Button, ViewportTool Tool)> _buttons = [];
     private readonly Button _space = ToolIcon("globe", "World space: the handles follow the world's axes (click for Local)");
+    private readonly Button _pivot = ToolIcon("group", "");
     private readonly Toggle _grid = EditorIcons.Toggle("grid-3x3", "Grid: the floor's lines");
     private readonly Label _time = new() { VerticalAlignment = VerticalAlignment.Center };
 
@@ -175,6 +176,7 @@ public sealed class ViewportPanel : EditorPanel
         MakeToolButtons();
         _space.Clicked += _ =>
             View.Handles.Space = View.Handles.Space == HandleSpace.World ? HandleSpace.Local : HandleSpace.World;
+        _pivot.Clicked += _ => shell.Pivot = shell.Pivot == PivotMode.Center ? PivotMode.Active : PivotMode.Center;
         _grid.IsOn = true;
         _grid.Changed += toggle => View.ShowsGrid = toggle.IsOn;
         _time.Classes.Add("frame-time");
@@ -223,6 +225,7 @@ public sealed class ViewportPanel : EditorPanel
                 if (group == 0)
                 {
                     _toolButtons.Add(_space);
+                    _toolButtons.Add(_pivot);
                 }
                 if (group >= 0)
                 {
@@ -239,6 +242,7 @@ public sealed class ViewportPanel : EditorPanel
         if (group == 0)
         {
             _toolButtons.Add(_space);
+            _toolButtons.Add(_pivot);
         }
     }
 
@@ -257,6 +261,14 @@ public sealed class ViewportPanel : EditorPanel
         _space.ToolTip = world
             ? "World space: the handles follow the world's axes (click for Local)"
             : "Local space: the handles follow the selection's axes (click for World)";
+        bool center = _shell.Pivot == PivotMode.Center;
+        if (_pivot.Content is Icon pivot)
+        {
+            pivot.Glyph = EditorIcons.Glyph(center ? "group" : "mouse-pointer-click");
+        }
+        _pivot.ToolTip = center
+            ? "Pivot: Center: with several selected, the handles act from their middle (click for Active)"
+            : "Pivot: Active: with several selected, the handles act from the last one picked (click for Center)";
         _time.Text = View.Surface.Value != 0 ? $"{View.LastFrameMilliseconds:0.0} ms" : "";
     }
 

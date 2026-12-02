@@ -322,6 +322,9 @@ Longer explanations of decisions, written to be reread:
 - [Autosave](docs/learning/autosave.md) (ADR 0148): why the editor can
   crash, a recovery copy instead of your file, when to write it, and
   getting it back.
+- [Multi-select](docs/learning/multi-select.md) (ADR 0149): the active
+  one, clicks that add, commands on several, where the handles go, and
+  editing a field across several.
 - [Context menus](docs/learning/context-menus.md) (ADR 0136): menus about
   what was clicked, the same menu everywhere, order and groups, copy and
   paste as text, and a click versus a drag.

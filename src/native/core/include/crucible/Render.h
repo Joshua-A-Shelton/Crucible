@@ -85,9 +85,9 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_STATUS Result<void> resizeOffscreenSurface(Surfa
 
 // The editor's view of a surface (ADR 0067), drawn by the editor's steps
 // (RenderCommands.h's addEditorSteps) on surfaces that ask: the ground
-// grid; the selection outlined (the meshes of up to maxOutlined entities,
-// such as a prefab instance's parts; none for no outline); and picking.
-inline constexpr uint32_t maxOutlined = 16;
+// grid; the selection outlined (the meshes of any number of entities, such
+// as a prefab instance's parts or a multi-selection, ADR 0149; none for no
+// outline); and picking.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void setSurfaceGrid(SurfaceHandle surface, bool shown);
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void setSurfaceSelection(SurfaceHandle surface, std::span<const ecs::Entity> entities);
 

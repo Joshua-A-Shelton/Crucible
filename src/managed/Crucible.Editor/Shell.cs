@@ -474,9 +474,10 @@ internal sealed partial class Shell
             return;
         }
         World world = _context.World;
-        if (Selection.Selected.Value != 0 && !world.IsAlive(Selection.Selected))
+        // Entities gone (deleted, undone) leave the selection (ADR 0149).
+        if (Selection.All.Any(entity => !world.IsAlive(entity)))
         {
-            Selection.Selected = Entity.Null;
+            Selection.Set([.. Selection.All.Where(world.IsAlive)]);
         }
         Toolbar.Update();
         PollAssets();
@@ -576,17 +577,17 @@ internal sealed partial class Shell
         return entity;
     }
 
-    // The selection and what's under it, as far as the outline takes.
+    // The selection and what's under it (ADR 0149: every selected entity).
     private Entity[] Outlined(World world)
     {
-        if (Selection.Selected.Value == 0)
+        if (Selection.Count == 0)
         {
             return [];
         }
         List<Entity> found = [];
-        Stack<Entity> pending = new([Selection.Selected]);
+        Stack<Entity> pending = new(Selection.All.Where(world.IsAlive));
         Span<Entity> children = stackalloc Entity[64];
-        while (pending.Count > 0 && found.Count < 16)
+        while (pending.Count > 0 && found.Count < 65536)
         {
             Entity entity = pending.Pop();
             found.Add(entity);
@@ -599,27 +600,99 @@ internal sealed partial class Shell
         return [.. found];
     }
 
-    /// <summary>The selection's world matrix; null with nothing selected (or no world).</summary>
+    /// <summary>Where the handles act from with several selected (ADR 0149); kept in the settings.</summary>
+    internal PivotMode Pivot
+    {
+        get => Settings.Pivot;
+        set
+        {
+            if (Settings.Pivot != value)
+            {
+                Settings.Pivot = value;
+                SaveSettings();
+            }
+        }
+    }
+
+    private (Matrix4x4 Pivot, (Entity Entity, Matrix4x4 World)[] Starts)? _handleDrag;
+
+    // What the handles move: the selected entities with a transform, none inside another.
+    private (Entity Entity, Matrix4x4 World)[] HandledEntities() =>
+        [.. TopmostOf(Selection.All).Where(HasTransform).Select(entity => (entity, World.ComputeWorldTransform(entity)))];
+
+    private bool HasTransform(Entity entity) =>
+        World.Has(entity, Components.Of<LocalTransform>()) || World.Has(entity, Components.Of<Transform2D>());
+
+    /// <summary>
+    /// The handles' matrix; null with nothing selected (or no world). With
+    /// one, or the Active pivot, the active entity's world matrix; with
+    /// several and Center, the middle of their places, turned as the active
+    /// one is, unscaled (ADR 0149).
+    /// </summary>
     internal Matrix4x4? SelectedTransform()
     {
         if (!_context.HasWorld || Selection.Selected.Value == 0 || !_context.World.IsAlive(Selection.Selected) ||
-            (!_context.World.Has(Selection.Selected, Components.Of<LocalTransform>()) &&
-             !_context.World.Has(Selection.Selected, Components.Of<Transform2D>())))
+            !HasTransform(Selection.Selected))
         {
             return null;
         }
-        return _context.World.ComputeWorldTransform(Selection.Selected);
+        Matrix4x4 active = _context.World.ComputeWorldTransform(Selection.Selected);
+        if (Selection.Count == 1 || Pivot == PivotMode.Active)
+        {
+            return active;
+        }
+        (Entity Entity, Matrix4x4 World)[] handled = HandledEntities();
+        if (handled.Length < 2)
+        {
+            return active;
+        }
+        Vector3 center = Vector3.Zero;
+        foreach ((_, Matrix4x4 world) in handled)
+        {
+            center += world.Translation;
+        }
+        center /= handled.Length;
+        Matrix4x4.Decompose(active, out _, out Quaternion rotation, out _);
+        return Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(center);
     }
 
-    /// <summary>Moves the selection to a world matrix, through its parent's space when it has one.</summary>
+    /// <summary>A handle drag starts: what each entity was, so the drag acts from there (ADR 0149).</summary>
+    internal void BeginHandleDrag() =>
+        _handleDrag = SelectedTransform() is { } pivot ? (pivot, HandledEntities()) : null;
+
+    internal void EndHandleDrag() => _handleDrag = null;
+
+    /// <summary>
+    /// Moves the handles to a world matrix: every selected entity (none
+    /// inside another) moves, turns, and grows with them about the pivot,
+    /// from where it was when the drag started (now, outside one).
+    /// </summary>
     internal void SetSelectedTransform(Matrix4x4 worldMatrix)
     {
-        if (SelectedTransform() is null)
+        if (SelectedTransform() is not { } now)
         {
             return;
         }
+        (Matrix4x4 from, (Entity Entity, Matrix4x4 World)[] starts) = _handleDrag ?? (now, HandledEntities());
+        if (!Matrix4x4.Invert(from, out Matrix4x4 inverse))
+        {
+            return;
+        }
+        Matrix4x4 change = inverse * worldMatrix;
+        foreach ((Entity entity, Matrix4x4 start) in starts)
+        {
+            if (_context.World.IsAlive(entity))
+            {
+                // The active one alone takes the matrix as it is, as before several could be.
+                SetWorldTransform(entity, starts.Length == 1 && entity.Value == Selection.Selected.Value ? worldMatrix : start * change);
+            }
+        }
+    }
+
+    // One entity to a world matrix, through its parent's space when it has one.
+    private void SetWorldTransform(Entity entity, Matrix4x4 worldMatrix)
+    {
         World world = _context.World;
-        Entity entity = Selection.Selected;
         Matrix4x4 local = worldMatrix;
         if (world.ParentOf(entity) is { Value: not 0 } parent &&
             Matrix4x4.Invert(world.ComputeWorldTransform(parent), out Matrix4x4 inverse))
@@ -650,7 +723,14 @@ internal sealed partial class Shell
     /// <summary>Frames the selection in a viewport (F), or the scene's middle with nothing selected.</summary>
     internal void FrameSelection(SceneView view)
     {
-        if (SelectedTransform() is { } world)
+        if (HandledEntities() is { Length: > 1 } several)
+        {
+            // Several: their middle, far enough back to take in each (ADR 0149).
+            Vector3 center = several.Aggregate(Vector3.Zero, (sum, handled) => sum + handled.World.Translation) / several.Length;
+            float reach = several.Max(handled => Vector3.Distance(handled.World.Translation, center));
+            view.Camera.Frame(center, MathF.Max(reach * 2.5f, 3));
+        }
+        else if (SelectedTransform() is { } world)
         {
             Matrix4x4.Decompose(world, out Vector3 scale, out _, out Vector3 position);
             view.Camera.Frame(position, MathF.Max(MathF.Max(scale.X, scale.Y), scale.Z) * 3);
@@ -783,6 +863,7 @@ internal sealed partial class Shell
         edit.Add(Commands.Find("Edit.Duplicate")!);
         edit.Add(Commands.Find("Edit.Rename")!);
         edit.Add(Commands.Find("Edit.Delete")!);
+        edit.Add(Commands.Find("Edit.SelectAll")!);
         edit.AddSeparator();
         // The same Create as the Hierarchy's (ADR 0136), at the top level.
         _editCreate = edit.Add(new MenuItem("Create") { Submenu = CreateMenu(Entity.Null) });
