@@ -1,8 +1,9 @@
 # 0146 — Packages for both platforms
 
 **Status:** Accepted (2026-12-01); the review's findings, order 1:
-packages for both platforms. Built 2026-12-01. Names drafted before
-building, placeholders until the owner settles them (docs/naming.md).
+packages for both platforms. Built 2026-12-01; tried by the owner, the
+Other Machine settings then moved under the Platforms row. Names settled
+by the owner 2026-12-02 (docs/naming.md).
 
 ## Context
 

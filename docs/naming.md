@@ -2244,21 +2244,21 @@ are marked as such.
 ## Packages for both platforms (2026-12-01, ADR 0146)
 
 Names proposed before building and approved to build as drafted
-(2026-12-01); placeholders (`*`) until settled. Those added while building
+(2026-12-01); settled by the owner (2026-12-02). Those added while building
 are marked as such.
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0146 "Packages for both platforms"; `docs/learning/remote-builds.md` * | Decision record, learning note | Remote builds |
-| `PackagePlatform` (`Linux`, `Windows`) * | Enum | A package's platform |
-| `BuildSettings.Platforms`; Build Settings' "Platforms" row * | Field, row | Which packages Build makes |
-| `Project.PackageFolderFor`, `ThisPlatform`, `PackagePlatforms` (added while building) * | Members | Each platform's package folder |
-| `EditorSettings.RemoteMachine`; `RemoteMachine` (`Host`, `Editor`, `Folder`, `DefaultFolder`); hosts `wsl` and `local` * | Setting, class | The other machine (`DefaultFolder` and `local` added while building) |
-| Build Settings' "Other Machine" section, under the Platforms row: Host, Crucible There, Check Connection * | Section | Where it's set, and checked (a card of its own as drafted; moved under Platforms after trying it) |
-| `RemoteBuild` (`Identify`, `Package`, `Files`, `Apply`, `SyncFile`, `SyncFolder`) * | Class | Sending, building there, fetching (its members added while building) |
-| `Sync.json`, `.crucible-sync/` * | Files | What was sent; a send's list and deletions (the folder added while building) |
-| `CrucibleVersion.Build`; `cmake/CrucibleBuildId.cmake`, `crucible_build_id` * | Constant, script, target | This build's identity: a hash of the engine's sources, as built (the draft was the git commit) |
-| `--no-gpu`; `LaunchOptions.noGpu`; `INoGpuEntry`, `NoGpuEntryAttribute`; `NoGpuBuild`; `identify=` (all but `--no-gpu` added while building) * | Option, field, types, game argument | A GPU-less build |
-| `Shell.BuildRemote`, `SetRemoteMachine`, `CheckRemoteMachine` (added while building) * | Methods | Building there; the machine set and checked |
-| `RemoteBuildTests`; `RemoteChecks`, `check-remote`, `other-host=`, `other-editor=`, `launcher.jit.remote` * | Tests | Remote builds |
+| ADR 0146 "Packages for both platforms"; `docs/learning/remote-builds.md` | Decision record, learning note | Remote builds |
+| `PackagePlatform` (`Linux`, `Windows`) | Enum | A package's platform |
+| `BuildSettings.Platforms`; Build Settings' "Platforms" row | Field, row | Which packages Build makes |
+| `Project.PackageFolderFor`, `ThisPlatform`, `PackagePlatforms` (added while building) | Members | Each platform's package folder |
+| `EditorSettings.RemoteMachine`; `RemoteMachine` (`Host`, `Editor`, `Folder`, `DefaultFolder`); hosts `wsl` and `local` | Setting, class | The other machine (`DefaultFolder` and `local` added while building) |
+| Build Settings' "Other Machine" section, under the Platforms row: Host, Crucible There, Check Connection | Section | Where it's set, and checked (a card of its own as drafted; moved under Platforms after trying it) |
+| `RemoteBuild` (`Identify`, `Package`, `Files`, `Apply`, `SyncFile`, `SyncFolder`) | Class | Sending, building there, fetching (its members added while building) |
+| `Sync.json`, `.crucible-sync/` | Files | What was sent; a send's list and deletions (the folder added while building) |
+| `CrucibleVersion.Build`; `cmake/CrucibleBuildId.cmake`, `crucible_build_id` | Constant, script, target | This build's identity: a hash of the engine's sources, as built (the draft was the git commit) |
+| `--no-gpu`; `LaunchOptions.noGpu`; `INoGpuEntry`, `NoGpuEntryAttribute`; `NoGpuBuild`; `identify=` (all but `--no-gpu` added while building) | Option, field, types, game argument | A GPU-less build |
+| `Shell.BuildRemote`, `SetRemoteMachine`, `CheckRemoteMachine` (added while building) | Methods | Building there; the machine set and checked |
+| `RemoteBuildTests`; `RemoteChecks`, `check-remote`, `other-host=`, `other-editor=`, `launcher.jit.remote` | Tests | Remote builds |
 
