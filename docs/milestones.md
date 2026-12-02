@@ -1632,7 +1632,7 @@ step with design questions first.
   compressed JSON with a format field, named slots written on a job with
   a backup, per-type versions plus the game's own migration, kept data
   written back, and Tools > Unpack Save….
-- **Layered archives** (ADR 0143). Built (2026-12-01), names drafted:
+- **Layered archives** (ADR 0143). Done (2026-12-01), names settled:
   pack format 3 with a role, build IDs, and the game's version; archives
   layered in the core, read without locks; a patch over its release,
   refused over another; DLC the game mounts, refused by an older game;

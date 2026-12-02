@@ -2155,31 +2155,30 @@ Names proposed before building, settled as drafted by the owner (2026-12-01):
 
 ## Layered archives (2026-12-01, ADR 0143)
 
-Names proposed before building and approved to build as drafted
-(2026-12-01); placeholders (`*`) until settled. Those added while building
-are marked as such.
+Names proposed before building, settled as drafted by the owner
+(2026-12-01), with those added while building (marked as such).
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0143 "Layered archives: patches and DLC" * | Decision record | The review's findings, order 1: layered archives |
-| `packFileVersion` 3; `PackHeader::role`, `gameVersion[3]`, `buildId[16]`, `baseBuildId[16]` * | Format | The 96-byte header |
-| `PackRole` (`Game`, `Patch`, `Dlc`) * | C++ enum | What an archive is to its game |
-| `mountArchive`, `unmountArchive` * | C++ functions | Layers over the asset source |
-| `ArchiveReader::role`, `buildId`, `baseBuildId`, `gameVersion` * | C++ members | The header's fields |
-| `mountOpenedArchive`, `unmountOpenedArchive`, `archiveRole`, `archiveBuildId`, `archiveBaseBuildId`, `archiveGameVersion` (added while building) * | Internal C++ functions | For C#'s `Archive` |
-| `ArchiveRole` (`Game`, `Patch`, `Dlc`) * | C# enum | As `PackRole` |
-| `Archive.Mount`, `Unmount`, `Role`, `BuildId`, `BaseBuildId`, `GameVersion` * | C# members | An archive's layer and header |
-| `GameArchives` (`Mounted`, `GameVersion`, `AvailableDlc`, `MountDlc`, `UnmountDlc`, `IsMounted`, `SceneAssets`, `PatchFile`, `DlcFolder`) * | Static class | A packaged game's archives (`UnmountDlc`, `IsMounted`, `SceneAssets`, and the constants added while building) |
-| `MountResult` (`Succeeded`, `Error`) * | Record | What mounting a DLC came to |
-| `Data/Patch.crpak`, `Data/DLC/<Name>.crpak` * | Files | An update's patch; a DLC |
-| `Releases/<Version>/Game.crpak`, `Releases/<Version>/Release.crrelease` * | Files | A release kept as it shipped, and its record |
-| `ReleaseRecord` (`Version`, `BuildId`, `Hashes`, `Of`, `Read`, `Write`, `Mark`, `Hash`, `ParseVersion`, `FileName`) * | Class | A release's record (all but `Read` and `Write` added while building) |
-| `Project.ReleasesFolder` (added while building) * | Property | The project's `Releases/` |
-| `BuildSettings.Version`, `PatchFrom`, `Dlc` * | Fields | The game's version, the release an update patches, its DLC |
-| `DlcBuild` (`Name`, `Scenes`, `Include`) * | Class | A DLC's settings |
-| `CookResult.Patched`, `CookResult.Dlc` (added while building) * | Properties | An update's patch size; each DLC cooked |
-| `ArchiveWriter.Role`, `GameVersion`, `BuildId`, `BaseBuildId`, `Contains`, `Stored`, `Ids`, `Remove`, `ReadHeader` (added while building) * | Members | Writing and reading the header; a patch keeping what changed |
-| Build > Mark as Release (`Build.MarkRelease`) * | Editor menu | A full build kept as a release |
-| Build Settings' Release card (Version, Patch From, Mark as Release) and DLC card (Name, Add DLC, Remove DLC) * | Editor UI | Updates and DLC |
-| `ArchiveLayerTests`, `LayeredArchiveTests`, `GameArchivesTests`, `ReleaseChecks` (`check-releases`), CTest `launcher.jit.releases` * | Tests | Layered archives |
-| docs/learning/layered-archives.md * | Learning note | Layered archives |
+| ADR 0143 "Layered archives: patches and DLC" | Decision record | The review's findings, order 1: layered archives |
+| `packFileVersion` 3; `PackHeader::role`, `gameVersion[3]`, `buildId[16]`, `baseBuildId[16]` | Format | The 96-byte header |
+| `PackRole` (`Game`, `Patch`, `Dlc`) | C++ enum | What an archive is to its game |
+| `mountArchive`, `unmountArchive` | C++ functions | Layers over the asset source |
+| `ArchiveReader::role`, `buildId`, `baseBuildId`, `gameVersion` | C++ members | The header's fields |
+| `mountOpenedArchive`, `unmountOpenedArchive`, `archiveRole`, `archiveBuildId`, `archiveBaseBuildId`, `archiveGameVersion` (added while building) | Internal C++ functions | For C#'s `Archive` |
+| `ArchiveRole` (`Game`, `Patch`, `Dlc`) | C# enum | As `PackRole` |
+| `Archive.Mount`, `Unmount`, `Role`, `BuildId`, `BaseBuildId`, `GameVersion` | C# members | An archive's layer and header |
+| `GameArchives` (`Mounted`, `GameVersion`, `AvailableDlc`, `MountDlc`, `UnmountDlc`, `IsMounted`, `SceneAssets`, `PatchFile`, `DlcFolder`) | Static class | A packaged game's archives (`UnmountDlc`, `IsMounted`, `SceneAssets`, and the constants added while building) |
+| `MountResult` (`Succeeded`, `Error`) | Record | What mounting a DLC came to |
+| `Data/Patch.crpak`, `Data/DLC/<Name>.crpak` | Files | An update's patch; a DLC |
+| `Releases/<Version>/Game.crpak`, `Releases/<Version>/Release.crrelease` | Files | A release kept as it shipped, and its record |
+| `ReleaseRecord` (`Version`, `BuildId`, `Hashes`, `Of`, `Read`, `Write`, `Mark`, `Hash`, `ParseVersion`, `FileName`) | Class | A release's record (all but `Read` and `Write` added while building) |
+| `Project.ReleasesFolder` (added while building) | Property | The project's `Releases/` |
+| `BuildSettings.Version`, `PatchFrom`, `Dlc` | Fields | The game's version, the release an update patches, its DLC |
+| `DlcBuild` (`Name`, `Scenes`, `Include`) | Class | A DLC's settings |
+| `CookResult.Patched`, `CookResult.Dlc` (added while building) | Properties | An update's patch size; each DLC cooked |
+| `ArchiveWriter.Role`, `GameVersion`, `BuildId`, `BaseBuildId`, `Contains`, `Stored`, `Ids`, `Remove`, `ReadHeader` (added while building) | Members | Writing and reading the header; a patch keeping what changed |
+| Build > Mark as Release (`Build.MarkRelease`) | Editor menu | A full build kept as a release |
+| Build Settings' Release card (Version, Patch From, Mark as Release) and DLC card (Name, Add DLC, Remove DLC) | Editor UI | Updates and DLC |
+| `ArchiveLayerTests`, `LayeredArchiveTests`, `GameArchivesTests`, `ReleaseChecks` (`check-releases`), CTest `launcher.jit.releases` | Tests | Layered archives |
+| docs/learning/layered-archives.md | Learning note | Layered archives |

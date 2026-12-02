@@ -1,8 +1,8 @@
 # 0143 — Layered archives: patches and DLC
 
 **Status:** Accepted (2026-12-01, built 2026-12-01); the review's findings,
-order 1: layered archives. Names drafted before building, placeholders
-until the owner settles them (docs/naming.md).
+order 1: layered archives. Names settled by the owner as drafted
+(2026-12-01; docs/naming.md).
 
 ## Context
 
