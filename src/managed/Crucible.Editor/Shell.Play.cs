@@ -341,8 +341,8 @@ internal sealed partial class Shell
             return;
         }
         // The scene's document in front (ADR 0151): a prefab's tab can't be
-        // changed while the game plays, so it can't be in front until Stop.
-        ActivateSceneDocument();
+        // changed while the game plays, so it comes back after Stop.
+        ShowSceneDocument();
         World world = SceneWorld;
         _playSnapshot = Scene.Save(world, SceneId, Prefabs);
         // Kept for recovery first (ADR 0148): a crash in Play loses nothing since.

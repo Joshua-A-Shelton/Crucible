@@ -17,6 +17,13 @@ internal sealed partial class Shell
     private EditorDocument? _document;
     private EditorDocument? _sceneDocument;
     private readonly HashSet<EditorDocument> _attached = [];
+    // The document last asked for (a tab brought forward, focus, a press):
+    // it comes to the front once it can, after the game stops if it's playing.
+    private EditorDocument? _wanted;
+    // Weak: the focused element may be the game's (an Inspector field), and
+    // holding it would keep a reloaded game's code from unloading.
+    private readonly WeakReference<UIElement?> _lastFocus = new(null);
+    private readonly Dictionary<EditorPanel, bool> _tabShown = [];
     private Dialog? _closeConfirm;
 
     /// <summary>The open scene's document.</summary>
@@ -43,6 +50,7 @@ internal sealed partial class Shell
     /// </summary>
     internal bool ActivateDocument(EditorDocument document)
     {
+        _wanted = document;
         if (document == Document)
         {
             return true;
@@ -128,34 +136,75 @@ internal sealed partial class Shell
         }
     }
 
-    // Each frame: focus in the Viewport or a workspace with a document makes
-    // that one the editor's; a document whose tab closed gives way to the scene's.
+    // Each frame (ADR 0151): a document's tab brought forward or focus moving
+    // into it asks for that document; the one asked for last comes to the
+    // front once it isn't read-only. A document whose tab closed gives way
+    // to the scene's.
     private void FollowDocument()
     {
+        if (_wanted is { IsScene: false } wanted && FindDocumentTab(wanted) is null)
+        {
+            _wanted = SceneDocument;
+        }
         if (_document is { } open && FindDocumentTab(open) is null)
         {
             ActivateDocument(SceneDocument);
         }
-        for (UIElement? at = Main.Root.FocusedElement; at is not null; at = at.Parent)
+        // A tab's header clicked shows its panel without focusing anything in it.
+        foreach (EditorPanel gone in _tabShown.Keys.Where(panel => !_open.ContainsValue(panel)).ToArray())
         {
-            if (at is ViewportPanel)
+            _tabShown.Remove(gone);
+        }
+        foreach (EditorPanel panel in _open.Values)
+        {
+            if (DocumentOfPanel(panel) is not { } document)
             {
-                ActivateDocument(SceneDocument);
-                return;
+                continue;
             }
-            if (at is Workspace { Document: { } document })
+            bool shown = panel.Group?.ActivePanel == panel;
+            if (_tabShown.TryGetValue(panel, out bool was) && shown && !was)
             {
-                if (document != Document && !document.IsReadOnly)
+                ActivateDocument(document);
+            }
+            _tabShown[panel] = shown;
+        }
+        UIElement? focused = Main.Root.FocusedElement;
+        if (!_lastFocus.TryGetTarget(out UIElement? last) || focused != last)
+        {
+            _lastFocus.SetTarget(focused);
+            for (UIElement? at = focused; at is not null; at = at.Parent)
+            {
+                if (at is EditorPanel panel && DocumentOfPanel(panel) is { } document)
                 {
                     ActivateDocument(document);
+                    break;
                 }
-                return;
             }
+        }
+        if (_wanted is { } asked && asked != Document && !asked.IsReadOnly && (asked.IsScene || FindDocumentTab(asked) is not null))
+        {
+            ActivateDocument(asked);
         }
     }
 
-    // The scene's comes back to the front: a scene opened or made, the game played.
+    // The document a panel edits: the Viewport the scene's, a workspace its own.
+    private EditorDocument? DocumentOfPanel(EditorPanel panel) => panel switch
+    {
+        ViewportPanel => SceneDocument,
+        Workspace { Document: { } document } => document,
+        _ => null,
+    };
+
+    // The scene's comes back to the front: a scene opened or made.
     private void ActivateSceneDocument()
+    {
+        _wanted = SceneDocument;
+        ShowSceneDocument();
+    }
+
+    // The scene's in front without asking for it (the game playing): the
+    // document asked for comes back once it can.
+    private void ShowSceneDocument()
     {
         if (!IsSceneDocument)
         {

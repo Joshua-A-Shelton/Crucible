@@ -42,7 +42,10 @@ internal sealed class SceneWriter
     {
         EngineComponents.Register();
         List<(Entity Entity, ComponentId[] Components)> contents = world.Contents();
-        Map map = AssignIds(world, contents);
+        // Only what's written gets new IDs: a prefab saved from a world with
+        // other entities (a preview's lights) leaves them as they were.
+        HashSet<Entity>? written = roots is null ? null : Subtrees(world, roots);
+        Map map = AssignIds(world, contents, written);
         Dictionary<Entity, SavedComponent[]> saved = SavedOf(world, contents);
         // In the world's order of top-level entities (ADR 0130).
         roots ??= RootOrder.Order(world, contents.Select(item => item.Entity).Where(entity => world.ParentOf(entity).IsNull));
@@ -68,7 +71,8 @@ internal sealed class SceneWriter
     }
 
     // Scene IDs: kept where they exist and are unique, new otherwise.
-    private static Map AssignIds(World world, List<(Entity Entity, ComponentId[] Components)> contents)
+    private static Map AssignIds(World world, List<(Entity Entity, ComponentId[] Components)> contents,
+        HashSet<Entity>? written)
     {
         ComponentId idComponent = Components.Of<SceneEntityId>();
         Map map = new();
@@ -79,7 +83,10 @@ internal sealed class SceneWriter
             {
                 continue;
             }
-            needIds.Add(entity);
+            if (written is null || written.Contains(entity))
+            {
+                needIds.Add(entity);
+            }
         }
         foreach (Entity entity in needIds)
         {
@@ -91,6 +98,24 @@ internal sealed class SceneWriter
             world.Set(entity, new SceneEntityId { Value = sceneId });
         }
         return map;
+    }
+
+    // The roots and everything under them.
+    private static HashSet<Entity> Subtrees(World world, IReadOnlyList<Entity> roots)
+    {
+        HashSet<Entity> found = [];
+        Stack<Entity> pending = new(roots);
+        while (pending.TryPop(out Entity entity))
+        {
+            if (found.Add(entity))
+            {
+                foreach (Entity child in ChildrenOf(world, entity))
+                {
+                    pending.Push(child);
+                }
+            }
+        }
+        return found;
     }
 
     // Each entity's saved components, in name order.

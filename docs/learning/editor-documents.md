@@ -19,9 +19,11 @@ works the same way for free.
 
 ## Which one is in front
 
-The tab you last clicked in. Pressing in the scene's Viewport brings the
-scene forward; pressing in the Prefab tab's view brings the prefab
-forward. Clicking in the Hierarchy or Inspector doesn't change it, as
+The tab you last clicked in. Pressing in the scene's Viewport, or
+clicking its tab, brings the scene forward; pressing in the Prefab tab's
+view, or clicking that tab, brings the prefab forward. A tab's header
+doesn't take the keyboard focus, so the editor watches for a tab coming
+forward as well as for focus moving. Clicking in the Hierarchy or Inspector doesn't change it, as
 they show whichever is in front. Opening a Prefab tab brings it forward,
 and closing it brings the scene back.
 
@@ -40,4 +42,14 @@ the document in front. Press in it and the scene comes forward.
 A prefab can't be changed while the game runs: saving it would reload the
 scene the game is running in. Rather than check every way of changing it,
 the editor simply won't bring it to the front while playing, and says so.
-You can still look at it.
+You can still look at it. It remembers you asked, though: press Stop and
+the prefab comes back to the front.
+
+## A pitfall: saving gave the lights IDs
+
+Saving a file gives every entity it writes a scene ID if it doesn't have
+one. It used to do that for *every* entity in the world, which never
+mattered for a scene. The Prefab tab's world also holds the preview's
+two lights, so the first save made them look like top-level entities, and
+every later save was refused ("needs one entity at the top"). Now only
+what's written gets an ID.

@@ -40,8 +40,10 @@ following made general.
    `editor.Selection`, `editor.Undo`, and `editor.Scene.World`, plus
    `editor.Document` and `editor.DocumentChanged`.
 3. **What brings one to the front:** a press in a view (before its tool
-   acts), focus moving into the Viewport or a workspace with a document,
-   and opening such a workspace. Its tab closing brings the scene's back.
+   acts), its tab brought forward (its header clicked), focus moving into
+   the Viewport or a workspace with a document, and opening such a
+   workspace. The one asked for last stays asked for: read-only now, it
+   comes to the front once it can. Its tab closing brings the scene's back.
 4. **Each keeps its own** selection and undo history: switching doesn't
    lose either. Ctrl+S saves the document in front.
 5. **Views show the document they belong to.** Only views of the
@@ -49,7 +51,7 @@ following made general.
    gizmos; a view of another is looked through until pressed.
 6. **Read-only** (`IsReadOnly`, a prefab while the game plays): it can't
    come to the front, saying why in the status bar; Play brings the
-   scene's back. Gating every edit instead would have meant a check in
+   scene's forward, and Stop the one asked for back. Gating every edit instead would have meant a check in
    each command, tool, and panel.
 7. **Closing a document's tab with unsaved changes asks** ("Save changes
    to House.crprefab before closing?": Save, Don't Save, Cancel), as
@@ -68,6 +70,12 @@ following made general.
   `Shell.Documents.cs`. Each document's history and selection are
   attached once: a change reaches the editor while it's in front, and
   marks its tab (`HasUnsavedChanges`) either way.
+- `FollowDocument`, each frame, notes the document asked for: a tab
+  whose header was clicked shows its panel without focusing anything in
+  it, so a tab coming forward counts as well as focus moving.
+- Saving a prefab (`Prefab.Save`) gives new scene IDs only to what it
+  writes; it gave them to every entity in the world, so the tab's preview
+  lights became top-level entities and every later save was refused.
 - `SceneView.OnPointerDown` brings the view's document forward first;
   `DocumentOf(view)` is the scene's for a view of the scene's world, else
   the document of the workspace holding it whose world the view shows.

@@ -85,6 +85,25 @@ public class PrefabTests
     }
 
     [Test]
+    public async Task SavingAPrefabGivesIdsOnlyToWhatItWrites()
+    {
+        // A prefab edited in a world with other entities (a preview's lights):
+        // they stay as they were, not made into the world's top-level entities.
+        using World world = new();
+        Entity root = world.CreateEntity();
+        Entity child = world.CreateEntity();
+        world.SetParent(child, root);
+        Entity light = world.CreateEntity();
+        world.Set(light, new LocalTransform { Rotation = Quaternion.Identity, Scale = Vector3.One });
+        Prefab.Save(world, root, _door);
+
+        await Assert.That(world.Has(root, Components.Of<SceneEntityId>())).IsTrue();
+        await Assert.That(world.Has(child, Components.Of<SceneEntityId>())).IsTrue();
+        await Assert.That(world.Has(light, Components.Of<SceneEntityId>())).IsFalse();
+        await Assert.That(RootOrder.RootsOf(world).Count).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task AnInstanceSavesOnlyTheFieldsItChanges()
     {
         Files files = Sample();

@@ -177,13 +177,34 @@ internal sealed class PrefabTabChecks : GameSystem
             "both instances in the scene follow the saved prefab");
         Check(shell.SceneDocument.History.UndoCount == sceneSteps && !shell.IsDirty, "saving the prefab leaves the scene's history and saved state");
 
+        // Its top entity renamed and saved: every instance takes the name, none keeping the old one.
+        shell.Rename(prefabRoot, "Cottage Cheese");
+        Run("File.SaveScene");
+        yield return 3;
+        Check(NameOf(scene, SceneIds.Find(scene, cottageId)) == "Cottage Cheese" &&
+              NameOf(scene, SceneIds.Find(scene, secondId)) == "Cottage Cheese",
+            "renaming the prefab's top entity renames both instances",
+            $"{NameOf(scene, SceneIds.Find(scene, cottageId))}, {NameOf(scene, SceneIds.Find(scene, secondId))}");
+        firstCottage = SceneIds.Find(scene, cottageId);
+
         // A press in a view brings its document to the front, each keeping its selection.
         shell.ActivateDocument(shell.SceneDocument);
         shell.Selection.Selected = firstCottage;
         shell.ActivateDocument(document);
         yield return 1;
         Check(shell.Selection.Selected.Value == prefabHouse.Value, "the tab's document kept its own selection");
-        viewport.Group?.Activate(viewport);
+        // A tab's header clicked brings its document forward, the Hierarchy's rows with it.
+        V.Click(root, V.Center(TabOf(viewport)));
+        yield return 2;
+        Check(shell.IsSceneDocument && hierarchy.TitleDetail == "Village.crscene" &&
+              hierarchy.Tree.RowOf(firstCottage.Value)?.Text == "Cottage Cheese",
+            "clicking the Viewport's tab brings the scene forward, its rows shown", hierarchy.TitleDetail);
+        V.Click(root, V.Center(TabOf(tab)));
+        yield return 2;
+        Check(shell.Document == document && hierarchy.Tree.RowCount > 0 &&
+              hierarchy.Tree.RowOf(prefabRoot.Value)?.Text == "Cottage Cheese" && hierarchy.Tree.RowOf(firstCottage.Value) is null,
+            "clicking the prefab's tab brings it forward, its rows shown", hierarchy.TitleDetail);
+        V.Click(root, V.Center(TabOf(viewport)));
         yield return 2;
         V.Click(root, V.Center(viewport.View));
         yield return 2;
@@ -199,7 +220,7 @@ internal sealed class PrefabTabChecks : GameSystem
         Check(shell.Document == document, "a press in the tab's view brings its document to the front");
         root.Popups.LastOrDefault()?.Close();
 
-        // Closing with unsaved changes asks: Cancel keeps it, Don't Save closes it as saved last.
+        // Closing with unsaved changes asks: Cancel keeps it, Save writes it and closes it.
         shell.Rename(prefabHouse, "Cabin");
         shell.ClosePanel(tab);
         yield return 1;
@@ -214,12 +235,14 @@ internal sealed class PrefabTabChecks : GameSystem
             yield return 1;
             if (shell.CloseDialog is { } again)
             {
-                V.Click(root, V.Center(HierarchyChecks.DialogButton(again, "Don't Save")));
-                yield return 2;
+                V.Click(root, V.Center(HierarchyChecks.DialogButton(again, "Save")));
+                yield return 3;
             }
         }
-        Check(!shell.Workspaces.Contains(tab) && shell.IsSceneDocument, "Don't Save closes it, and the scene comes back to the front");
-        Check(FirstChildName(SceneIds.Find(scene, cottageId), scene) == "Home", "what wasn't saved doesn't reach the scene");
+        Check(!shell.Workspaces.Contains(tab) && shell.IsSceneDocument, "Save closes it, and the scene comes back to the front",
+            shell.Main.StatusBar.Text);
+        Check(FirstChildName(SceneIds.Find(scene, cottageId), scene) == "Cabin" && FirstChildName(SceneIds.Find(scene, secondId), scene) == "Cabin",
+            "and both instances follow what it saved", FirstChildName(SceneIds.Find(scene, cottageId), scene));
 
         // While the game plays, the tab can be looked at, not brought to the front.
         tab = shell.OpenPrefabOf(SceneIds.Find(scene, cottageId));
@@ -232,10 +255,19 @@ internal sealed class PrefabTabChecks : GameSystem
             shell.Main.StatusBar.Text);
         shell.Stop();
         yield return 2;
-        if (tab is not null)
+        Check(tab?.Document is { } back && shell.Document == back, "after Stop the tab asked for comes to the front");
+        if (tab is { Document: { } dropped })
         {
+            shell.Rename(RootOrder.RootsOf(dropped.World)[0], "Shack");
             shell.ClosePanel(tab);
             yield return 1;
+            if (shell.CloseDialog is { } asking)
+            {
+                V.Click(root, V.Center(HierarchyChecks.DialogButton(asking, "Don't Save")));
+                yield return 2;
+            }
+            Check(!shell.Workspaces.Contains(tab) && shell.IsSceneDocument, "Don't Save closes it");
+            Check(NameOf(scene, SceneIds.Find(scene, cottageId)) == "Cottage Cheese", "what wasn't saved doesn't reach the scene");
         }
 
         // A .crprefab opened from Assets opens its tab.
@@ -252,6 +284,8 @@ internal sealed class PrefabTabChecks : GameSystem
     }
 
     private static void H(UIRoot root, params InputEvent[] events) => root.ProcessInput(events);
+
+    private static DockTab TabOf(EditorPanel panel) => panel.Group!.Tabs.OfType<DockTab>().Single(tab => tab.Panel == panel);
 
     // The name of an instance's first child: its house, renamed or not.
     private static string FirstChildName(Entity instance, World world)
