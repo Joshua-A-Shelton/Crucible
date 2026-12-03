@@ -3,9 +3,9 @@
 **Status:** Accepted (2026-12-02); the review's findings, order 5:
 prefab editing. Built in two parts: the scene's side (making, applying,
 nesting, removing; 2026-12-02), then the Prefab tab (2026-12-02, with
-ADR 0151's editor documents). The scene's side tried by hand by the
-owner, its names settled as drafted (2026-12-02); the Prefab tab's are
-placeholders (docs/naming.md).
+ADR 0151's editor documents). Both tried by hand by the owner, their
+names settled as drafted (the scene's side 2026-12-02, the Prefab tab's
+2026-12-03; docs/naming.md).
 
 ## Context
 

@@ -1686,7 +1686,8 @@ step with design questions first.
   names settled (2026-12-02). The Prefab tab built (2026-12-02): Open
   Prefab or a `.crprefab` opened in its own tab, edited with the editor's
   panels through editor documents (ADR 0151), saved with Ctrl+S, the
-  scene's instances following.
+  scene's instances following. Tried by hand by the owner; names settled
+  (2026-12-03).
 - **Renaming and deleting assets** (ADR 0071 amendment, 2026-12-02): a
   tile's or folder row's Rename (F2, in place, the sidecar and asset ID
   moving with the file) and Delete (at once, an undo step keeping the

@@ -1,7 +1,8 @@
 # 0151 — Editor documents
 
 **Status:** Accepted (2026-12-02); built with the Prefab tab (ADR 0150,
-point 8). Names are placeholders (docs/naming.md).
+point 8). Tried by hand by the owner; names settled as drafted
+(2026-12-03; docs/naming.md).
 
 ## Context
 
