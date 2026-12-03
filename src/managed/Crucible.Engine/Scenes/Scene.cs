@@ -42,6 +42,13 @@ public static class Scene
     /// <summary>The property holding the scene's own asset ID, written first (ADR 0021: Crucible's files keep their GUID inside).</summary>
     public const string GuidProperty = "$guid";
 
+    /// <summary>
+    /// Whether loading keeps the components nothing registers, to write them
+    /// back on saving (ADR 0154). The editor turns it on; a game leaves them
+    /// out, naming them in <see cref="SceneLoad.SkippedComponents"/>.
+    /// </summary>
+    internal static bool KeepUnregistered { get; set; }
+
     // ---------------------------------------------------------------------
     // Saving
     // ---------------------------------------------------------------------

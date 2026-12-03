@@ -2418,3 +2418,20 @@ while building and the New Tileset import's (2026-12-03).
 | `TilesetDialog.ImportImage`; `OpenTilesetDialog`'s `folder` (added while building) | Members | The button's work; where Create > Tileset… was used |
 | `Shell.ChooseFile`, `AnswerChooseFile`; `ImportFiles`'s and `DropImport`'s `done` (internal, added while building) | Members | The file dialog for the API; told what was imported |
 | `NewProjectChecks`, `check-new-project`, `launcher.jit.new-project`; `AProjectIsMadeWithTheOfficialPluginsNamedAndChangesThem`, `AManifestsDescriptionIsRead`, `StrippingAPluginsComponentsLeavesTheRest` | Tests | New Project and the Plugins window |
+
+## Keeping components nothing registers (2026-12-03, ADR 0154)
+
+Names proposed before building and approved to build as drafted
+(2026-12-03); placeholders until settled (`*`). Those changed or added
+while building are marked as such.
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0154 "Keeping components nothing registers"; `docs/learning/unregistered-components.md` * | Decision record, learning note | This step |
+| `UnregisteredComponents` (internal, `Crucible.Scenes`): `Components` (saved name → JSON); `Of`, `Set` (changed while building: one dictionary, not `Components`, `Overrides`, `Removed`) * | Component | What's kept on an entity |
+| `Scene.KeepUnregistered` (internal; changed while building from a `keepUnregistered` parameter on `Scene.Load`) * | Switch | The editor turns it on; games leave it off |
+| `SceneLoad.SkippedComponents` (unchanged) | Member | Still lists them, kept or left out |
+| A card titled with the component's saved name; "Not registered: kept as it is"; "Remove"; "Turn On Tilemaps" (Turn On *plugin*); `UnregisteredSection` (internal, added while building) * | Inspector | The read-only card |
+| `Shell.OfficialPluginDefining(component)`, `TurnOnOfficialPlugin(plugin)`; `InspectorPanel.Unregistered` (internal, added while building) * | Members | Which plugin defines one; turning it on; the cards shown |
+| "Opened Kept.crscene: 1 entities at the top; kept unregistered Game.Gone" * | Log line | Replaces "; skipped …" in the editor |
+| `UnregisteredChecks`, `check-unregistered`, `launcher.jit.unregistered`; `AComponentNothingRegistersIsKeptAndWrittenBack`, `AnInstancesUnregisteredOverridesAreKept`, `AGameLeavesThemOut` * | Tests | Editor checks and unit tests |

@@ -338,6 +338,9 @@ Longer explanations of decisions, written to be reread:
 - [Choosing plugins](docs/learning/choosing-plugins.md) (ADR 0153): New
   Project's checklist, why the list is written by name, and what turning
   off a plugin in use does.
+- [Components nothing registers](docs/learning/unregistered-components.md)
+  (ADR 0154): why the editor keeps data whose code isn't there, and how
+  it's written back.
 - [Renaming and deleting assets](docs/learning/asset-files.md) (ADR
   0071): renaming in place, why the sidecar moves with the file, new
   folders, and deleting as an undo step rather than a prompt.

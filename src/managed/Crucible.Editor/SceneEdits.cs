@@ -64,7 +64,12 @@ internal sealed class SceneIds : IEntityMap
     /// <summary>A saved component's value as JSON; null when the entity hasn't it (or it isn't saved).</summary>
     public static JsonNode? Read(World world, Entity entity, string component)
     {
-        if (SavedComponents.Find(component) is not { } saved || !world.Has(entity, saved.Id))
+        if (SavedComponents.Find(component) is not { } saved)
+        {
+            // One nothing registers, as kept (ADR 0154).
+            return UnregisteredComponents.Of(world, entity)?.GetValueOrDefault(component)?.DeepClone();
+        }
+        if (!world.Has(entity, saved.Id))
         {
             return null;
         }
@@ -79,6 +84,7 @@ internal sealed class SceneIds : IEntityMap
     {
         if (SavedComponents.Find(component) is not { } saved)
         {
+            UnregisteredComponents.Set(world, entity, component, value?.DeepClone());
             return;
         }
         if (value is null)

@@ -692,6 +692,18 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "NewProjectChecks: all [0-9]+ checks passed")
 
+    # Keeping the components nothing registers checking itself (ADR 0154): on
+    # a copy using no official plugins, a scene's unregistered component kept,
+    # shown as a card, written back, removed and undone, duplicated, and the
+    # official plugin defining one turned on.
+    add_test(NAME launcher.jit.unregistered
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${dioramaWarm}/Diorama.crproject"
+            --game-arg "check-unregistered=${CMAKE_CURRENT_BINARY_DIR}/unregistered")
+    set_tests_properties(launcher.jit.unregistered PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "UnregisteredChecks: all [0-9]+ checks passed")
+
     # Renaming and deleting in the Assets panel checking itself (ADR 0071):
     # on a copy of the Diorama, F2 and Delete on tiles, the sidecar and asset
     # ID moving with a file, refused names, the open scene's folder renamed,
@@ -1103,6 +1115,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.prefab-tab
         launcher.jit.last-scene
         launcher.jit.new-project
+        launcher.jit.unregistered
         APPEND PROPERTY FIXTURES_REQUIRED diorama-warm)
     if(CRUCIBLE_BUILD_AOT)
         set_property(TEST samples.walker-package-aot samples.walker-package-aot-shipping

@@ -1706,6 +1706,23 @@ step with design questions first.
   (2026-12-03); tried by hand by the owner (New Tileset's Import… and
   dialog width fixed on the way, ADR 0112 amendment), names settled
   (2026-12-03).
+- **3D physics as an official plugin** (the owner's addition of
+  2026-12-03, after a survey of the core: 3D physics, 2D physics, and
+  audio already sit behind services; 3D animation and the model importers
+  would need hooks; the rest stays). Decided with the owner: everything
+  moves (components, queries, Box3D, the 3D hitboxes, the editor's
+  collider and query drawing), through general hooks the core gains (root
+  motion, a world released, a viewport overlay for plugins, cooking for
+  the model importer), reused by 2D physics next; the importer asks the
+  plugin to cook; a project listing its plugins by name gets it added
+  once. ADR 0027's swappable contract becomes "write a plugin". Steps:
+  - **A. Keeping components nothing registers** (ADR 0154): kept on the
+    entity in the editor, written back, a prefab instance's overrides
+    too; a read-only card with Remove and Turn On. Built (2026-12-03).
+  - **B. A benchmark:** a packaged scene (bodies, characters, queries),
+    JIT and NativeAOT, run by CTest, reporting the physics systems' time
+    per frame; the numbers before and after the move go in step C's ADR.
+  - **C. The move**, its names and details designed then.
 
 ## After the review: the first game
 

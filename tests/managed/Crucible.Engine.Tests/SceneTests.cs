@@ -189,7 +189,9 @@ public class SceneTests
         await Assert.That(world.Read<SceneFollow>(children[0]).Target).IsEqualTo(children[1]);
     }
 
+    // Not beside UnregisteredComponentTests, which keep them (ADR 0154).
     [Test]
+    [NotInParallel("unregistered")]
     public async Task UnknownComponentsAreSkippedAndBadFilesRefused()
     {
         using World world = new();

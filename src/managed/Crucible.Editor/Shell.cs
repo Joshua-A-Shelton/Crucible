@@ -47,6 +47,8 @@ internal sealed partial class Shell
     {
         Current = this;
         _context = context;
+        // Components nothing registers are kept to be written back (ADR 0154).
+        Scene.KeepUnregistered = true;
         SceneDocument.History.Changed += _ => HistoryChangedForRecovery();
         _settingsPath = settingsPath;
         // Crucible's official plugins (ADR 0123), built beside the editor.
@@ -467,7 +469,7 @@ internal sealed partial class Shell
             ScenePath = Path.GetFullPath(sceneFile);
             SceneId = load.Id.IsNone ? AssetId.New() : load.Id;
             Log($"Opened {Path.GetFileName(sceneFile)}: {load.Roots.Count} entities at the top" +
-                (load.SkippedComponents.Count > 0 ? $"; skipped {string.Join(", ", load.SkippedComponents)}" : ""));
+                (load.SkippedComponents.Count > 0 ? $"; kept unregistered {string.Join(", ", load.SkippedComponents)}" : ""));
         }
         catch (Exception exception) when (exception is System.Text.Json.JsonException or InvalidDataException)
         {

@@ -196,6 +196,10 @@ internal sealed class SceneLoader(World world, PrefabLibrary? library)
         if (SavedComponents.Find(component.Name) is not { } saved)
         {
             Skipped.Add(component.Name);
+            if (Scene.KeepUnregistered)
+            {
+                UnregisteredComponents.Set(world, entity, component.Name, JsonNode.Parse(component.Json.Span));
+            }
             return;
         }
         ReadValue(saved, component.Name, component.Json.Span, entity);
@@ -211,6 +215,13 @@ internal sealed class SceneLoader(World world, PrefabLibrary? library)
             if (SavedComponents.Find(component.Name) is not { } saved)
             {
                 Skipped.Add(component.Name);
+                if (Scene.KeepUnregistered)
+                {
+                    // Merged into the prefab's, as a registered one is (ADR 0154).
+                    JsonNode? prefab = UnregisteredComponents.Of(world, entity)?.GetValueOrDefault(component.Name);
+                    UnregisteredComponents.Set(world, entity, component.Name,
+                        ComponentDiff.Merge(prefab?.DeepClone(), JsonNode.Parse(component.Json.Span)));
+                }
                 continue;
             }
             if (!world.Has(entity, saved.Id))
@@ -224,9 +235,16 @@ internal sealed class SceneLoader(World world, PrefabLibrary? library)
         }
         foreach (string name in change.Removed)
         {
-            if (SavedComponents.Find(name) is { } saved && world.Has(entity, saved.Id))
+            if (SavedComponents.Find(name) is { } saved)
             {
-                world.Remove(entity, saved.Id);
+                if (world.Has(entity, saved.Id))
+                {
+                    world.Remove(entity, saved.Id);
+                }
+            }
+            else
+            {
+                UnregisteredComponents.Set(world, entity, name, null);
             }
         }
     }

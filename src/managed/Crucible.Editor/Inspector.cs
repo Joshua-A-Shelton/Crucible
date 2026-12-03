@@ -121,6 +121,9 @@ public sealed class InspectorPanel : EditorPanel
 
     public IReadOnlyList<ComponentSection> Sections => [.. _sections.Children.OfType<ComponentSection>()];
 
+    /// <summary>The components nothing registers shown (ADR 0154).</summary>
+    internal IReadOnlyList<UnregisteredSection> Unregistered => [.. _sections.Children.OfType<UnregisteredSection>()];
+
     internal PrefabValues? Prefab => _prefab;
 
     protected override void OnAttached(UIRoot root)
@@ -206,16 +209,23 @@ public sealed class InspectorPanel : EditorPanel
     /// <summary>The inspected asset's import settings section, if one is shown.</summary>
     public ImportSettingsSection? ImportSettings => _sections.Children.OfType<ImportSettingsSection>().FirstOrDefault();
 
-    // The saved components they all have, the transform first, then by name.
+    // The saved components they all have, the transform first, then by name;
+    // then those nothing registers they all have (ADR 0154), by name.
     private string[] Components(IReadOnlyList<Entity> entities)
     {
         World world = _shell.World;
+        IEnumerable<string> unregistered = entities.Count == 0 ? []
+            : entities.Select(entity => (IEnumerable<string>?)UnregisteredComponents.Of(world, entity)?.Keys ?? [])
+                .Aggregate((all, each) => all.Intersect(each, StringComparer.Ordinal))
+                .Where(name => SavedComponents.Find(name) is null)
+                .Order(StringComparer.Ordinal);
         return
         [
             .. SavedComponents.All().Where(saved => entities.All(entity => world.Has(entity, saved.Id)))
                 .OrderBy(saved => saved.Type != typeof(LocalTransform) && saved.Type != typeof(Transform2D))
                 .ThenBy(saved => saved.Name, StringComparer.Ordinal)
                 .Select(saved => saved.Name),
+            .. unregistered,
         ];
     }
 
@@ -251,6 +261,10 @@ public sealed class InspectorPanel : EditorPanel
             if (SavedComponents.Find(name) is { } saved)
             {
                 _sections.Add(new ComponentSection(this, saved));
+            }
+            else
+            {
+                _sections.Add(new UnregisteredSection(this, name));
             }
         }
     }

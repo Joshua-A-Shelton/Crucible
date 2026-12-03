@@ -160,10 +160,29 @@ internal sealed class SceneWriter
         _writer.WriteStartObject();
         _writer.WriteString("Id"u8, Hex(_map.SceneIdOf(entity)));
         _writer.WriteStartObject("Components"u8);
-        foreach (SavedComponent component in _saved[entity])
+        // With those nothing registers, kept as they were (ADR 0154), all in name order.
+        SortedDictionary<string, JsonNode?>? kept = UnregisteredComponents.Of(_world, entity);
+        IEnumerable<(string Name, SavedComponent? Saved)> written = _saved[entity].Select(saved => (Name: saved.Name, Saved: (SavedComponent?)saved));
+        if (kept is not null)
         {
-            _writer.WritePropertyName(component.Name);
-            component.Write(_writer, _world, entity);
+            written = written.Concat(kept.Keys.Where(name => SavedComponents.Find(name) is null).Select(name => (Name: name, Saved: (SavedComponent?)null)))
+                .OrderBy(item => item.Name, StringComparer.Ordinal);
+        }
+        foreach ((string name, SavedComponent? component) in written)
+        {
+            _writer.WritePropertyName(name);
+            if (component is not null)
+            {
+                component.Write(_writer, _world, entity);
+            }
+            else if (kept![name] is { } value)
+            {
+                value.WriteTo(_writer);
+            }
+            else
+            {
+                _writer.WriteNullValue();
+            }
         }
         _writer.WriteEndObject();
         Entity[] children = ChildrenOf(_world, entity);
@@ -235,8 +254,28 @@ internal sealed class SceneWriter
             List<string> removed = [];
             Dictionary<string, SavedComponent> before = scratchSaved[original].ToDictionary(saved => saved.Name);
             Dictionary<string, SavedComponent> after = _saved[live].ToDictionary(saved => saved.Name);
-            foreach (string name in before.Keys.Union(after.Keys).Order(StringComparer.Ordinal))
+            // Those nothing registers (ADR 0154): the prefab's against the instance's, as values.
+            SortedDictionary<string, JsonNode?> keptBefore = UnregisteredComponents.Of(scratch, original) ?? [];
+            SortedDictionary<string, JsonNode?> keptAfter = UnregisteredComponents.Of(_world, live) ?? [];
+            foreach (string name in before.Keys.Union(after.Keys).Union(keptBefore.Keys).Union(keptAfter.Keys)
+                         .Distinct().Order(StringComparer.Ordinal))
             {
+                if (!before.ContainsKey(name) && !after.ContainsKey(name))
+                {
+                    if (!keptAfter.TryGetValue(name, out JsonNode? keptNow))
+                    {
+                        removed.Add(name);
+                    }
+                    else if (!keptBefore.TryGetValue(name, out JsonNode? keptThen))
+                    {
+                        changed[name] = keptNow?.DeepClone();
+                    }
+                    else if (ComponentDiff.TryDiff(keptThen, keptNow, out JsonNode? keptDifference))
+                    {
+                        changed[name] = keptDifference;
+                    }
+                    continue;
+                }
                 if (!after.TryGetValue(name, out SavedComponent? component))
                 {
                     removed.Add(name);

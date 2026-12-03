@@ -120,6 +120,7 @@ internal static class EngineComponents
         Components.Register<Crucible.Saves.SceneOrigin>();
         Components.Register<RootOrder>();
         Components.RegisterManaged<EntityName>();
+        Components.RegisterManaged<UnregisteredComponents>();
         Components.Register<PrefabInstance>();
         SavedComponents.Add<LocalTransform>();
         SavedComponents.Add<Transform2D>();

@@ -274,6 +274,30 @@ internal sealed partial class Shell
         }
     }
 
+    /// <summary>
+    /// The official plugin the project doesn't use that defines the
+    /// component, by its saved name (ADR 0154); null if none does.
+    /// </summary>
+    internal string? OfficialPluginDefining(string component)
+    {
+        if (Project is not { IsMod: false } project)
+        {
+            return null;
+        }
+        HashSet<string> used = [.. project.OfficialPlugins.Select(plugin => plugin.Name)];
+        return AvailableOfficialPlugins().Select(plugin => plugin.Name)
+            .FirstOrDefault(name => !used.Contains(name) && ComponentsOf(name).Contains(component, StringComparer.Ordinal));
+    }
+
+    /// <summary>Turns on one more official plugin, as ticking it in the Plugins window and OK would.</summary>
+    internal void TurnOnOfficialPlugin(string plugin)
+    {
+        if (Project is { IsMod: false } project)
+        {
+            ChangeOfficialPlugins([.. project.OfficialPlugins.Select(each => each.Name), plugin]);
+        }
+    }
+
     /// <summary>The components an official plugin's runtime assembly defines, by their saved names.</summary>
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = ProjectsJitOnly)]
     internal IEnumerable<string> ComponentsOf(string plugin) =>
