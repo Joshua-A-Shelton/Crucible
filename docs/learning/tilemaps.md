@@ -18,6 +18,10 @@ whether a tile is water. A map, separately, says which tile sits in which
 cell. Keeping the two apart means fixing a tile's shape fixes it
 everywhere it's painted.
 
+New Tileset's Import… brings a sheet in from outside the project and puts
+it beside the map, so a first tileset needs nothing set up beforehand:
+the editor's job is to make the first step possible from where you are.
+
 ## Painting
 
 Painting tools are borrowed from image editors: a brush puts down tiles

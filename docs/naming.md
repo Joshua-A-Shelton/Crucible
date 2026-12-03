@@ -2413,4 +2413,8 @@ building are marked as such.
 | `Shell.NewProject`, `ChangeOfficialPlugins`; `ShowNewProject`, `ShowPlugins`, `NewProjectProblem`, `AvailableOfficialPlugins`, `ComponentsOf`, `FilesUsing`, `StripComponents`, `StripQuestion` (internal; the last eight added while building) * | Members | Making and changing; what a plugin's components are and where they're used |
 | "Turn off Tilemaps? Its components are removed from 2 files: … This can't be undone in the editor: keep a copy in version control." ("Turn Off and Remove", "Cancel") * | Question | Before stripping |
 | "Made the project MyGame in /path"; "Can't make the project: …"; "/path/MyGame is there already"; "Turned off Tilemaps: removed its components from 2 files" * | Log lines | What happened |
+| "Import…" (New Tileset, beside Image); "Images" (the file dialog's filter) * | UI text | Importing a tileset's image (ADR 0112 amendment) |
+| `editor.ChooseFile(kind, extensions, chosen)`; `editor.Assets.Import(files, folder, done)` * | Editor API | Choosing an outside file; importing files into a folder |
+| `TilesetDialog.ImportImage`; `OpenTilesetDialog`'s `folder` (added while building) * | Members | The button's work; where Create > Tileset… was used |
+| `Shell.ChooseFile`, `AnswerChooseFile`; `ImportFiles`'s and `DropImport`'s `done` (internal, added while building) * | Members | The file dialog for the API; told what was imported |
 | `NewProjectChecks`, `check-new-project`, `launcher.jit.new-project`; `AProjectIsMadeWithTheOfficialPluginsNamedAndChangesThem`, `AManifestsDescriptionIsRead`, `StrippingAPluginsComponentsLeavesTheRest` * | Tests | New Project and the Plugins window |

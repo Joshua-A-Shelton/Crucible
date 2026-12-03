@@ -30,8 +30,9 @@ Decided by the owner (2026-12-03): one dialog, always the names, a
 dialog with both lists, reopening, and ask then strip.
 
 1. **File > New Project…** (`NewProjectDialog`): Name ("MyGame"), Folder
-   (with Browse…, starting beside the open project or in the user's
-   home), and the official plugins, each with its description and every
+   (with Browse…, always starting in the user's home: beside the open
+   project, a sample's folder, a new project landed inside another
+   project's code and broke its build), and the official plugins, each with its description and every
    one ticked to start with. A name names the game's code, so it follows
    the plugin and mod name rule; a folder already there and not empty is
    refused, Create staying disabled while either is wrong. Create makes
@@ -65,6 +66,8 @@ dialog with both lists, reopening, and ask then strip.
 
 - Unsaved changes are asked about after the dialogs, before anything is
   written, so the scene saved is the one the strip then sees on disk.
+- Both dialogs lift the theme's 440-pixel cap on a dialog's width (it's
+  for messages), so the descriptions and folder fit.
 - The project's own plugins are listed, not changed: they're folders
   under `Plugins/`, added and removed as files.
 - Checked by `launcher.jit.new-project` (`NewProjectChecks`),

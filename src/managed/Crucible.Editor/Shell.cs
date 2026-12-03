@@ -216,7 +216,13 @@ internal sealed partial class Shell
                     string? answer = input.Value > 0 && input.Code >= 0 && input.Code + input.Value <= text.Length
                         ? System.Text.Encoding.UTF8.GetString(text.Slice(input.Code, input.Value))
                         : null;
-                    if (NewProjectFolderChosen(answer))
+                    if (_fileChosen is { } chosenFile)
+                    {
+                        // An extension's ChooseFile (ADR 0112's Import…).
+                        _fileChosen = null;
+                        chosenFile(answer);
+                    }
+                    else if (NewProjectFolderChosen(answer))
                     {
                         // New Project's Browse… (ADR 0153).
                     }

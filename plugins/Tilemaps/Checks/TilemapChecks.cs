@@ -192,11 +192,33 @@ internal sealed class TilemapChecks : OfficialPluginChecks
             yield return 1;
         }
         Check(dialog.Preview.Grid == (2, 1), "the dialog shows the grid on the image: two tiles", $"{dialog.Preview.Grid}");
+        // A form wider than a question: its fields inside its box.
+        yield return 1;
+        Check(dialog.Fields.Spacing.Bounds.Right <= dialog.Bounds.Right && dialog.Fields.Spacing.Bounds.Right > dialog.Fields.Margin.Bounds.Right,
+            "the dialog holds its fields", $"{dialog.Fields.Spacing.Bounds} in {dialog.Bounds}");
         dialog.Answer(create: true);
         yield return 3;
         AssetId oddSet = database.Find("Odd.crtileset")?.Id ?? AssetId.None;
         Check(!oddSet.IsNone && editor.Data.Tilesets.SequenceEqual([oddSet]), "Create makes Odd.crtileset, the map's first tileset");
         Check(database.ImportedFile(oddSet) is not null, "and it imports");
+
+        // Import…: an image from outside the project, brought in beside the map and chosen.
+        string outside = Path.Combine(_folder, "outside-images");
+        Directory.CreateDirectory(outside);
+        WriteSheet(Path.Combine(outside, "Rocks.tga"), 32, 16, 140);
+        TilesetDialog importing = maps.OpenTilesetDialog(AssetId.None);
+        importing.ImportImage();
+        Check(shell.AnswerChooseFile(Path.Combine(outside, "Rocks.tga")), "Import… asks for a file");
+        yield return 1;
+        shell.DropQuestion?.Answer("Pixel Art");
+        yield return 3;
+        string mapFolder = Path.GetDirectoryName(database.Find(maps.Map.Map)?.Path ?? "")?.Replace('\\', '/') ?? "";
+        string rocksPath = mapFolder.Length > 0 ? mapFolder + "/Rocks.tga" : "Rocks.tga";
+        AssetEntry? rocks = database.Find(rocksPath);
+        Check(rocks is not null && importing.Texture == rocks.Id && importing.IsOpen,
+            "the image is copied in beside the map and chosen", $"{rocksPath}: {rocks?.Id}, chose {importing.Texture}");
+        importing.Answer(create: false);
+        yield return 1;
 
         // A sheet dropped on the Palette: New Tileset with it; a tile size not the map's is refused.
         palette.DropAsset(ground);

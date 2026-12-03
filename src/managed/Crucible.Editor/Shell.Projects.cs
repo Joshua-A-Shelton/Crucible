@@ -20,6 +20,30 @@ internal sealed partial class Shell
 {
     private const string ProjectsJitOnly = "The editor runs JIT only (ADR 0016)";
     private NewProjectDialog? _browsingNewProject;
+    private Action<string?>? _fileChosen;
+
+    /// <summary>
+    /// The system's open-file dialog for an extension (ADR 0112's Import…):
+    /// files of the kind named, with those extensions ("png"); the answer,
+    /// null if cancelled, goes to <paramref name="chosen"/>.
+    /// </summary>
+    internal void ChooseFile(string kind, IReadOnlyList<string> extensions, Action<string?> chosen)
+    {
+        _fileChosen = chosen;
+        Platform.Api.ShowOpenFileDialog(Main.Window, kind, string.Join(";", extensions));
+    }
+
+    /// <summary>The pending ChooseFile's answer, given by the checks in place of the system's dialog.</summary>
+    internal bool AnswerChooseFile(string? answer)
+    {
+        if (_fileChosen is not { } chosen)
+        {
+            return false;
+        }
+        _fileChosen = null;
+        chosen(answer);
+        return true;
+    }
     private Dialog? _stripQuestion;
 
     /// <summary>The New Project dialog while it's open, for the checks.</summary>
@@ -48,11 +72,8 @@ internal sealed partial class Shell
         {
             return open;
         }
-        // Beside the open project, or in the user's home.
-        string folder = Project is { } project
-            ? Path.GetDirectoryName(project.Root) ?? project.Root
-            : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        NewProjectDialog dialog = new(this, AvailableOfficialPlugins(), folder);
+        // In the user's home: beside the open project could land inside another's folder.
+        NewProjectDialog dialog = new(this, AvailableOfficialPlugins(), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
         dialog.Closed += _ => NewProjectDialog = null;
         NewProjectDialog = dialog;
         dialog.Open(Main.Root);
@@ -382,7 +403,8 @@ internal sealed class NewProjectDialog : Popup
         Place(_folder, 1, 1);
         Place(browse, 1, 2);
 
-        StackPanel body = new() { Spacing = 10 };
+        // A form, wider than a question: the theme's cap on dialogs lifted.
+        StackPanel body = new() { Spacing = 10, MaxWidth = float.PositiveInfinity };
         body.Classes.Add("dialog");
         body.Add(new Label("New Project") { Classes = { "heading" } });
         body.Add(fields);
@@ -454,7 +476,8 @@ internal sealed class PluginsDialog : Popup
         Ok.Clicked += _ => Answer(true);
         cancel.Clicked += _ => Answer(false);
 
-        StackPanel body = new() { Spacing = 10 };
+        // A form, wider than a question: the theme's cap on dialogs lifted.
+        StackPanel body = new() { Spacing = 10, MaxWidth = float.PositiveInfinity };
         body.Classes.Add("dialog");
         body.Add(new Label("Plugins") { Classes = { "heading" } });
         body.Add(Checklist(official, used.Contains, Toggles));

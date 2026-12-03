@@ -165,24 +165,30 @@ internal sealed partial class Shell
     /// folder and imports them, asking first where a name is taken and how a
     /// new image imports; then places what <paramref name="place"/> says.
     /// The questions come one at a time (<see cref="DropQuestion"/>).
+    /// <paramref name="done"/>, if given, gets the files brought in (their
+    /// top level), none if nothing was (ADR 0112's Import…).
     /// </summary>
-    public void ImportFiles(IReadOnlyList<string> paths, string folder, DropPlacement? place = null)
+    public void ImportFiles(IReadOnlyList<string> paths, string folder, DropPlacement? place = null,
+        Action<IReadOnlyList<AssetEntry>>? done = null)
     {
         if (Project is null || Database is null)
         {
             Status("Open a project to import files");
+            done?.Invoke([]);
             return;
         }
         if (_dropImport is not null)
         {
             Status("Finish the drop in progress first");
+            done?.Invoke([]);
             return;
         }
         if (!CanChange(folder))
         {
+            done?.Invoke([]);
             return;
         }
-        _dropImport = new DropImport(this, [.. paths], folder, place);
+        _dropImport = new DropImport(this, [.. paths], folder, place, done);
         _dropImport.Continue();
     }
 
@@ -225,7 +231,8 @@ internal sealed partial class Shell
     }
 
     // One drop's work: the questions first, then the copies, then the import.
-    private sealed class DropImport(Shell shell, List<string> paths, string folder, DropPlacement? place)
+    private sealed class DropImport(Shell shell, List<string> paths, string folder, DropPlacement? place,
+        Action<IReadOnlyList<AssetEntry>>? done)
     {
         private enum Clash
         {
@@ -288,6 +295,7 @@ internal sealed partial class Shell
         {
             shell._dropImport = null;
             shell.Status("Import canceled");
+            done?.Invoke([]);
         }
 
         // A dropped path planned; false while a question about it is open.
@@ -544,6 +552,7 @@ internal sealed partial class Shell
             }
             if (copied == 0)
             {
+                done?.Invoke([]);
                 return;
             }
             shell.RefreshAssets();
@@ -561,6 +570,12 @@ internal sealed partial class Shell
             shell.Log($"Dropped {copied} file{(copied == 1 ? "" : "s")} into {FolderLabel(folder)}");
             shell.Status($"Dropped {copied} file{(copied == 1 ? "" : "s")} into {FolderLabel(folder)}");
             PlaceDropped(database);
+            if (done is not null)
+            {
+                // Imported for something (a tileset's image): it's that one's to use.
+                done([.. _copies.Where(copy => copy.TopLevel).Select(copy => database.Find(copy.To)).OfType<AssetEntry>()]);
+                return;
+            }
             // A pixel-art image dropped alone was given a sprite's settings:
             // extensions follow (the Sprite Sheet Editor opens it, ADR 0139).
             List<Copy> pixelArt = [.. _copies.Where(copy => copy.Kind == ImageKind.PixelArt)];

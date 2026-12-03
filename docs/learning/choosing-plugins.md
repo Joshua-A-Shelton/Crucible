@@ -8,7 +8,10 @@ them (ADR 0153).
 ## When you make a project
 
 File > New Project… asks for a name, a folder, and which official
-plugins to use. Every box starts ticked; untick what you know you won't
+plugins to use. The folder starts in your home folder, never beside the
+project you have open: a project made inside another one's folder ends up
+inside that game's code, and its build trips over it. Every box starts
+ticked; untick what you know you won't
 need. The name also names your game's code, so it's letters, digits, and
 underscores, not starting with a digit.
 

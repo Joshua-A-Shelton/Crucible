@@ -46,8 +46,8 @@ public sealed class TilemapsExtension : EditorExtension
         // Making them: a map with its entity (ADR 0108, 0112), a tileset
         // through New Tileset, with the texture clicked if it's one.
         editor.Scene.AddCreate("2D/Tilemap", parent => maps.CreateTilemapEntity(parent));
-        editor.Assets.AddCreate("Tileset…", (_, asset) =>
-            maps.OpenTilesetDialog(asset is { Importer: "Texture" } texture ? texture.Id : AssetId.None));
+        editor.Assets.AddCreate("Tileset…", (folder, asset) =>
+            maps.OpenTilesetDialog(asset is { Importer: "Texture" } texture ? texture.Id : AssetId.None, folder: folder));
 
         // Map files kept with their entities through the editor's own edits.
         editor.Scene.Duplicated += copies =>

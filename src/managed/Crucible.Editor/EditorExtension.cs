@@ -108,6 +108,18 @@ public sealed class EditorContext
 
     public void Log(string text) => _shell.Log(text ?? "");
 
+    /// <summary>
+    /// Asks for a file with the system's open-file dialog: files of the
+    /// <paramref name="kind"/> named ("Images"), with those
+    /// <paramref name="extensions"/> ("png", "jpg"). Its path goes to
+    /// <paramref name="chosen"/> once answered, null if cancelled.
+    /// </summary>
+    public void ChooseFile(string kind, IReadOnlyList<string> extensions, Action<string?> chosen)
+    {
+        ArgumentNullException.ThrowIfNull(chosen);
+        _shell.ChooseFile(kind ?? "", extensions ?? [], chosen);
+    }
+
     public void LogWarning(string text) => _shell.LogWarning(text ?? "");
 
     public void LogError(string text) => _shell.LogError(text ?? "");
@@ -457,6 +469,20 @@ public sealed class EditorAssets
     {
         ArgumentNullException.ThrowIfNull(text);
         return _shell.WriteExtensionFile(path, System.Text.Encoding.UTF8.GetBytes(text), title);
+    }
+
+    /// <summary>
+    /// Copies files from outside the project (full paths) into a folder
+    /// under Assets ("Tilesets") and imports them, as a drop on the Assets
+    /// panel does, asking the same questions (a name taken, how an image
+    /// imports). <paramref name="done"/> gets what was brought in, nothing
+    /// if it was cancelled.
+    /// </summary>
+    public void Import(IReadOnlyList<string> files, string folder, Action<IReadOnlyList<AssetEntry>> done)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(done);
+        _shell.ImportFiles(files, folder ?? "", place: null, done);
     }
 
     /// <summary>Deletes a file under the Assets folder as one undo step that writes it back (ADR 0123); true if it's gone.</summary>

@@ -129,3 +129,25 @@ back where it was before map mode.
   backend; a collider colliding with its own layer only); the editor's
   `launcher.jit.tilemaps` rewritten (61 checks, the window saved as
   tilemaps.png in map mode).
+
+## Amendment: importing an image, and the dialog's width (2026-12-03)
+
+Found by the owner trying New Project (ADR 0153): New Tileset's fields ran
+past its dialog, and a project with no image yet had no way to make a
+tileset. The owner chose an Import… button beside the image, the image
+going beside the map.
+
+- **Import…** beside Image opens the system's file dialog for images
+  (png, jpg, jpeg, tga) and imports the one chosen as a file dropped on
+  the Assets panel is (copied in, its import questions asked). It goes
+  into the map's folder in map mode, else into the folder Create >
+  Tileset… was used in (the Assets root from the Palette outside map
+  mode), and is then chosen as the image, the grid reset to it.
+- The editor API gains `editor.ChooseFile(kind, extensions, chosen)` and
+  `editor.Assets.Import(files, folder, done)`, so any plugin can do the
+  same.
+- **Width:** the theme caps a dialog at 440 pixels for messages; a dialog
+  of fields lifts the cap, as New Tileset now does (and New Project and
+  Plugins).
+- Checked in `launcher.jit.tilemaps` (the dialog holding its fields, and
+  an outside image imported beside the map and chosen).

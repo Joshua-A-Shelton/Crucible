@@ -737,9 +737,9 @@ internal sealed class MapMode
     /// map. With <paramref name="editing"/>, the dialog changes that
     /// tileset's grid instead.
     /// </summary>
-    public TilesetDialog OpenTilesetDialog(AssetId texture, AssetId editing = default)
+    public TilesetDialog OpenTilesetDialog(AssetId texture, AssetId editing = default, string folder = "")
     {
-        TilesetDialog dialog = new(this, texture, editing);
+        TilesetDialog dialog = new(this, texture, editing, folder);
         dialog.Open(Editor.Root);
         LastTilesetDialog = dialog;
         return dialog;

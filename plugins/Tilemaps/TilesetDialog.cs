@@ -14,12 +14,16 @@ namespace Crucible.Tilemaps.Editor;
 /// Spacing and seen over it; Create makes the tileset beside the image,
 /// making the image a sprite if it isn't one, and in map mode adds it to the
 /// map. In map mode the grid starts at the map's tile size and must stay it.
+/// Import… brings an image in from outside the project (ADR 0112's
+/// amendment): beside the map in map mode, else in the folder it was opened
+/// for, then chosen.
 /// Editing a tileset, it changes that tileset's grid instead (Save).
 /// </summary>
 public sealed class TilesetDialog : Popup
 {
     private readonly MapMode _maps;
     private readonly AssetId _editing;
+    private readonly string _folder;
     private readonly ComboBox _image = new() { MinWidth = 260 };
     private readonly NumberField _width = Whole(1), _height = Whole(1), _margin = Whole(0), _spacing = Whole(0);
     private readonly Label _note = new() { Wrap = true };
@@ -30,10 +34,11 @@ public sealed class TilesetDialog : Popup
     private AssetId _texture;
     private bool _answered;
 
-    internal TilesetDialog(MapMode maps, AssetId texture, AssetId editing)
+    internal TilesetDialog(MapMode maps, AssetId texture, AssetId editing, string folder = "")
     {
         _maps = maps;
         _editing = editing;
+        _folder = folder;
         IsModal = true;
         _note.Classes.Add("hint");
         Preview = new TileGridView { Width = 420, Height = 300 };
@@ -44,11 +49,7 @@ public sealed class TilesetDialog : Popup
         cancel.Clicked += _ => Answer(false);
 
         TilesetData? edited = editing.IsNone ? null : maps.ReadTileset(editing);
-        foreach (AssetEntry entry in (maps.Database?.Assets ?? []).Where(entry => entry.Importer == "Texture").OrderBy(entry => entry.Path))
-        {
-            _textures.Add(entry.Id);
-        }
-        _image.Options = [.. _textures.Select(id => maps.Database?.Find(id)?.Path ?? "")];
+        ListImages();
         _image.SelectionChanged += box =>
         {
             if (box.SelectedIndex >= 0 && box.SelectedIndex < _textures.Count)
@@ -73,10 +74,14 @@ public sealed class TilesetDialog : Popup
         StackPanel image = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
         image.Add(new Label("Image") { VerticalAlignment = VerticalAlignment.Center });
         image.Add(_image);
+        Button import = new("Import…");
+        import.Clicked += _ => ImportImage();
+        image.Add(import);
         StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.End };
         buttons.Add(cancel);
         buttons.Add(_create);
-        StackPanel body = new() { Spacing = 10 };
+        // A form, wider than a question: the theme's cap on dialogs lifted.
+        StackPanel body = new() { Spacing = 10, MaxWidth = float.PositiveInfinity };
         body.Classes.Add("dialog");
         body.Add(new Label(editing.IsNone ? "New Tileset" : $"Tileset {maps.Database?.Find(editing)?.Path}") { Classes = { "heading" } });
         if (editing.IsNone)
@@ -127,6 +132,45 @@ public sealed class TilesetDialog : Popup
 
     /// <summary>The grid's fields, for the checks.</summary>
     internal (NumberField Width, NumberField Height, NumberField Margin, NumberField Spacing) Fields => (_width, _height, _margin, _spacing);
+
+    /// <summary>
+    /// Import…: an image chosen from outside the project, copied in (asking
+    /// how it imports, as a drop does) beside the map in map mode, else in
+    /// the dialog's folder, then chosen.
+    /// </summary>
+    internal void ImportImage() =>
+        _maps.Editor.ChooseFile("Images", ["png", "jpg", "jpeg", "tga"], file =>
+        {
+            if (file is null || !IsOpen)
+            {
+                return;
+            }
+            _maps.Editor.Assets.Import([file], ImportFolder(), entries =>
+            {
+                if (IsOpen && entries.FirstOrDefault(entry => entry.Importer == "Texture") is { } image)
+                {
+                    ListImages();
+                    UseTexture(image.Id, resetGrid: true);
+                }
+            });
+        });
+
+    // Beside the map's file in map mode; else the folder the dialog was opened for.
+    private string ImportFolder() =>
+        _maps.InMapMode && _maps.Database?.Find(_maps.Map.Map)?.Path is { } map
+            ? (System.IO.Path.GetDirectoryName(map) ?? "").Replace('\\', '/')
+            : _folder;
+
+    // The project's images, by path.
+    private void ListImages()
+    {
+        _textures.Clear();
+        foreach (AssetEntry entry in (_maps.Database?.Assets ?? []).Where(entry => entry.Importer == "Texture").OrderBy(entry => entry.Path))
+        {
+            _textures.Add(entry.Id);
+        }
+        _image.Options = [.. _textures.Select(id => _maps.Database?.Find(id)?.Path ?? "")];
+    }
 
     /// <summary>An image chosen: shown, and the grid started from its sprite sheet (or the map's tile size).</summary>
     public void UseTexture(AssetId texture, bool resetGrid)
