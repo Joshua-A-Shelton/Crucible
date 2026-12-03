@@ -12,10 +12,14 @@ an instance overrides that value.
 
 ## Making one
 
-Right-click an entity and pick Create Prefab, or drag its row into the
-Assets panel. The entity and everything under it are written as a
-`.crprefab` file, and the entity in the scene becomes an instance of it,
-so you can keep working with it as before.
+Right-click an entity and pick Create Prefab…, which asks where to save
+it, like Save As. Or drag its row into the Assets panel: onto a folder,
+or onto the tiles, where a label tells you which folder it lands in. The
+editor never quietly saves into whatever folder you last browsed to: a
+place you didn't choose is a place you won't look for it. The entity and
+everything under it are written as a `.crprefab` file, and the entity in
+the scene becomes an instance of it, so you can keep working with it as
+before.
 
 There's a subtlety with IDs. Every entity in a scene has an ID, and an
 instance's entities get IDs worked out from the instance's own (so two

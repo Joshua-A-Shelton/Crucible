@@ -226,6 +226,10 @@ internal sealed partial class Shell
                     {
                         // A mod kit, a mod project's place, or a game's asset's replacement (ADR 0144).
                     }
+                    else if (_prefabbing is not null)
+                    {
+                        PrefabPlaceChosen(answer); // Create Prefab's (ADR 0150)
+                    }
                     else if (_savingAs)
                     {
                         SaveDialogAnswered(answer);

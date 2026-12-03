@@ -21,7 +21,7 @@ internal sealed partial class Shell
 {
     private void RegisterPrefabCommands()
     {
-        Commands.Add(new Command("Hierarchy.CreatePrefab", "Create Prefab", () => CreatePrefabs(Selection.All, PrefabFolder()),
+        Commands.Add(new Command("Hierarchy.CreatePrefab", "Create Prefab…", () => AskWhereToCreatePrefabs(Selection.All),
             () => HasSelection() && Project is not null && Selection.All.Any(CanMakePrefabOf)));
         Commands.Add(new Command("Hierarchy.UnpackPrefab", "Unpack Prefab", () => UnpackPrefabs(Selection.All),
             () => HasSelection() && Selection.All.Any(IsOutermostInstance)));
@@ -31,8 +31,11 @@ internal sealed partial class Shell
             () => HasSelection() && IsOutermostInstance(Selection.Selected)));
     }
 
-    // New prefabs go in the folder the Assets panel shows.
-    private string PrefabFolder() => _open.GetValueOrDefault("Assets") is AssetsPanel assets ? assets.Folder : "";
+    // The entities Create Prefab is asking a place for, while its dialog is open.
+    private Entity[]? _prefabbing;
+
+    /// <summary>The folder a prefab was last made in this session (a path under Assets); null before the first.</summary>
+    internal string? PrefabFolder { get; private set; }
 
     /// <summary>Whether it's the root of an instance that isn't inside another (the one saved as an instance).</summary>
     internal bool IsOutermostInstance(Entity entity) =>
@@ -42,44 +45,121 @@ internal sealed partial class Shell
         HasLive(entity) && !World.Has(entity, Components.Of<PrefabInstance>()) && !SceneIds.IsInsideInstance(World, entity);
 
     /// <summary>
-    /// Makes each entity (the topmost of them) a prefab in <paramref name="folder"/>,
-    /// named after it, and then an instance of it, as one step.
+    /// Create Prefab from the menu (ADR 0150): asks where with the
+    /// platform's save dialog for one entity, its folder dialog for several
+    /// (each named after itself), starting where the last was made, else
+    /// Assets/Prefabs if there is one, else Assets.
     /// </summary>
-    internal void CreatePrefabs(IReadOnlyList<Entity> entities, string folder)
+    internal void AskWhereToCreatePrefabs(IReadOnlyList<Entity> entities)
     {
-        Entity[] roots = [.. TopmostOf(entities).Where(HasLive)];
-        if (roots.Length == 0 || Project is null)
+        Entity[] roots = [.. TopmostOf(entities).Where(HasLive).Where(root => !RefusePrefabOf(root))];
+        if (roots.Length == 0 || Project is not { } project)
+        {
+            return;
+        }
+        string folder = PrefabFolder is { } last && Directory.Exists(project.FileOf(last)) ? last
+            : Directory.Exists(project.FileOf("Prefabs")) ? "Prefabs"
+            : "";
+        _prefabbing = roots;
+        if (roots.Length == 1)
+        {
+            string file = project.FileOf(AssetPaths.Join(folder, FileNameOf(LabelOf(roots[0])) + Prefab.Extension));
+            Platform.Api.ShowSaveFileDialog(Main.Window, "Crucible prefabs", Prefab.Extension.TrimStart('.'), file);
+        }
+        else
+        {
+            Platform.Api.ShowOpenFolderDialog(Main.Window, project.FileOf(folder));
+        }
+    }
+
+    // The dialog's answer.
+    private void PrefabPlaceChosen(string? answer)
+    {
+        Entity[] roots = _prefabbing ?? [];
+        _prefabbing = null;
+        CreatePrefabsAt(roots, answer);
+    }
+
+    /// <summary>
+    /// Create Prefab's dialog answered: <paramref name="answer"/> is the file
+    /// for one entity, the folder for several (full paths), or null if
+    /// cancelled. Outside the project's Assets, or over a file, it's refused.
+    /// </summary>
+    internal void CreatePrefabsAt(IReadOnlyList<Entity> entities, string? answer)
+    {
+        Entity[] roots = [.. entities.Where(HasLive)];
+        if (answer is null || roots.Length == 0 || Project is not { } project)
+        {
+            return;
+        }
+        if (roots.Length == 1)
+        {
+            if (!answer.EndsWith(Prefab.Extension, StringComparison.OrdinalIgnoreCase))
+            {
+                answer += Prefab.Extension;
+            }
+            if (project.AssetPathOf(answer) is not { } path)
+            {
+                Status("Prefabs go in the project's Assets");
+                return;
+            }
+            if (File.Exists(answer))
+            {
+                Status($"{path} exists already: pick another name");
+                return;
+            }
+            CreatePrefabs(roots, AssetPaths.FolderOf(path), [path]);
+            return;
+        }
+        if (project.AssetPathOf(answer) is not { } folder)
+        {
+            Status("Prefabs go in the project's Assets");
+            return;
+        }
+        CreatePrefabs(roots, folder);
+    }
+
+    /// <summary>
+    /// Makes each entity (the topmost of them) a prefab in <paramref name="folder"/>,
+    /// named after it unless <paramref name="paths"/> names each, and then an
+    /// instance of it, as one step.
+    /// </summary>
+    internal void CreatePrefabs(IReadOnlyList<Entity> entities, string folder, IReadOnlyList<string>? paths = null)
+    {
+        Entity[] roots = [.. (paths is null ? TopmostOf(entities) : entities).Where(HasLive)];
+        if (roots.Length == 0 || Project is not { } project || !CanChange(AssetPaths.Join(folder, "_")))
         {
             return;
         }
         History.BeginGroup(roots.Length > 1 ? $"Create {roots.Length} Prefabs" : "Create Prefab");
-        foreach (Entity root in roots)
+        for (int i = 0; i < roots.Length; ++i)
         {
-            CreatePrefab(root, folder);
+            if (!RefusePrefabOf(roots[i]))
+            {
+                CreatePrefab(roots[i], paths?[i] ?? FreePath(project, folder, FileNameOf(LabelOf(roots[i])) + Prefab.Extension));
+            }
         }
         History.EndGroup();
+        PrefabFolder = folder;
     }
 
-    private void CreatePrefab(Entity root, string folder)
+    // An instance, or part of one, isn't made a prefab: said in the status bar.
+    private bool RefusePrefabOf(Entity root)
     {
         if (RefuseInsideInstance(root, "make a prefab of"))
         {
-            return;
+            return true;
         }
         if (World.Has(root, Components.Of<PrefabInstance>()))
         {
             Status($"{LabelOf(root)} is a prefab instance already: unpack it first");
-            return;
+            return true;
         }
-        if (Project is not { } project)
-        {
-            return;
-        }
-        string path = FreePath(project, folder, FileNameOf(LabelOf(root)) + Prefab.Extension);
-        if (!CanChange(path))
-        {
-            return;
-        }
+        return false;
+    }
+
+    private void CreatePrefab(Entity root, string path)
+    {
         byte[] before = Scene.Save(World, SceneId, Prefabs);
         AssetId id = AssetId.New();
         byte[] prefab = Prefab.Save(World, root, id, Prefabs);

@@ -1047,6 +1047,8 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.standalone
         launcher.jit.native
         launcher.jit.thumbnails
+        launcher.jit.multi-select
+        launcher.jit.prefab-editing
         APPEND PROPERTY FIXTURES_REQUIRED diorama-warm)
     if(CRUCIBLE_BUILD_AOT)
         set_property(TEST samples.walker-package-aot samples.walker-package-aot-shipping

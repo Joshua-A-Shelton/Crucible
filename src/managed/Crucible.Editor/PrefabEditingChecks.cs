@@ -16,12 +16,13 @@ namespace Crucible.Editor;
 /// Prefab editing checking itself (ADR 0150), for CTest's
 /// launcher.jit.prefab-editing: run with the Diorama's project and
 /// <c>--game-arg check-prefab-editing=&lt;folder&gt;</c>. On a copy of the
-/// village: Create Prefab of an entity holding a house, undone and redone;
+/// village: Create Prefab of an entity holding a house (the dialog's answer
+/// refused outside Assets and over a file), undone and redone;
 /// a field applied to it, reaching another instance; the prefab nested in
 /// another, a field applied to each level from its submenu, and where a
 /// value comes from; Delete inside an instance and Restore Removed; Apply
 /// All Overrides with an added entity, which takes the prefab's ID; Unpack Prefab; a row dragged into
-/// Assets; and the scene saving as it loads.
+/// Assets, a label naming where; and the scene saving as it loads.
 /// </summary>
 [System(Phases.RenderPrepare)]
 internal sealed class PrefabEditingChecks : GameSystem
@@ -102,10 +103,26 @@ internal sealed class PrefabEditingChecks : GameSystem
         shell.Rename(cottage, "Cottage");
         shell.Reparent(house, cottage, -1);
         ulong cottageId = IdOf(cottage);
-        selection.Set([cottage]);
-        shell.Commands.Find("Hierarchy.CreatePrefab")!.Execute();
+        // Create Prefab's dialog answered: outside Assets and over a file refused; the extension added.
+        shell.CreatePrefabsAt([cottage], Path.Combine(Path.GetTempPath(), "Cottage.crprefab"));
+        Check(!world.Has(cottage, Components.Of<PrefabInstance>()) && shell.Main.StatusBar.Text == "Prefabs go in the project's Assets",
+            "a prefab outside the project's Assets is refused", shell.Main.StatusBar.Text);
+        shell.CreatePrefabsAt([cottage], project.FileOf("Scenes/Cottage"));
+        yield return 2;
+        Check(File.Exists(project.FileOf("Scenes/Cottage.crprefab")) && shell.PrefabFolder == "Scenes",
+            "a file chosen without its extension gets it, and its folder is remembered", shell.PrefabFolder ?? "none");
+        shell.Commands.Find("Edit.Undo")!.Execute();
+        yield return 2;
+        cottage = Find(cottageId);
+        File.WriteAllText(project.FileOf("Taken.crprefab"), "{}");
+        shell.CreatePrefabsAt([cottage], project.FileOf("Taken.crprefab"));
+        Check(!world.Has(cottage, Components.Of<PrefabInstance>()) && shell.Main.StatusBar.Text.Contains("exists already", StringComparison.Ordinal),
+            "a prefab over a file is refused", shell.Main.StatusBar.Text);
+        File.Delete(project.FileOf("Taken.crprefab"));
+        shell.CreatePrefabsAt([cottage], project.FileOf("Cottage.crprefab"));
         yield return 2;
         AssetEntry? cottageAsset = shell.Database?.Find("Cottage.crprefab");
+        house = SceneIds.ChildrenOf(world, cottage)[0];
         Check(cottageAsset is not null && File.Exists(project.FileOf("Cottage.crprefab")), "Create Prefab writes Cottage.crprefab");
         Check(world.Has(cottage, Components.Of<PrefabInstance>()) && world.Read<PrefabInstance>(cottage).Prefab == cottageAsset?.Id &&
               world.Read<PrefabInstance>(cottage).Outer.IsNull, "and the entity is an instance of it");
@@ -155,8 +172,7 @@ internal sealed class PrefabEditingChecks : GameSystem
         shell.Rename(street, "Street");
         shell.Reparent(Find(cottageId), street, -1);
         ulong streetId = IdOf(street);
-        selection.Set([street]);
-        shell.Commands.Find("Hierarchy.CreatePrefab")!.Execute();
+        shell.CreatePrefabsAt([street], project.FileOf("Street.crprefab"));
         yield return 2;
         Entity inner = SceneIds.ChildrenOf(world, SceneIds.ChildrenOf(world, Find(streetId))[0])[0];
         ulong innerId = IdOf(inner);
@@ -252,13 +268,19 @@ internal sealed class PrefabEditingChecks : GameSystem
         AssetsPanel assets = shell.Main.DockSpace.Panels.OfType<AssetsPanel>().Single();
         Vector2 from = V.Center(H.RowItem(tree, barrel.Value)), to = V.Center(assets);
         H.Send(root, V.Motion(from), V.Button(from, true), V.Motion(from + new Vector2(0, 12)), V.Motion(to));
-        H.Send(root, V.Motion(to + new Vector2(1, 1)), V.Button(to + new Vector2(1, 1), false));
+        H.Send(root, V.Motion(to + new Vector2(1, 1)));
+        Check(assets.DropLabel.Visibility == Visibility.Visible && assets.DropLabel.Text == $"Add to {Shown(assets.Folder)}",
+            "over the Assets panel, a label names where it goes", assets.DropLabel.Text);
+        H.Send(root, V.Button(to + new Vector2(1, 1), false));
         yield return 2;
         barrel = Find(barrelId);
         Check(File.Exists(project.FileOf(AssetPaths.Join(assets.Folder, "Barrel.crprefab"))) &&
               world.Has(barrel, Components.Of<PrefabInstance>()), "a row dragged into Assets becomes a prefab there");
         Check(SavesAsItLoads(shell, world), "and the scene still saves as it loads");
+        Check(assets.DropLabel.Visibility == Visibility.Collapsed, "the label goes with the drop");
     }
+
+    private static string Shown(string folder) => folder.Length == 0 ? "Assets" : "Assets/" + folder;
 
     private static string Text(byte[] bytes) => Encoding.UTF8.GetString(bytes);
 

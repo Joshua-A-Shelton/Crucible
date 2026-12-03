@@ -40,6 +40,8 @@ public sealed class AssetsPanel : EditorPanel
     private readonly Slider _size = new() { Minimum = MinTileSize, Maximum = MaxTileSize, Step = 8, Width = 96, VerticalAlignment = VerticalAlignment.Center };
     private readonly TileGrid _tiles = new();
     private readonly Label _empty = new("No project open");
+    // Over the tiles while a drop is over the panel: where it goes (ADR 0150).
+    private readonly Label _dropLabel = new() { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
     private readonly Dictionary<string, ulong> _folderIds = new(StringComparer.Ordinal) { [""] = 1 };
     private readonly Dictionary<ulong, string> _folderPaths = new() { [1] = "" };
     private string _folder = "";
@@ -81,7 +83,14 @@ public sealed class AssetsPanel : EditorPanel
         DockPanel right = new();
         DockPanel.SetDock(bar, Dock.Top);
         right.Add(bar);
-        right.Add(new ScrollView { Content = _tiles, Padding = new Thickness(6) });
+        ScrollView scroll = new() { Content = _tiles, Padding = new Thickness(6) };
+        AnchorPanel.SetAnchors(scroll, Anchors.Fill);
+        _dropLabel.Classes.Add("drop-label");
+        AnchorPanel.SetAnchors(_dropLabel, Anchors.At(new Vector2(0.5f, 1), new Vector2(0, -10)));
+        AnchorPanel over = new();
+        over.Add(scroll);
+        over.Add(_dropLabel);
+        right.Add(over);
         DockPanel page = new();
         DockPanel.SetDock(_folders, Dock.Left);
         page.Add(_folders);
@@ -90,31 +99,51 @@ public sealed class AssetsPanel : EditorPanel
         AllowDrop = true;
     }
 
-    // Files from other programs (ADR 0115): into the folder shown, outlined.
+    // Files from other programs (ADR 0115), and Hierarchy rows to make
+    // prefabs of (ADR 0150): into the folder shown, which a label over the
+    // tiles names while they're over it.
     protected override void OnDragOver(DragEvent e)
     {
         if (e.Payload is FileDrag files)
         {
-            e.Accepted = true;
             files.Folder = _folder;
-            Classes.Add("drop-over");
         }
-        else if (e.Payload is EntityDrag)
+        else if (e.Payload is not EntityDrag)
         {
-            e.Accepted = true; // entities become prefabs here (ADR 0150)
-            Classes.Add("drop-over");
+            return;
         }
+        e.Accepted = true;
+        Classes.Add("drop-over");
+        _dropLabel.Text = $"Add to {DisplayPath(_folder)}";
+        _dropLabel.Visibility = Visibility.Visible;
     }
 
-    protected override void OnDragLeave(DragEvent e) => Classes.Remove("drop-over");
+    protected override void OnDragLeave(DragEvent e) => EndDrop();
 
     protected override void OnDrop(DragEvent e)
     {
-        Classes.Remove("drop-over");
+        EndDrop();
         if (e.Payload is EntityDrag drag)
         {
             _shell.CreatePrefabs(drag.Entities, _folder);
         }
+    }
+
+    private void EndDrop()
+    {
+        Classes.Remove("drop-over");
+        _dropLabel.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>The label while a drop is over the panel: "Add to Assets/Models"; collapsed otherwise.</summary>
+    internal Label DropLabel => _dropLabel;
+
+    // A folder as the label says it: "Assets/Models", "Dialogue/Icons".
+    private static string DisplayPath(string folder)
+    {
+        string within = AssetPaths.WithinRoot(folder);
+        string root = AssetPaths.PluginOf(folder) ?? "Assets";
+        return within.Length == 0 ? root : root + "/" + within;
     }
 
     /// <summary>

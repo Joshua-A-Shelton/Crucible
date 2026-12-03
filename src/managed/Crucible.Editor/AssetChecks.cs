@@ -317,10 +317,17 @@ internal sealed class AssetChecks : GameSystem
     // copy, ADR 0110), else left out so the copy imports and builds afresh.
     internal static void CopyProject(string from, string to, bool withCache = false)
     {
+        // Each editor's own copy of a native module (Cache/Build/Native/Loaded/<process>)
+        // is left out: other checks' editors add and delete theirs while this copies.
+        bool Copied(string relative)
+        {
+            string[] parts = relative.Split(Path.DirectorySeparatorChar);
+            return parts.Contains("Cache") ? withCache && !parts.Contains("Loaded") : true;
+        }
         foreach (string directory in Directory.EnumerateDirectories(from, "*", SearchOption.AllDirectories))
         {
             string relative = Path.GetRelativePath(from, directory);
-            if (withCache || !relative.Split(Path.DirectorySeparatorChar).Contains("Cache"))
+            if (Copied(relative))
             {
                 Directory.CreateDirectory(Path.Combine(to, relative));
             }
@@ -329,7 +336,7 @@ internal sealed class AssetChecks : GameSystem
         foreach (string file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
         {
             string relative = Path.GetRelativePath(from, file);
-            if (withCache || !relative.Split(Path.DirectorySeparatorChar).Contains("Cache"))
+            if (Copied(relative))
             {
                 File.Copy(file, Path.Combine(to, relative));
             }

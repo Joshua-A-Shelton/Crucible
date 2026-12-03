@@ -1678,7 +1678,8 @@ step with design questions first.
   components, "—" for values that differ, an edit to all; any number
   outlined.
 - **Prefab editing** (ADR 0150). The scene's side built (2026-12-02):
-  Create Prefab (a menu, or rows dragged into Assets), Unpack Prefab;
+  Create Prefab… (a save dialog, or rows dragged into Assets, a label
+  naming where), Unpack Prefab;
   Apply to Prefab, Apply All, Apply All Overrides, to each level of
   nested prefabs; nested instances marked; Delete inside an instance
   saved as a removal, Restore Removed. To follow: the Prefab tab.

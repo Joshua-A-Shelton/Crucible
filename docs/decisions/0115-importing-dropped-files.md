@@ -1,7 +1,10 @@
 # 0115 — Importing dropped files
 
 **Status:** Accepted (2026-11-23), tried by hand by the owner. Names
-settled by the owner as drafted (2026-11-23; docs/naming.md).
+settled by the owner as drafted (2026-11-23; docs/naming.md). Amended
+by ADR 0150 (2026-12-02): while files are over the Assets panel's tiles
+(not a folder tile), a label over them names where they go ("Add to
+Assets/Models").
 
 ## Context
 

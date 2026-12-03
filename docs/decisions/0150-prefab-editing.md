@@ -18,6 +18,12 @@ inside a nested one came from.
 
 - **Making:** a menu command or a row dragged into Assets, the entity
   then an instance; or a file written only, the entity left plain.
+- **Where the menu's prefab goes** (asked after trying the first build,
+  where it went to the folder Assets showed): a save dialog; a fixed
+  Assets/Prefabs; beside the scene.
+- **A drop on the Assets panel's tiles** (rows, and files from other
+  programs): into the folder shown, labelled while over it; only folder
+  tiles, the tree, and the breadcrumb taking drops; asking where.
 - **Applying:** per field, per component, or all; or all only.
 - **Editing a prefab on its own:** a tab of its own; or in place in the
   scene.
@@ -28,16 +34,25 @@ inside a nested one came from.
 
 ## Decision
 
-Decided by the owner (2026-12-02): every first option.
+Decided by the owner (2026-12-02): every first option; for a drop on the
+tiles, the folder shown, labelled.
 
-1. **Create Prefab** (`Hierarchy.CreatePrefab`, a row's menu), or rows
-   dragged into the Assets panel (a folder tile, or the folder shown):
-   each entity, with what's under it, is written as `<name>.crprefab` in
-   that folder (`House 2.crprefab` if taken) and becomes an instance of
-   it. Its descendants take the IDs an instance gives its prefab's
-   entities, so references to them, which go by entity, hold. Instances
-   under it become nested in it. An instance's root, or part of one,
-   isn't made a prefab: unpack it first.
+1. **Create Prefab…** (`Hierarchy.CreatePrefab`, a row's menu) asks
+   where, never writing to the folder the Assets panel happens to show:
+   the platform's save dialog for one entity ("Crucible prefabs", named
+   after it), its folder dialog for several (each named after itself,
+   `House 2.crprefab` if taken). It starts in the folder the last prefab
+   was made in this session (`Shell.PrefabFolder`), else Assets/Prefabs if
+   there is one, else Assets. Outside the project's Assets, or over a file,
+   it's refused. Rows can also be dragged into the Assets panel: onto a
+   folder tile, into it; onto the tiles, into the folder shown, which a
+   label over them names while they're there ("Add to Assets/Models"), as
+   for files from other programs (ADR 0115's amendment). Each entity, with
+   what's under it, becomes the prefab and an instance of it. Its
+   descendants take the IDs an instance gives its prefab's entities, so
+   references to them, which go by entity, hold. Instances under it become
+   nested in it. An instance's root, or part of one, isn't made a prefab:
+   unpack it first.
 2. **Unpack Prefab** (`Hierarchy.UnpackPrefab`): one level. The
    instance's root becomes plain and the instances it held become
    outermost, their entities taking the IDs they'd have as such.
@@ -95,8 +110,9 @@ Decided by the owner (2026-12-02): every first option.
   under them, dropped when the prefab changes; nested marks);
   `PrefabTests` updated (nested instances marked; removing no longer
   refused); `launcher.jit.prefab-editing` (`PrefabEditingChecks`): Create
-  Prefab and its undo, Apply to Prefab reaching another instance, a
+  Prefab's dialog answered (refused outside Assets and over a file, the
+  extension added, the folder remembered) and its undo, Apply to Prefab reaching another instance, a
   submenu of levels for nested prefabs and Apply to each, the tooltips,
   Delete inside an instance and Restore Removed, Apply All Overrides with
-  an added entity, Unpack Prefab, a row dragged into Assets, and the scene
+  an added entity, Unpack Prefab, a row dragged into Assets with the label naming where, and the scene
   saving as it loads.

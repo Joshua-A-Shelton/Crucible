@@ -262,6 +262,7 @@
     { "Selector": "AssetTile:hover", "Set": { "Background": "@hover" } },
     { "Selector": "AssetTile.drop-over", "Set": { "Background": "@accent/45%" } },
     { "Selector": "AssetsPanel.drop-over", "Set": { "Background": "@accent/12%" } },
+    { "Selector": "Label.drop-label", "Set": { "Background": "@control", "BorderColor": "@accent", "BorderWidth": 1, "CornerRadii": "@radius", "Padding": [10, 4, 10, 4] } },
     { "Selector": "AssetTile.selected", "Set": { "Background": "@selection", "Foreground": "@text", "BorderColor": "@selection-edge", "BorderWidth": [0, 0, 0, 2] } },
     { "Selector": "AssetTile:focus", "Set": { "BorderWidth": 1 } },
     { "Selector": "AssetTile.selected:focus", "Set": { "BorderWidth": [0, 0, 0, 2] } },
