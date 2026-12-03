@@ -5,6 +5,7 @@ using Crucible.Platform;
 using Crucible.Scenes;
 using Crucible.UI;
 using H = Crucible.Editor.HierarchyChecks;
+using V = Crucible.Editor.ViewportChecks;
 
 namespace Crucible.Editor;
 
@@ -18,7 +19,8 @@ namespace Crucible.Editor;
 /// refused; Delete on a tile deleting the file and its sidecar, not the
 /// scene's selection, and undo writing them back; the folder holding the
 /// open scene renamed, the scene's path following; a folder deleted and
-/// written back; and the tile menu's items.
+/// written back; the tile menu's items; the folder tree's menu, renaming
+/// in a row; and Create > Folder, named as it's made.
 /// </summary>
 [System(Phases.RenderPrepare)]
 internal sealed class AssetFileChecks : GameSystem
@@ -180,6 +182,89 @@ internal sealed class AssetFileChecks : GameSystem
             "only the case of a folder's name changes");
         Run("Edit.Undo");
         yield return 3;
+
+        // A folder's tile renamed from its menu, by pointer and keys as a person would.
+        assets.ShowFolder("");
+        yield return 2;
+        AssetTile scenes = Tile("Scenes")!;
+        V.Click(root, V.Center(scenes));
+        ContextMenu folderMenu = assets.ShowMenu(scenes, V.Center(scenes));
+        yield return 2;
+        MenuItem? rename = folderMenu.Items.OfType<MenuItem>().FirstOrDefault(item => item.Title == "Rename");
+        Check(rename is not null, "a folder tile's menu has Rename");
+        if (rename is not null)
+        {
+            V.Click(root, V.Center(rename));
+            yield return 2;
+            scenes = Tile("Scenes")!;
+            Check(scenes.IsRenaming && root.FocusedElement is TextField, "Rename in a folder tile's menu turns its name into a text field",
+                root.FocusedElement?.GetType().Name ?? "nothing focused");
+            H.Type(root, "Levels");
+            H.Send(root, H.KeyDown(ScancodeReturn, Keycode.Return));
+            yield return 3;
+            Check(Directory.Exists(project.FileOf("Levels")) && !Directory.Exists(project.FileOf("Scenes")),
+                "typing a name and Enter renames the folder");
+            Run("Edit.Undo");
+            yield return 3;
+        }
+
+        // The folder tree: a row's menu renames and deletes; a root's doesn't, but creates.
+        assets.ShowFolder("Textures");
+        yield return 2;
+        string[] Titles(Menu menu) => [.. menu.Items.OfType<MenuItem>().Select(item => item.Title)];
+        ContextMenu rowMenu = assets.ShowFolderMenu("Textures", default, assets.Folders);
+        Check(Titles(rowMenu) is ["Rename", "Delete", "Create", "Refresh"], "a folder row's menu", string.Join(", ", Titles(rowMenu)));
+        rowMenu.Close();
+        ContextMenu rootMenu = assets.ShowFolderMenu("", default, assets.Folders);
+        Check(Titles(rootMenu) is ["Create", "Refresh"], "the Assets row's menu has no Rename or Delete", string.Join(", ", Titles(rootMenu)));
+        Menu? rootCreate = rootMenu.Items.OfType<MenuItem>().FirstOrDefault(item => item.Title == "Create")?.Submenu;
+        Check(rootCreate is not null && Titles(rootCreate).FirstOrDefault() == "Folder", "Create's first item is Folder");
+        rootMenu.Close();
+        rowMenu = assets.ShowFolderMenu("Textures", default, assets.Folders);
+        yield return 1;
+        V.Click(root, V.Center(rowMenu.Items.OfType<MenuItem>().First(item => item.Title == "Rename")));
+        yield return 2;
+        Check(root.FocusedElement is TextField, "Rename in a row's menu edits its name in the tree");
+        H.Type(root, "Pictures");
+        H.Send(root, H.KeyDown(ScancodeReturn, Keycode.Return));
+        yield return 3;
+        Check(Directory.Exists(project.FileOf("Pictures")) && !Directory.Exists(project.FileOf("Textures")) && assets.Folder == "Pictures",
+            "Enter renames the folder, and the panel follows it", assets.Folder);
+        Run("Edit.Undo");
+        yield return 3;
+        Check(Directory.Exists(project.FileOf("Textures")), "undo puts the folder's name back");
+
+        // A right-click on the empty space by the tiles opens the shown folder's menu.
+        int popups = root.Popups.Count;
+        System.Numerics.Vector2 empty = new(assets.Bounds.Right - 20, assets.Bounds.Bottom - 20);
+        H.Send(root, V.Motion(empty), V.RightButton(empty, true), V.RightButton(empty, false));
+        yield return 2;
+        Check(root.Popups.Count == popups + 1, "a right-click by the tiles opens a menu");
+        H.Send(root, H.KeyDown(ScancodeEscape, Keycode.Escape));
+        yield return 2;
+
+        // Create > Folder: "New Folder", its name open for typing while the panel refreshes.
+        assets.NewFolder("Textures");
+        yield return 5;
+        AssetTile? made = Tile("Textures/New Folder");
+        Check(Directory.Exists(project.FileOf("Textures/New Folder")) && made is { IsRenaming: true } && root.FocusedElement is TextField,
+            "Create > Folder makes New Folder, its name open to edit");
+        H.Type(root, "Decals");
+        H.Send(root, H.KeyDown(ScancodeReturn, Keycode.Return));
+        yield return 3;
+        Check(Directory.Exists(project.FileOf("Textures/Decals")) && !Directory.Exists(project.FileOf("Textures/New Folder")),
+            "typing a name and Enter names it");
+        Check(shell.CreateAssetFolder("Textures") == "Textures/New Folder" && shell.CreateAssetFolder("Textures") == "Textures/New Folder 2",
+            "a taken name gets a number");
+        Run("Edit.Undo");
+        Run("Edit.Undo");
+        Run("Edit.Undo");
+        Run("Edit.Undo");
+        yield return 3;
+        Check(!Directory.Exists(project.FileOf("Textures/Decals")) && !Directory.Exists(project.FileOf("Textures/New Folder")) &&
+              !Directory.Exists(project.FileOf("Textures/New Folder 2")), "undo removes the folders made");
+        assets.Focus();
+        yield return 1;
 
         // A folder deleted with what's in it, and written back.
         string models = project.FileOf("Models");

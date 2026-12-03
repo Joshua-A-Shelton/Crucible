@@ -22,6 +22,23 @@ The extension can't change: it decides how the file is imported, so a
 If you rename the folder holding the scene you have open, the editor
 follows it, so Save still writes to the right place.
 
+Folders rename the same way, from their tile or from their row in the
+folder tree on the left (right-click, or F2 on a selected row).
+
+## New folders
+
+Right-click a folder's tile or row, or the empty space next to the tiles,
+and pick Create > Folder. The editor makes "New Folder" straight away and
+opens its name for typing, so the usual case, making a folder and naming
+it, is one action. Making it first, rather than asking for a name in a
+dialog, means the folder is already there when you press Escape: you get
+"New Folder", and can rename it later.
+
+One detail behind the scenes: making a folder tells the panel its
+contents changed, and the panel rebuilds its tiles on the next frame. A
+rebuilt tile is a new tile, so the name field you're typing into would
+vanish. The panel waits while a name is being typed.
+
 ## Deleting
 
 Press Delete on a tile, or pick Delete from its menu, and the file goes at

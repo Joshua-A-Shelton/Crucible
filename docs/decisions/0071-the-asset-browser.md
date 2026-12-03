@@ -2,8 +2,8 @@
 
 **Status:** Accepted (2026-11-09); built. Names settled by the owner as
 drafted, including those added while building (docs/naming.md). Amended
-(2026-12-02): files and folders rename and delete from their tiles (see
-the end).
+(2026-12-02): files and folders rename and delete from their tiles and
+the folder tree, and Create > Folder makes folders (see the end).
 
 ## Context
 
@@ -186,7 +186,18 @@ tile's own name for Rename; the owner chose an undo step and in place.
 - A folder whose name only changes case moves through a passing name
   (`.tmp-rename`, hidden like other `.tmp-` names), since Windows calls
   the old and new names the same folder.
-- The folder tree on the left has no menu yet; folders rename and delete
-  from their tiles.
+- **The folder tree** (added after the owner's first try, 2026-12-02:
+  they looked for Rename on a folder's row, which had no menu): a row's
+  right-click menu has Rename (in place in the tree), Delete, Create, and
+  Refresh, and F2 and Delete work on a focused row. A root (Assets, a
+  plugin's, the game's) has only Create and Refresh. Renaming the folder
+  shown, or one holding it, keeps showing it under its new name.
+- **Create > Folder** (asked for then too, the owner chose its place): the
+  first item of every Create submenu (a tile's, a row's, and the empty
+  space by the tiles, which now has a menu of its own for the folder
+  shown). It makes "New Folder" ("New Folder 2"… if taken) as an undo
+  step, shows it, and opens its name for typing. The panel holds back its
+  refresh while a name is being typed, which would otherwise rebuild the
+  tile out from under the field.
 
 Checked by `launcher.jit.asset-files` (`AssetFileChecks`).

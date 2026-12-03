@@ -2355,4 +2355,6 @@ Names proposed before building and approved to build as drafted
 | `AssetsPanel.BeginRename`, `AssetTile.IsRenaming` * | Members | Starting a rename; whether a tile's name is being edited |
 | `Shell.DeleteAssetFile`, `Shell.RenameAssetFile` (internal) * | Members | Deleting and renaming under Assets |
 | `AssetDelete`, `AssetMove` (private) * | Undo steps | A delete and a rename |
+| Create > Folder; "New Folder", "New Folder 2"; undo title "Create Folder" (added after the first try) * | Menu item, default names | A folder made in place, its name open for typing |
+| `Shell.CreateAssetFolder`, `AssetsPanel.NewFolder`, `AssetsPanel.ShowFolderMenu` (internal); `AssetFolderCreate` (private) (added after the first try) * | Members, undo step | Making a folder; a folder row's or the empty space's menu |
 | `AssetFileChecks`, `check-asset-files`, `launcher.jit.asset-files` * | Tests | Renaming and deleting assets |

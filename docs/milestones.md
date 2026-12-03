@@ -1684,8 +1684,9 @@ step with design questions first.
   nested prefabs; nested instances marked; Delete inside an instance
   saved as a removal, Restore Removed. To follow: the Prefab tab.
 - **Renaming and deleting assets** (ADR 0071 amendment, 2026-12-02): a
-  tile's Rename (F2, in place, the sidecar and asset ID moving with the
-  file) and Delete (at once, an undo step keeping the bytes).
+  tile's or folder row's Rename (F2, in place, the sidecar and asset ID
+  moving with the file) and Delete (at once, an undo step keeping the
+  bytes); Create > Folder, named as it's made.
 
 ## After the review: the first game
 

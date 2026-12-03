@@ -65,6 +65,28 @@ public sealed class AssetsPanel : EditorPanel
             row.Icon.ToolTip = game ? "The game's assets, read-only: Replace in Mod to change one" : plugin ? "A plugin's assets" : "";
         };
         _folders.SetExpanded(1, true);
+        // A folder's menu, and F2 and Delete, on its row too; empty space's is the shown folder's.
+        _folders.ContextRequested += (_, node, at) => ShowFolderMenu(node is { } row ? _folderPaths[row] : _folder, at, _folders);
+        _folders.Renamed += (_, node, text) => RenameFolder(_folderPaths[node], text);
+        _folders.KeyDown += (_, e) =>
+        {
+            if (e.Modifiers == KeyModifiers.None && _folders.SelectedNode is { } node && Root?.FocusedElement is not TextField &&
+                _folderPaths[node] is { } path && (e.Keycode == Keycode.F2 || e.Keycode == Keycode.Delete))
+            {
+                e.Handled = true;
+                if (CanRenameOrDelete(path) && _shell.CanChange(path))
+                {
+                    if (e.Keycode == Keycode.F2)
+                    {
+                        _folders.BeginRename(node);
+                    }
+                    else
+                    {
+                        _shell.DeleteAssetFile(path);
+                    }
+                }
+            }
+        };
         _folders.SelectionChanged += tree =>
         {
             if (tree.SelectedNode is { } node && _folderPaths.TryGetValue(node, out string? folder) && folder != _folder)
@@ -86,6 +108,14 @@ public sealed class AssetsPanel : EditorPanel
         DockPanel.SetDock(bar, Dock.Top);
         right.Add(bar);
         ScrollView scroll = new() { Content = _tiles, Padding = new Thickness(6) };
+        scroll.PointerDown += (_, e) =>
+        {
+            if (e.Button == PointerButton.Right && !e.Handled)
+            {
+                e.Handled = true;
+                ShowFolderMenu(_folder, e.Position, scroll);
+            }
+        };
         AnchorPanel.SetAnchors(scroll, Anchors.Fill);
         _dropLabel.Classes.Add("drop-label");
         AnchorPanel.SetAnchors(_dropLabel, Anchors.At(new Vector2(0.5f, 1), new Vector2(0, -10)));
@@ -198,7 +228,8 @@ public sealed class AssetsPanel : EditorPanel
     /// <summary>Each frame: read again if the assets changed.</summary>
     internal void Update()
     {
-        if (!_stale)
+        // Not while a name is being typed: it would go with its tile or row.
+        if (!_stale || Editing())
         {
             return;
         }
@@ -211,6 +242,19 @@ public sealed class AssetsPanel : EditorPanel
         _folders.Refresh();
         _folders.SelectedNode = FolderId(_folder);
         ShowFolder(_folder, keep);
+    }
+
+    // Whether a name field in the panel (a tile's or a tree row's) has focus.
+    private bool Editing()
+    {
+        for (UIElement? element = Root?.FocusedElement as TextField; element is not null; element = element.Parent)
+        {
+            if (element == this)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>Shows a folder's contents (a path under Assets), selecting <paramref name="select"/> if it's there.</summary>
@@ -333,13 +377,76 @@ public sealed class AssetsPanel : EditorPanel
         }
         // New assets beside it, or in it if it's a folder.
         string folder = tile.IsFolder ? tile.Path : AssetPaths.FolderOf(tile.Path);
-        Menu create = new();
-        // Extensions' (ADR 0123, 0139): the Chains plugin's Chain, the Tilemaps plugin's Tileset….
-        _shell.AddAssetCreateItems(create, folder, tile.IsFolder ? null : tile.Asset);
-        menu.Add(new MenuItem("Create") { Submenu = create });
+        menu.Add(new MenuItem("Create") { Submenu = CreateMenu(folder, tile.IsFolder ? null : tile.Asset) });
         menu.Add("Refresh", _shell.RefreshAssets);
         menu.Open(tile, at);
         return menu;
+    }
+
+    // Create's submenu: a folder, then extensions' assets (ADR 0123, 0139:
+    // the Chains plugin's Chain, the Tilemaps plugin's Tileset…).
+    private Menu CreateMenu(string folder, AssetEntry? beside)
+    {
+        Menu create = new();
+        if (_shell.Project?.IsReadOnly(folder) == false)
+        {
+            create.Add("Folder", () => NewFolder(folder));
+        }
+        _shell.AddAssetCreateItems(create, folder, beside);
+        return create;
+    }
+
+    /// <summary>
+    /// A folder's menu: its row in the tree, or the empty space by the tiles
+    /// (the folder shown). Rename and Delete unless it's a root (Assets, a
+    /// plugin's, the game's), then Create and Refresh.
+    /// </summary>
+    internal ContextMenu ShowFolderMenu(string folder, Vector2 at, UIElement target)
+    {
+        ContextMenu menu = new();
+        if (CanRenameOrDelete(folder) && _shell.Project?.IsReadOnly(folder) == false)
+        {
+            if (target == _folders)
+            {
+                menu.Add("Rename", () => _folders.BeginRename(FolderId(folder))).Shortcut = new Shortcut(KeyModifiers.None, Keycode.F2);
+                menu.Add("Delete", () => _shell.DeleteAssetFile(folder)).Shortcut = new Shortcut(KeyModifiers.None, Keycode.Delete);
+            }
+        }
+        menu.Add(new MenuItem("Create") { Submenu = CreateMenu(folder, null) });
+        menu.Add("Refresh", _shell.RefreshAssets);
+        menu.Open(target, at);
+        return menu;
+    }
+
+    // A root (Assets, a plugin's, the game's) stays as it is.
+    private static bool CanRenameOrDelete(string folder) => AssetPaths.WithinRoot(folder).Length > 0;
+
+    // Create > Folder: made, shown, and its name open for editing.
+    internal void NewFolder(string folder)
+    {
+        if (_shell.CreateAssetFolder(folder) is not { } made)
+        {
+            return;
+        }
+        ExpandTo(folder);
+        ShowFolder(folder, made);
+        _tiles.Children.OfType<AssetTile>().FirstOrDefault(tile => tile.Path == made)?.BeginRename();
+    }
+
+    // A folder's row renamed: the folder shown follows if it was in it.
+    private void RenameFolder(string path, string name)
+    {
+        if (!_shell.RenameAssetFile(path, name))
+        {
+            return;
+        }
+        string renamed = Join(AssetPaths.FolderOf(path), name.Trim());
+        if (_folder == path || _folder.StartsWith(path + "/", StringComparison.Ordinal))
+        {
+            _folder = renamed + _folder[path.Length..];
+        }
+        ExpandTo(_folder);
+        _folders.SelectedNode = FolderId(_folder);
     }
 
     /// <summary>Turns the tile's name into a text field (F2), if it can be changed; Enter renames it.</summary>

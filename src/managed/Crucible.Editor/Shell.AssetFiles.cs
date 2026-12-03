@@ -155,6 +155,63 @@ internal sealed partial class Shell
         return true;
     }
 
+    /// <summary>
+    /// Makes "New Folder" (or "New Folder 2"…) in a folder under Assets, as
+    /// an undo step (ADR 0071); its path, or null if it can't be made.
+    /// </summary>
+    internal string? CreateAssetFolder(string folder)
+    {
+        if (Project is not { } project || !CanChange(folder))
+        {
+            return null;
+        }
+        string name = "New Folder";
+        for (int number = 2; File.Exists(project.FileOf(AssetPaths.Join(folder, name))) ||
+                             Directory.Exists(project.FileOf(AssetPaths.Join(folder, name))); ++number)
+        {
+            name = $"New Folder {number}";
+        }
+        string path = AssetPaths.Join(folder, name);
+        string full = Path.GetFullPath(project.FileOf(path));
+        try
+        {
+            Directory.CreateDirectory(full);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Log($"Can't make {path}: {exception.Message}");
+            return null;
+        }
+        History.Push(new AssetFolderCreate(this, path, full));
+        RefreshAssets();
+        return path;
+    }
+
+    // A folder made, and removed on undo (it's empty again by then: later steps undo first).
+    private sealed class AssetFolderCreate(Shell shell, string path, string full) : UndoStep("Create Folder")
+    {
+        public override bool ChangesScene => false;
+
+        public override void Undo(World world)
+        {
+            try
+            {
+                Directory.Delete(full);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                shell.Log($"Can't remove {path}: {exception.Message}");
+            }
+            shell.RefreshAssets();
+        }
+
+        public override void Redo(World world)
+        {
+            Directory.CreateDirectory(full);
+            shell.RefreshAssets();
+        }
+    }
+
     // A file or folder moved, its sidecar and the open scene's path with it;
     // logged and false if it can't be.
     private bool MoveAssetFile(string from, string to)
