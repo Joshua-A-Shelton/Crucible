@@ -1703,6 +1703,8 @@ step with design questions first.
   checklist, written by name; File > Plugins… with the same checklist and
   the project's own plugins; a change reopens the project, a plugin in
   use turned off after asking, its components removed. Built
+  (2026-12-03); tried by hand by the owner (New Tileset's Import… and
+  dialog width fixed on the way, ADR 0112 amendment), names settled
   (2026-12-03).
 
 ## After the review: the first game

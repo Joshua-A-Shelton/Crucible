@@ -2399,22 +2399,22 @@ while building (2026-12-03).
 ## New Project and the Plugins window (2026-12-03, ADR 0153)
 
 Names proposed before building and approved to build as drafted
-(2026-12-03); placeholders until settled (`*`). Those added while
-building are marked as such.
+(2026-12-03); settled by the owner as drafted, including those added
+while building and the New Tileset import's (2026-12-03).
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0153 "New Project and the Plugins window"; `docs/learning/choosing-plugins.md` * | Decision record, learning note | New Project and the Plugins window |
-| New Project… (`File.NewProject`); Plugins… (`File.Plugins`) * | Commands | Making a project; changing its official plugins |
-| `NewProjectDialog` (internal): "New Project", "Name", "Folder", "Browse…", "Official plugins", "Create", "Cancel"; the default name "MyGame"; "Made in <folder>", "Choose a folder for it" (added while building) * | Dialog | New Project |
-| `PluginsDialog` (internal): "Plugins", "Official plugins", "This project's plugins", "None", "OK", "Cancel" * | Dialog | The Plugins window |
-| `"Description"` in `.crplugin`; `PluginManifest.Description`, `Plugin.Description`; the official plugins' descriptions (added while building) * | Manifest field, members, text | A plugin's one line |
-| `Project.Create(folder, name, official)`; `Project.SetOfficial(names)` * | Members | Making a project with a list; writing a new list |
-| `Shell.NewProject`, `ChangeOfficialPlugins`; `ShowNewProject`, `ShowPlugins`, `NewProjectProblem`, `AvailableOfficialPlugins`, `ComponentsOf`, `FilesUsing`, `StripComponents`, `StripQuestion` (internal; the last eight added while building) * | Members | Making and changing; what a plugin's components are and where they're used |
-| "Turn off Tilemaps? Its components are removed from 2 files: … This can't be undone in the editor: keep a copy in version control." ("Turn Off and Remove", "Cancel") * | Question | Before stripping |
-| "Made the project MyGame in /path"; "Can't make the project: …"; "/path/MyGame is there already"; "Turned off Tilemaps: removed its components from 2 files" * | Log lines | What happened |
-| "Import…" (New Tileset, beside Image); "Images" (the file dialog's filter) * | UI text | Importing a tileset's image (ADR 0112 amendment) |
-| `editor.ChooseFile(kind, extensions, chosen)`; `editor.Assets.Import(files, folder, done)` * | Editor API | Choosing an outside file; importing files into a folder |
-| `TilesetDialog.ImportImage`; `OpenTilesetDialog`'s `folder` (added while building) * | Members | The button's work; where Create > Tileset… was used |
-| `Shell.ChooseFile`, `AnswerChooseFile`; `ImportFiles`'s and `DropImport`'s `done` (internal, added while building) * | Members | The file dialog for the API; told what was imported |
-| `NewProjectChecks`, `check-new-project`, `launcher.jit.new-project`; `AProjectIsMadeWithTheOfficialPluginsNamedAndChangesThem`, `AManifestsDescriptionIsRead`, `StrippingAPluginsComponentsLeavesTheRest` * | Tests | New Project and the Plugins window |
+| ADR 0153 "New Project and the Plugins window"; `docs/learning/choosing-plugins.md` | Decision record, learning note | New Project and the Plugins window |
+| New Project… (`File.NewProject`); Plugins… (`File.Plugins`) | Commands | Making a project; changing its official plugins |
+| `NewProjectDialog` (internal): "New Project", "Name", "Folder", "Browse…", "Official plugins", "Create", "Cancel"; the default name "MyGame"; "Made in <folder>", "Choose a folder for it" (added while building) | Dialog | New Project |
+| `PluginsDialog` (internal): "Plugins", "Official plugins", "This project's plugins", "None", "OK", "Cancel" | Dialog | The Plugins window |
+| `"Description"` in `.crplugin`; `PluginManifest.Description`, `Plugin.Description`; the official plugins' descriptions (added while building) | Manifest field, members, text | A plugin's one line |
+| `Project.Create(folder, name, official)`; `Project.SetOfficial(names)` | Members | Making a project with a list; writing a new list |
+| `Shell.NewProject`, `ChangeOfficialPlugins`; `ShowNewProject`, `ShowPlugins`, `NewProjectProblem`, `AvailableOfficialPlugins`, `ComponentsOf`, `FilesUsing`, `StripComponents`, `StripQuestion` (internal; the last eight added while building) | Members | Making and changing; what a plugin's components are and where they're used |
+| "Turn off Tilemaps? Its components are removed from 2 files: … This can't be undone in the editor: keep a copy in version control." ("Turn Off and Remove", "Cancel") | Question | Before stripping |
+| "Made the project MyGame in /path"; "Can't make the project: …"; "/path/MyGame is there already"; "Turned off Tilemaps: removed its components from 2 files" | Log lines | What happened |
+| "Import…" (New Tileset, beside Image); "Images" (the file dialog's filter) | UI text | Importing a tileset's image (ADR 0112 amendment) |
+| `editor.ChooseFile(kind, extensions, chosen)`; `editor.Assets.Import(files, folder, done)` | Editor API | Choosing an outside file; importing files into a folder |
+| `TilesetDialog.ImportImage`; `OpenTilesetDialog`'s `folder` (added while building) | Members | The button's work; where Create > Tileset… was used |
+| `Shell.ChooseFile`, `AnswerChooseFile`; `ImportFiles`'s and `DropImport`'s `done` (internal, added while building) | Members | The file dialog for the API; told what was imported |
+| `NewProjectChecks`, `check-new-project`, `launcher.jit.new-project`; `AProjectIsMadeWithTheOfficialPluginsNamedAndChangesThem`, `AManifestsDescriptionIsRead`, `StrippingAPluginsComponentsLeavesTheRest` | Tests | New Project and the Plugins window |

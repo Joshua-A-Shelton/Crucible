@@ -1,8 +1,8 @@
 # 0153 — New Project and the Plugins window
 
 **Status:** Accepted (2026-12-03); the owner's additions of 2026-12-03
-(review findings, order 3). Built 2026-12-03. Names are placeholders
-(docs/naming.md).
+(review findings, order 3). Built 2026-12-03; tried by hand by the owner.
+Names settled as drafted (2026-12-03; docs/naming.md).
 
 ## Context
 
