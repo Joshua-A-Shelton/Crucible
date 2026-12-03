@@ -2384,13 +2384,14 @@ while building, marked as such (2026-12-03).
 ## Reopening the last scene (2026-12-03, ADR 0152)
 
 Names proposed before building and approved to build as drafted
-(2026-12-03); placeholders until settled (`*`).
+(2026-12-03); settled by the owner as drafted, including the one added
+while building (2026-12-03).
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0152 "Reopening the last scene"; `docs/learning/reopening-the-last-scene.md` * | Decision record, learning note | Reopening the last scene |
-| `EditorSettings.LastScenes` (editor.json `"LastScenes"`: project file → scene path under Assets) * | Setting | Each project's scene open last |
-| `EditorSettings.LastSceneOf(project)`, `SetLastScene(project, scene)` * | Members | Reading and recording it |
-| `Shell.ReopenLastScene` (internal) (added while building) * | Member | Opening it when the user opens the project |
-| "Reopened Scenes/Village.crscene"; "Scenes/Old.crscene, open last time, is gone" * | Log lines | Reopened, or gone since |
-| `LastSceneChecks`, `check-last-scene`, `launcher.jit.last-scene`; `SettingsKeepEachProjectsLastScene` * | Tests | Reopening the last scene |
+| ADR 0152 "Reopening the last scene"; `docs/learning/reopening-the-last-scene.md` | Decision record, learning note | Reopening the last scene |
+| `EditorSettings.LastScenes` (editor.json `"LastScenes"`: project file → scene path under Assets) | Setting | Each project's scene open last |
+| `EditorSettings.LastSceneOf(project)`, `SetLastScene(project, scene)` | Members | Reading and recording it |
+| `Shell.ReopenLastScene` (internal) (added while building) | Member | Opening it when the user opens the project |
+| "Reopened Scenes/Village.crscene"; "Scenes/Old.crscene, open last time, is gone" | Log lines | Reopened, or gone since |
+| `LastSceneChecks`, `check-last-scene`, `launcher.jit.last-scene`; `SettingsKeepEachProjectsLastScene` | Tests | Reopening the last scene |
