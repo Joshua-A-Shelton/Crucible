@@ -138,12 +138,21 @@ internal sealed class SceneApiChecks : GameSystem
         }
         Check(_logged.Contains("asked: 1"), "and hears the answer", Logged());
 
-        // A texture to draw with, a frame or two after asking.
+        // A texture to draw with, some frames after asking: how many depends
+        // on the texture (a big one takes longer in a debug build), so ask
+        // until it's ready, for a while.
         AssetEntry? texture = shell.Database?.Assets.FirstOrDefault(asset => asset.Importer == "Texture");
         shell.Commands.Find("Pairs.Texture")?.Execute();
-        yield return 5;
-        _logged.Clear();
-        shell.Commands.Find("Pairs.Texture")?.Execute();
+        for (int frame = 0; frame < 300; frame += 5)
+        {
+            yield return 5;
+            _logged.Clear();
+            shell.Commands.Find("Pairs.Texture")?.Execute();
+            if (texture is null || _logged.Contains("texture ready"))
+            {
+                break;
+            }
+        }
         Check(texture is null || _logged.Contains("texture ready"), "a texture asset's texture, once ready", Logged());
 
         // A reload: only the new code answers. (The menu built here holds the
