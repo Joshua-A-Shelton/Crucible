@@ -668,6 +668,18 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "PrefabTabChecks: all [0-9]+ checks passed")
 
+    # Reopening the last scene checking itself (ADR 0152): on a copy of the
+    # Diorama, a scene opened remembered in the settings file, reopened with
+    # the project, Save As followed, and one gone since said so.
+    add_test(NAME launcher.jit.last-scene
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${dioramaWarm}/Diorama.crproject"
+            --game-arg "check-last-scene=${CMAKE_CURRENT_BINARY_DIR}/last-scene"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/last-scene-settings.json")
+    set_tests_properties(launcher.jit.last-scene PROPERTIES LABELS "integration;gpu" TIMEOUT 120
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "LastSceneChecks: all [0-9]+ checks passed")
+
     # Renaming and deleting in the Assets panel checking itself (ADR 0071):
     # on a copy of the Diorama, F2 and Delete on tiles, the sidecar and asset
     # ID moving with a file, refused names, the open scene's folder renamed,
@@ -1077,6 +1089,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.prefab-editing
         launcher.jit.asset-files
         launcher.jit.prefab-tab
+        launcher.jit.last-scene
         APPEND PROPERTY FIXTURES_REQUIRED diorama-warm)
     if(CRUCIBLE_BUILD_AOT)
         set_property(TEST samples.walker-package-aot samples.walker-package-aot-shipping

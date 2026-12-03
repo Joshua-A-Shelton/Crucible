@@ -332,6 +332,9 @@ Longer explanations of decisions, written to be reread:
 - [Editor documents](docs/learning/editor-documents.md) (ADR 0151): how
   the editor edits a scene and a prefab, each with its own selection and
   undo, and which one the panels follow.
+- [Reopening the last scene](docs/learning/reopening-the-last-scene.md)
+  (ADR 0152): why your last scene is kept in your settings rather than
+  the project, and when it's recorded and reopened.
 - [Renaming and deleting assets](docs/learning/asset-files.md) (ADR
   0071): renaming in place, why the sidecar moves with the file, new
   folders, and deleting as an undo step rather than a prompt.

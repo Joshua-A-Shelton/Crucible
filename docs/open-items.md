@@ -110,10 +110,12 @@ plugin should cost what it cost in the core. The editor may pay a little
   engine's systems that could follow Tilemaps (ADR 0123) as swappable
   official plugins, used by default and removable per project.
   Tilemaps' own runtime (drawing, collision, components) and importers
-  join it once plugins can carry native code. → 0123
+  join it once plugins can carry native code. → 0123; a deeper
+  investigation, then a discussion (owner, 2026-12-03; review findings)
 - A Plugins window (ADR 0123): the project's official plugins are listed
   in its file by hand for now; a window to see and change them (and the
-  project's own) would replace that. → 0123
+  project's own) would replace that. → 0123; decided with New Project's
+  checklist (owner, 2026-12-03; review findings)
 
 - Viewport tool keys (owner's try of ADR 0121, 2026-11-24): W, E, R, P
   and extensions' tool keys work only while a scene view has focus, so

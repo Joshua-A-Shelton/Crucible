@@ -8,7 +8,7 @@ namespace Crucible.Editor;
 /// <summary>
 /// The user's editor settings (ADR 0066), one file for every project:
 /// <c>editor.json</c> in the platform's preferences folder, holding the
-/// recent projects and the window layout. A missing or unreadable file gives
+/// recent projects, each one's last scene, and the window layout. A missing or unreadable file gives
 /// the defaults (the unreadable one is reported, and replaced on save).
 /// </summary>
 public sealed class EditorSettings
@@ -17,6 +17,12 @@ public sealed class EditorSettings
 
     /// <summary>Project files, most recent first.</summary>
     public List<string> RecentProjects { get; } = [];
+
+    /// <summary>
+    /// Each project's scene open last (ADR 0152), by project file: its path
+    /// under Assets, reopened when the project opens again.
+    /// </summary>
+    public Dictionary<string, string> LastScenes { get; } = new(StringComparer.Ordinal);
 
     /// <summary>The windows' layout as last saved (<see cref="Layout"/>'s format); null for the default.</summary>
     public JsonObject? Layout { get; set; }
@@ -89,6 +95,16 @@ public sealed class EditorSettings
                     }
                 }
             }
+            if (root["LastScenes"] is JsonObject lastScenes)
+            {
+                foreach ((string project, JsonNode? scene) in lastScenes)
+                {
+                    if (scene?.GetValueKind() == JsonValueKind.String)
+                    {
+                        settings.LastScenes[project] = scene.GetValue<string>();
+                    }
+                }
+            }
             settings.Layout = root["Layout"]?.DeepClone() as JsonObject;
             if (root["InspectorNameWidth"] is JsonValue nameWidth && nameWidth.TryGetValue(out double width) &&
                 double.IsFinite(width))
@@ -158,6 +174,15 @@ public sealed class EditorSettings
         {
             ["RecentProjects"] = new JsonArray([.. RecentProjects.Select(file => (JsonNode)JsonValue.Create(file))]),
         };
+        if (LastScenes.Count > 0)
+        {
+            JsonObject lastScenes = [];
+            foreach ((string project, string scene) in LastScenes.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            {
+                lastScenes[project] = scene;
+            }
+            root["LastScenes"] = lastScenes;
+        }
         if (Layout is not null)
         {
             root["Layout"] = Layout.DeepClone();
@@ -198,6 +223,12 @@ public sealed class EditorSettings
         }
         Files.WriteAtomically(path, Encoding.UTF8.GetBytes(root.ToJsonString(new JsonSerializerOptions { WriteIndented = true })));
     }
+
+    /// <summary>A project's scene open last (its path under Assets), or null.</summary>
+    public string? LastSceneOf(string projectFile) => LastScenes.GetValueOrDefault(Path.GetFullPath(projectFile));
+
+    /// <summary>Records a project's scene open now (its path under Assets).</summary>
+    public void SetLastScene(string projectFile, string scene) => LastScenes[Path.GetFullPath(projectFile)] = scene;
 
     /// <summary>Puts a project first in the recent list (once), keeping at most <see cref="MaxRecentProjects"/>.</summary>
     public void AddRecentProject(string projectFile)

@@ -267,6 +267,23 @@ public class DockingTests
     }
 
     [Test]
+    public async Task SettingsKeepEachProjectsLastScene()
+    {
+        using Rig rig = new();
+        EditorSettings settings = new();
+        string first = Path.Combine(rig.Folder, "A", "A.crproject"), second = Path.Combine(rig.Folder, "B", "B.crproject");
+        settings.SetLastScene(first, "Scenes/Village.crscene");
+        settings.SetLastScene(second, "Levels/One.crscene");
+        settings.SetLastScene(first, "Scenes/Town.crscene");
+        string path = Path.Combine(rig.Folder, "scenes.json");
+        settings.Save(path);
+        EditorSettings loaded = EditorSettings.Load(path);
+        await Assert.That(loaded.LastSceneOf(first)).IsEqualTo("Scenes/Town.crscene");
+        await Assert.That(loaded.LastSceneOf(Path.Combine(rig.Folder, "B", ".", "B.crproject"))).IsEqualTo("Levels/One.crscene");
+        await Assert.That(loaded.LastSceneOf(Path.Combine(rig.Folder, "C.crproject"))).IsNull();
+    }
+
+    [Test]
     public async Task MenuShortcutsRunFromAnyFocus()
     {
         using Rig rig = new();

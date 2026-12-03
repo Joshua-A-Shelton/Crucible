@@ -1693,6 +1693,10 @@ step with design questions first.
   moving with the file) and Delete (at once, an undo step keeping the
   bytes); Create > Folder, named as it's made. Tried by hand by the owner;
   names settled (2026-12-02).
+- **Reopening the last scene** (ADR 0152, the owner's addition of
+  2026-12-03): each project's last scene kept in the editor's settings
+  and reopened when the project is opened (at start, Open Project,
+  Recent). Built (2026-12-03).
 
 ## After the review: the first game
 

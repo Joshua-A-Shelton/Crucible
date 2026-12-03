@@ -22,13 +22,15 @@ public sealed class EditorSystem : GameSystem
         _shell = new Shell(context, context.GameArguments.TryGetValue("settings", out string? settings)
             ? settings
             : EditorSettings.DefaultPath);
-        if (context.GameArguments.TryGetValue("project", out string? project))
+        bool sceneGiven = context.GameArguments.TryGetValue("scene", out string? scene);
+        // Without a scene to open, the project's last (ADR 0152).
+        if (context.GameArguments.TryGetValue("project", out string? project) && _shell.OpenProject(project) && !sceneGiven)
         {
-            _shell.OpenProject(project);
+            _shell.ReopenLastScene();
         }
-        if (context.GameArguments.TryGetValue("scene", out string? scene))
+        if (sceneGiven)
         {
-            _shell.OpenScene(scene);
+            _shell.OpenScene(scene!);
         }
         // --build <folder> (ADR 0100): build the project's package and quit.
         if (context.GameArguments.TryGetValue("build", out string? build))

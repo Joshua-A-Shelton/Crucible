@@ -19,7 +19,9 @@ Hierarchy's menu, official plugins, icons) before these.
    owner's approval); packages for both platforms.
 2. **Feel:** the 50 ms sound delay; frame timing on Windows (D3D12 against
    Vulkan), with late latching.
-3. **The editor for building levels:** autosave and recovery;
+3. **The editor for building levels:** the owner's additions of
+   2026-12-03 first (the last scene reopened; New Project and a Plugins
+   window), then autosave and recovery;
    multi-select; prefab editing (made and applied from the scene, nested
    overrides); keeping components nothing registers; animation in the
    editor's scene, then the state machine graph editor; joint motors,
@@ -74,6 +76,9 @@ Hierarchy's menu, official plugins, icons) before these.
 | Editor | A native crash in Play (in the editor's process) loses unsaved scene edits: no autosave or recovery. | Address (owner, 2026-11-25) | Built (ADR 0148) |
 | Editor | One entity selected at a time: no multi-select for moving, deleting, duplicating, or editing fields across several. | Address (owner, 2026-11-25) | Built (ADR 0149) |
 | Editor | Prefabs can't be made or changed from the scene: no "make a prefab", "apply overrides", or editing a prefab on its own. | Address (owner, 2026-11-25) | Built (ADR 0150, 0151): the scene's side, then the Prefab tab |
+| Editor | Restarting the editor reopens the project but not its scene: it always starts empty. | Address (owner, 2026-12-03): the last scene remembered per project in the editor's settings (editor.json), yours alone | Built (ADR 0152) |
+| Editor | No New Project command (only New Mod Project), and a project's official plugins are chosen by editing its file. | Address (owner, 2026-12-03): File > New Project… with a checklist of the official plugins, the same checklist in a Plugins window for an open project (with its own plugins); unticking one in use asks, then strips its components from scenes and prefabs | Noted |
+| Core | More of the core could be official plugins (2D, 3D physics, audio, animation, …). | Investigate, then discuss (owner, 2026-12-03): a deeper look at what moves and how, not a checkbox per system | Noted |
 | Shipping | Steam Deck untested; Slag needs RADV from Mesa 26.2 (`VK_EXT_descriptor_heap`), and whether SteamOS ships it isn't known. | Worth addressing (owner, 2026-11-25) | Noted |
 | Shipping | Packages build only for the editor's own platform: cross-building, or a documented second-machine or CI step. | Address next after store integration and patches (owner, 2026-11-25) | Built (ADR 0146) |
 | Shipping | No crash reporting: no crash handler, minidump, or note in the log. | Worth addressing (owner, 2026-11-25) | Noted |

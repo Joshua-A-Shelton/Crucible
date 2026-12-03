@@ -128,8 +128,23 @@ internal sealed partial class Shell
 
     private AssetId _inspectedAsset;
 
-    /// <summary>The open scene's file, or null.</summary>
-    public string? ScenePath { get; private set; }
+    /// <summary>The open scene's file, or null; one in the project is remembered as its last (ADR 0152).</summary>
+    public string? ScenePath
+    {
+        get => _scenePath;
+        private set
+        {
+            _scenePath = value;
+            if (value is not null && Project?.AssetPathOf(value) is { } scene &&
+                Settings.LastSceneOf(Project.ProjectFilePath) != scene)
+            {
+                Settings.SetLastScene(Project.ProjectFilePath, scene);
+                SaveSettings();
+            }
+        }
+    }
+
+    private string? _scenePath;
 
     public LogPanel? LogPanel => _open.GetValueOrDefault("Log") as LogPanel;
 
@@ -232,9 +247,9 @@ internal sealed partial class Shell
                         {
                             OpenScene(chosen);
                         }
-                        else
+                        else if (OpenProject(chosen))
                         {
-                            OpenProject(chosen);
+                            ReopenLastScene();
                         }
                     }
                     break;
@@ -305,7 +320,8 @@ internal sealed partial class Shell
     // Projects
     // -----------------------------------------------------------------------
 
-    public void OpenProject(string projectFile)
+    /// <summary>Opens a project; false (saying why) if it can't be read.</summary>
+    public bool OpenProject(string projectFile)
     {
         try
         {
@@ -321,7 +337,7 @@ internal sealed partial class Shell
                                               or System.Text.Json.JsonException or ArgumentException)
         {
             Log($"Can't open {projectFile}: {exception.Message}");
-            return;
+            return false;
         }
         Settings.AddRecentProject(Project.ProjectFilePath);
         SaveSettings();
@@ -331,6 +347,28 @@ internal sealed partial class Shell
         Log($"Opened {Project.Name}");
         ImportAssets(Project);
         OfferRecoveryForProject();
+        return true;
+    }
+
+    /// <summary>
+    /// Opens the project's scene open last (ADR 0152), when the user opens
+    /// the project (at start without a scene, Open Project, Recent); the
+    /// checks open theirs, so OpenProject alone doesn't.
+    /// </summary>
+    internal void ReopenLastScene()
+    {
+        if (Project is not { } project || Settings.LastSceneOf(project.ProjectFilePath) is not { } scene)
+        {
+            return;
+        }
+        string file = project.FileOf(scene);
+        if (!File.Exists(file))
+        {
+            Log($"{scene}, open last time, is gone");
+            return;
+        }
+        Log($"Reopened {scene}");
+        OpenScene(file);
     }
 
     /// <summary>The editor's own importers, without the plugins'.</summary>
@@ -930,7 +968,13 @@ internal sealed partial class Shell
         Menu recent = new();
         foreach (string project in Settings.RecentProjects)
         {
-            recent.Add(project, () => OpenProject(project));
+            recent.Add(project, () =>
+            {
+                if (OpenProject(project))
+                {
+                    ReopenLastScene();
+                }
+            });
         }
         if (Settings.RecentProjects.Count == 0)
         {
