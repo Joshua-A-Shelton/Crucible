@@ -328,6 +328,9 @@ Longer explanations of decisions, written to be reread:
 - [Prefab editing](docs/learning/prefab-editing.md) (ADR 0150): making a
   prefab from the scene, applying and reverting, prefabs inside prefabs,
   deleting part of an instance, unpacking, and undo across files.
+- [Renaming and deleting assets](docs/learning/asset-files.md) (ADR
+  0071): renaming in place, why the sidecar moves with the file, and
+  deleting as an undo step rather than a prompt.
 - [Context menus](docs/learning/context-menus.md) (ADR 0136): menus about
   what was clicked, the same menu everywhere, order and groups, copy and
   paste as text, and a click versus a drag.

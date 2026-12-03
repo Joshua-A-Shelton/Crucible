@@ -1,7 +1,9 @@
 # 0071 — The asset browser
 
 **Status:** Accepted (2026-11-09); built. Names settled by the owner as
-drafted, including those added while building (docs/naming.md).
+drafted, including those added while building (docs/naming.md). Amended
+(2026-12-02): files and folders rename and delete from their tiles (see
+the end).
 
 ## Context
 
@@ -93,7 +95,8 @@ Unity places assets.
 - Rendered thumbnails of models, and a drop preview in the hierarchy.
 - Already loaded meshes and textures reloaded after a reimport (step 6
   clears render caches): until then, a changed model shows after a restart.
-- Moving, renaming, and deleting files in the browser.
+- Moving files between folders in the browser (renaming and deleting
+  came with the 2026-12-02 amendment).
 - Cross-window drags on platforms without window drags (`None`).
 
 ## As built
@@ -153,3 +156,37 @@ Unity places assets.
   image (250×250) couldn't import as block-compressed, as designed, but
   its failure was logged at every rescan (window focus changes rescan):
   a failure is now logged once, until its message changes or it imports.
+
+## Amendment: renaming and deleting (2026-12-02)
+
+Asked for by the owner: the panel couldn't rename or delete. Options were
+an undo step or a confirmation prompt for Delete, and a dialog or the
+tile's own name for Rename; the owner chose an undo step and in place.
+
+- **Delete** (a tile's menu, or Delete on a focused tile) removes the file
+  with its `.crmeta` sidecar, or the folder with everything in it, at
+  once. The undo step keeps every file's bytes, so undo writes them back
+  exactly, asset IDs included. The status line says what went: "Deleted
+  Textures/Leaves.png: Ctrl+Z brings it back", or "Deleted Models (10
+  files): …" for a folder. Memory is the price; an asset folder's bytes
+  are small next to what the editor already holds.
+- **Rename** (a tile's menu, or F2) turns the tile's name into a text
+  field with the name selected, a file's extension left out. Enter keeps
+  it and Escape doesn't; focus leaving keeps it, as in the Hierarchy. The
+  sidecar moves with the file, so its asset ID and everything referring
+  to it stay; a folder moves whole. The open scene's path follows when
+  it, or a folder holding it, is renamed. One undo step moves it back.
+- **Refused**, saying why in the status line: read-only assets (a
+  compiled plugin's, the game's in a mod project), a name already taken
+  (compared ignoring case, as Windows does), a changed extension (it
+  would change the importer), and names that are empty, start with `.`
+  (the panel hides those), or hold `/ \ : * ? " < > |`.
+- Keys on a focused tile are its own: F2 and Delete there don't reach
+  the scene's Rename and Delete.
+- A folder whose name only changes case moves through a passing name
+  (`.tmp-rename`, hidden like other `.tmp-` names), since Windows calls
+  the old and new names the same folder.
+- The folder tree on the left has no menu yet; folders rename and delete
+  from their tiles.
+
+Checked by `launcher.jit.asset-files` (`AssetFileChecks`).

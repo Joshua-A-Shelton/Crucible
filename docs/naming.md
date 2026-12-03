@@ -2339,3 +2339,20 @@ are marked as such.
 | `EntityDrag` (internal) (added while building) * | Drag payload | Hierarchy rows being dragged |
 | `PrefabEditingChecks`, `check-prefab-editing`, `launcher.jit.prefab-editing`; `PrefabRemovalTests` * | Tests | Prefab editing |
 | Open Prefab (`Hierarchy.OpenPrefab`); `PrefabWorkspace`, "Prefab: House.crprefab"; `EditorDocument`, `Shell.Document` (to follow) * | Command, tab, classes | Editing a prefab in a tab of its own |
+
+## Renaming and deleting assets (2026-12-02, ADR 0071 amendment)
+
+Names proposed before building and approved to build as drafted
+(2026-12-02); placeholders until settled (`*`).
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0071 amendment "Renaming and deleting"; `docs/learning/asset-files.md` * | Decision record, learning note | Renaming and deleting assets |
+| Rename (F2), Delete (Delete) * | Tile menu items, keys | A file or folder renamed in place, or deleted as an undo step |
+| "Delete Old.png", "Rename Old.png to New.png" * | Undo titles | The steps |
+| "Deleted Textures/Old.png: Ctrl+Z brings it back"; "Deleted Textures/Old (12 files): Ctrl+Z brings it back" * | Status lines | What a delete removed |
+| "New.png exists already: pick another name"; "Keep the .png extension"; "A name can't be empty, start with '.', or contain / \ : * ? " < > \|" * | Status lines | Refused renames |
+| `AssetsPanel.BeginRename`, `AssetTile.IsRenaming` * | Members | Starting a rename; whether a tile's name is being edited |
+| `Shell.DeleteAssetFile`, `Shell.RenameAssetFile` (internal) * | Members | Deleting and renaming under Assets |
+| `AssetDelete`, `AssetMove` (private) * | Undo steps | A delete and a rename |
+| `AssetFileChecks`, `check-asset-files`, `launcher.jit.asset-files` * | Tests | Renaming and deleting assets |

@@ -655,6 +655,19 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "PrefabEditingChecks: all [0-9]+ checks passed")
 
+    # Renaming and deleting in the Assets panel checking itself (ADR 0071):
+    # on a copy of the Diorama, F2 and Delete on tiles, the sidecar and asset
+    # ID moving with a file, refused names, the open scene's folder renamed,
+    # and undo writing files and folders back.
+    add_test(NAME launcher.jit.asset-files
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${dioramaWarm}/Diorama.crproject"
+            --game-arg "check-asset-files=${CMAKE_CURRENT_BINARY_DIR}/asset-files"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/asset-files-settings.json")
+    set_tests_properties(launcher.jit.asset-files PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "AssetFileChecks: all [0-9]+ checks passed")
+
     # Store integration checking itself (ADR 0145): on a copy of the Walker's
     # project, which uses the official Steam plugin, Build Settings' Steam
     # card, its app ID refused and set, a build refused without the
@@ -1049,6 +1062,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.thumbnails
         launcher.jit.multi-select
         launcher.jit.prefab-editing
+        launcher.jit.asset-files
         APPEND PROPERTY FIXTURES_REQUIRED diorama-warm)
     if(CRUCIBLE_BUILD_AOT)
         set_property(TEST samples.walker-package-aot samples.walker-package-aot-shipping

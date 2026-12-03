@@ -1,3 +1,4 @@
+using Crucible.Assets;
 using Crucible.Ecs;
 using Crucible.Scenes;
 
@@ -5,7 +6,8 @@ namespace Crucible.Editor;
 
 /// <summary>
 /// Files in the Assets folder written as undo steps: the editor's own, and
-/// extensions' (EditorAssets.Write, Delete; ADR 0117, 0123).
+/// extensions' (EditorAssets.Write, Delete; ADR 0117, 0123); and files and
+/// folders renamed and deleted from the Assets panel (ADR 0071).
 /// </summary>
 internal sealed partial class Shell
 {
@@ -55,6 +57,249 @@ internal sealed partial class Shell
 
         // As File.WriteAllText writes it: UTF-8, no byte order mark.
         private static byte[]? Bytes(string? text) => text is null ? null : System.Text.Encoding.UTF8.GetBytes(text);
+    }
+
+    private const string NameRule = "A name can't be empty, start with '.', or contain / \\ : * ? \" < > |";
+
+    /// <summary>
+    /// Deletes a file (with its sidecar) or a folder under Assets at once
+    /// (ADR 0071): one undo step that keeps every file's bytes, so undoing
+    /// writes them all back, GUIDs included. False if it can't be.
+    /// </summary>
+    internal bool DeleteAssetFile(string path)
+    {
+        if (Project is not { } project || AssetPaths.WithinRoot(path).Length == 0 || !CanChange(path))
+        {
+            return false;
+        }
+        string full = Path.GetFullPath(project.FileOf(path));
+        if (!File.Exists(full) && !Directory.Exists(full))
+        {
+            return false;
+        }
+        AssetDelete step;
+        try
+        {
+            step = new AssetDelete(this, path, full);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Log($"Can't delete {path}: {exception.Message}");
+            return false;
+        }
+        if (!step.Delete())
+        {
+            return false;
+        }
+        History.Push(step);
+        Status(step.IsFolder
+            ? $"Deleted {path} ({step.FileCount} {(step.FileCount == 1 ? "file" : "files")}): Ctrl+Z brings it back"
+            : $"Deleted {path}: Ctrl+Z brings it back");
+        return true;
+    }
+
+    /// <summary>
+    /// Renames a file (its sidecar with it, so its asset ID stays) or a
+    /// folder under Assets (ADR 0071), as one undo step; the open scene's
+    /// path follows. A file keeps its extension. False, saying why in the
+    /// status bar, if it can't be.
+    /// </summary>
+    internal bool RenameAssetFile(string path, string name)
+    {
+        if (Project is not { } project || AssetPaths.WithinRoot(path).Length == 0)
+        {
+            return false;
+        }
+        string old = Path.GetFileName(path);
+        name = name.Trim();
+        if (name == old)
+        {
+            return true;
+        }
+        if (name.Length == 0 || name[0] == '.' || name.IndexOfAny(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) >= 0 ||
+            name.Any(char.IsControl))
+        {
+            Status(NameRule);
+            return false;
+        }
+        if (!CanChange(path))
+        {
+            return false;
+        }
+        string full = Path.GetFullPath(project.FileOf(path));
+        bool folder = Directory.Exists(full);
+        if (!folder && !File.Exists(full))
+        {
+            return false;
+        }
+        string extension = Path.GetExtension(old);
+        if (!folder && !string.Equals(Path.GetExtension(name), extension, StringComparison.OrdinalIgnoreCase))
+        {
+            Status(extension.Length > 0 ? $"Keep the {extension} extension" : "Keep it without an extension");
+            return false;
+        }
+        string to = AssetPaths.Join(AssetPaths.FolderOf(path), name);
+        string toFull = Path.GetFullPath(project.FileOf(to));
+        // Only the case changing is the same file on Windows; anything else there is a clash.
+        if (!string.Equals(name, old, StringComparison.OrdinalIgnoreCase) && (File.Exists(toFull) || Directory.Exists(toFull)))
+        {
+            Status($"{name} exists already: pick another name");
+            return false;
+        }
+        AssetMove step = new(this, $"Rename {old} to {name}", full, toFull);
+        if (!step.Move(full, toFull))
+        {
+            return false;
+        }
+        History.Push(step);
+        return true;
+    }
+
+    // A file or folder moved, its sidecar and the open scene's path with it;
+    // logged and false if it can't be.
+    private bool MoveAssetFile(string from, string to)
+    {
+        try
+        {
+            if (Directory.Exists(from))
+            {
+                // Through a passing name when only the case changes, which
+                // Windows would otherwise call the same folder.
+                if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
+                {
+                    string passing = to + ".tmp-rename";
+                    Directory.Move(from, passing);
+                    from = passing;
+                }
+                Directory.Move(from, to);
+            }
+            else
+            {
+                File.Move(from, to);
+                if (File.Exists(from + Sidecar.Extension))
+                {
+                    File.Move(from + Sidecar.Extension, to + Sidecar.Extension);
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Log($"Can't rename {Project?.AssetPathOf(from) ?? from}: {exception.Message}");
+            return false;
+        }
+        if (ScenePath is { } scene && (string.Equals(scene, from, StringComparison.Ordinal) ||
+                                       scene.StartsWith(from + Path.DirectorySeparatorChar, StringComparison.Ordinal)))
+        {
+            ScenePath = to + scene[from.Length..];
+            UpdateTitle();
+        }
+        RefreshAssets();
+        return true;
+    }
+
+    // A file or folder renamed, and back on undo (full paths).
+    private sealed class AssetMove(Shell shell, string title, string from, string to) : UndoStep(title)
+    {
+        public override bool ChangesScene => false;
+
+        public bool Move(string a, string b) => shell.MoveAssetFile(a, b);
+
+        public override void Undo(World world) => Move(to, from);
+
+        public override void Redo(World world) => Move(from, to);
+    }
+
+    // A file (and its sidecar) or a folder deleted, every file's bytes kept
+    // to write back on undo.
+    private sealed class AssetDelete : UndoStep
+    {
+        private readonly Shell _shell;
+        private readonly string _path;
+        private readonly string _full;
+        private readonly List<string> _folders = [];
+        private readonly List<(string File, byte[] Bytes)> _files = [];
+
+        public AssetDelete(Shell shell, string path, string full) : base("Delete " + Path.GetFileName(path))
+        {
+            _shell = shell;
+            _path = path;
+            _full = full;
+            IsFolder = Directory.Exists(full);
+            if (IsFolder)
+            {
+                _folders.Add(full);
+                _folders.AddRange(Directory.EnumerateDirectories(full, "*", SearchOption.AllDirectories));
+                foreach (string file in Directory.EnumerateFiles(full, "*", SearchOption.AllDirectories))
+                {
+                    _files.Add((file, File.ReadAllBytes(file)));
+                }
+            }
+            else
+            {
+                _files.Add((full, File.ReadAllBytes(full)));
+                if (File.Exists(full + Sidecar.Extension))
+                {
+                    _files.Add((full + Sidecar.Extension, File.ReadAllBytes(full + Sidecar.Extension)));
+                }
+            }
+        }
+
+        public bool IsFolder { get; }
+
+        // The files the panel would show: sidecars aren't counted.
+        public int FileCount => _files.Count(entry => !entry.File.EndsWith(Sidecar.Extension, StringComparison.Ordinal));
+
+        public override bool ChangesScene => false;
+
+        public override void Undo(World world) => Restore();
+
+        public override void Redo(World world) => Delete();
+
+        public bool Delete()
+        {
+            try
+            {
+                if (IsFolder)
+                {
+                    Directory.Delete(_full, recursive: true);
+                }
+                else
+                {
+                    foreach ((string file, _) in _files)
+                    {
+                        File.Delete(file);
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                _shell.Log($"Can't delete {_path}: {exception.Message}");
+                _shell.RefreshAssets();
+                return false;
+            }
+            _shell.RefreshAssets();
+            return true;
+        }
+
+        private void Restore()
+        {
+            try
+            {
+                foreach (string folder in _folders)
+                {
+                    Directory.CreateDirectory(folder);
+                }
+                foreach ((string file, byte[] bytes) in _files)
+                {
+                    File.WriteAllBytes(file, bytes);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                _shell.Log($"Can't write {_path} back: {exception.Message}");
+            }
+            _shell.RefreshAssets();
+        }
     }
 
 

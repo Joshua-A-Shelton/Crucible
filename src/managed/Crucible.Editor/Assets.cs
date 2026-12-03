@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using Crucible.Assets;
 using Crucible.Ecs;
+using Crucible.Platform;
 using Crucible.Render;
 using Crucible.Scenes;
 using Crucible.UI;
@@ -25,7 +26,8 @@ internal sealed record EntityDrag(IReadOnlyList<Entity> Entities);
 /// right, under a breadcrumb. A tile is selected by a click; a double-click
 /// opens a folder or a scene; a drag carries an <see cref="AssetDrag"/> (a
 /// model or prefab placed where it's dropped); the right-click menu
-/// reimports. Read again whenever the shell's assets change.
+/// reimports, renames (F2, in place) and deletes (Delete, an undo step).
+/// Read again whenever the shell's assets change.
 /// </summary>
 public sealed class AssetsPanel : EditorPanel
 {
@@ -201,7 +203,7 @@ public sealed class AssetsPanel : EditorPanel
             return;
         }
         _stale = false;
-        string? keep = SelectedAsset?.Path;
+        string? keep = _tiles.Children.OfType<AssetTile>().FirstOrDefault(tile => tile.IsSelected)?.Path;
         if (_shell.Project is null || !Directory.Exists(_shell.Project.FileOf(_folder)))
         {
             _folder = "";
@@ -232,7 +234,7 @@ public sealed class AssetsPanel : EditorPanel
         foreach (string directory in Directory.EnumerateDirectories(full).Where(Visible).Order(StringComparer.Ordinal))
         {
             string path = Join(folder, Path.GetFileName(directory));
-            _tiles.Add(new AssetTile(this, path, null, isFolder: true));
+            _tiles.Add(new AssetTile(this, path, null, isFolder: true) { IsSelected = path == select });
         }
         foreach (string file in Directory.EnumerateFiles(full).Where(Visible).Order(StringComparer.Ordinal))
         {
@@ -293,6 +295,11 @@ public sealed class AssetsPanel : EditorPanel
         {
             _shell.AddOpenItems(menu, editable);
         }
+        if (_shell.Project?.IsReadOnly(tile.Path) == false)
+        {
+            menu.Add("Rename", () => BeginRename(tile)).Shortcut = new Shortcut(KeyModifiers.None, Keycode.F2);
+            menu.Add("Delete", () => Delete(tile)).Shortcut = new Shortcut(KeyModifiers.None, Keycode.Delete);
+        }
         // A game's asset in a mod project (ADR 0144): the mod's own copy, replacing it.
         if (tile.Asset is { IsGames: true, Parent.IsNone: true } games && _shell.Database?.Find(games.Id) is { IsGames: true })
         {
@@ -334,6 +341,30 @@ public sealed class AssetsPanel : EditorPanel
         menu.Open(tile, at);
         return menu;
     }
+
+    /// <summary>Turns the tile's name into a text field (F2), if it can be changed; Enter renames it.</summary>
+    internal void BeginRename(AssetTile tile)
+    {
+        if (_shell.CanChange(tile.Path))
+        {
+            tile.BeginRename();
+        }
+    }
+
+    // The tile's name field kept a new name.
+    internal void Renamed(AssetTile tile, string name)
+    {
+        if (!_shell.RenameAssetFile(tile.Path, name))
+        {
+            return;
+        }
+        string renamed = Join(AssetPaths.FolderOf(tile.Path), name.Trim());
+        ShowFolder(_folder, renamed);
+        _tiles.Children.OfType<AssetTile>().FirstOrDefault(other => other.IsSelected)?.Focus();
+    }
+
+    /// <summary>Deletes the tile's file or folder (Delete), as an undo step.</summary>
+    internal void Delete(AssetTile tile) => _shell.DeleteAssetFile(tile.Path);
 
     private void ExpandTo(string folder)
     {
@@ -454,6 +485,8 @@ public sealed class AssetTile : UIElement
     private readonly AssetsPanel _panel;
     private readonly Picture _picture;
     private readonly StackPanel _body;
+    private readonly Label _name;
+    private RenameField? _field;
     private Vector2? _pressedAt;
     private bool _selected;
 
@@ -465,11 +498,11 @@ public sealed class AssetTile : UIElement
         IsFolder = isFolder;
         IsFocusable = true;
         _picture = new Picture(this);
-        Label name = new(System.IO.Path.GetFileName(path)) { Wrap = true, HorizontalAlignment = HorizontalAlignment.Center };
-        name.Classes.Add("asset-name");
+        _name = new Label(System.IO.Path.GetFileName(path)) { Wrap = true, HorizontalAlignment = HorizontalAlignment.Center };
+        _name.Classes.Add("asset-name");
         _body = new StackPanel { Spacing = 4, Width = panel.TileSize + 20 };
         _body.Add(_picture);
-        _body.Add(name);
+        _body.Add(_name);
         AddChild(_body);
         AllowDrop = isFolder;
     }
@@ -600,6 +633,96 @@ public sealed class AssetTile : UIElement
     {
         e.Handled = true;
         _panel.Select(this);
+    }
+
+    // F2 and Delete act on the tile, before the scene's commands see them.
+    protected override void OnKeyDown(KeyEvent e)
+    {
+        if (e.Modifiers != KeyModifiers.None || IsRenaming)
+        {
+            return;
+        }
+        if (e.Keycode == Keycode.F2)
+        {
+            e.Handled = true;
+            _panel.BeginRename(this);
+        }
+        else if (e.Keycode == Keycode.Delete)
+        {
+            e.Handled = true;
+            _panel.Delete(this);
+        }
+    }
+
+    /// <summary>Whether its name is a text field being edited.</summary>
+    public bool IsRenaming => _field is { Visibility: Visibility.Visible };
+
+    /// <summary>The name's text field while renaming.</summary>
+    internal TextField? NameField => IsRenaming ? _field : null;
+
+    // The name becomes a text field with the name selected, a file's
+    // extension left out of the selection (ADR 0071).
+    internal void BeginRename()
+    {
+        if (_field is null)
+        {
+            _field = new RenameField { HorizontalAlignment = HorizontalAlignment.Stretch };
+            _field.Ended += EndRename;
+            _body.Add(_field);
+        }
+        string text = _name.Text;
+        _field.Text = text;
+        _name.Visibility = Visibility.Collapsed;
+        _field.Visibility = Visibility.Visible;
+        _field.Focus();
+        int stem = IsFolder ? text.Length : text.Length - System.IO.Path.GetExtension(text).Length;
+        _field.Select(0, stem > 0 ? stem : text.Length);
+    }
+
+    private void EndRename(bool keep)
+    {
+        if (_field is null || !IsRenaming)
+        {
+            return;
+        }
+        bool hadFocus = _field.IsFocused;
+        string text = _field.Text;
+        _field.Visibility = Visibility.Collapsed;
+        _name.Visibility = Visibility.Visible;
+        if (hadFocus)
+        {
+            Focus();
+        }
+        if (keep && text != _name.Text)
+        {
+            _panel.Renamed(this, text);
+        }
+    }
+
+    // Enter keeps the name, Escape doesn't (as the Hierarchy's rename), and
+    // focus leaving keeps it.
+    private sealed class RenameField : TextField
+    {
+        private const int ScancodeReturn = 40, ScancodeEscape = 41, ScancodeKeypadEnter = 88;
+
+        public event Action<bool>? Ended;
+
+        protected override void OnKeyDown(KeyEvent e)
+        {
+            int code = e.Scancode;
+            base.OnKeyDown(e);
+            if (code is ScancodeReturn or ScancodeKeypadEnter or ScancodeEscape)
+            {
+                e.Handled = true;
+                Ended?.Invoke(code != ScancodeEscape);
+            }
+        }
+
+        protected override void OnLostFocus(UIEvent e)
+        {
+            base.OnLostFocus(e);
+            Ended?.Invoke(true);
+        }
     }
 
     // The picture: a texture's (or a tileset's) own image, a rendered
