@@ -45,6 +45,9 @@ public sealed class EditorContext
         Scene = new EditorScene(shell, this);
         Assets = new EditorAssets(shell, this);
         Inspector = new EditorInspector(shell, this);
+        Action documentChanged = () => _shell.GuardExtension(this, "DocumentChanged", () => DocumentChanged?.Invoke());
+        shell.DocumentChanged += documentChanged;
+        OnStop(() => shell.DocumentChanged -= documentChanged);
     }
 
     /// <summary>The extension's type, as messages name it.</summary>
@@ -61,11 +64,26 @@ public sealed class EditorContext
 
     public EditorCommands Commands { get; }
 
-    /// <summary>What's selected. Handlers added to its event are removed when the extension's code reloads.</summary>
+    /// <summary>
+    /// What's selected in the document in front (ADR 0151). Handlers added
+    /// to its event are removed when the extension's code reloads; another
+    /// document coming to the front has its own selection
+    /// (<see cref="DocumentChanged"/>).
+    /// </summary>
     public Selection Selection => _shell.Selection;
 
-    /// <summary>The editor's undo history: an extension's own steps, groups, undo and redo.</summary>
+    /// <summary>The undo history of the document in front: an extension's own steps, groups, undo and redo.</summary>
     public UndoHistory Undo => _shell.History;
+
+    /// <summary>
+    /// What the editor edits now (ADR 0151): the open scene's document, or a
+    /// workspace's (a prefab in its tab). <see cref="Selection"/>,
+    /// <see cref="Undo"/>, and <c>Scene.World</c> are its.
+    /// </summary>
+    public EditorDocument Document => _shell.Document;
+
+    /// <summary>Raised when another document comes to the front (the tab last clicked in).</summary>
+    public event Action? DocumentChanged;
 
     public EditorScene Scene { get; }
 

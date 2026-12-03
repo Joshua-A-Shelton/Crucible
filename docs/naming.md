@@ -2339,7 +2339,12 @@ Prefab tab's (to follow) stay placeholders (`*`).
 | `TreeView.DragOut` (added while building) | Member | A row dragged out of a tree, on to other elements |
 | `EntityDrag` (internal) (added while building) | Drag payload | Hierarchy rows being dragged |
 | `PrefabEditingChecks`, `check-prefab-editing`, `launcher.jit.prefab-editing`; `PrefabRemovalTests` | Tests | Prefab editing |
-| Open Prefab (`Hierarchy.OpenPrefab`); `PrefabWorkspace`, "Prefab: House.crprefab"; `EditorDocument`, `Shell.Document` (to follow) * | Command, tab, classes | Editing a prefab in a tab of its own |
+| Open Prefab (`Hierarchy.OpenPrefab`), on an instance of a prefab file * | Command | A prefab opened in its own tab |
+| `PrefabWorkspace` (workspace ID `Prefab`), "Prefab: House.crprefab"; "Prefab Editor" ("Open in Prefab Editor"); `PrefabDocument` (internal) * | Workspace, tab title, editor title, class | A prefab edited on its own |
+| "Save changes to House.crprefab before closing?" (Save, Don't Save, Cancel); "Stop playing to change House.crprefab" * | Dialog, status line | Closing with unsaved changes; the tab while playing |
+| "House.crprefab needs one entity at the top: put the others under it"; "Open House to change what's in it"; "House is a model: what's in it can't be changed here" (added while building) * | Status lines | Saving refused; a nested instance's entities in the tab |
+| `Shell.OpenPrefabOf`, `SavePrefabDocument`, `IsPrefabFileInstance` (internal) (added while building) * | Members | Opening an instance's prefab; writing the tab; whether an instance is a prefab file's |
+| `PrefabTabChecks`, `check-prefab-tab`, `launcher.jit.prefab-tab` * | Tests | The Prefab tab and editor documents |
 
 ## Renaming and deleting assets (2026-12-02, ADR 0071 amendment)
 
@@ -2360,3 +2365,17 @@ after the first try (2026-12-02).
 | Create > Folder; "New Folder", "New Folder 2"; undo title "Create Folder" (added after the first try) | Menu item, default names | A folder made in place, its name open for typing |
 | `Shell.CreateAssetFolder`, `AssetsPanel.NewFolder`, `AssetsPanel.ShowFolderMenu` (internal); `AssetFolderCreate` (private) (added after the first try) | Members, undo step | Making a folder; a folder row's or the empty space's menu |
 | `AssetFileChecks`, `check-asset-files`, `launcher.jit.asset-files` | Tests | Renaming and deleting assets |
+
+## Editor documents (2026-12-02, ADR 0151)
+
+Names proposed before building and approved to build as drafted
+(2026-12-02); placeholders until settled (`*`). Those added while building
+are marked as such.
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0151 "Editor documents"; `docs/learning/editor-documents.md` * | Decision record, learning note | Editor documents |
+| `EditorDocument` (`World`, `Selection`, `History`, `Title`, `IsDirty`, `IsReadOnly`, `Save()`) * | Public class | Something the editor edits: a world, its selection, its undo history |
+| `Workspace.Document` * | Property | A workspace's own document |
+| `editor.Document`, `editor.DocumentChanged` * | Extension API | The document in front; another coming to the front |
+| `Shell.Document`, `Shell.SceneDocument`, `ActivateDocument`, `SceneWorld`, `IsSceneDocument`, `SelectionChanged`, `DocumentOf`, `ShowsDocument` (internal; the last six added while building) * | Members | The document in front and the scene's; bringing one forward; the scene's world whichever is in front |

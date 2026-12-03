@@ -340,7 +340,10 @@ internal sealed partial class Shell
         {
             return;
         }
-        World world = World;
+        // The scene's document in front (ADR 0151): a prefab's tab can't be
+        // changed while the game plays, so it can't be in front until Stop.
+        ActivateSceneDocument();
+        World world = SceneWorld;
         _playSnapshot = Scene.Save(world, SceneId, Prefabs);
         // Kept for recovery first (ADR 0148): a crash in Play loses nothing since.
         WriteRecovery(_playSnapshot);
@@ -392,7 +395,7 @@ internal sealed partial class Shell
         Audio.Api.StopAll(0.1f);
         IsPlaying = false;
         GameInput = null;
-        World world = World;
+        World world = SceneWorld;
         ulong[] selected = [.. Selection.All.Select(entity => SceneIds.IdOf(world, entity))];
         // Everything made since Play goes, then the scene comes back with its IDs.
         foreach (Entity entity in world.Contents().Select(item => item.Entity).ToArray())

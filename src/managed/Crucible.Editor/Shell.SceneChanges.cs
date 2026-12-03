@@ -114,7 +114,7 @@ internal sealed partial class Shell
     internal void DrawGizmos(SceneView view, ToolView tool, ToolCanvas canvas)
     {
         Entity selected = Selection.Selected;
-        if (view.World is not null || _gizmos.Count == 0 || !HasLive(selected))
+        if (!ShowsDocument(view) || _gizmos.Count == 0 || !HasLive(selected))
         {
             return;
         }

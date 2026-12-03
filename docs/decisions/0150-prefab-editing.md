@@ -2,9 +2,10 @@
 
 **Status:** Accepted (2026-12-02); the review's findings, order 5:
 prefab editing. Built in two parts: the scene's side (making, applying,
-nesting, removing; 2026-12-02), then the Prefab tab (to follow). The
-scene's side tried by hand by the owner, its names settled as drafted
-(2026-12-02); the Prefab tab's are placeholders (docs/naming.md).
+nesting, removing; 2026-12-02), then the Prefab tab (2026-12-02, with
+ADR 0151's editor documents). The scene's side tried by hand by the
+owner, its names settled as drafted (2026-12-02); the Prefab tab's are
+placeholders (docs/naming.md).
 
 ## Context
 
@@ -91,12 +92,24 @@ tiles, the folder shown, labelled.
    and the scene as saved before and after; undoing writes the files back
    and loads the scene again. Loading by scene ID keeps every reference,
    which a step that re-created only the instance's entities wouldn't.
-8. **To follow (the second part):** Open Prefab (`Hierarchy.OpenPrefab`,
-   or a `.crprefab` double-clicked) opens it in a tab of its own
-   (`PrefabWorkspace`, "Prefab: House.crprefab"), one per prefab, saved
-   with Ctrl+S, a dot while unsaved, asking on close. The panels and Edit
-   commands follow the tab in front (`EditorDocument`: world, selection,
-   history, path, unsaved; `Shell.Document`).
+8. **The Prefab tab (the second part, built 2026-12-02):** Open Prefab
+   (`Hierarchy.OpenPrefab`, on an instance of a prefab file, nested or
+   not) or a `.crprefab` opened from Assets ("Prefab Editor", ADR 0120)
+   opens it in a tab of its own (`PrefabWorkspace`, "Prefab:
+   House.crprefab"), one per prefab. It shows the prefab alone at the
+   origin, framed, in a world of its own lit as previews are. It's a
+   document (ADR 0151): the panels and Edit commands follow it while it's
+   in front, with its own selection and undo; Ctrl+S writes the file
+   (refused unless it has one entity at the top), and the open scene,
+   saved just before against the old prefab, loads again so its
+   instances follow with their own overrides kept; the scene's history
+   and saved state don't change. Its tab is marked while unsaved and asks
+   on close; while the game plays it can't come to the front ("Stop
+   playing to change House.crprefab"). The scene's prefab commands
+   (Create, Apply, Unpack, Restore Removed) stay the scene's: in the tab,
+   a nested prefab's entities change in its own tab ("Open House to
+   change what's in it"), a model's not at all ("House is a model: what's
+   in it can't be changed here").
 
 ## Consequences
 

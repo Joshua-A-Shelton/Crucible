@@ -520,7 +520,8 @@ public sealed class ComponentSection : UIElement, IFieldOwner
     /// </summary>
     internal void AddApply(Menu menu, string? field, string title)
     {
-        if (_inspector.Prefab is not { } prefab || _inspector.Entities.Count > 1)
+        // Applying writes prefab files and reloads the scene: the scene's alone (ADR 0151).
+        if (_inspector.Prefab is not { } prefab || _inspector.Entities.Count > 1 || !Shell.IsSceneDocument)
         {
             return;
         }

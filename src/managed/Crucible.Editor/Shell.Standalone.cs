@@ -57,7 +57,7 @@ internal sealed partial class Shell
         // What changed is imported first, as the game reads only what's imported.
         RefreshAssets();
         // While playing, the scene as it was at Play.
-        byte[] bytes = _playSnapshot ?? Scene.Save(World, SceneId, Prefabs);
+        byte[] bytes = _playSnapshot ?? Scene.Save(SceneWorld, SceneId, Prefabs);
         string scene = Path.Combine(project.CacheFolder, "Run",
             (ScenePath is { } path ? Path.GetFileNameWithoutExtension(path) : "Untitled") + Scene.Extension);
         Directory.CreateDirectory(Path.GetDirectoryName(scene)!);

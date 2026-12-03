@@ -192,9 +192,17 @@ internal sealed partial class Shell
     {
         bool Old(Type? type) => type is not null && AssemblyLoadContext.GetLoadContext(type.Assembly) == old;
         bool OldHandler(Delegate handler) => Old(handler.Method.DeclaringType) || Old(handler.Target?.GetType());
-        Selection.RemoveHandlers(OldHandler);
-        History.RemoveHandlers(OldHandler);
-        (int dropped, string? title) = History.DropSteps(step => Old(step.GetType()));
+        // Every document's (ADR 0151), not only the one in front.
+        int dropped = 0;
+        string? title = null;
+        foreach (EditorDocument document in _attached)
+        {
+            document.Selection.RemoveHandlers(OldHandler);
+            document.History.RemoveHandlers(OldHandler);
+            (int count, string? first) = document.History.DropSteps(step => Old(step.GetType()));
+            dropped += count;
+            title ??= first;
+        }
         if (_historyAtPlay is { } atPlay)
         {
             _historyAtPlay = UndoHistory.DropSteps(atPlay, step => Old(step.GetType()));

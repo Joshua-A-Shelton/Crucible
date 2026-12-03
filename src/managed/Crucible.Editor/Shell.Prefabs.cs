@@ -38,11 +38,13 @@ internal sealed partial class Shell
     internal string? PrefabFolder { get; private set; }
 
     /// <summary>Whether it's the root of an instance that isn't inside another (the one saved as an instance).</summary>
+    // The scene's alone (ADR 0151): in a prefab's tab, a nested instance is
+    // changed by opening its own prefab (Open Prefab).
     internal bool IsOutermostInstance(Entity entity) =>
-        HasLive(entity) && World.Has(entity, Components.Of<PrefabInstance>()) && World.Read<PrefabInstance>(entity).Outer.IsNull;
+        IsSceneDocument && HasLive(entity) && World.Has(entity, Components.Of<PrefabInstance>()) && World.Read<PrefabInstance>(entity).Outer.IsNull;
 
     private bool CanMakePrefabOf(Entity entity) =>
-        HasLive(entity) && !World.Has(entity, Components.Of<PrefabInstance>()) && !SceneIds.IsInsideInstance(World, entity);
+        IsSceneDocument && HasLive(entity) && !World.Has(entity, Components.Of<PrefabInstance>()) && !SceneIds.IsInsideInstance(World, entity);
 
     /// <summary>
     /// Create Prefab from the menu (ADR 0150): asks where with the
@@ -500,10 +502,12 @@ internal sealed partial class Shell
     /// </summary>
     private void ReplaceScene(World world, byte[] scene)
     {
-        ulong[] selected = [.. Selection.All.Select(entity => SceneIds.IdOf(world, entity))];
+        // The scene's selection, whichever document is in front (ADR 0151).
+        Selection selection = SceneDocument.Selection;
+        ulong[] selected = [.. selection.All.Select(entity => SceneIds.IdOf(world, entity))];
         ClearScene(world);
         Scene.Load(world, scene, prefabs: Prefabs);
-        Selection.Set(selected.Select(id => SceneIds.Find(world, id)).Where(entity => !entity.IsNull));
+        selection.Set(selected.Select(id => SceneIds.Find(world, id)).Where(entity => !entity.IsNull));
     }
 
     // Prefab files and the scene changed together: the files are written,

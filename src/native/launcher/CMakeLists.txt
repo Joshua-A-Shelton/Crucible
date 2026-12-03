@@ -655,6 +655,19 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "PrefabEditingChecks: all [0-9]+ checks passed")
 
+    # The Prefab tab and editor documents checking themselves (ADR 0150,
+    # 0151): on a copy of the village, a prefab opened in its tab, edited
+    # with its own undo, saved with its instances following, documents
+    # brought to the front by a press, closing asking, and play mode.
+    add_test(NAME launcher.jit.prefab-tab
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${dioramaWarm}/Diorama.crproject"
+            --game-arg "check-prefab-tab=${CMAKE_CURRENT_BINARY_DIR}/prefab-tab"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/prefab-tab-settings.json")
+    set_tests_properties(launcher.jit.prefab-tab PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "PrefabTabChecks: all [0-9]+ checks passed")
+
     # Renaming and deleting in the Assets panel checking itself (ADR 0071):
     # on a copy of the Diorama, F2 and Delete on tiles, the sidecar and asset
     # ID moving with a file, refused names, the open scene's folder renamed,
@@ -1063,6 +1076,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.multi-select
         launcher.jit.prefab-editing
         launcher.jit.asset-files
+        launcher.jit.prefab-tab
         APPEND PROPERTY FIXTURES_REQUIRED diorama-warm)
     if(CRUCIBLE_BUILD_AOT)
         set_property(TEST samples.walker-package-aot samples.walker-package-aot-shipping

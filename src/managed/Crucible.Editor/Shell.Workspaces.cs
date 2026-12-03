@@ -50,7 +50,7 @@ internal sealed partial class Shell
         AssetId scene = AssetId.None;
         if (!entity.IsNull)
         {
-            key = HasLive(entity) ? SceneIds.IdOf(World, entity) : 0;
+            key = HasLiveInScene(entity) ? SceneIds.IdOf(SceneWorld, entity) : 0;
             if (key == 0)
             {
                 return null;
@@ -61,6 +61,10 @@ internal sealed partial class Shell
         if (tabs.FirstOrDefault(tab => tab.EntityKey == key && tab.Scene == scene && tab.Asset == asset) is { } same)
         {
             same.Group?.Activate(same);
+            if (same.Document is { } shown)
+            {
+                ActivateDocument(shown);
+            }
             return same;
         }
         Workspace? replaced = tabs.FirstOrDefault(tab => !tab.AllowsSeveral);
@@ -94,6 +98,11 @@ internal sealed partial class Shell
             _extensionPanels[tabId] = owner;
         }
         made.Group?.Activate(made);
+        // Opened to be worked on: its document in front (ADR 0151).
+        if (made.Document is { } document)
+        {
+            ActivateDocument(document);
+        }
         return made;
     }
 
@@ -173,8 +182,8 @@ internal sealed partial class Shell
         {
             return Entity.Null;
         }
-        Entity entity = SceneIds.Find(World, workspace.EntityKey);
-        return HasLive(entity) ? entity : Entity.Null;
+        Entity entity = SceneIds.Find(SceneWorld, workspace.EntityKey);
+        return HasLiveInScene(entity) ? entity : Entity.Null;
     }
 
     // Each frame: workspaces asked whether they go on, their toolbars and
@@ -186,7 +195,7 @@ internal sealed partial class Shell
         {
             if (!KeepsOpen(workspace))
             {
-                ClosePanel(workspace);
+                ClosePanelNow(workspace); // what it works on is gone: nothing to save it to
                 continue;
             }
             workspace.Toolbar.Refresh();
@@ -210,7 +219,7 @@ internal sealed partial class Shell
         ulong key = ulong.TryParse(Text(info["Entity"]), out ulong parsed) ? parsed : 0;
         AssetId scene = AssetId.TryParse(Text(info["Scene"]) ?? "", out AssetId sceneId) ? sceneId : AssetId.None;
         AssetId asset = AssetId.TryParse(Text(info["Asset"]) ?? "", out AssetId assetId) ? assetId : AssetId.None;
-        bool ready = (key == 0 || (scene == SceneId && _context.HasWorld && HasLive(SceneIds.Find(World, key)))) &&
+        bool ready = (key == 0 || (scene == SceneId && _context.HasWorld && HasLiveInScene(SceneIds.Find(SceneWorld, key)))) &&
                      (asset.IsNone || Database?.Find(asset) is not null);
         if (!ready || MakeWorkspace(type, new WorkspaceSubject(id, pending.Id, key, scene, asset)) is not { } made)
         {
@@ -263,29 +272,31 @@ internal sealed partial class Shell
         return false;
     }
 
-    // The views of the workspaces shown, rendered with the Viewport's.
-    private void RenderWorkspaces(World world, ReadOnlySpan<Entity> outlined)
+    // The views of the workspaces shown, rendered with the Viewport's; the
+    // selection outlined in those showing the document in front (ADR 0151).
+    private void RenderWorkspaces(World scene, World edited, ReadOnlySpan<Entity> outlined)
     {
         foreach (Workspace workspace in Workspaces)
         {
             if (workspace.Root is not null && workspace.Group?.ActivePanel == workspace)
             {
-                RenderViews(workspace, world, outlined);
+                RenderViews(workspace, scene, edited, outlined);
             }
         }
     }
 
-    private static void RenderViews(UIElement element, World world, ReadOnlySpan<Entity> outlined)
+    private static void RenderViews(UIElement element, World scene, World edited, ReadOnlySpan<Entity> outlined)
     {
         foreach (UIElement child in element.Children)
         {
             if (child is SceneView view)
             {
-                view.Render(view.World ?? world, view.World is null && view.ShowsOutlines ? outlined : []);
+                World shown = view.World ?? scene;
+                view.Render(shown, shown == edited && view.ShowsOutlines ? outlined : []);
             }
             else
             {
-                RenderViews(child, world, outlined);
+                RenderViews(child, scene, edited, outlined);
             }
         }
     }

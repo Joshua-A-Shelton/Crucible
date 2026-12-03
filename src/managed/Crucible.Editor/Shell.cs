@@ -47,7 +47,7 @@ internal sealed partial class Shell
     {
         Current = this;
         _context = context;
-        History.Changed += _ => HistoryChangedForRecovery();
+        SceneDocument.History.Changed += _ => HistoryChangedForRecovery();
         _settingsPath = settingsPath;
         // Crucible's official plugins (ADR 0123), built beside the editor.
         Crucible.Assets.OfficialPlugins.Folder = Path.Combine(Path.GetDirectoryName(GameBuilder.EditorAssembly())!, "Plugins");
@@ -76,15 +76,7 @@ internal sealed partial class Shell
         RegisterCommands();
         BuildMenus();
         RestoreLayout(Settings.Layout);
-        History.Changed += _ => SceneEdited();
         Crucible.Log.Api.Received += EngineMessage;
-        Selection.Changed += selection =>
-        {
-            if (!selection.Selected.IsNull)
-            {
-                _inspectedAsset = AssetId.None; // an entity picked: the inspector shows it instead
-            }
-        };
         Status("No project open");
         Log($"{EngineInfo.Name} editor started (window drags: {Platform.Api.WindowDragSupport()})");
         LoadOfficialPlugins();
@@ -113,8 +105,8 @@ internal sealed partial class Shell
 
     public PrefabLibrary? Prefabs { get; private set; }
 
-    /// <summary>What's selected: picked in a viewport, outlined, and moved by its handles.</summary>
-    public Selection Selection { get; } = new();
+    /// <summary>What's selected in the document in front (ADR 0151): picked in a viewport, outlined, and moved by its handles.</summary>
+    public Selection Selection => Document.Selection;
 
     /// <summary>
     /// The asset whose import settings the inspector shows (ADR 0087), or
@@ -412,6 +404,7 @@ internal sealed partial class Shell
             return;
         }
         World world = _context.World;
+        ActivateSceneDocument();
         Selection.Selected = Entity.Null;
         ClearScene(world);
         ScenePath = null;
@@ -478,10 +471,13 @@ internal sealed partial class Shell
             return;
         }
         World world = _context.World;
+        // The tab last clicked in decides the document in front (ADR 0151).
+        FollowDocument();
+        World edited = World;
         // Entities gone (deleted, undone) leave the selection (ADR 0149).
-        if (Selection.All.Any(entity => !world.IsAlive(entity)))
+        if (Selection.All.Any(entity => !edited.IsAlive(entity)))
         {
-            Selection.Set([.. Selection.All.Where(world.IsAlive)]);
+            Selection.Set([.. Selection.All.Where(edited.IsAlive)]);
         }
         Toolbar.Update();
         PollAssets();
@@ -502,8 +498,9 @@ internal sealed partial class Shell
         {
             assets.Update();
         }
-        // A view may show no outline (SceneView.ShowsOutlines; RenderViews).
-        Entity[] outlined = Outlined(world);
+        // A view may show no outline (SceneView.ShowsOutlines; RenderViews);
+        // only views of the document in front show its selection.
+        Entity[] outlined = Outlined(edited);
         if (ShowsSkeletons)
         {
             // Every posed character's bones (ADR 0079), in every view.
@@ -525,12 +522,12 @@ internal sealed partial class Shell
         }
         // Workspaces (ADR 0119) close when what they work on goes, shown or not.
         TickWorkspaces();
-        RenderWorkspaces(world, outlined);
+        RenderWorkspaces(world, edited, outlined);
         foreach (EditorPanel panel in _open.Values)
         {
             if (panel is ViewportPanel viewport && viewport.Root is not null)
             {
-                viewport.View.Render(world, outlined);
+                viewport.View.Render(world, IsSceneDocument ? outlined : []);
                 viewport.Refresh();
             }
             else if (panel is GamePanel game && game.Root is not null && game.Group?.ActivePanel == game)
@@ -635,12 +632,12 @@ internal sealed partial class Shell
     /// </summary>
     internal Matrix4x4? SelectedTransform()
     {
-        if (!_context.HasWorld || Selection.Selected.Value == 0 || !_context.World.IsAlive(Selection.Selected) ||
+        if (!_context.HasWorld || Selection.Selected.Value == 0 || !World.IsAlive(Selection.Selected) ||
             !HasTransform(Selection.Selected))
         {
             return null;
         }
-        Matrix4x4 active = _context.World.ComputeWorldTransform(Selection.Selected);
+        Matrix4x4 active = World.ComputeWorldTransform(Selection.Selected);
         if (Selection.Count == 1 || Pivot == PivotMode.Active)
         {
             return active;
@@ -685,7 +682,7 @@ internal sealed partial class Shell
         Matrix4x4 change = inverse * worldMatrix;
         foreach ((Entity entity, Matrix4x4 start) in starts)
         {
-            if (_context.World.IsAlive(entity))
+            if (World.IsAlive(entity))
             {
                 // The active one alone takes the matrix as it is, as before several could be.
                 SetWorldTransform(entity, starts.Length == 1 && entity.Value == Selection.Selected.Value ? worldMatrix : start * change);
@@ -696,7 +693,7 @@ internal sealed partial class Shell
     // One entity to a world matrix, through its parent's space when it has one.
     private void SetWorldTransform(Entity entity, Matrix4x4 worldMatrix)
     {
-        World world = _context.World;
+        World world = World;
         Matrix4x4 local = worldMatrix;
         if (world.ParentOf(entity) is { Value: not 0 } parent &&
             Matrix4x4.Invert(world.ComputeWorldTransform(parent), out Matrix4x4 inverse))
@@ -777,6 +774,7 @@ internal sealed partial class Shell
         RegisterSceneCommands();
         RegisterEntityCommands();
         RegisterPrefabCommands();
+        RegisterPrefabWorkspace();
         RegisterAssetCommands();
         RegisterPlayCommands();
         RegisterStandaloneCommands();
@@ -994,8 +992,24 @@ internal sealed partial class Shell
         }
     }
 
+    /// <summary>Closes a panel; a workspace with unsaved changes asks first (ADR 0151).</summary>
     public void ClosePanel(EditorPanel panel)
     {
+        if (panel is Workspace workspace)
+        {
+            ConfirmClose(workspace, () => ClosePanelNow(workspace));
+            return;
+        }
+        ClosePanelNow(panel);
+    }
+
+    // Closes it, asking nothing (what a workspace works on is gone, or the question's answered).
+    private void ClosePanelNow(EditorPanel panel)
+    {
+        if (!_open.TryGetValue(panel.Id, out EditorPanel? open) || open != panel)
+        {
+            return;
+        }
         DisposePreviewsIn(panel);
         // A workspace's tab (ADR 0119) is its end.
         if (panel is Workspace workspace)

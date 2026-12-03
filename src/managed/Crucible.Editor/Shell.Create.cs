@@ -167,6 +167,10 @@ internal sealed partial class Shell
         menu.Add(Commands.Find("View.Frame")!);
         if (World.Has(entity, Components.Of<PrefabInstance>()))
         {
+            if (IsPrefabFileInstance(entity))
+            {
+                menu.Add(Commands.Find("Hierarchy.OpenPrefab")!);
+            }
             menu.Add(Commands.Find("Hierarchy.ShowPrefab")!);
         }
         // Prefabs (ADR 0150): made of plain entities, unpacked from outermost instances.

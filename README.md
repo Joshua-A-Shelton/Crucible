@@ -327,7 +327,11 @@ Longer explanations of decisions, written to be reread:
   editing a field across several.
 - [Prefab editing](docs/learning/prefab-editing.md) (ADR 0150): making a
   prefab from the scene, applying and reverting, prefabs inside prefabs,
-  deleting part of an instance, unpacking, and undo across files.
+  deleting part of an instance, unpacking, undo across files, and
+  editing a prefab in its own tab.
+- [Editor documents](docs/learning/editor-documents.md) (ADR 0151): how
+  the editor edits a scene and a prefab, each with its own selection and
+  undo, and which one the panels follow.
 - [Renaming and deleting assets](docs/learning/asset-files.md) (ADR
   0071): renaming in place, why the sidecar moves with the file, new
   folders, and deleting as an undo step rather than a prompt.

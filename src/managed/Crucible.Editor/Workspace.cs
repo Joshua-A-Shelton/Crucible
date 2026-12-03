@@ -78,6 +78,17 @@ public abstract class Workspace : EditorPanel
         return Asset.IsNone || shell.Database?.Find(Asset) is not null;
     }
 
+    /// <summary>
+    /// What it edits, if it edits a document of its own (ADR 0151): while
+    /// it's the tab last clicked in, the editor's Hierarchy, Inspector,
+    /// tools, and Edit commands act on it, Ctrl+S saves it, its tab is
+    /// marked while it has unsaved changes, and closing the tab asks first.
+    /// </summary>
+    public EditorDocument? Document { get; protected set; }
+
+    // Its tab's unsaved mark, following its document.
+    internal void ShowUnsaved(bool unsaved) => HasUnsavedChanges = unsaved;
+
     /// <summary>Called as its tab closes, by Done, its ×, or <see cref="KeepOpen"/>.</summary>
     public virtual void Closed()
     {

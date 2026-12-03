@@ -68,14 +68,15 @@ public sealed class HierarchyPanel : EditorPanel
     protected override void OnAttached(UIRoot root)
     {
         _shell.SceneChanged += Invalidate;
-        _shell.Selection.Changed += SelectionChanged;
+        // The document in front's (ADR 0151), whichever that is.
+        _shell.SelectionChanged += SelectionChanged;
         _stale = true;
     }
 
     protected override void OnDetached(UIRoot root)
     {
         _shell.SceneChanged -= Invalidate;
-        _shell.Selection.Changed -= SelectionChanged;
+        _shell.SelectionChanged -= SelectionChanged;
     }
 
     private void Invalidate() => _stale = true;

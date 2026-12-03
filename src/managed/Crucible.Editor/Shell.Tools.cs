@@ -1,7 +1,7 @@
 using System.Numerics;
 using Crucible.Ecs;
-using Crucible.Scenes;
 using Crucible.Platform;
+using Crucible.Scenes;
 using Crucible.UI;
 
 namespace Crucible.Editor;
@@ -191,7 +191,8 @@ internal sealed class TransformTool(Shell shell, string id, string title, Handle
 
     public override bool PointerDown(ToolView view, ToolPointer pointer)
     {
-        if (pointer.Button != PointerButton.Left || pointer.Alt)
+        // A view showing another document than the one in front (ADR 0151) is only looked through.
+        if (pointer.Button != PointerButton.Left || pointer.Alt || !shell.ShowsDocument(view.View))
         {
             return false;
         }
@@ -231,7 +232,7 @@ internal sealed class TransformTool(Shell shell, string id, string title, Handle
             }
             return;
         }
-        HandlePart hot = shell.SelectedTransform() is { } world ? handles.HitTest(view.Camera, view.Size, world, pointer.Position) : HandlePart.None;
+        HandlePart hot = shell.ShowsDocument(view.View) && shell.SelectedTransform() is { } world ? handles.HitTest(view.Camera, view.Size, world, pointer.Position) : HandlePart.None;
         if (hot != _hot)
         {
             _hot = hot;
@@ -299,7 +300,7 @@ internal sealed class TransformTool(Shell shell, string id, string title, Handle
 
     public override void Draw(ToolView view, ToolCanvas canvas)
     {
-        if (shell.SelectedTransform() is { } world)
+        if (shell.ShowsDocument(view.View) && shell.SelectedTransform() is { } world)
         {
             view.View.Handles.Draw(canvas.Canvas, view.Camera, view.Size, world, _hot);
         }

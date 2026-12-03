@@ -66,6 +66,25 @@ If the prefab itself later loses the entity, the note is simply dropped.
 at a time: a street unpacked becomes a plain entity holding cottage
 instances, which you could unpack in turn.
 
+## Editing a prefab on its own
+
+Open Prefab on an instance's row, or opening a `.crprefab` in Assets,
+opens the prefab in a tab of its own: just the prefab, at the origin.
+While you work there, the Hierarchy and Inspector show the prefab, not
+the scene (see [Editor documents](editor-documents.md)). Ctrl+S writes the
+file, and every instance in the open scene picks up the change.
+
+There's a subtlety in that last step. The scene saves each instance as
+"the prefab, plus my changes". So before the prefab file changes, the
+editor saves the scene as it is, measured against the old prefab; then it
+writes the prefab and loads the scene again. Each instance gets the new
+prefab plus only its own changes. Saving the scene *after* the prefab
+changed would compare the instances' old values with the new prefab, and
+record them as changes, so nothing would update.
+
+A prefab inside the one you're editing is changed in its own tab: open it
+from its row.
+
 ## Undo
 
 Applying changes files on disk as well as the scene, so its undo step

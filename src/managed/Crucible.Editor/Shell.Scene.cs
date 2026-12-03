@@ -22,19 +22,22 @@ internal sealed partial class Shell
     private bool _quitConfirmed; // the unsaved-changes dialog said quit
     private Dialog? _confirm;
 
-    public UndoHistory History { get; } = new();
+    /// <summary>The undo history of the document in front (ADR 0151).</summary>
+    public UndoHistory History => Document.History;
 
     /// <summary>The scene's own asset ID, written into its file.</summary>
     public AssetId SceneId { get; private set; } = AssetId.New();
 
-    public bool IsDirty => History.IsDirty;
+    /// <summary>Whether the open scene has unsaved changes.</summary>
+    public bool IsDirty => SceneDocument.History.IsDirty;
 
     /// <summary>The open scene's entities changed: a scene opened or made new, or a step done, undone, or redone.</summary>
     public event Action? SceneChanged;
 
     internal bool HasWorld => _context.HasWorld;
 
-    internal World World => _context.World;
+    /// <summary>The world of the document in front (ADR 0151): the scene's, or a workspace's.</summary>
+    internal World World => Document.World;
 
     private void RegisterSceneCommands()
     {
@@ -42,7 +45,8 @@ internal sealed partial class Shell
         {
             Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.N),
         });
-        Commands.Add(new Command("File.SaveScene", "Save Scene", () => SaveScene())
+        // The document in front (ADR 0151): the scene, or a prefab in its tab.
+        Commands.Add(new Command("File.SaveScene", "Save Scene", () => SaveDocument())
         {
             Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.S),
         });
@@ -164,8 +168,9 @@ internal sealed partial class Shell
         {
             return;
         }
+        ActivateSceneDocument();
         Selection.Selected = Entity.Null;
-        ClearScene(World);
+        ClearScene(SceneWorld);
         ScenePath = null;
         SceneId = AssetId.New();
         SceneReplaced();
@@ -175,7 +180,7 @@ internal sealed partial class Shell
     // A scene opened or made new: nothing to undo, nothing unsaved.
     private void SceneReplaced()
     {
-        History.Clear();
+        SceneDocument.History.Clear();
         SceneChanged?.Invoke();
         UpdateTitle();
     }
@@ -200,9 +205,21 @@ internal sealed partial class Shell
         // (the taskbar, the window switcher), the Hierarchy's tab names the
         // scene, and the status bar the project.
         Crucible.Platform.Api.SetWindowTitle(Main.Window, Main.TitleBar.Title);
+        // The Hierarchy's tab names the document in front (ADR 0151), and its own tab marks it unsaved.
         if (_open.GetValueOrDefault("Hierarchy") is HierarchyPanel hierarchy)
         {
-            hierarchy.ShowScene(SceneName, IsDirty, ScenePath);
+            if (IsSceneDocument)
+            {
+                hierarchy.ShowScene(SceneName, IsDirty, ScenePath);
+            }
+            else
+            {
+                hierarchy.ShowScene(Document.Title, Document.IsDirty, null);
+            }
+        }
+        if (!IsSceneDocument && FindDocumentTab(Document) is { } tab)
+        {
+            ShowDocumentTitle(tab, Document);
         }
         Main.StatusBar.Project = Project?.Name ?? "";
     }
@@ -254,7 +271,7 @@ internal sealed partial class Shell
         _afterSave = null;
         try
         {
-            byte[] bytes = Scene.Save(World, SceneId, Prefabs);
+            byte[] bytes = Scene.Save(SceneWorld, SceneId, Prefabs);
             string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
             if (folder is not null)
             {
@@ -268,7 +285,7 @@ internal sealed partial class Shell
             return false;
         }
         ScenePath = Path.GetFullPath(path);
-        History.MarkSaved();
+        SceneDocument.History.MarkSaved();
         DiscardRecovery();
         Log($"Saved {SceneName}");
         after?.Invoke();
@@ -313,17 +330,17 @@ internal sealed partial class Shell
     internal Dialog? ConfirmDialog => _confirm?.IsOpen == true ? _confirm : null;
 
     /// <summary>Quits, after asking about unsaved changes.</summary>
-    public void RequestQuit() => ConfirmDiscard("quitting", () =>
+    public void RequestQuit() => ConfirmDocuments(() => ConfirmDiscard("quitting", () =>
     {
         _quitConfirmed = true;
         _context.QuitRequested = true;
-    });
+    }));
 
     // The OS or the main window's close asked to quit (the engine has set
     // QuitRequested): with unsaved changes, ask first.
     private void KeepUnsaved()
     {
-        if (IsDirty && !_quitConfirmed)
+        if ((IsDirty || Workspaces.Any(workspace => workspace.Document is { IsDirty: true })) && !_quitConfirmed)
         {
             _context.QuitRequested = false;
             RequestQuit();
@@ -494,6 +511,14 @@ internal sealed partial class Shell
         {
             return;
         }
+        if (SceneIds.IsInsideInstance(World, entity) && !IsSceneDocument)
+        {
+            // In a prefab's tab (ADR 0151), a nested prefab changes in its own.
+            Entity outer = PrefabValues.OutermostOf(World, entity);
+            string name = PrefabName(World.Read<PrefabInstance>(outer).Prefab);
+            Status(IsPrefabFileInstance(outer) ? $"Open {name} to change what's in it" : $"{name} is a model: what's in it can't be changed here");
+            return;
+        }
         if (SceneIds.IsInsideInstance(World, entity))
         {
             // Part of an instance: it saves the prefab's entities as removed
@@ -654,4 +679,8 @@ internal sealed partial class Shell
 
     private bool HasLive(Entity entity) =>
         _context.HasWorld && entity.Value != 0 && World.IsAlive(entity) && SceneIds.IdOf(World, entity) != 0;
+
+    // As HasLive, in the open scene whichever document is in front (workspaces' entities are the scene's).
+    private bool HasLiveInScene(Entity entity) =>
+        _context.HasWorld && entity.Value != 0 && SceneWorld.IsAlive(entity) && SceneIds.IdOf(SceneWorld, entity) != 0;
 }

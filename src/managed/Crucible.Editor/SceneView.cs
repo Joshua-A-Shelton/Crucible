@@ -339,6 +339,8 @@ public sealed class SceneView : UIElement
     // looks and flies, the middle pans, Alt and the left orbit.
     protected override void OnPointerDown(PointerEvent e)
     {
+        // A press in a view brings its document to the front (ADR 0151) before its tool acts.
+        _shell.ActivateDocumentFor(this);
         Focus();
         e.Handled = true;
         _last = e.Position;
@@ -404,7 +406,7 @@ public sealed class SceneView : UIElement
     {
         // A right click that didn't look around or fly: the menu of what's under it.
         if (_mode == Mode.Look && e.Button == PointerButton.Right && _menuPress is { } pressed &&
-            Vector2.Distance(pressed, e.Position) < MenuSlop && !_flewSincePress && World is null)
+            Vector2.Distance(pressed, e.Position) < MenuSlop && !_flewSincePress && _shell.ShowsDocument(this))
         {
             ShowMenuAt(Local(e), e.Position);
         }

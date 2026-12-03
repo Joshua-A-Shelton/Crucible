@@ -39,7 +39,7 @@ internal sealed partial class Shell
         double now = Seconds;
         if (now - _lastEditAt >= SceneRecovery.SettleSeconds && now - _lastRecoveryAt >= RecoveryMinimumInterval)
         {
-            WriteRecovery(Scene.Save(World, SceneId, Prefabs));
+            WriteRecovery(Scene.Save(SceneWorld, SceneId, Prefabs));
         }
     }
 
@@ -159,12 +159,13 @@ internal sealed partial class Shell
             OpenScene(path);
             _restoring = false;
         }
+        ActivateSceneDocument();
         Selection.Selected = Ecs.Entity.Null;
-        ClearScene(World);
+        ClearScene(SceneWorld);
         try
         {
-            SceneLoad load = Scene.Load(World, bytes, prefabs: Prefabs);
-            Crucible.Assets.Api.StartLoads(World.Live);
+            SceneLoad load = Scene.Load(SceneWorld, bytes, prefabs: Prefabs);
+            Crucible.Assets.Api.StartLoads(SceneWorld.Live);
             Crucible.Assets.Api.WaitForLoads();
             SceneId = load.Id.IsNone ? copy.Scene : load.Id;
         }
