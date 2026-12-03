@@ -161,9 +161,11 @@ public class PrefabTests
         await Assert.That(loaded.Read<PrefabStats>(loadedDoors[0]).Health).IsEqualTo(7);
         await Assert.That(loaded.Read<PrefabStats>(loadedDoors[1]).Health).IsEqualTo(4);
         await Assert.That(loaded.Read<PrefabStats>(loadedDoors[1]).Max).IsEqualTo(10);
-        // Only the outermost instance is marked.
+        // Nested instances are marked too, inside the outermost (ADR 0150).
         await Assert.That(loaded.Read<PrefabInstance>(root).Prefab).IsEqualTo(_house);
-        await Assert.That(loaded.Has(loadedDoors[0], Components.Of<PrefabInstance>())).IsFalse();
+        await Assert.That(loaded.Read<PrefabInstance>(root).Outer).IsEqualTo(Entity.Null);
+        await Assert.That(loaded.Read<PrefabInstance>(loadedDoors[0]).Prefab).IsEqualTo(_door);
+        await Assert.That(loaded.Read<PrefabInstance>(loadedDoors[0]).Outer).IsEqualTo(root);
         // Each door's handle follows its own frame.
         foreach (Entity door in loadedDoors)
         {
@@ -248,9 +250,7 @@ public class PrefabTests
         world.SetParent(handle, elsewhere);
         InvalidOperationException moved = Assert.Throws<InvalidOperationException>(() => Scene.Save(world, _sceneId, library));
         await Assert.That(moved.Message).Contains("can't reparent");
-        world.Destroy(handle);
-        InvalidOperationException gone = Assert.Throws<InvalidOperationException>(() => Scene.Save(world, _sceneId, library));
-        await Assert.That(gone.Message).Contains("can't remove");
+        world.SetParent(handle, door);
         InvalidOperationException noLibrary = Assert.Throws<InvalidOperationException>(() => Scene.Save(world, _sceneId));
         await Assert.That(noLibrary.Message).Contains("needs a prefab library");
     }

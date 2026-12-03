@@ -1,0 +1,102 @@
+# 0150 — Prefab editing
+
+**Status:** Accepted (2026-12-02); the review's findings, order 5:
+prefab editing. Built in two parts: the scene's side (making, applying,
+nesting, removing; 2026-12-02), then the Prefab tab (to follow). Names
+are placeholders (docs/naming.md).
+
+## Context
+
+Prefabs (ADR 0045) could be instanced and their instances' changes saved
+as overrides, but nothing in the editor made a prefab, changed one, or
+applied an instance's changes back to it (findings, Editor). An instance
+couldn't remove its prefab's entities: saving refused. Only the outermost
+instance was marked, so the editor couldn't tell which prefab an entity
+inside a nested one came from.
+
+## Options
+
+- **Making:** a menu command or a row dragged into Assets, the entity
+  then an instance; or a file written only, the entity left plain.
+- **Applying:** per field, per component, or all; or all only.
+- **Editing a prefab on its own:** a tab of its own; or in place in the
+  scene.
+- **Nesting:** every level an instance, Apply offering each; or the
+  outermost only.
+- **Removing a prefab's entities in an instance:** built now, with
+  Restore in the menu; or still refused.
+
+## Decision
+
+Decided by the owner (2026-12-02): every first option.
+
+1. **Create Prefab** (`Hierarchy.CreatePrefab`, a row's menu), or rows
+   dragged into the Assets panel (a folder tile, or the folder shown):
+   each entity, with what's under it, is written as `<name>.crprefab` in
+   that folder (`House 2.crprefab` if taken) and becomes an instance of
+   it. Its descendants take the IDs an instance gives its prefab's
+   entities, so references to them, which go by entity, hold. Instances
+   under it become nested in it. An instance's root, or part of one,
+   isn't made a prefab: unpack it first.
+2. **Unpack Prefab** (`Hierarchy.UnpackPrefab`): one level. The
+   instance's root becomes plain and the instances it held become
+   outermost, their entities taking the IDs they'd have as such.
+3. **Nested instances are marked** (`PrefabInstance.Outer`): every
+   instance in a prefab gets `PrefabInstance`, with the root of the
+   instance holding it; the outermost has none. Only outermost instances
+   are saved as instances; the rest are their prefab's business.
+4. **Apply:** a field's menu has Apply to Prefab beside Revert; a
+   component's has Apply All beside Revert All; an outermost instance's
+   row has Apply All Overrides (`Hierarchy.ApplyOverrides`). When an
+   entity is inside nested instances, Apply has a submenu of each prefab
+   whose value differs, outermost first ("Apply to Street", "Apply to
+   Cottage"). Applying to a prefab writes the value there and the same
+   value into each prefab holding it, so none of them overrides it; then
+   the scene loads again, so every instance shows it. A model's prefab
+   (its import) and a compiled plugin's can't take it and aren't offered.
+   Apply All Overrides writes the instance as the prefab: its changed
+   values, removed components and entities, and added entities, which
+   take the IDs the prefab gives them (what referred to them is changed
+   to match).
+5. **Revert goes back one level:** to the outermost instance's prefab's
+   value, as before. A field's name tells where its value comes from as
+   a tooltip: "Overridden in Village" (the scene), "From Cottage" (a
+   prefab overriding one inside it).
+6. **Removing:** Delete inside an instance removes the entity, with
+   what's under it. The instance saves the prefab's entities it removed
+   as a list of their IDs (`"Removed": [ids]`, the topmost only). A
+   removal of what the prefab no longer has is dropped; so is an override
+   of it, and what was added under it goes under the instance's root.
+   An outermost instance's menu has Restore Removed (n)
+   (`Hierarchy.RestoreRemoved`). Moving a prefab's own entities inside an
+   instance stays refused.
+7. **Undo:** a change to prefab files (Create, Apply) or to an instance's
+   shape (Unpack, Delete inside, Restore) is one step holding the files
+   and the scene as saved before and after; undoing writes the files back
+   and loads the scene again. Loading by scene ID keeps every reference,
+   which a step that re-created only the instance's entities wouldn't.
+8. **To follow (the second part):** Open Prefab (`Hierarchy.OpenPrefab`,
+   or a `.crprefab` double-clicked) opens it in a tab of its own
+   (`PrefabWorkspace`, "Prefab: House.crprefab"), one per prefab, saved
+   with Ctrl+S, a dot while unsaved, asking on close. The panels and Edit
+   commands follow the tab in front (`EditorDocument`: world, selection,
+   history, path, unsaved; `Shell.Document`).
+
+## Consequences
+
+- `SceneLoader.Load` marks every instance (the `outermost` flag is gone);
+  a prefab whose root is itself an instance keeps only the outer mark.
+- Loading tolerates a prefab that lost entities an instance names: such
+  overrides and removals are dropped, added entities go under the root.
+- Copying an entity inside an instance copies it plain.
+- Applying reloads the scene: cheap for the editor's scenes, and the only
+  way every other instance of the prefab shows the change.
+- The checks: `PrefabRemovalTests` (removals saved and loaded, with what's
+  under them, dropped when the prefab changes; nested marks);
+  `PrefabTests` updated (nested instances marked; removing no longer
+  refused); `launcher.jit.prefab-editing` (`PrefabEditingChecks`): Create
+  Prefab and its undo, Apply to Prefab reaching another instance, a
+  submenu of levels for nested prefabs and Apply to each, the tooltips,
+  Delete inside an instance and Restore Removed, Apply All Overrides with
+  an added entity, Unpack Prefab, a row dragged into Assets, and the scene
+  saving as it loads.

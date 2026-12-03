@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Numerics;
 using System.Text.Json.Nodes;
 using Crucible.Assets;
+using Crucible.Ecs;
 using Crucible.Render;
 using Crucible.Scenes;
 using Crucible.UI;
@@ -13,6 +14,9 @@ public sealed record AssetDrag(AssetId Id, string Path);
 
 /// <summary>What a folder drag carries: its path under Assets (the Build Settings window's include list takes it).</summary>
 public sealed record FolderDrag(string Path);
+
+/// <summary>Hierarchy rows being dragged (ADR 0150): dropped in Assets, each becomes a prefab.</summary>
+internal sealed record EntityDrag(IReadOnlyList<Entity> Entities);
 
 /// <summary>
 /// The project's assets (ADR 0071): the folders of Assets, and of each
@@ -95,11 +99,23 @@ public sealed class AssetsPanel : EditorPanel
             files.Folder = _folder;
             Classes.Add("drop-over");
         }
+        else if (e.Payload is EntityDrag)
+        {
+            e.Accepted = true; // entities become prefabs here (ADR 0150)
+            Classes.Add("drop-over");
+        }
     }
 
     protected override void OnDragLeave(DragEvent e) => Classes.Remove("drop-over");
 
-    protected override void OnDrop(DragEvent e) => Classes.Remove("drop-over");
+    protected override void OnDrop(DragEvent e)
+    {
+        Classes.Remove("drop-over");
+        if (e.Payload is EntityDrag drag)
+        {
+            _shell.CreatePrefabs(drag.Entities, _folder);
+        }
+    }
 
     /// <summary>
     /// The tiles' size (ADR 0132), <see cref="MinTileSize"/> to
@@ -438,11 +454,23 @@ public sealed class AssetTile : UIElement
             files.Folder = Path;
             Classes.Add("drop-over");
         }
+        else if (e.Payload is EntityDrag && IsFolder)
+        {
+            e.Accepted = true;
+            Classes.Add("drop-over");
+        }
     }
 
     protected override void OnDragLeave(DragEvent e) => Classes.Remove("drop-over");
 
-    protected override void OnDrop(DragEvent e) => Classes.Remove("drop-over");
+    protected override void OnDrop(DragEvent e)
+    {
+        Classes.Remove("drop-over");
+        if (e.Payload is EntityDrag drag && IsFolder)
+        {
+            _panel.Shell.CreatePrefabs(drag.Entities, Path);
+        }
+    }
 
     /// <summary>Its path under Assets.</summary>
     public string Path { get; }

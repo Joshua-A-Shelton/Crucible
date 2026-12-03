@@ -46,11 +46,11 @@ internal sealed class SceneLoader(World world, PrefabLibrary? library)
 
     /// <summary>
     /// Creates the file's entities under <paramref name="parent"/>. Instances
-    /// it contains directly get <see cref="PrefabInstance"/> when
-    /// <paramref name="outermost"/>: the file being opened, not a prefab
-    /// inside one.
+    /// it contains get <see cref="PrefabInstance"/>, those inside them with
+    /// their <see cref="PrefabInstance.Outer"/> (ADR 0150); its own are
+    /// outermost until a file holding it marks them.
     /// </summary>
-    public Frame Load(SceneFile file, Entity parent, bool outermost, List<Entity>? roots = null)
+    public Frame Load(SceneFile file, Entity parent, List<Entity>? roots = null)
     {
         Frame frame = new();
         List<(EntityNode Node, Entity Entity)> plain = [];
@@ -76,31 +76,47 @@ internal sealed class SceneLoader(World world, PrefabLibrary? library)
 
             SceneFile prefab = Open(node.Prefab);
             _loading.Push(node.Prefab);
-            Frame inner = Load(prefab, under, outermost: false);
+            Frame inner = Load(prefab, under);
             _loading.Pop();
             ulong innerRoot = prefab.Roots[0].Id;
+            Entity root = inner.ToWorld(innerRoot);
+            ulong IdOf(ulong id) => id == innerRoot ? node.Id : PrefabIds.Derive(node.Id, id);
+
+            // The prefab's entities it removes, with what's under them (ADR
+            // 0150); a removal of what the prefab no longer has is dropped.
+            HashSet<Entity> removed = [];
+            if (node.Removed.Count > 0)
+            {
+                Dictionary<ulong, Entity> byId = inner.Entries.ToDictionary(entry => IdOf(entry.Id), entry => entry.Entity);
+                foreach (ulong target in node.Removed)
+                {
+                    if (byId.TryGetValue(target, out Entity gone) && !gone.Equals(root) && !removed.Contains(gone))
+                    {
+                        CollectSubtree(gone, removed);
+                        world.Destroy(gone);
+                    }
+                }
+            }
             HashSet<ulong> members = [];
             foreach (Frame.Entry entry in inner.Entries)
             {
+                if (removed.Contains(entry.Entity))
+                {
+                    continue;
+                }
                 bool isRoot = entry.Id == innerRoot;
-                ulong id = isRoot ? node.Id : PrefabIds.Derive(node.Id, entry.Id);
+                ulong id = IdOf(entry.Id);
                 frame.Add(id, entry.Entity, node.Id, isRoot ? 0 : entry.Id);
                 members.Add(id);
             }
-            Entity root = frame.ToWorld(node.Id);
-            if (outermost)
-            {
-                world.Set(root, new PrefabInstance { Prefab = node.Prefab });
-            }
+            Mark(world, inner, root, node.Prefab);
             foreach ((ulong target, List<EntityNode> children) in node.AddedChildren)
             {
-                if (!members.Contains(target))
-                {
-                    throw new JsonException($"entity {node.Id:x16} adds children to {target:x16}, which isn't in its prefab");
-                }
+                // Under the instance's root when the prefab no longer has the entity they were under.
+                Entity holder = members.Contains(target) ? frame.ToWorld(target) : root;
                 foreach (EntityNode child in children)
                 {
-                    Create(child, frame.ToWorld(target));
+                    Create(child, holder);
                 }
             }
             instances.Add((node, members));
@@ -126,15 +142,44 @@ internal sealed class SceneLoader(World world, PrefabLibrary? library)
             {
                 foreach ((ulong target, OverrideNode change) in node.Overrides)
                 {
-                    if (!members.Contains(target))
+                    if (members.Contains(target)) // dropped when the prefab no longer has the entity
                     {
-                        throw new JsonException($"entity {node.Id:x16} overrides {target:x16}, which isn't in its prefab");
+                        Apply(change, frame.ToWorld(target));
                     }
-                    Apply(change, frame.ToWorld(target));
                 }
             }
         }
         return frame;
+    }
+
+    /// <summary>
+    /// Marks <paramref name="root"/> as an outermost instance of
+    /// <paramref name="prefab"/>, and the outermost instances its frame
+    /// holds as inside it.
+    /// </summary>
+    internal static void Mark(World world, Frame frame, Entity root, AssetId prefab)
+    {
+        ComponentId mark = Components.Of<PrefabInstance>();
+        foreach (Frame.Entry entry in frame.Entries)
+        {
+            if (!entry.Entity.Equals(root) && world.IsAlive(entry.Entity) && world.Has(entry.Entity, mark) &&
+                world.Read<PrefabInstance>(entry.Entity).Outer.IsNull)
+            {
+                world.Get<PrefabInstance>(entry.Entity).Outer = root;
+            }
+        }
+        world.Set(root, new PrefabInstance { Prefab = prefab });
+    }
+
+    private void CollectSubtree(Entity entity, HashSet<Entity> into)
+    {
+        into.Add(entity);
+        Entity[] children = new Entity[world.ChildrenOf(entity, [])];
+        world.ChildrenOf(entity, children);
+        foreach (Entity child in children)
+        {
+            CollectSubtree(child, into);
+        }
     }
 
     private SceneFile Open(AssetId prefab)

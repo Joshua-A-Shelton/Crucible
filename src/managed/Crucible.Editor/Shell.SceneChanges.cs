@@ -257,7 +257,7 @@ internal sealed partial class Shell
     /// <summary>Delete on several (ADR 0149), as one change and one undo step; what's under another goes with it.</summary>
     internal void DeleteWithChanges(IEnumerable<Entity> entities)
     {
-        Entity[] roots = [.. TopmostOf(entities).Where(entity => !RefuseInsideInstance(entity, "delete"))];
+        Entity[] roots = [.. TopmostOf(entities)]; // inside an instance too: removed from it (ADR 0150)
         if (roots.Length == 0)
         {
             return;

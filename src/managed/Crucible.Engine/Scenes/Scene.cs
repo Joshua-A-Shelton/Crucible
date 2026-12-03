@@ -81,7 +81,7 @@ public static class Scene
         SceneFile file = SceneFile.Parse(json);
         SceneLoader loader = new(world, prefabs);
         List<Entity> roots = [];
-        Frame frame = loader.Load(file, Entity.Null, outermost: true, roots);
+        Frame frame = loader.Load(file, Entity.Null, roots);
 
         // Scene IDs: the file's, or with newIds a fresh one per ID in the
         // file, with instances' entities derived from their instance's.

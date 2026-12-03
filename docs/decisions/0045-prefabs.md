@@ -1,6 +1,9 @@
 # 0045 — Prefabs
 
 **Status:** Accepted (2026-10-28). Names are placeholders (docs/naming.md).
+Amended by ADR 0150 (2026-12-02): nested instances are marked too
+(`PrefabInstance.Outer`), and an instance can remove its prefab's
+entities (`"Removed": [ids]`).
 
 ## Context
 

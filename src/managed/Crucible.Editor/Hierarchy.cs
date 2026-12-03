@@ -41,6 +41,7 @@ public sealed class HierarchyPanel : EditorPanel
         };
         Tree.Renamed += (_, node, text) => _shell.RenameWithChanges(EntityOf(node), text);
         Tree.Dropped += (_, drop) => Move(drop);
+        Tree.DragOut = DragOut;
         Tree.ContextRequested += (_, node, at) => ShowMenu(node, at);
         AddChild(Tree);
         _empty.Classes.Add("empty-state");
@@ -273,6 +274,16 @@ public sealed class HierarchyPanel : EditorPanel
     private int RowIndex(Entity entity) => Tree.IndexOf(entity.Value) is var index and >= 0 ? index : int.MaxValue;
 
     private static Entity EntityOf(ulong node) => new() { Value = node };
+
+    // Rows dragged out, into Assets to make prefabs of (ADR 0150): the
+    // selection if the row is in it.
+    private (object Payload, UIElement? Preview)? DragOut(ulong node)
+    {
+        Entity[] entities = Tree.SelectedNodes.Contains(node) ? [.. Tree.SelectedNodes.Select(EntityOf)] : [EntityOf(node)];
+        Label preview = new(entities.Length > 1 ? $"{entities.Length} entities" : _shell.LabelOf(entities[0]));
+        preview.Classes.Add("drag-preview");
+        return (new EntityDrag(entities), preview);
+    }
 
     // An asset dropped here (ADR 0071): placed under the row it's on, or at the top below the rows.
     // Files from other programs (ADR 0115) too: imported, then placed the same way.

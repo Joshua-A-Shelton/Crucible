@@ -187,7 +187,7 @@ internal sealed class HierarchyChecks : GameSystem
         static string[] Titles(Menu menu) => [.. menu.Items.OfType<MenuItem>().Select(item => item.Title)];
         string[] row = Titles(shell.EntityMenu(house));
         Check(row.SequenceEqual(["Create", "Cut", "Copy", "Paste", "Paste as Child", "Duplicate", "Rename", "Delete", "Add Component…",
-                  "Frame in Viewport", "Show Prefab in Assets"]),
+                  "Frame in Viewport", "Show Prefab in Assets", "Apply All Overrides", "Unpack Prefab"]),
             "a top-level instance's menu", string.Join(", ", row));
         Check(shell.Selection.Selected.Value == house.Value, "opening it selects its entity");
         string[] blank = Titles(shell.EmptyMenu(inHierarchy: true));

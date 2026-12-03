@@ -9,8 +9,9 @@ using Crucible.Serialization;
 namespace Crucible.Scenes;
 
 // Writes entities as a scene or prefab file (ADR 0041, 0045): plain
-// entities with their saved components and children, and prefab instances
-// as their prefab plus what they change.
+// entities with their saved components and children, and outermost prefab
+// instances as their prefab plus what they change, the prefab's entities
+// they removed included (ADR 0150).
 internal sealed class SceneWriter
 {
     private readonly World _world;
@@ -126,7 +127,7 @@ internal sealed class SceneWriter
 
     private void WriteEntity(Entity entity)
     {
-        if (!_unpack && _world.Has(entity, _instanceComponent))
+        if (!_unpack && _world.Has(entity, _instanceComponent) && _world.Read<PrefabInstance>(entity).Outer.IsNull)
         {
             WriteInstance(entity);
             return;
@@ -165,7 +166,7 @@ internal sealed class SceneWriter
         ulong instance = _map.SceneIdOf(root);
         SceneFile file = _library.Get(prefab);
         using World scratch = new();
-        Frame inner = new SceneLoader(scratch, _library).Load(file, Entity.Null, outermost: false);
+        Frame inner = new SceneLoader(scratch, _library).Load(file, Entity.Null);
         ulong innerRoot = file.Roots[0].Id;
         Map expected = new();
         foreach (Frame.Entry entry in inner.Entries)
@@ -176,13 +177,23 @@ internal sealed class SceneWriter
 
         SortedDictionary<ulong, (JsonObject Components, List<string> Removed)> overrides = [];
         SortedDictionary<ulong, Entity[]> added = [];
+        SortedSet<ulong> removedEntities = [];
+        bool IsGone(ulong id) => _map.ToWorld(id) is var live && (live.IsNull || !_world.IsAlive(live));
         foreach ((Entity original, ulong id) in expected.Pairs.OrderBy(pair => pair.Value))
         {
             Entity live = _map.ToWorld(id);
-            if (live.IsNull || !_world.IsAlive(live))
+            if (IsGone(id))
             {
-                throw new InvalidOperationException(
-                    $"entity {Hex(id)} of an instance of {prefab} is gone: an instance can't remove its prefab's entities");
+                // Removed (ADR 0150): only the topmost, what's under it goes with it.
+                if (id == instance)
+                {
+                    throw new InvalidOperationException($"the root of an instance of {prefab} is gone");
+                }
+                if (!(expected.TryToScene(scratch.ParentOf(original), out ulong parentId) && IsGone(parentId)))
+                {
+                    removedEntities.Add(id);
+                }
+                continue;
             }
             if (id != instance)
             {
@@ -262,6 +273,15 @@ internal sealed class SceneWriter
                 _writer.WriteEndObject();
             }
             _writer.WriteEndObject();
+        }
+        if (removedEntities.Count > 0)
+        {
+            _writer.WriteStartArray("Removed"u8);
+            foreach (ulong id in removedEntities)
+            {
+                _writer.WriteStringValue(Hex(id));
+            }
+            _writer.WriteEndArray();
         }
         if (added.Count > 0)
         {

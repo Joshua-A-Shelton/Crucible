@@ -642,6 +642,19 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "MultiSelectChecks: all [0-9]+ checks passed")
 
+    # Prefab editing checking itself (ADR 0150): on a copy of the village,
+    # Create Prefab, Apply to each level of nested prefabs, Delete inside an
+    # instance and Restore Removed, Apply All Overrides, Unpack Prefab, and
+    # a row dragged into Assets.
+    add_test(NAME launcher.jit.prefab-editing
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${dioramaWarm}/Diorama.crproject"
+            --game-arg "check-prefab-editing=${CMAKE_CURRENT_BINARY_DIR}/prefab-editing"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/prefab-editing-settings.json")
+    set_tests_properties(launcher.jit.prefab-editing PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "PrefabEditingChecks: all [0-9]+ checks passed")
+
     # Store integration checking itself (ADR 0145): on a copy of the Walker's
     # project, which uses the official Steam plugin, Build Settings' Steam
     # card, its app ID refused and set, a build refused without the

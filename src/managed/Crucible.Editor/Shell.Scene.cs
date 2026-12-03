@@ -490,8 +490,18 @@ internal sealed partial class Shell
     /// <summary>Destroys an entity and what's under it.</summary>
     public void Delete(Entity entity)
     {
-        if (!HasLive(entity) || RefuseInsideInstance(entity, "delete"))
+        if (!HasLive(entity))
         {
+            return;
+        }
+        if (SceneIds.IsInsideInstance(World, entity))
+        {
+            // Part of an instance: it saves the prefab's entities as removed
+            // (ADR 0150), and the scene as saved before and after is the step.
+            byte[] before = Scene.Save(World, SceneId, Prefabs);
+            Selection.Remove(entity);
+            World.Destroy(entity);
+            History.Push(new PrefabEdit(this, "Delete", [], before, Scene.Save(World, SceneId, Prefabs)));
             return;
         }
         SubtreeEdit step = new("Delete", SceneIds.IdOf(World, entity), SceneIds.Capture(World, entity, Prefabs),

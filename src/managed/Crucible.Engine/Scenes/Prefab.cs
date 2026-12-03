@@ -10,13 +10,19 @@ namespace Crucible.Scenes;
 
 /// <summary>
 /// Marks the root of a prefab instance (ADR 0045), so saving writes it back
-/// as the prefab plus its changes. Removing it unpacks the instance into
-/// plain entities. Not saved itself: the file format carries it.
+/// as the prefab plus its changes. Instances inside a prefab are marked too,
+/// with the root of the instance holding them as <see cref="Outer"/> (ADR
+/// 0150); only those without one are saved as instances. Removing it from
+/// an outermost instance unpacks it into plain entities. Not saved itself:
+/// the file format carries it.
 /// </summary>
 public struct PrefabInstance
 {
     [AssetKind(".crprefab", ".crmesh")]
     public AssetId Prefab;
+
+    /// <summary>The root of the instance whose prefab holds this one; null for an outermost instance.</summary>
+    public Entity Outer;
 }
 
 /// <summary>
@@ -40,7 +46,7 @@ public static class Prefab
         EngineComponents.Register();
         SceneFile file = library.Get(prefab);
         SceneLoader loader = new(world, library);
-        Frame frame = loader.Load(file, parent, outermost: false);
+        Frame frame = loader.Load(file, parent);
         ulong instance = PrefabIds.NewId();
         ulong rootId = file.Roots[0].Id;
         foreach (Frame.Entry entry in frame.Entries)
@@ -49,7 +55,7 @@ public static class Prefab
             world.Set(entry.Entity, new SceneEntityId { Value = id });
         }
         Entity root = frame.ToWorld(rootId);
-        world.Set(root, new PrefabInstance { Prefab = prefab });
+        SceneLoader.Mark(world, frame, root, prefab);
         if (world.ParentOf(root).IsNull)
         {
             world.Set(root, new RootOrder { Value = RootOrder.Next(world, [root]) }); // last (ADR 0130)

@@ -96,6 +96,15 @@ internal sealed class SceneFile
                     node.Overrides.Add((target, ReadOverride(ref reader, bytes)));
                 }
             }
+            else if (reader.ValueTextEquals("Removed"u8))
+            {
+                reader.Read();
+                JsonValues.Expect(reader, JsonTokenType.StartArray, "a list of removed entities' IDs");
+                while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+                {
+                    node.Removed.Add(ReadId(reader));
+                }
+            }
             else if (reader.ValueTextEquals("AddedChildren"u8))
             {
                 reader.Read();
@@ -171,7 +180,8 @@ internal sealed class SceneFile
 }
 
 // One entity in a file: plain (components and children), or an instance of
-// a prefab (its overrides and added children).
+// a prefab (its overrides, the prefab's entities it removes, and added
+// children).
 internal sealed class EntityNode
 {
     public ulong Id;
@@ -180,6 +190,7 @@ internal sealed class EntityNode
     public readonly List<EntityNode> Children = [];
     public readonly List<(ulong Target, OverrideNode Override)> Overrides = [];
     public readonly List<(ulong Target, List<EntityNode> Children)> AddedChildren = [];
+    public readonly List<ulong> Removed = [];
 
     public bool IsInstance => !Prefab.IsNone;
 }

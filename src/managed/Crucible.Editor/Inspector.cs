@@ -17,7 +17,7 @@ namespace Crucible.Editor;
 /// back, each an undo step (a drag of a number or a color, one step). Values
 /// are read again every frame, so a handle drag shows here as it happens.
 /// Fields of a prefab instance that differ from the prefab are marked, with
-/// Revert in their right-click menu.
+/// Revert and Apply in their right-click menu (ADR 0150).
 /// </summary>
 public sealed class InspectorPanel : EditorPanel
 {
@@ -469,6 +469,7 @@ public sealed class ComponentSection : UIElement, IFieldOwner
             JsonNode? value = (_value as JsonObject)?[editor.Field.Name];
             bool overridden = added || (prefab is not null && !JsonNode.DeepEquals(value, prefab[editor.Field.Name]));
             editor.Update(value, overridden, _values.Length > 1 ? [.. _values.Select(each => (each as JsonObject)?[editor.Field.Name])] : null);
+            editor.Origin = InPrefab ? OriginOf(editor.Field.Name, overridden) : "";
         }
     }
 
@@ -512,6 +513,70 @@ public sealed class ComponentSection : UIElement, IFieldOwner
         Update();
     }
 
+    /// <summary>
+    /// Adds Apply (ADR 0150) for the component, or one field of it: to the
+    /// one prefab level that differs, or a submenu of each ("Apply to House",
+    /// "Apply to Door"), outermost first. Levels that can't change are left out.
+    /// </summary>
+    internal void AddApply(Menu menu, string? field, string title)
+    {
+        if (_inspector.Prefab is not { } prefab || _inspector.Entities.Count > 1)
+        {
+            return;
+        }
+        JsonNode? mine = field is null ? _value : (_value as JsonObject)?[field];
+        List<(int Level, string Name)> levels = [];
+        for (int level = 0; level < prefab.Levels.Count; ++level)
+        {
+            JsonNode? there = prefab.Levels[level].Components.GetValueOrDefault(Component);
+            if (!JsonNode.DeepEquals(mine, field is null ? there : (there as JsonObject)?[field]) &&
+                Shell.WritablePrefab(prefab.Levels[level].Prefab) is not null)
+            {
+                levels.Add((level, Shell.PrefabName(prefab.Levels[level].Prefab)));
+            }
+        }
+        Entity entity = Entity;
+        string component = Component;
+        if (levels.Count == 1)
+        {
+            menu.Add(title, () => Shell.ApplyToPrefab(entity, component, field, levels[0].Level));
+        }
+        else if (levels.Count > 1)
+        {
+            Menu each = new();
+            foreach ((int level, string name) in levels)
+            {
+                each.Add($"Apply to {name}", () => Shell.ApplyToPrefab(entity, component, field, level));
+            }
+            menu.Add(new MenuItem(title) { Submenu = each });
+        }
+    }
+
+    // Where a field's value comes from, as its name's tooltip (ADR 0150):
+    // the scene that overrides it, or the outermost prefab that does, when
+    // instances are nested; empty when it's the prefab's own.
+    private string OriginOf(string field, bool overridden)
+    {
+        if (overridden)
+        {
+            return $"Overridden in {Path.GetFileNameWithoutExtension(Shell.SceneName)}";
+        }
+        if (_inspector.Prefab is not { Levels.Count: > 1 } prefab)
+        {
+            return "";
+        }
+        for (int level = 0; level + 1 < prefab.Levels.Count; ++level)
+        {
+            JsonNode? here = (prefab.Levels[level].Components.GetValueOrDefault(Component) as JsonObject)?[field];
+            JsonNode? inner = (prefab.Levels[level + 1].Components.GetValueOrDefault(Component) as JsonObject)?[field];
+            if (!JsonNode.DeepEquals(here, inner))
+            {
+                return $"From {Shell.PrefabName(prefab.Levels[level].Prefab)}";
+            }
+        }
+        return "";
+    }
+
     internal void Revert(string field)
     {
         if (PrefabValue is JsonObject prefab && prefab.TryGetPropertyValue(field, out JsonNode? value))
@@ -534,6 +599,8 @@ public sealed class ComponentSection : UIElement, IFieldOwner
     bool IFieldOwner.IsSeveral => _inspector.Entities.Count > 1;
 
     void IFieldOwner.Revert(string field) => Revert(field);
+
+    void IFieldOwner.AddApply(Menu menu, string field, string title) => AddApply(menu, field, title);
 
     // A drag (a number scrubbed, a slider, a color picked) is one undo step.
     void IFieldOwner.BeginGroup(string title) => Shell.History.BeginGroup(title);
@@ -579,6 +646,7 @@ public sealed class ComponentSection : UIElement, IFieldOwner
                     Shell.SetComponent(entity, component, prefab, "Revert All");
                 }
             });
+            AddApply(menu, null, "Apply All");
         }
         menu.Open(at, position ?? new Vector2(at.Bounds.X, at.Bounds.Bottom));
     }
@@ -693,6 +761,11 @@ internal interface IFieldOwner
 
     /// <summary>A top-level field back to its reference value (the prefab's, the applied settings').</summary>
     void Revert(string field);
+
+    /// <summary>Adds Apply for a field to its menu, where the owner has prefab levels to apply to (ADR 0150).</summary>
+    void AddApply(Menu menu, string field, string title)
+    {
+    }
 
     void BeginGroup(string title);
 
@@ -961,6 +1034,7 @@ public sealed class FieldEditor : UIElement
                 e.Handled = true;
                 ContextMenu menu = new();
                 menu.Add("Revert", () => _section.Revert(Field.Name));
+                _section.AddApply(menu, Field.Name, "Apply to Prefab");
                 menu.Open(_name, e.Position);
             }
         };
@@ -973,6 +1047,13 @@ public sealed class FieldEditor : UIElement
 
     /// <summary>Whether a prefab instance's value differs from its prefab's (class <c>overridden</c>).</summary>
     public bool IsOverridden { get; private set; }
+
+    /// <summary>Where a prefab instance's value comes from, as its name's tooltip: "Overridden in Level", "From House" (ADR 0150).</summary>
+    public string Origin
+    {
+        get => _name.ToolTip;
+        set => _name.ToolTip = value;
+    }
 
     /// <summary>Whether its name is marked as needing attention (class <c>field-warning</c>): a Collider's model without its collision.</summary>
     public bool Warns
@@ -2064,88 +2145,4 @@ public sealed class IconButton : ButtonBase
     }
 
     private string _shows = "";
-}
-
-/// <summary>
-/// What a prefab says an instance's entity holds (ADR 0069): the prefab
-/// loaded into a scratch world as saving does, the entity found by the
-/// scene ID its instance derives, and its saved components as JSON.
-/// </summary>
-internal sealed class PrefabValues
-{
-    private PrefabValues(Dictionary<string, JsonNode?> components) => Components = components;
-
-    public IReadOnlyDictionary<string, JsonNode?> Components { get; }
-
-    /// <summary>Null when the entity isn't part of an instance (or its prefab can't be read).</summary>
-    public static PrefabValues? Of(World world, Entity entity, PrefabLibrary? library)
-    {
-        if (library is null)
-        {
-            return null;
-        }
-        ComponentId instanceComponent = Crucible.Ecs.Components.Of<PrefabInstance>();
-        Entity root = entity;
-        while (!root.IsNull && !world.Has(root, instanceComponent))
-        {
-            root = world.ParentOf(root);
-        }
-        if (root.IsNull)
-        {
-            return null;
-        }
-        ulong instance = SceneIds.IdOf(world, root), wanted = SceneIds.IdOf(world, entity);
-        try
-        {
-            SceneFile file = library.Get(world.Read<PrefabInstance>(root).Prefab);
-            using World scratch = new();
-            Frame frame = new SceneLoader(scratch, library).Load(file, Entity.Null, outermost: false);
-            ulong innerRoot = file.Roots[0].Id;
-            ExpectedIds expected = new();
-            Entity found = Entity.Null;
-            foreach (Frame.Entry entry in frame.Entries)
-            {
-                ulong id = entry.Id == innerRoot ? instance : PrefabIds.Derive(instance, entry.Id);
-                expected.Add(entry.Entity, id);
-                if (id == wanted)
-                {
-                    found = entry.Entity;
-                }
-            }
-            if (found.IsNull)
-            {
-                return null;
-            }
-            Dictionary<string, JsonNode?> components = [];
-            using (EntityReferences.Use(expected))
-            {
-                foreach (SavedComponent saved in SavedComponents.All().Where(saved => scratch.Has(found, saved.Id)))
-                {
-                    components[saved.Name] = ComponentDiff.ToNode(saved, scratch, found);
-                }
-            }
-            return new PrefabValues(components);
-        }
-        catch (Exception exception) when (exception is System.Text.Json.JsonException or InvalidDataException)
-        {
-            return null;
-        }
-    }
-
-    // The scratch world's entities by the scene IDs the instance gives them.
-    private sealed class ExpectedIds : IEntityMap
-    {
-        private readonly Dictionary<Entity, ulong> _toScene = [];
-        private readonly Dictionary<ulong, Entity> _toWorld = [];
-
-        public void Add(Entity entity, ulong id)
-        {
-            _toScene.TryAdd(entity, id);
-            _toWorld.TryAdd(id, entity);
-        }
-
-        public bool TryToScene(Entity entity, out ulong sceneId) => _toScene.TryGetValue(entity, out sceneId);
-
-        public Entity ToWorld(ulong sceneId) => _toWorld.GetValueOrDefault(sceneId);
-    }
 }

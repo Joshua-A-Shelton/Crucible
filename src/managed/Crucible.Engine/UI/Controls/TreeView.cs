@@ -319,6 +319,13 @@ public class TreeView : UIElement
     /// <summary>A drag finished on a valid target.</summary>
     public event Action<TreeView, TreeDrop>? Dropped;
 
+    /// <summary>
+    /// A row dragged out of the tree (ADR 0150): given the node pressed, the
+    /// payload and preview for a drag on to other elements (the root's
+    /// <see cref="UIRoot.BeginDrag"/>), or null to keep it in the tree.
+    /// </summary>
+    public Func<ulong, (object Payload, UIElement? Preview)?>? DragOut { get; set; }
+
     /// <summary>A right-click: the node under it (selected first), or null below the rows, and where, in the root's units.</summary>
     public event Action<TreeView, ulong?, Vector2>? ContextRequested;
 
@@ -558,6 +565,16 @@ public class TreeView : UIElement
         }
         _dragging = true;
         e.Handled = true;
+        if (!Bounds.Contains(e.Position.X, e.Position.Y) && DragOut?.Invoke(node) is { } outside && Root is { } root)
+        {
+            _pressed = null;
+            _dragging = false;
+            _drop = null;
+            _collapseTo = null;
+            _indicator.Show(null);
+            root.BeginDrag(outside.Payload, outside.Preview);
+            return;
+        }
         _drop = DropAt(node, e.Position, out RectangleF? area, out bool inside);
         _indicator.Show(_drop is null ? null : area, inside);
     }

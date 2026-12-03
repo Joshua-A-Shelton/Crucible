@@ -169,6 +169,20 @@ internal sealed partial class Shell
         {
             menu.Add(Commands.Find("Hierarchy.ShowPrefab")!);
         }
+        // Prefabs (ADR 0150): made of plain entities, unpacked from outermost instances.
+        if (IsOutermostInstance(entity))
+        {
+            menu.Add(Commands.Find("Hierarchy.ApplyOverrides")!);
+            if (RemovedCount(entity) is var removed and > 0)
+            {
+                menu.Add($"Restore Removed ({removed})", () => RestoreRemoved(entity));
+            }
+            menu.Add(Commands.Find("Hierarchy.UnpackPrefab")!);
+        }
+        else if (CanMakePrefabOf(entity))
+        {
+            menu.Add(Commands.Find("Hierarchy.CreatePrefab")!);
+        }
         // Its editors (ADR 0120): "Open in Map", and extensions'.
         (string Id, string Title)[] editors = [.. EditorsFor(entity)];
         if (editors.Length > 0)

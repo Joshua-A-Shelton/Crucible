@@ -772,6 +772,7 @@ internal sealed partial class Shell
         });
         RegisterSceneCommands();
         RegisterEntityCommands();
+        RegisterPrefabCommands();
         RegisterAssetCommands();
         RegisterPlayCommands();
         RegisterStandaloneCommands();

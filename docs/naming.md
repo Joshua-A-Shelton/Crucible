@@ -2316,3 +2316,24 @@ are marked as such.
 | `FieldEditor.IsMixed`; `NumberField.IsMixed`, `ComboBox.IsMixed` (internal) (added while building) | Members | A field, number, or drop-down showing "—" |
 | `Shell.TopmostOf`, `BeginHandleDrag`, `EndHandleDrag`; `UndoStep.IsIndependentOf`; `UIRoot.Modifiers`, `IsPressing` (internal) (added while building) | Members | Commands on several; a drag of several; undo merging; the tree's clicks |
 | `MultiSelectChecks`, `check-multi-select`, `launcher.jit.multi-select`; `SelectionTests` | Tests | Multi-select |
+
+## Prefab editing (2026-12-02, ADR 0150)
+
+Names proposed before building and approved to build as drafted
+(2026-12-02); placeholders until settled (`*`). Those added while building
+are marked as such.
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0150 "Prefab editing"; `docs/learning/prefab-editing.md` * | Decision record, learning note | Prefab editing |
+| Create Prefab (`Hierarchy.CreatePrefab`) * | Command | An entity written as `<name>.crprefab` in the Assets panel's folder, then an instance of it; also rows dragged into Assets |
+| Unpack Prefab (`Hierarchy.UnpackPrefab`) * | Command | An outermost instance made plain, one level |
+| Apply to Prefab; Apply All; Apply All Overrides (`Hierarchy.ApplyOverrides`); "Apply to House" submenu items * | Menu items, command | A field's, a component's, or a whole instance's changes written to its prefab; each level when nested |
+| `PrefabInstance.Outer` * | Field | The root of the instance holding a nested instance; null for the outermost |
+| `"Removed": [ids]` * | Scene file | The prefab's entities an instance removed |
+| Restore Removed (n) (`Hierarchy.RestoreRemoved`) * | Command | Bringing back what an instance removed |
+| "Overridden in Village", "From House" * | Tooltips | Where a field's value comes from |
+| `TreeView.DragOut` (added while building) * | Member | A row dragged out of a tree, on to other elements |
+| `EntityDrag` (internal) (added while building) * | Drag payload | Hierarchy rows being dragged |
+| `PrefabEditingChecks`, `check-prefab-editing`, `launcher.jit.prefab-editing`; `PrefabRemovalTests` * | Tests | Prefab editing |
+| Open Prefab (`Hierarchy.OpenPrefab`); `PrefabWorkspace`, "Prefab: House.crprefab"; `EditorDocument`, `Shell.Document` (to follow) * | Command, tab, classes | Editing a prefab in a tab of its own |

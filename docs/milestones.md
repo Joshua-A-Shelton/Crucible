@@ -1677,6 +1677,11 @@ step with design questions first.
   about the selection's middle or the active one; the Inspector's shared
   components, "—" for values that differ, an edit to all; any number
   outlined.
+- **Prefab editing** (ADR 0150). The scene's side built (2026-12-02):
+  Create Prefab (a menu, or rows dragged into Assets), Unpack Prefab;
+  Apply to Prefab, Apply All, Apply All Overrides, to each level of
+  nested prefabs; nested instances marked; Delete inside an instance
+  saved as a removal, Restore Removed. To follow: the Prefab tab.
 
 ## After the review: the first game
 

@@ -325,6 +325,9 @@ Longer explanations of decisions, written to be reread:
 - [Multi-select](docs/learning/multi-select.md) (ADR 0149): the active
   one, clicks that add, commands on several, where the handles go, and
   editing a field across several.
+- [Prefab editing](docs/learning/prefab-editing.md) (ADR 0150): making a
+  prefab from the scene, applying and reverting, prefabs inside prefabs,
+  deleting part of an instance, unpacking, and undo across files.
 - [Context menus](docs/learning/context-menus.md) (ADR 0136): menus about
   what was clicked, the same menu everywhere, order and groups, copy and
   paste as text, and a click versus a drag.
