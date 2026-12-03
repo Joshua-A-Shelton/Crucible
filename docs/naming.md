@@ -2343,18 +2343,19 @@ are marked as such.
 ## Renaming and deleting assets (2026-12-02, ADR 0071 amendment)
 
 Names proposed before building and approved to build as drafted
-(2026-12-02); placeholders until settled (`*`).
+(2026-12-02); settled by the owner as drafted, including those added
+after the first try (2026-12-02).
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0071 amendment "Renaming and deleting"; `docs/learning/asset-files.md` * | Decision record, learning note | Renaming and deleting assets |
-| Rename (F2), Delete (Delete) * | Tile menu items, keys | A file or folder renamed in place, or deleted as an undo step |
-| "Delete Old.png", "Rename Old.png to New.png" * | Undo titles | The steps |
-| "Deleted Textures/Old.png: Ctrl+Z brings it back"; "Deleted Textures/Old (12 files): Ctrl+Z brings it back" * | Status lines | What a delete removed |
-| "New.png exists already: pick another name"; "Keep the .png extension"; "A name can't be empty, start with '.', or contain / \ : * ? " < > \|" * | Status lines | Refused renames |
-| `AssetsPanel.BeginRename`, `AssetTile.IsRenaming` * | Members | Starting a rename; whether a tile's name is being edited |
-| `Shell.DeleteAssetFile`, `Shell.RenameAssetFile` (internal) * | Members | Deleting and renaming under Assets |
-| `AssetDelete`, `AssetMove` (private) * | Undo steps | A delete and a rename |
-| Create > Folder; "New Folder", "New Folder 2"; undo title "Create Folder" (added after the first try) * | Menu item, default names | A folder made in place, its name open for typing |
-| `Shell.CreateAssetFolder`, `AssetsPanel.NewFolder`, `AssetsPanel.ShowFolderMenu` (internal); `AssetFolderCreate` (private) (added after the first try) * | Members, undo step | Making a folder; a folder row's or the empty space's menu |
-| `AssetFileChecks`, `check-asset-files`, `launcher.jit.asset-files` * | Tests | Renaming and deleting assets |
+| ADR 0071 amendment "Renaming and deleting"; `docs/learning/asset-files.md` | Decision record, learning note | Renaming and deleting assets |
+| Rename (F2), Delete (Delete) | Tile menu items, keys | A file or folder renamed in place, or deleted as an undo step |
+| "Delete Old.png", "Rename Old.png to New.png" | Undo titles | The steps |
+| "Deleted Textures/Old.png: Ctrl+Z brings it back"; "Deleted Textures/Old (12 files): Ctrl+Z brings it back" | Status lines | What a delete removed |
+| "New.png exists already: pick another name"; "Keep the .png extension"; "A name can't be empty, start with '.', or contain / \ : * ? " < > \|" | Status lines | Refused renames |
+| `AssetsPanel.BeginRename`, `AssetTile.IsRenaming` | Members | Starting a rename; whether a tile's name is being edited |
+| `Shell.DeleteAssetFile`, `Shell.RenameAssetFile` (internal) | Members | Deleting and renaming under Assets |
+| `AssetDelete`, `AssetMove` (private) | Undo steps | A delete and a rename |
+| Create > Folder; "New Folder", "New Folder 2"; undo title "Create Folder" (added after the first try) | Menu item, default names | A folder made in place, its name open for typing |
+| `Shell.CreateAssetFolder`, `AssetsPanel.NewFolder`, `AssetsPanel.ShowFolderMenu` (internal); `AssetFolderCreate` (private) (added after the first try) | Members, undo step | Making a folder; a folder row's or the empty space's menu |
+| `AssetFileChecks`, `check-asset-files`, `launcher.jit.asset-files` | Tests | Renaming and deleting assets |

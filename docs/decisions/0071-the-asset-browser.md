@@ -3,7 +3,8 @@
 **Status:** Accepted (2026-11-09); built. Names settled by the owner as
 drafted, including those added while building (docs/naming.md). Amended
 (2026-12-02): files and folders rename and delete from their tiles and
-the folder tree, and Create > Folder makes folders (see the end).
+the folder tree, and Create > Folder makes folders (see the end); tried
+by hand by the owner, names settled as drafted (2026-12-02).
 
 ## Context
 

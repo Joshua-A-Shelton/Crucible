@@ -1686,7 +1686,8 @@ step with design questions first.
 - **Renaming and deleting assets** (ADR 0071 amendment, 2026-12-02): a
   tile's or folder row's Rename (F2, in place, the sidecar and asset ID
   moving with the file) and Delete (at once, an undo step keeping the
-  bytes); Create > Folder, named as it's made.
+  bytes); Create > Folder, named as it's made. Tried by hand by the owner;
+  names settled (2026-12-02).
 
 ## After the review: the first game
 
