@@ -367,6 +367,18 @@ public sealed class Project
     }
 
     /// <summary>
+    /// Writes the official plugins the project uses (ADR 0153), by name,
+    /// into its file, keeping the rest as it is; they're used once the
+    /// project is opened again.
+    /// </summary>
+    public void SetOfficial(IReadOnlyList<string> names)
+    {
+        ProjectFile file = Json.Deserialize<ProjectFile>(File.ReadAllBytes(ProjectFilePath));
+        file.Official = [.. names];
+        Files.WriteAtomically(ProjectFilePath, Json.Serialize(file));
+    }
+
+    /// <summary>
     /// Saves new build settings into the project file, keeping the rest of
     /// what it holds as it is.
     /// </summary>
@@ -378,13 +390,22 @@ public sealed class Project
         Build = build;
     }
 
-    /// <summary>Makes a new project in <paramref name="folder"/>, with a .gitignore keeping the cache and cooked builds out.</summary>
-    public static Project Create(string folder, string name)
+    /// <summary>
+    /// Makes a new project in <paramref name="folder"/>, with a .gitignore
+    /// keeping the cache and cooked builds out; using the official plugins
+    /// named in <paramref name="official"/> (ADR 0153), or all of them.
+    /// </summary>
+    public static Project Create(string folder, string name, IReadOnlyList<string>? official = null)
     {
         Directory.CreateDirectory(folder);
         string projectFile = Path.Combine(folder, name + Extension);
-        Files.WriteAtomically(projectFile, Json.Serialize(new ProjectFile { Name = name }));
-        Project project = new(projectFile, name);
+        ProjectFile file = new() { Name = name };
+        if (official is not null)
+        {
+            file.Official = [.. official];
+        }
+        Files.WriteAtomically(projectFile, Json.Serialize(file));
+        Project project = new(projectFile, name, official: official);
         MakeFolders(project);
         return project;
     }

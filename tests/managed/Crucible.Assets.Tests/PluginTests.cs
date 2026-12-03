@@ -32,6 +32,38 @@ public class PluginTests
     private static string Names(Project project) => string.Join(", ", project.Plugins.Select(plugin => plugin.Name));
 
     [Test]
+    public async Task AProjectIsMadeWithTheOfficialPluginsNamedAndChangesThem()
+    {
+        // New Project's checklist and the Plugins window (ADR 0153): always by name.
+        string folder = Path.Combine(Path.GetTempPath(), "crucible-official-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Project made = Project.Create(folder, "Game", ["Chains", "Tilemaps"]);
+            await Assert.That(string.Join(",", made.Official)).IsEqualTo("Chains,Tilemaps");
+            await Assert.That(string.Join(",", Project.Open(made.ProjectFilePath).Official)).IsEqualTo("Chains,Tilemaps");
+            made.SetOfficial([]);
+            await Assert.That(Project.Open(made.ProjectFilePath).Official.Count).IsEqualTo(0);
+            await Assert.That(Project.Open(made.ProjectFilePath).Name).IsEqualTo("Game");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task AManifestsDescriptionIsRead()
+    {
+        using Scratch scratch = new();
+        string plugin = Path.Combine(scratch.Project.PluginsFolder, "Dialogue");
+        Directory.CreateDirectory(plugin);
+        File.WriteAllText(Path.Combine(plugin, "Dialogue.crplugin"),
+            """{ "Name": "Dialogue", "Version": "1.0.0", "Description": "Branching dialogue.", "Uses": [] }""");
+        scratch.Project.RefreshPlugins();
+        await Assert.That(scratch.Project.Plugins.Single(found => found.Name == "Dialogue").Description).IsEqualTo("Branching dialogue.");
+    }
+
+    [Test]
     public async Task PluginsLoadAfterThoseTheyUseThenByName()
     {
         using Scratch scratch = new();

@@ -1,1 +1,1 @@
-{ "Name": "Lights2D", "Version": "0.1.0", "Uses": [] }
+{ "Name": "Lights2D", "Version": "0.1.0", "Description": "Gizmos for 2D lights in the viewport.", "Uses": [] }

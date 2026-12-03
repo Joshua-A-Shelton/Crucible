@@ -1,1 +1,1 @@
-{ "Name": "SpriteSheets", "Version": "0.1.0", "Uses": [] }
+{ "Name": "SpriteSheets", "Version": "0.1.0", "Description": "The Sprite Sheet Editor: slicing textures into sprites.", "Uses": [] }

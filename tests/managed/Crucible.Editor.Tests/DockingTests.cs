@@ -284,6 +284,27 @@ public class DockingTests
     }
 
     [Test]
+    public async Task StrippingAPluginsComponentsLeavesTheRest()
+    {
+        // ADR 0153: an entity's, an override's, and an override's removals; nested children too.
+        JsonNode file = JsonNode.Parse("""
+            { "Entities": [
+              { "Id": "a", "Components": { "Keep": {}, "Gone": { "X": 1 } },
+                "Children": [ { "Id": "b", "Components": { "Gone": {} } } ] },
+              { "Id": "c", "Prefab": "p", "Overrides": { "c": { "Components": { "Gone": {}, "Keep": {} }, "Removed": [ "Gone", "Keep" ] } },
+                "Removed": [ "0000000000000001" ] } ] }
+            """)!;
+        HashSet<string> gone = ["Gone"];
+        await Assert.That(Crucible.Editor.Shell.StripComponents(file, gone)).IsTrue();
+        string text = file.ToJsonString();
+        await Assert.That(text).DoesNotContain("Gone");
+        await Assert.That(text).Contains("\"Keep\":{}");
+        await Assert.That(text).Contains("[\"Keep\"]");
+        await Assert.That(text).Contains("0000000000000001");
+        await Assert.That(Crucible.Editor.Shell.StripComponents(file, gone)).IsFalse();
+    }
+
+    [Test]
     public async Task MenuShortcutsRunFromAnyFocus()
     {
         using Rig rig = new();

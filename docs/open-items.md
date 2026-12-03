@@ -114,8 +114,8 @@ plugin should cost what it cost in the core. The editor may pay a little
   investigation, then a discussion (owner, 2026-12-03; review findings)
 - A Plugins window (ADR 0123): the project's official plugins are listed
   in its file by hand for now; a window to see and change them (and the
-  project's own) would replace that. → 0123; decided with New Project's
-  checklist (owner, 2026-12-03; review findings)
+  project's own) would replace that. → 0123; built as File > Plugins…
+  (ADR 0153)
 
 - Viewport tool keys (owner's try of ADR 0121, 2026-11-24): W, E, R, P
   and extensions' tool keys work only while a scene view has focus, so

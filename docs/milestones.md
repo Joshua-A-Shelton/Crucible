@@ -1698,6 +1698,12 @@ step with design questions first.
   and reopened when the project is opened (at start, Open Project,
   Recent). Built (2026-12-03); tried by hand by the owner, names settled
   (2026-12-03).
+- **New Project and the Plugins window** (ADR 0153, the owner's addition
+  of 2026-12-03): File > New Project… with the official plugins as a
+  checklist, written by name; File > Plugins… with the same checklist and
+  the project's own plugins; a change reopens the project, a plugin in
+  use turned off after asking, its components removed. Built
+  (2026-12-03).
 
 ## After the review: the first game
 

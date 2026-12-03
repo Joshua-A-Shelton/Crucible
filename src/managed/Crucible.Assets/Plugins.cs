@@ -15,6 +15,9 @@ public partial class PluginManifest
     /// <summary>The plugin's own version, as its author numbers it ("1.2.0"); shown, not checked.</summary>
     public string Version = "";
 
+    /// <summary>What it's for, in a line (ADR 0153): shown beside it in New Project's and the Plugins window's lists.</summary>
+    public string Description = "";
+
     /// <summary>The plugins it uses, by name: loaded before it, its code may reference theirs.</summary>
     public List<string> Uses = [];
 
@@ -40,6 +43,9 @@ public sealed class Plugin
     }
 
     public string Name => Manifest.Name;
+
+    /// <summary>What it's for, in a line (its manifest's); empty if it doesn't say.</summary>
+    public string Description => Manifest.Description;
 
     public PluginManifest Manifest { get; }
 

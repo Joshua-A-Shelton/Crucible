@@ -1,1 +1,1 @@
-{ "Name": "Steam", "Version": "0.1.0", "Uses": [] }
+{ "Name": "Steam", "Version": "0.1.0", "Description": "Steamworks: achievements, cloud saves, Steam Input, the overlay.", "Uses": [] }

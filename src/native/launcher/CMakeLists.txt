@@ -680,6 +680,18 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "LastSceneChecks: all [0-9]+ checks passed")
 
+    # New Project and the Plugins window checking themselves (ADR 0153): a
+    # project made with some official plugins, one ticked in the Plugins
+    # window, one unticked that a scene and a prefab use, asked about first.
+    add_test(NAME launcher.jit.new-project
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${dioramaWarm}/Diorama.crproject"
+            --game-arg "check-new-project=${CMAKE_CURRENT_BINARY_DIR}/new-project"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/new-project-settings.json")
+    set_tests_properties(launcher.jit.new-project PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "NewProjectChecks: all [0-9]+ checks passed")
+
     # Renaming and deleting in the Assets panel checking itself (ADR 0071):
     # on a copy of the Diorama, F2 and Delete on tiles, the sidecar and asset
     # ID moving with a file, refused names, the open scene's folder renamed,
@@ -1090,6 +1102,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.asset-files
         launcher.jit.prefab-tab
         launcher.jit.last-scene
+        launcher.jit.new-project
         APPEND PROPERTY FIXTURES_REQUIRED diorama-warm)
     if(CRUCIBLE_BUILD_AOT)
         set_property(TEST samples.walker-package-aot samples.walker-package-aot-shipping

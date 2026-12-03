@@ -216,7 +216,11 @@ internal sealed partial class Shell
                     string? answer = input.Value > 0 && input.Code >= 0 && input.Code + input.Value <= text.Length
                         ? System.Text.Encoding.UTF8.GetString(text.Slice(input.Code, input.Value))
                         : null;
-                    if (_unpackingSave)
+                    if (NewProjectFolderChosen(answer))
+                    {
+                        // New Project's Browse… (ADR 0153).
+                    }
+                    else if (_unpackingSave)
                     {
                         _unpackingSave = false;
                         UnpackSave(answer);
@@ -819,6 +823,7 @@ internal sealed partial class Shell
         RegisterBuildCommands();
         RegisterPluginCommands();
         RegisterModCommands();
+        RegisterProjectCommands();
         // A save as readable JSON, beside it (ADR 0142).
         Commands.Add(new Command("Tools.UnpackSave", "Unpack Save…", () =>
         {
@@ -876,7 +881,9 @@ internal sealed partial class Shell
         _recentItem.Submenu = _recentMenu;
         file.Add(_recentItem);
         RebuildRecent();
+        file.Add(Commands.Find("File.NewProject")!);
         file.Add(Commands.Find("File.NewModProject")!);
+        file.Add(Commands.Find("File.Plugins")!);
         file.AddSeparator();
         file.Add(Commands.Find("File.NewScene")!);
         file.Add(Commands.Find("File.OpenScene")!);

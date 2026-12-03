@@ -1,1 +1,1 @@
-{ "Name": "Tilemaps", "Version": "0.1.0", "Uses": [] }
+{ "Name": "Tilemaps", "Version": "0.1.0", "Description": "Tile maps: map mode, the Palette, tilesets, drawing and collision.", "Uses": [] }

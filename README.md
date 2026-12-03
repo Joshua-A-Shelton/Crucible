@@ -335,6 +335,9 @@ Longer explanations of decisions, written to be reread:
 - [Reopening the last scene](docs/learning/reopening-the-last-scene.md)
   (ADR 0152): why your last scene is kept in your settings rather than
   the project, and when it's recorded and reopened.
+- [Choosing plugins](docs/learning/choosing-plugins.md) (ADR 0153): New
+  Project's checklist, why the list is written by name, and what turning
+  off a plugin in use does.
 - [Renaming and deleting assets](docs/learning/asset-files.md) (ADR
   0071): renaming in place, why the sidecar moves with the file, new
   folders, and deleting as an undo step rather than a prompt.

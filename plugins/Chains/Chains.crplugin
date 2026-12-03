@@ -1,1 +1,1 @@
-{ "Name": "Chains", "Version": "0.1.0", "Uses": [] }
+{ "Name": "Chains", "Version": "0.1.0", "Description": "Chain colliders: Edit Points in the viewport, and Create > Chain.", "Uses": [] }
