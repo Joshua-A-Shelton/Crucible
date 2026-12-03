@@ -2,8 +2,9 @@
 
 **Status:** Accepted (2026-12-02); the review's findings, order 5:
 prefab editing. Built in two parts: the scene's side (making, applying,
-nesting, removing; 2026-12-02), then the Prefab tab (to follow). Names
-are placeholders (docs/naming.md).
+nesting, removing; 2026-12-02), then the Prefab tab (to follow). The
+scene's side tried by hand by the owner, its names settled as drafted
+(2026-12-02); the Prefab tab's are placeholders (docs/naming.md).
 
 ## Context
 
