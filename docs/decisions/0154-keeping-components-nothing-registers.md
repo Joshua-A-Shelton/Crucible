@@ -2,7 +2,8 @@
 
 **Status:** Accepted (2026-12-03); review findings, order 3, moved first
 by the owner as step A of moving 3D physics into an official plugin.
-Built 2026-12-03. Names are placeholders (docs/naming.md).
+Built 2026-12-03; tried by hand by the owner. Names settled as built
+(2026-12-08; docs/naming.md).
 
 ## Context
 

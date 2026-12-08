@@ -1718,7 +1718,8 @@ step with design questions first.
   once. ADR 0027's swappable contract becomes "write a plugin". Steps:
   - **A. Keeping components nothing registers** (ADR 0154): kept on the
     entity in the editor, written back, a prefab instance's overrides
-    too; a read-only card with Remove and Turn On. Built (2026-12-03).
+    too; a read-only card with Remove and Turn On. Built (2026-12-03);
+    tried by hand by the owner, names settled (2026-12-08).
   - **B. A benchmark:** a packaged scene (bodies, characters, queries),
     JIT and NativeAOT, run by CTest, reporting the physics systems' time
     per frame; the numbers before and after the move go in step C's ADR.
