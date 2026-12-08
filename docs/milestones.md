@@ -1722,7 +1722,21 @@ step with design questions first.
   - **B. A benchmark:** a packaged scene (bodies, characters, queries),
     JIT and NativeAOT, run by CTest, reporting the physics systems' time
     per frame; the numbers before and after the move go in step C's ADR.
-  - **C. The move**, its names and details designed then.
+  - **C. The move**, its names and details designed then. Decided
+    already (2026-12-08): the character controller is a plugin of its
+    own, using the physics plugin's (a game may bring its own controller
+    on the same physics), split out within this step; 2D's the same when
+    2D physics moves. Today it reaches into Box3D (its hidden kinematic
+    body, `b3World_CastMover`, `CollideMover`, `SolvePlanes`, impulses on
+    what it pushes). The physics plugin's public API gains what any
+    controller needs: mover queries (a capsule cast and its contact
+    planes, ignoring an entity) and impulses. The character's body is a
+    kinematic `RigidBody` and a capsule `Collider` beside the controller,
+    moved by the existing kinematic sync; the Collider is the only source
+    of its size and layers, the controller keeping step height and the
+    like; adding a controller adds the two; scenes from before are
+    migrated on load; a Dynamic body beside one is a validation warning.
+    The controller installs the root-motion hook.
 
 ## After the review: the first game
 
