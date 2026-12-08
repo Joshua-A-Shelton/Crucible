@@ -1728,3 +1728,13 @@ step with design questions first.
 
 The turn-based RPG's vertical slice. Whatever it needs that the engine
 doesn't have becomes the last work before v1.0.
+
+**Before it starts: Slag 2.0 and Metal** (the owner's note, 2026-12-08).
+Slag is gaining a Metal 4 backend for 2.0 (Slag ADR 0074, on its `metal`
+branch; macOS 26 on Apple silicon), not ready to integrate yet. Come
+back to it before the vertical slice starts. It breaks things: at least
+every shader is rewritten, reading resources through the slot accessors
+in Slag's `slag.slang` (Slag ADRs 0073, 0074), with no entry point named
+`main`, and built for Metal too. Much of the rest is expected to carry
+over. Decide then what Crucible takes on with it (macOS as a target, its
+platform layer and packages) and in what order.
