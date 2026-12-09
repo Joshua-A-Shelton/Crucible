@@ -1,0 +1,7 @@
+{
+  "Guid": "b3e4c000-0155-4000-8000-000000000003",
+  "Importer": "Mesh",
+  "Settings": {
+    "Collision": "Convex"
+  }
+}

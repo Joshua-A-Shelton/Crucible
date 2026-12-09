@@ -1,0 +1,41 @@
+{
+  "$guid": "b3e4c000-0155-4000-8000-000000000026",
+  "Entities": [
+    {
+      "Id": "0000000000000001",
+      "Components": {
+        "Crucible.Scenes.EntityName": {
+          "Value": "Runner"
+        },
+        "Crucible.Scenes.LocalTransform": {
+          "Position": [
+            0,
+            0,
+            0
+          ],
+          "Rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "Scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Crucible.Physics.CharacterController": {
+          "Radius": 0.35,
+          "Height": 1.0,
+          "StepHeight": 0.3,
+          "SlopeLimit": 0.785,
+          "Layers": 1,
+          "Mask": 4294967295,
+          "GravityScale": 1,
+          "StepSmoothing": 0.1
+        }
+      }
+    }
+  ]
+}

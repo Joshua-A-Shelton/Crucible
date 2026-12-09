@@ -73,9 +73,10 @@ plugin should cost what it cost in the core. The editor may pay a little
   boundary in a hot loop (JIT games); work done again because a plugin
   can't reach the core's caches. The sprite-run and outline sources
   are per frame and per body built, which is why they cost nothing.
-- **Not built yet:** a benchmark that runs a packaged scene for a fixed
-  number of frames and reports frame times per system, to compare before
-  and after a move. → 0138
+- **The physics benchmark** (ADR 0155): a packaged game timing each
+  physics system per step, JIT and NativeAOT, to compare before and after
+  3D physics moves out (step C). The Tilemaps plugin isn't measured yet.
+  → 0138, 0155
 
 ## Needs a decision from the project owner
 

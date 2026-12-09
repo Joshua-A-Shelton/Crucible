@@ -1,0 +1,853 @@
+{
+  "$guid": "b3e4c000-0155-4000-8000-000000000025",
+  "Entities": [
+    {
+      "Id": "0000000000000001",
+      "Components": {
+        "Crucible.Scenes.EntityName": {
+          "Value": "Chain"
+        },
+        "Crucible.Scenes.LocalTransform": {
+          "Position": [
+            0,
+            0,
+            0
+          ],
+          "Rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "Scale": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "Children": [
+        {
+          "Id": "0000000000000002",
+          "Components": {
+            "Crucible.Scenes.EntityName": {
+              "Value": "Link 1"
+            },
+            "Crucible.Scenes.LocalTransform": {
+              "Position": [
+                0,
+                -0.25,
+                0
+              ],
+              "Rotation": [
+                0,
+                0,
+                0,
+                1
+              ],
+              "Scale": [
+                1,
+                1,
+                1
+              ]
+            },
+            "Crucible.Physics.Collider": {
+              "Shape": "Capsule",
+              "Size": [
+                0.08,
+                0.34,
+                0
+              ],
+              "Offset": [
+                0,
+                0,
+                0
+              ],
+              "Friction": 0.5,
+              "Restitution": 0,
+              "IsTrigger": false
+            },
+            "Crucible.Physics.RigidBody": {
+              "Kind": "Dynamic",
+              "Mass": 0.5,
+              "LinearVelocity": [
+                0,
+                0,
+                0
+              ],
+              "AngularVelocity": [
+                0,
+                0,
+                0
+              ],
+              "GravityScale": 1,
+              "Layers": 1,
+              "Mask": 4294967295
+            },
+            "Crucible.Physics.Joint": {
+              "Kind": "BallSocket",
+              "Other": null,
+              "Anchor": [
+                0,
+                0.25,
+                0
+              ],
+              "OtherAnchor": [
+                0,
+                0,
+                0
+              ],
+              "Axis": [
+                0,
+                0,
+                1
+              ],
+              "LowerLimit": 0,
+              "UpperLimit": 0,
+              "SwingLimit": 0,
+              "TwistLimit": 0
+            }
+          }
+        },
+        {
+          "Id": "0000000000000003",
+          "Components": {
+            "Crucible.Scenes.EntityName": {
+              "Value": "Link 2"
+            },
+            "Crucible.Scenes.LocalTransform": {
+              "Position": [
+                0,
+                -0.75,
+                0
+              ],
+              "Rotation": [
+                0,
+                0,
+                0,
+                1
+              ],
+              "Scale": [
+                1,
+                1,
+                1
+              ]
+            },
+            "Crucible.Physics.Collider": {
+              "Shape": "Capsule",
+              "Size": [
+                0.08,
+                0.34,
+                0
+              ],
+              "Offset": [
+                0,
+                0,
+                0
+              ],
+              "Friction": 0.5,
+              "Restitution": 0,
+              "IsTrigger": false
+            },
+            "Crucible.Physics.RigidBody": {
+              "Kind": "Dynamic",
+              "Mass": 0.5,
+              "LinearVelocity": [
+                0,
+                0,
+                0
+              ],
+              "AngularVelocity": [
+                0,
+                0,
+                0
+              ],
+              "GravityScale": 1,
+              "Layers": 1,
+              "Mask": 4294967295
+            },
+            "Crucible.Physics.Joint": {
+              "Kind": "BallSocket",
+              "Other": "0000000000000002",
+              "Anchor": [
+                0,
+                0.25,
+                0
+              ],
+              "OtherAnchor": [
+                0,
+                -0.25,
+                0
+              ],
+              "Axis": [
+                0,
+                0,
+                1
+              ],
+              "LowerLimit": 0,
+              "UpperLimit": 0,
+              "SwingLimit": 0,
+              "TwistLimit": 0
+            }
+          }
+        },
+        {
+          "Id": "0000000000000004",
+          "Components": {
+            "Crucible.Scenes.EntityName": {
+              "Value": "Link 3"
+            },
+            "Crucible.Scenes.LocalTransform": {
+              "Position": [
+                0,
+                -1.25,
+                0
+              ],
+              "Rotation": [
+                0,
+                0,
+                0,
+                1
+              ],
+              "Scale": [
+                1,
+                1,
+                1
+              ]
+            },
+            "Crucible.Physics.Collider": {
+              "Shape": "Capsule",
+              "Size": [
+                0.08,
+                0.34,
+                0
+              ],
+              "Offset": [
+                0,
+                0,
+                0
+              ],
+              "Friction": 0.5,
+              "Restitution": 0,
+              "IsTrigger": false
+            },
+            "Crucible.Physics.RigidBody": {
+              "Kind": "Dynamic",
+              "Mass": 0.5,
+              "LinearVelocity": [
+                0,
+                0,
+                0
+              ],
+              "AngularVelocity": [
+                0,
+                0,
+                0
+              ],
+              "GravityScale": 1,
+              "Layers": 1,
+              "Mask": 4294967295
+            },
+            "Crucible.Physics.Joint": {
+              "Kind": "BallSocket",
+              "Other": "0000000000000003",
+              "Anchor": [
+                0,
+                0.25,
+                0
+              ],
+              "OtherAnchor": [
+                0,
+                -0.25,
+                0
+              ],
+              "Axis": [
+                0,
+                0,
+                1
+              ],
+              "LowerLimit": 0,
+              "UpperLimit": 0,
+              "SwingLimit": 0,
+              "TwistLimit": 0
+            }
+          }
+        },
+        {
+          "Id": "0000000000000005",
+          "Components": {
+            "Crucible.Scenes.EntityName": {
+              "Value": "Link 4"
+            },
+            "Crucible.Scenes.LocalTransform": {
+              "Position": [
+                0,
+                -1.75,
+                0
+              ],
+              "Rotation": [
+                0,
+                0,
+                0,
+                1
+              ],
+              "Scale": [
+                1,
+                1,
+                1
+              ]
+            },
+            "Crucible.Physics.Collider": {
+              "Shape": "Capsule",
+              "Size": [
+                0.08,
+                0.34,
+                0
+              ],
+              "Offset": [
+                0,
+                0,
+                0
+              ],
+              "Friction": 0.5,
+              "Restitution": 0,
+              "IsTrigger": false
+            },
+            "Crucible.Physics.RigidBody": {
+              "Kind": "Dynamic",
+              "Mass": 0.5,
+              "LinearVelocity": [
+                0,
+                0,
+                0
+              ],
+              "AngularVelocity": [
+                0,
+                0,
+                0
+              ],
+              "GravityScale": 1,
+              "Layers": 1,
+              "Mask": 4294967295
+            },
+            "Crucible.Physics.Joint": {
+              "Kind": "BallSocket",
+              "Other": "0000000000000004",
+              "Anchor": [
+                0,
+                0.25,
+                0
+              ],
+              "OtherAnchor": [
+                0,
+                -0.25,
+                0
+              ],
+              "Axis": [
+                0,
+                0,
+                1
+              ],
+              "LowerLimit": 0,
+              "UpperLimit": 0,
+              "SwingLimit": 0,
+              "TwistLimit": 0
+            }
+          }
+        },
+        {
+          "Id": "0000000000000006",
+          "Components": {
+            "Crucible.Scenes.EntityName": {
+              "Value": "Link 5"
+            },
+            "Crucible.Scenes.LocalTransform": {
+              "Position": [
+                0,
+                -2.25,
+                0
+              ],
+              "Rotation": [
+                0,
+                0,
+                0,
+                1
+              ],
+              "Scale": [
+                1,
+                1,
+                1
+              ]
+            },
+            "Crucible.Physics.Collider": {
+              "Shape": "Capsule",
+              "Size": [
+                0.08,
+                0.34,
+                0
+              ],
+              "Offset": [
+                0,
+                0,
+                0
+              ],
+              "Friction": 0.5,
+              "Restitution": 0,
+              "IsTrigger": false
+            },
+            "Crucible.Physics.RigidBody": {
+              "Kind": "Dynamic",
+              "Mass": 0.5,
+              "LinearVelocity": [
+                0,
+                0,
+                0
+              ],
+              "AngularVelocity": [
+                0,
+                0,
+                0
+              ],
+              "GravityScale": 1,
+              "Layers": 1,
+              "Mask": 4294967295
+            },
+            "Crucible.Physics.Joint": {
+              "Kind": "BallSocket",
+              "Other": "0000000000000005",
+              "Anchor": [
+                0,
+                0.25,
+                0
+              ],
+              "OtherAnchor": [
+                0,
+                -0.25,
+                0
+              ],
+              "Axis": [
+                0,
+                0,
+                1
+              ],
+              "LowerLimit": 0,
+              "UpperLimit": 0,
+              "SwingLimit": 0,
+              "TwistLimit": 0
+            }
+          }
+        },
+        {
+          "Id": "0000000000000007",
+          "Components": {
+            "Crucible.Scenes.EntityName": {
+              "Value": "Link 6"
+            },
+            "Crucible.Scenes.LocalTransform": {
+              "Position": [
+                0,
+                -2.75,
+                0
+              ],
+              "Rotation": [
+                0,
+                0,
+                0,
+                1
+              ],
+              "Scale": [
+                1,
+                1,
+                1
+              ]
+            },
+            "Crucible.Physics.Collider": {
+              "Shape": "Capsule",
+              "Size": [
+                0.08,
+                0.34,
+                0
+              ],
+              "Offset": [
+                0,
+                0,
+                0
+              ],
+              "Friction": 0.5,
+              "Restitution": 0,
+              "IsTrigger": false
+            },
+            "Crucible.Physics.RigidBody": {
+              "Kind": "Dynamic",
+              "Mass": 0.5,
+              "LinearVelocity": [
+                0,
+                0,
+                0
+              ],
+              "AngularVelocity": [
+                0,
+                0,
+                0
+              ],
+              "GravityScale": 1,
+              "Layers": 1,
+              "Mask": 4294967295
+            },
+            "Crucible.Physics.Joint": {
+              "Kind": "BallSocket",
+              "Other": "0000000000000006",
+              "Anchor": [
+                0,
+                0.25,
+                0
+              ],
+              "OtherAnchor": [
+                0,
+                -0.25,
+                0
+              ],
+              "Axis": [
+                0,
+                0,
+                1
+              ],
+              "LowerLimit": 0,
+              "UpperLimit": 0,
+              "SwingLimit": 0,
+              "TwistLimit": 0
+            }
+          }
+        },
+        {
+          "Id": "0000000000000008",
+          "Components": {
+            "Crucible.Scenes.EntityName": {
+              "Value": "Link 7"
+            },
+            "Crucible.Scenes.LocalTransform": {
+              "Position": [
+                0,
+                -3.25,
+                0
+              ],
+              "Rotation": [
+                0,
+                0,
+                0,
+                1
+              ],
+              "Scale": [
+                1,
+                1,
+                1
+              ]
+            },
+            "Crucible.Physics.Collider": {
+              "Shape": "Capsule",
+              "Size": [
+                0.08,
+                0.34,
+                0
+              ],
+              "Offset": [
+                0,
+                0,
+                0
+              ],
+              "Friction": 0.5,
+              "Restitution": 0,
+              "IsTrigger": false
+            },
+            "Crucible.Physics.RigidBody": {
+              "Kind": "Dynamic",
+              "Mass": 0.5,
+              "LinearVelocity": [
+                0,
+                0,
+                0
+              ],
+              "AngularVelocity": [
+                0,
+                0,
+                0
+              ],
+              "GravityScale": 1,
+              "Layers": 1,
+              "Mask": 4294967295
+            },
+            "Crucible.Physics.Joint": {
+              "Kind": "BallSocket",
+              "Other": "0000000000000007",
+              "Anchor": [
+                0,
+                0.25,
+                0
+              ],
+              "OtherAnchor": [
+                0,
+                -0.25,
+                0
+              ],
+              "Axis": [
+                0,
+                0,
+                1
+              ],
+              "LowerLimit": 0,
+              "UpperLimit": 0,
+              "SwingLimit": 0,
+              "TwistLimit": 0
+            }
+          }
+        },
+        {
+          "Id": "0000000000000009",
+          "Components": {
+            "Crucible.Scenes.EntityName": {
+              "Value": "Link 8"
+            },
+            "Crucible.Scenes.LocalTransform": {
+              "Position": [
+                0,
+                -3.75,
+                0
+              ],
+              "Rotation": [
+                0,
+                0,
+                0,
+                1
+              ],
+              "Scale": [
+                1,
+                1,
+                1
+              ]
+            },
+            "Crucible.Physics.Collider": {
+              "Shape": "Capsule",
+              "Size": [
+                0.08,
+                0.34,
+                0
+              ],
+              "Offset": [
+                0,
+                0,
+                0
+              ],
+              "Friction": 0.5,
+              "Restitution": 0,
+              "IsTrigger": false
+            },
+            "Crucible.Physics.RigidBody": {
+              "Kind": "Dynamic",
+              "Mass": 0.5,
+              "LinearVelocity": [
+                0,
+                0,
+                0
+              ],
+              "AngularVelocity": [
+                0,
+                0,
+                0
+              ],
+              "GravityScale": 1,
+              "Layers": 1,
+              "Mask": 4294967295
+            },
+            "Crucible.Physics.Joint": {
+              "Kind": "BallSocket",
+              "Other": "0000000000000008",
+              "Anchor": [
+                0,
+                0.25,
+                0
+              ],
+              "OtherAnchor": [
+                0,
+                -0.25,
+                0
+              ],
+              "Axis": [
+                0,
+                0,
+                1
+              ],
+              "LowerLimit": 0,
+              "UpperLimit": 0,
+              "SwingLimit": 0,
+              "TwistLimit": 0
+            }
+          }
+        },
+        {
+          "Id": "000000000000000a",
+          "Components": {
+            "Crucible.Scenes.EntityName": {
+              "Value": "Link 9"
+            },
+            "Crucible.Scenes.LocalTransform": {
+              "Position": [
+                0,
+                -4.25,
+                0
+              ],
+              "Rotation": [
+                0,
+                0,
+                0,
+                1
+              ],
+              "Scale": [
+                1,
+                1,
+                1
+              ]
+            },
+            "Crucible.Physics.Collider": {
+              "Shape": "Capsule",
+              "Size": [
+                0.08,
+                0.34,
+                0
+              ],
+              "Offset": [
+                0,
+                0,
+                0
+              ],
+              "Friction": 0.5,
+              "Restitution": 0,
+              "IsTrigger": false
+            },
+            "Crucible.Physics.RigidBody": {
+              "Kind": "Dynamic",
+              "Mass": 0.5,
+              "LinearVelocity": [
+                0,
+                0,
+                0
+              ],
+              "AngularVelocity": [
+                0,
+                0,
+                0
+              ],
+              "GravityScale": 1,
+              "Layers": 1,
+              "Mask": 4294967295
+            },
+            "Crucible.Physics.Joint": {
+              "Kind": "BallSocket",
+              "Other": "0000000000000009",
+              "Anchor": [
+                0,
+                0.25,
+                0
+              ],
+              "OtherAnchor": [
+                0,
+                -0.25,
+                0
+              ],
+              "Axis": [
+                0,
+                0,
+                1
+              ],
+              "LowerLimit": 0,
+              "UpperLimit": 0,
+              "SwingLimit": 0,
+              "TwistLimit": 0
+            }
+          }
+        },
+        {
+          "Id": "000000000000000b",
+          "Components": {
+            "Crucible.Scenes.EntityName": {
+              "Value": "Link 10"
+            },
+            "Crucible.Scenes.LocalTransform": {
+              "Position": [
+                0,
+                -4.75,
+                0
+              ],
+              "Rotation": [
+                0,
+                0,
+                0,
+                1
+              ],
+              "Scale": [
+                1,
+                1,
+                1
+              ]
+            },
+            "Crucible.Physics.Collider": {
+              "Shape": "Capsule",
+              "Size": [
+                0.08,
+                0.34,
+                0
+              ],
+              "Offset": [
+                0,
+                0,
+                0
+              ],
+              "Friction": 0.5,
+              "Restitution": 0,
+              "IsTrigger": false
+            },
+            "Crucible.Physics.RigidBody": {
+              "Kind": "Dynamic",
+              "Mass": 0.5,
+              "LinearVelocity": [
+                0,
+                0,
+                0
+              ],
+              "AngularVelocity": [
+                0,
+                0,
+                0
+              ],
+              "GravityScale": 1,
+              "Layers": 1,
+              "Mask": 4294967295
+            },
+            "Crucible.Physics.Joint": {
+              "Kind": "BallSocket",
+              "Other": "000000000000000a",
+              "Anchor": [
+                0,
+                0.25,
+                0
+              ],
+              "OtherAnchor": [
+                0,
+                -0.25,
+                0
+              ],
+              "Axis": [
+                0,
+                0,
+                1
+              ],
+              "LowerLimit": 0,
+              "UpperLimit": 0,
+              "SwingLimit": 0,
+              "TwistLimit": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -572,6 +572,41 @@ if(CRUCIBLE_BUILD_TESTS)
         set_property(TEST samples.plugins-package-aot APPEND PROPERTY FIXTURES_REQUIRED plugins-project)
     endif()
 
+    # The physics benchmark (ADR 0155): samples/PhysicsBench warmed, packaged
+    # Shipping in each runtime, and run small on a fixed clock (skipped
+    # without the shipping preset's build); the two must do the same work.
+    # The ADR's numbers come from the default sizes (no ARGS).
+    set(benchWarm "${CMAKE_CURRENT_BINARY_DIR}/warm/PhysicsBench")
+    crucible_add_warm_test(samples.physics-bench-warm "${PROJECT_SOURCE_DIR}/samples/PhysicsBench/Project/PhysicsBench.crproject"
+        PhysicsBench "${benchWarm}" physics-bench-warm)
+    set(benchGame "${PROJECT_SOURCE_DIR}/tests/packaging/bench_game.cmake")
+    function(crucible_add_bench_test name runtime fixture)
+        add_test(NAME ${name}
+            COMMAND "${CMAKE_COMMAND}" "-DEDITOR=$<TARGET_FILE:crucible_editor>" "-DENGINE=${engineDirectory}"
+                "-DPROJECT=${benchWarm}/PhysicsBench.crproject" -DRUNTIME=${runtime} -DCONFIGURATION=Shipping
+                "-DSHIPPING_TOOLKIT=${crucibleShippingDir}/src/native/launcher/CrucibleModule.json"
+                "-DARGS=bodies=300,characters=10,queries=200,steps=120,warmup=10"
+                "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/${name}" -P "${benchGame}")
+        set(labels "integration;gpu")
+        if(runtime STREQUAL "NativeAot")
+            set(labels "integration;gpu;aot")
+        endif()
+        set_tests_properties(${name} PROPERTIES LABELS "${labels}" TIMEOUT 900 SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" FIXTURES_REQUIRED physics-bench-warm FIXTURES_SETUP ${fixture}
+            PASS_REGULAR_EXPRESSION "bench_game: PhysicsBench \\(${runtime}, Shipping\\) ran 120 steps")
+    endfunction()
+    crucible_add_bench_test(samples.physics-bench-jit Jit physics-bench-jit)
+    if(CRUCIBLE_BUILD_AOT)
+        crucible_add_bench_test(samples.physics-bench-aot NativeAot physics-bench-aot)
+        add_test(NAME samples.physics-bench-match
+            COMMAND "${CMAKE_COMMAND}"
+                "-DREPORTS=${CMAKE_CURRENT_BINARY_DIR}/samples.physics-bench-jit/physics-bench.json,${CMAKE_CURRENT_BINARY_DIR}/samples.physics-bench-aot/physics-bench.json"
+                -P "${benchGame}")
+        set_tests_properties(samples.physics-bench-match PROPERTIES LABELS "integration;gpu;aot" SKIP_RETURN_CODE 77
+            FIXTURES_REQUIRED "physics-bench-jit;physics-bench-aot"
+            PASS_REGULAR_EXPRESSION "bench_game: the checksums match")
+    endif()
+
     # The Build Settings window checking itself (ADR 0098, 0100): on a copy
     # of the Walker's project (in the test's folder), scenes added from the
     # drop-down, reordered, and removed; a folder dragged in from the Assets

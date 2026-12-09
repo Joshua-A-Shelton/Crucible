@@ -1,0 +1,64 @@
+{
+  "$guid": "b3e4c000-0155-4000-8000-000000000022",
+  "Entities": [
+    {
+      "Id": "0000000000000001",
+      "Components": {
+        "Crucible.Scenes.EntityName": {
+          "Value": "Ball"
+        },
+        "Crucible.Scenes.LocalTransform": {
+          "Position": [
+            0,
+            0,
+            0
+          ],
+          "Rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "Scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Crucible.Physics.Collider": {
+          "Shape": "Sphere",
+          "Size": [
+            0.25,
+            0,
+            0
+          ],
+          "Offset": [
+            0,
+            0,
+            0
+          ],
+          "Friction": 0.5,
+          "Restitution": 0,
+          "IsTrigger": false
+        },
+        "Crucible.Physics.RigidBody": {
+          "Kind": "Dynamic",
+          "Mass": 1,
+          "LinearVelocity": [
+            0,
+            0,
+            0
+          ],
+          "AngularVelocity": [
+            0,
+            0,
+            0
+          ],
+          "GravityScale": 1,
+          "Layers": 1,
+          "Mask": 4294967295
+        }
+      }
+    }
+  ]
+}

@@ -1720,9 +1720,13 @@ step with design questions first.
     entity in the editor, written back, a prefab instance's overrides
     too; a read-only card with Remove and Turn On. Built (2026-12-03);
     tried by hand by the owner, names settled (2026-12-08).
-  - **B. A benchmark:** a packaged scene (bodies, characters, queries),
-    JIT and NativeAOT, run by CTest, reporting the physics systems' time
-    per frame; the numbers before and after the move go in step C's ADR.
+  - **B. A benchmark** (ADR 0155): `samples/PhysicsBench`, an authored
+    arena whose code spawns bodies, chains, and characters from prefabs
+    and asks queries each step; packaged Shipping, JIT and NativeAOT, run
+    on a fixed clock, reporting each physics system's median, p95, and
+    maximum per step, with a checksum the runtimes must agree on; small
+    in every suite. The numbers before the move are in ADR 0155; after
+    it, in step C's. Built (2026-12-08).
   - **C. The move**, its names and details designed then. Decided
     already (2026-12-08): the character controller is a plugin of its
     own, using the physics plugin's (a game may bring its own controller

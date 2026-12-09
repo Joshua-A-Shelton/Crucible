@@ -341,6 +341,9 @@ Longer explanations of decisions, written to be reread:
 - [Components nothing registers](docs/learning/unregistered-components.md)
   (ADR 0154): why the editor keeps data whose code isn't there, and how
   it's written back.
+- [Benchmarking frames](docs/learning/benchmarking-frames.md) (ADR
+  0155): timing systems in a packaged game, why the median and not the
+  mean, a fixed clock, and a checksum proving two runs did the same work.
 - [Renaming and deleting assets](docs/learning/asset-files.md) (ADR
   0071): renaming in place, why the sidecar moves with the file, new
   folders, and deleting as an undo step rather than a prompt.

@@ -1,0 +1,67 @@
+{
+  "$guid": "b3e4c000-0155-4000-8000-000000000024",
+  "Entities": [
+    {
+      "Id": "0000000000000001",
+      "Components": {
+        "Crucible.Scenes.EntityName": {
+          "Value": "Rock"
+        },
+        "Crucible.Scenes.LocalTransform": {
+          "Position": [
+            0,
+            0,
+            0
+          ],
+          "Rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "Scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Crucible.Physics.Collider": {
+          "Shape": "Convex",
+          "Size": [
+            1,
+            1,
+            1
+          ],
+          "Offset": [
+            0,
+            0,
+            0
+          ],
+          "Friction": 0.5,
+          "Restitution": 0,
+          "IsTrigger": false,
+          "Mesh": "b3e4c000-0155-4000-8000-000000000003",
+          "MeshIndex": 0,
+          "GenerateIfMissing": false
+        },
+        "Crucible.Physics.RigidBody": {
+          "Kind": "Dynamic",
+          "Mass": 2,
+          "LinearVelocity": [
+            0,
+            0,
+            0
+          ],
+          "AngularVelocity": [
+            0,
+            0,
+            0
+          ],
+          "GravityScale": 1,
+          "Layers": 1,
+          "Mask": 4294967295
+        }
+      }
+    }
+  ]
+}
