@@ -8,6 +8,7 @@ namespace Crucible.Editor;
 /// stopped for a moment, since an editor saves a file in several writes. A
 /// watcher can drop events when many come at once (its buffer overflows):
 /// then everything counts as changed, as it does after <see cref="MarkAll"/>.
+/// A folder only counts as changed when it's made, deleted, or renamed.
 /// </summary>
 public sealed class AssetWatcher : IDisposable
 {
@@ -27,7 +28,17 @@ public sealed class AssetWatcher : IDisposable
             NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
             InternalBufferSize = 64 * 1024,
         };
-        _watcher.Changed += (_, e) => Note(e.FullPath);
+        // Windows also reports a folder as changed when a file in it is,
+        // up to a second later: the file's own event covers it, and the
+        // late one would settle again on its own. Folders made, deleted, or
+        // renamed still come through those events.
+        _watcher.Changed += (_, e) =>
+        {
+            if (!Directory.Exists(e.FullPath))
+            {
+                Note(e.FullPath);
+            }
+        };
         _watcher.Created += (_, e) => Note(e.FullPath);
         _watcher.Deleted += (_, e) => Note(e.FullPath);
         _watcher.Renamed += (_, e) =>
