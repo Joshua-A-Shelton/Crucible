@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The official plugin Physics' runtime assembly (ADR 0138, 0156): its
+       components' C# halves and the bindings generated from its C++
+       (Native/, built with the engine as Physics.Native). Built into the
+       editor's Plugins/Physics, and packaged with games of projects using
+       the plugin, as a compiled plugin's runtime assembly is (ADR 0118). -->
+
+  <PropertyGroup>
+    <AssemblyName>Physics</AssemblyName>
+    <RootNamespace>Crucible.Physics</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(CrucibleGeneratedDir)/plugins/Physics/Bindings.g.cs" />
+    <!-- Its internal calls: cooking, the query overlay, the systems by hand. -->
+    <InternalsVisibleTo Include="Physics.Editor" />
+    <InternalsVisibleTo Include="Physics.Editor.Checks" />
+    <InternalsVisibleTo Include="Physics.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../src/managed/Crucible.Engine/Crucible.Engine.csproj" Private="false" />
+    <ProjectReference Include="../../../tools/Crucible.Generators/Crucible.Generators.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="CopyToEditorPlugins" AfterTargets="Build">
+    <PropertyGroup>
+      <CrucibleOfficialPluginFolder>$(ArtifactsPath)/bin/Crucible.Editor/$(ArtifactsPivots)/Plugins/Physics</CrucibleOfficialPluginFolder>
+    </PropertyGroup>
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).pdb" DestinationFolder="$(CrucibleOfficialPluginFolder)" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

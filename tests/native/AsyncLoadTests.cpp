@@ -10,6 +10,7 @@
 #include "AnimationTestSupport.h"
 #include "AsyncLoadTestSupport.h"
 #include "AudioTestSupport.h"
+#include "CollisionTestSupport.h"
 #include "PhysicsTestSupport.h"
 
 #include <crucible/AssetLoads.h>
@@ -20,6 +21,7 @@ using crucible::testing::GatedSource;
 
 namespace {
 
+// With the Physics plugin's collision mesh, as its import extension adds it.
 std::vector<uint8_t> meshFile(importers::MeshImport& mesh)
 {
     binary::Writer* writer = binary::createWriter(assets::meshFileKind, assets::meshFileVersion);
@@ -30,6 +32,7 @@ std::vector<uint8_t> meshFile(importers::MeshImport& mesh)
         importers::copyMeshSection(mesh, i, bytes);
         REQUIRE(binary::addSection(*writer, info.tag, info.version, bytes, 16));
     }
+    REQUIRE(binary::addSection(*writer, binary::tag("COLM"), 1, physics::testing::collisionSection(mesh, false), 16));
     Vector<std::byte> out(MemoryTag::General);
     REQUIRE(binary::writeToMemory(*writer, binary::Compression::Fast, out));
     binary::destroyWriter(writer);
@@ -80,9 +83,7 @@ struct Workers
 
 TEST_CASE("A collider's body is made once its collision data has loaded")
 {
-    importers::MeshSettings options = importers::testing::settings();
-    options.collision = importers::CollisionImport::Mesh;
-    Result<importers::MeshImport*> walker = importers::testing::importWalker(options);
+    Result<importers::MeshImport*> walker = importers::testing::importWalker(importers::testing::settings());
     REQUIRE(walker);
     GatedSource::files = {{1, meshFile(*walker.value())}};
     importers::destroyMeshImport(walker.value());

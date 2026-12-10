@@ -1,9 +1,12 @@
-// Collision cooked at import (ADR 0086): the Walker imported with its
-// Collision setting gets a COLM or COLH section, one entry per mesh, Box3D's
-// format; served as an asset, its colliders collide. Imported without it, a
-// collider with Generate If Missing builds the same at load, and one without
-// makes no shape.
+// Collision cooked at import (ADR 0086, 0156): the Physics plugin's import
+// extension cooks each of the Walker's meshes, from the triangles the
+// importer hands it, into a COLM or COLH section, one entry per mesh,
+// Box3D's format; added to the model and served as an asset, its colliders
+// collide. Imported without it, a collider with Generate If Missing builds
+// the same at load, and one without makes no shape. (The extension's C#
+// half is Physics.Tests'.)
 
+#include "CollisionTestSupport.h"
 #include "MeshTestSupport.h"
 #include "PhysicsTestSupport.h"
 
@@ -19,16 +22,16 @@ using namespace crucible::physics::testing;
 
 namespace {
 
-MeshSettings withCollision(CollisionImport collision)
+enum class Cook
 {
-    MeshSettings options = settings();
-    options.collision = collision;
-    options.maxHullVertices = 32;
-    return options;
-}
+    None,
+    Mesh,
+    Convex,
+};
 
-// The import as a MESH file, served as asset `n`.
-assets::AssetId serve(uint8_t n, MeshImport& mesh)
+// The import as a MESH file, with the extension's section if cooked,
+// served as asset `n`.
+assets::AssetId serve(uint8_t n, MeshImport& mesh, Cook cook = Cook::None)
 {
     static std::map<uint8_t, std::vector<uint8_t>> files;
     binary::Writer* writer = binary::createWriter(assets::meshFileKind, assets::meshFileVersion);
@@ -38,6 +41,11 @@ assets::AssetId serve(uint8_t n, MeshImport& mesh)
         std::vector<uint8_t> bytes(info.size);
         copyMeshSection(mesh, i, bytes);
         REQUIRE(binary::addSection(*writer, info.tag, info.version, bytes, 16));
+    }
+    if (cook != Cook::None)
+    {
+        const std::vector<uint8_t> section = physics::testing::collisionSection(mesh, cook == Cook::Convex);
+        REQUIRE(binary::addSection(*writer, binary::tag(cook == Cook::Mesh ? "COLM" : "COLH"), 1, section, 16));
     }
     Vector<std::byte> out(MemoryTag::General);
     REQUIRE(binary::writeToMemory(*writer, binary::Compression::None, out));
@@ -61,18 +69,20 @@ assets::AssetId serve(uint8_t n, MeshImport& mesh)
 
 } // namespace
 
-TEST_CASE("The Collision setting cooks each mesh in Box3D's format")
+TEST_CASE("The import extension cooks each mesh in Box3D's format")
 {
     {
         const Imported none(importWalker(settings()));
         CHECK(none.sections.count(binary::tag("COLM")) == 0);
         CHECK(none.sections.count(binary::tag("COLH")) == 0);
     }
-    for (const CollisionImport kind : {CollisionImport::Mesh, CollisionImport::Convex})
+    for (const bool hull : {false, true})
     {
-        CAPTURE(static_cast<int>(kind));
-        const Imported walker(importWalker(withCollision(kind)));
-        const std::vector<uint8_t> section = walker.table<uint8_t>(kind == CollisionImport::Mesh ? "COLM" : "COLH");
+        CAPTURE(hull);
+        Result<MeshImport*> walker = importWalker(settings());
+        REQUIRE(walker);
+        const std::vector<uint8_t> section = physics::testing::collisionSection(*walker.value(), hull);
+        destroyMeshImport(walker.value());
         REQUIRE(section.size() >= sizeof(assets::CollisionEntry));
         assets::CollisionEntry entry;
         std::memcpy(&entry, section.data(), sizeof(entry)); // the Walker has one mesh
@@ -84,12 +94,12 @@ TEST_CASE("The Collision setting cooks each mesh in Box3D's format")
 
 TEST_CASE("Cooked colliders collide when their model is served")
 {
-    Result<MeshImport*> asMesh = importWalker(withCollision(CollisionImport::Mesh));
-    Result<MeshImport*> asHull = importWalker(withCollision(CollisionImport::Convex));
+    Result<MeshImport*> asMesh = importWalker(settings());
+    Result<MeshImport*> asHull = importWalker(settings());
     REQUIRE(asMesh);
     REQUIRE(asHull);
-    const assets::AssetId meshModel = serve(1, *asMesh.value());
-    const assets::AssetId hullModel = serve(2, *asHull.value());
+    const assets::AssetId meshModel = serve(1, *asMesh.value(), Cook::Mesh);
+    const assets::AssetId hullModel = serve(2, *asHull.value(), Cook::Convex);
     destroyMeshImport(asMesh.value());
     destroyMeshImport(asHull.value());
 

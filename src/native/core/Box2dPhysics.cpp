@@ -12,6 +12,8 @@
 
 #include "Hitboxes.h"
 
+#include <crucible/HitboxSweeps.h>
+
 #include <crucible/AssetLoads.h>
 #include <crucible/BinaryFile.h>
 #include <crucible/ChainFile.h>
@@ -2007,7 +2009,7 @@ void registerPhysics2D()
         {.name = writeBackSystemName, .phase = "PostPhysics", .function = writeBack, .gameplay = true});
     loop::registerDefaultSystem(
         {.name = interpolateSystemName, .phase = "Update", .function = interpolate, .gameplay = true});
-    physics::registerHitboxes2D();
+    registerHitboxes2D();
 }
 
 void releasePhysics2D(const ecs::World& world)
@@ -2019,7 +2021,7 @@ void releasePhysics2D(const ecs::World& world)
             b2DestroyWorld(worlds[i]->id);
             destroy(tag, worlds[i]);
             worlds.removeSwap(i);
-            physics::forgetHitboxes(world);
+            hitboxes::forgetHitboxes(world);
             if (worlds.empty())
             {
                 freeChains(); // nothing is made from them now
@@ -2204,7 +2206,7 @@ void drawColliders2D(const ecs::World& world, Vector4 color)
                 shape.shape = hitboxes[i].shape;
                 shape.size = hitboxes[i].size;
                 const Vector4 shown =
-                    physics::hitboxActive(*gather.world, entities[i])
+                    hitboxes::hitboxActive(*gather.world, entities[i])
                         ? Vector4{c.x + (1 - c.x) * 0.6f, c.y + (1 - c.y) * 0.6f, c.z + (1 - c.z) * 0.6f, 1}
                         : Vector4{c.x * 0.6f, c.y * 0.6f, c.z * 0.6f, c.w};
                 outline(shape, scenes::computeWorldTransform(*gather.world, entities[i]), shown);

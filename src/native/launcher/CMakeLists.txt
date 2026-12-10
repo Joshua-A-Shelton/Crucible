@@ -781,18 +781,19 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "ModChecks: all [0-9]+ checks passed")
 
-    # Import settings and engine messages checking themselves (ADR 0087): a
-    # copy of the Walker's project (in the test's folder), a collider's
-    # notice cooked, the core's warning in the Log, and the model's settings
-    # edited, reverted, and applied in the inspector.
-    add_test(NAME launcher.jit.import-settings
+    # The Physics plugin's editor part and import settings checking
+    # themselves (ADR 0087, 0156): a copy of the Walker's project (in the
+    # test's folder), a collider's notice cooked, the plugin's warning in the
+    # Log, and the model's settings edited, reverted, and applied in the
+    # inspector (PhysicsChecks, beside the plugin).
+    add_test(NAME launcher.jit.physics
         COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
             --game-arg "warm-project=${walkerWarm}/Walker.crproject"
-            --game-arg "check-import-settings=${CMAKE_CURRENT_BINARY_DIR}"
-            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/import-settings-settings.json")
-    set_tests_properties(launcher.jit.import-settings PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+            --game-arg "check-physics=${CMAKE_CURRENT_BINARY_DIR}"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/physics-settings.json")
+    set_tests_properties(launcher.jit.physics PROPERTIES LABELS "integration;gpu" TIMEOUT 300
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
-        PASS_REGULAR_EXPRESSION "ImportSettingsChecks: all [0-9]+ checks passed")
+        PASS_REGULAR_EXPRESSION "PhysicsChecks: all [0-9]+ checks passed")
 
     # The Sprite Sheet Editor checking itself (ADR 0107): a copy of the
     # Walker's project with a sheet added, opened from the inspector and by
@@ -1108,7 +1109,7 @@ if(CRUCIBLE_BUILD_TESTS)
         samples.walker-archive
         samples.walker-packaged
         launcher.jit.build-settings
-        launcher.jit.import-settings
+        launcher.jit.physics
         launcher.jit.sprite-sheet
         launcher.jit.tilemaps
         launcher.jit.play-toolbar

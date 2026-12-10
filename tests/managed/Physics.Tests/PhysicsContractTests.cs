@@ -3,15 +3,15 @@ using Crucible.Ecs;
 using Crucible.Loop;
 using Crucible.Physics;
 
-namespace Crucible.Tests;
+namespace Crucible.Tests.PhysicsPlugin;
 
-// The physics contract from C# (ADR 0075), under JIT and NativeAOT: its
-// gameplay systems join a schedule only when asked, the null physics's
-// queries answer through the bindings, and its components save.
+// The Physics plugin from C# (ADR 0075, 0156): its gameplay systems join a
+// schedule only when asked, its queries answer through the bindings, and
+// its components save.
 public class PhysicsContractTests
 {
     [Before(Class)]
-    public static void Register() => Crucible.Scenes.EngineComponents.Register();
+    public static void Register() => PluginSetup.Start();
 
     private static string[] Names(ScheduleBuilder builder) => [.. builder.Build().Systems.Select(system => system.Name)];
 
@@ -30,7 +30,7 @@ public class PhysicsContractTests
     }
 
     [Test]
-    public async Task TheNullPhysicsAnswersThroughTheBindings()
+    public async Task ItsQueriesAnswerThroughTheBindings()
     {
         using World world = new();
         RayHit hit = Crucible.Physics.Api.Raycast(world.Handle, Vector3.Zero, Vector3.UnitZ, 100, QueryFilter.Default);
@@ -66,5 +66,16 @@ public class PhysicsContractTests
         await Assert.That(SavedComponents.Find("Crucible.Physics.Collider")).IsNotNull();
         await Assert.That(SavedComponents.Find("Crucible.Physics.Joint")).IsNotNull();
         await Assert.That(SavedComponents.Find("Crucible.Physics.CharacterController")).IsNotNull();
+    }
+
+    [Test]
+    public async Task ItsComponentsCarryPickerHintsFromItsHeader()
+    {
+        // The binding generator's CRUCIBLE_HINT_ASSET and friends, through the C# mirrors.
+        Crucible.Serialization.SerializedField[] collider = [.. Collider.SerializedFields];
+        await Assert.That(string.Join(",", collider.Single(field => field.Name == "Mesh").AssetKinds)).IsEqualTo(".crmesh");
+        await Assert.That(collider.Single(field => field.Name == "MeshIndex").MeshOf).IsEqualTo("Mesh");
+        Crucible.Serialization.SerializedField other = Joint.SerializedFields.Single(field => field.Name == "Other");
+        await Assert.That(string.Join(",", other.EntityComponents)).IsEqualTo("Crucible.Physics.Collider");
     }
 }

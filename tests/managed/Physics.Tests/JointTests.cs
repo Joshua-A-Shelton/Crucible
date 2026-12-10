@@ -4,16 +4,16 @@ using Crucible.Loop;
 using Crucible.Physics;
 using Crucible.Scenes;
 
-namespace Crucible.Tests;
+namespace Crucible.Tests.PhysicsPlugin;
 
-// Joints from C# (ADR 0092), under JIT and NativeAOT: every kind saves by
+// Joints from C# (ADR 0092), on the Physics plugin (ADR 0156): every kind saves by
 // name, and a block held to the world by a fixed joint doesn't fall while a
 // free one does.
 [NotInParallel("jobs")]
 public class JointTests
 {
     [Before(Class)]
-    public static void Register() => EngineComponents.Register();
+    public static void Register() => PluginSetup.Start();
 
     [Test]
     public async Task EveryKindSavesByName()

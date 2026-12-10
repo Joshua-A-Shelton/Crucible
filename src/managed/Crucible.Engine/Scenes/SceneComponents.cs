@@ -70,7 +70,6 @@ internal static class EngineComponents
         Crucible.Render.Api.RegisterLights();
         // The physics and audio contracts (ADR 0075): their components, and
         // the null defaults' systems unless an implementation's came first.
-        Crucible.Physics.Api.RegisterPhysics();
         Crucible.Physics2D.Api.RegisterPhysics2D();
         Crucible.Audio.Api.RegisterAudio();
         // The pose runtime (ADR 0079) and the frame's debug lines.
@@ -92,11 +91,6 @@ internal static class EngineComponents
         Components.Register<Crucible.Render.SpotLight>();
         Components.Register<Crucible.Render.AmbientLight>();
         Components.Register<Crucible.Render.Sky>();
-        Components.Register<Crucible.Physics.RigidBody>();
-        Components.Register<Crucible.Physics.Collider>();
-        Components.Register<Crucible.Physics.Joint>();
-        Components.Register<Crucible.Physics.CharacterController>();
-        Components.Register<Crucible.Physics.Hitbox>();
         Components.Register<Crucible.Physics2D.RigidBody2D>();
         Components.Register<Crucible.Physics2D.Collider2D>();
         Components.Register<Crucible.Physics2D.Joint2D>();
@@ -141,11 +135,6 @@ internal static class EngineComponents
         SavedComponents.Add<Crucible.Render2D.PointLight2D>();
         SavedComponents.Add<Crucible.Render2D.SpotLight2D>();
         SavedComponents.Add<Crucible.Render2D.AmbientLight2D>();
-        SavedComponents.Add<Crucible.Physics.RigidBody>();
-        SavedComponents.Add<Crucible.Physics.Collider>();
-        SavedComponents.Add<Crucible.Physics.Joint>();
-        SavedComponents.Add<Crucible.Physics.CharacterController>();
-        SavedComponents.Add<Crucible.Physics.Hitbox>();
         SavedComponents.Add<Crucible.Physics2D.RigidBody2D>();
         SavedComponents.Add<Crucible.Physics2D.Collider2D>();
         SavedComponents.Add<Crucible.Physics2D.Joint2D>();

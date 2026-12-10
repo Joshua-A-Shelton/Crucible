@@ -143,8 +143,9 @@ public static class Host
         game?.RegisterComponents();
         Services services = new();
         game?.RegisterServices(services);
-        // The engine's components and default subsystems (the null physics and
-        // audio, ADR 0075) before the schedule is built.
+        // The engine's components and default subsystems (2D physics and
+        // audio, ADR 0075; 3D physics is a plugin's, ADR 0156) before the
+        // schedule is built.
         Scenes.EngineComponents.Register();
         // A game runs the gameplay systems; the editor plays them in its play
         // mode, not in its own schedule.

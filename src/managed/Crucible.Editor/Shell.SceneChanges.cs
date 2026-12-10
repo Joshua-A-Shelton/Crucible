@@ -19,6 +19,10 @@ internal sealed partial class Shell
     private readonly List<(string Kind, Func<World, AssetEntry, AssetPreview?> Fill, EditorContext Owner)> _assetPreviews = [];
     private readonly List<(Func<Entity, bool> Has, Action<Entity, ToolView, ToolCanvas> Draw, EditorContext Owner)> _gizmos = [];
     private readonly List<(Action<World> Draw, EditorContext Owner)> _overlays = [];
+    private readonly List<AssetMenuItem> _assetMenuItems = [];
+
+    private sealed record AssetMenuItem(string Path, Func<AssetEntry, bool> Shows, Action<AssetEntry> Run,
+        Func<AssetEntry, bool>? IsChecked, EditorContext Owner);
 
     // -----------------------------------------------------------------------
     // Extensions' own edits: no questions, no events
@@ -179,6 +183,32 @@ internal sealed partial class Shell
         owner.OnStop(() => _assetCreateItems.Remove(item));
     }
 
+    internal void AddAssetMenuItem(string path, Func<AssetEntry, bool> shows, Action<AssetEntry> run,
+        Func<AssetEntry, bool>? isChecked, EditorContext owner)
+    {
+        AssetMenuItem item = new(path, shows, run, isChecked, owner);
+        _assetMenuItems.Add(item);
+        owner.OnStop(() => _assetMenuItems.Remove(item));
+    }
+
+    /// <summary>Extensions' items in an asset's right-click menu (ADR 0156), those showing for it.</summary>
+    internal void AddAssetMenuItems(Menu menu, AssetEntry asset)
+    {
+        foreach (AssetMenuItem item in _assetMenuItems.ToArray())
+        {
+            bool shows = false, isChecked = false;
+            Guard(item.Owner, item.Path, () =>
+            {
+                shows = item.Shows(asset);
+                isChecked = shows && item.IsChecked?.Invoke(asset) == true;
+            });
+            if (shows && AddPathItem(menu, item.Path, () => Guard(item.Owner, item.Path, () => item.Run(asset))) is { } added)
+            {
+                added.IsChecked = isChecked;
+            }
+        }
+    }
+
     /// <summary>
     /// Extensions' items in the Hierarchy's Create menu (a context menu or a
     /// submenu of it), by path, given the entity clicked.
@@ -201,12 +231,12 @@ internal sealed partial class Shell
     }
 
     // An item at a path ("2D/Tilemap"), joining submenus already there.
-    private static void AddPathItem(Menu menu, string path, Action run)
+    private static MenuItem? AddPathItem(Menu menu, string path, Action run)
     {
         string[] parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (parts.Length == 0)
         {
-            return;
+            return null;
         }
         Menu at = menu;
         foreach (string part in parts[..^1])
@@ -220,7 +250,7 @@ internal sealed partial class Shell
             at.Add(new MenuItem(part) { Submenu = submenu });
             at = submenu;
         }
-        at.Add(parts[^1], run);
+        return at.Add(parts[^1], run);
     }
 
     // -----------------------------------------------------------------------

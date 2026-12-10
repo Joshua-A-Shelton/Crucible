@@ -366,6 +366,14 @@ public sealed class EditorScene
     /// <summary>Whether View > Queries is on: the frame's physics queries drawn.</summary>
     public bool ShowsQueries => _shell.ShowsQueries;
 
+    /// <summary>The colliders' outline color, for an overlay's own (ADR 0156).</summary>
+    public System.Numerics.Vector4 ColliderColor => Shell.ColliderColor;
+
+    /// <summary>A drawn query's color where it found nothing, and where it hit (ADR 0156).</summary>
+    public System.Numerics.Vector4 QueryMissedColor => Shell.QueryMissedColor;
+
+    public System.Numerics.Vector4 QueryHitColor => Shell.QueryHitColor;
+
     /// <summary>
     /// An item in the Hierarchy's right-click Create menu, at a path
     /// ("2D/Tilemap"), given the entity clicked (the parent) or none.
@@ -578,6 +586,20 @@ public sealed class EditorAssets
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(create);
         _shell.AddAssetCreateItem(path, create, _context);
+    }
+
+    /// <summary>
+    /// An item in an asset's right-click menu, at a path ("Generate
+    /// Collision/Mesh"), on the assets <paramref name="shows"/> is true for;
+    /// <paramref name="isChecked"/> marks it (ADR 0156).
+    /// </summary>
+    public void AddMenuItem(string path, Func<AssetEntry, bool> shows, Action<AssetEntry> run,
+        Func<AssetEntry, bool>? isChecked = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(shows);
+        ArgumentNullException.ThrowIfNull(run);
+        _shell.AddAssetMenuItem(path, shows, run, isChecked, _context);
     }
 
     /// <summary>

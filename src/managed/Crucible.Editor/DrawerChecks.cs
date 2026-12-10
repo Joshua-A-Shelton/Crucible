@@ -17,8 +17,8 @@ namespace Crucible.Editor;
 /// section by its drawer, the generated editors it placed, the field type's
 /// and the marked field's drawers inside it; values read as their types and
 /// set as undo steps, a change of several sets one step; the prefab
-/// override seen; only the new drawers after a reload; and the editor's own
-/// Collider drawer.
+/// override seen; only the new drawers after a reload; and the Physics
+/// plugin's Collider drawer.
 /// </summary>
 [System(Phases.RenderPrepare)]
 internal sealed class DrawerChecks : GameSystem
@@ -138,13 +138,13 @@ internal sealed class DrawerChecks : GameSystem
         Check(Text(stats, "stats: strength 13, crit 0, overridden True") && shell.History.UndoCount == steps + 1,
             "three sets in a change are one undo step", $"{shell.History.UndoCount - steps}");
 
-        // The editor's own: a Collider's section by its drawer.
+        // An official plugin's: a Collider's section by the Physics plugin's drawer.
         Entity box = shell.CreateEmpty(Entity.Null);
         shell.AddComponent(box, "Crucible.Physics.Collider");
         shell.Selection.Selected = box;
         yield return 3;
         Check(inspector.Sections.FirstOrDefault(section => section.Component == "Crucible.Physics.Collider")?.HasDrawer == true,
-            "the editor's own Collider section is a drawer too");
+            "the Physics plugin's Collider section is a drawer too");
 
         // A reload: the new drawers, the old code gone.
         stats = null;

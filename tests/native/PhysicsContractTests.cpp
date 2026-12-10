@@ -1,10 +1,10 @@
-// The physics contract (ADR 0075): its components and gameplay systems
-// registered, the null physics answering every call, and an installed
-// service taking over.
+// The Physics plugin's registration (ADR 0075, 0156): its components and
+// gameplay systems, and its calls on a world with nothing in it.
 
 #include "SubsystemTestSupport.h"
 
-#include <crucible/Physics.h>
+#include "Physics3D.h"
+
 #include <crucible/Transform.h>
 
 #include <doctest/doctest.h>
@@ -12,7 +12,7 @@
 using namespace crucible;
 using namespace crucible::physics;
 
-TEST_CASE("The physics contract registers its components and gameplay systems")
+TEST_CASE("The Physics plugin registers its components and gameplay systems")
 {
     registerPhysics();
     for (std::string_view name : {"Physics.Sync", "Physics.Step", "Physics.WriteBack"})
@@ -31,7 +31,7 @@ TEST_CASE("The physics contract registers its components and gameplay systems")
     CHECK(ecs::componentIdOf<CharacterController> != ecs::invalidComponent);
 }
 
-TEST_CASE("The null physics finds nothing and moves characters freely")
+TEST_CASE("Physics finds nothing in an empty world and moves characters freely")
 {
     registerPhysics();
     scenes::registerTransforms();
@@ -59,29 +59,5 @@ TEST_CASE("The null physics finds nothing and moves characters freely")
     CHECK(moved.position.z == 2);
     CHECK_FALSE(moved.grounded);
     CHECK(ecs::read<scenes::LocalTransform>(*world, character)->position.z == 2);
-    ecs::destroyWorld(world);
-}
-
-namespace {
-
-RayHit alwaysHit(ecs::World&, Vector3, Vector3, float distance, QueryFilter)
-{
-    return {true, {}, {0, 0, 0}, {0, 1, 0}, distance / 2};
-}
-
-} // namespace
-
-TEST_CASE("An installed physics service answers the calls")
-{
-    const PhysicsService before = physicsService();
-    PhysicsService replacement = before;
-    replacement.raycast = alwaysHit;
-    installPhysics(replacement);
-    ecs::World* world = ecs::createWorld();
-    const RayHit hit = raycast(*world, {0, 0, 0}, {0, 0, 1}, 10, defaultQueryFilter());
-    CHECK(hit.hit);
-    CHECK(hit.distance == 5);
-    installPhysics(before);
-    CHECK_FALSE(raycast(*world, {0, 0, 0}, {0, 0, 1}, 10, defaultQueryFilter()).hit);
     ecs::destroyWorld(world);
 }

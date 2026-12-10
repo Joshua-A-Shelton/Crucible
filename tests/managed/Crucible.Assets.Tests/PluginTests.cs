@@ -263,12 +263,30 @@ public class PluginTests
         // A file from before the list, without it: all of them too.
         File.WriteAllText(scratch.Project.ProjectFilePath, "{ \"Name\": \"Game\" }");
         await Assert.That(Project.Open(scratch.Project.ProjectFilePath).Official.Single()).IsEqualTo(OfficialPlugins.All);
-        File.WriteAllText(scratch.Project.ProjectFilePath, "{ \"Name\": \"Game\", \"Official\": [] }");
+        File.WriteAllText(scratch.Project.ProjectFilePath, "{ \"Name\": \"Game\", \"Official\": [], \"Plugins\": 2 }");
         Project none = Project.Open(scratch.Project.ProjectFilePath);
         await Assert.That(none.Official).IsEmpty();
         // Saving the build settings keeps the list as it is.
         none.SaveBuild(new BuildSettings());
         await Assert.That(Project.Open(scratch.Project.ProjectFilePath).Official).IsEmpty();
+    }
+
+    [Test]
+    public async Task AnOldProjectListingItsPluginsGetsThoseTheEngineMovedIntoOnce()
+    {
+        using Scratch scratch = new();
+        // From before ADR 0156: its list gains Physics, and the file is marked.
+        File.WriteAllText(scratch.Project.ProjectFilePath, "{ \"Name\": \"Game\", \"Official\": [\"Tilemaps\"] }");
+        Project old = Project.Open(scratch.Project.ProjectFilePath);
+        await Assert.That(string.Join(",", old.Official)).IsEqualTo("Tilemaps," + string.Join(",", Project.MovedIntoPlugins));
+        string written = File.ReadAllText(scratch.Project.ProjectFilePath);
+        await Assert.That(written).Contains($"\"Plugins\": {Project.PluginsVersion}");
+        // Taken out again afterwards, it stays out.
+        old.SetOfficial(["Tilemaps"]);
+        await Assert.That(string.Join(",", Project.Open(scratch.Project.ProjectFilePath).Official)).IsEqualTo("Tilemaps");
+        // A new project is marked from the start.
+        await Assert.That(File.ReadAllText(Project.Create(Path.Combine(scratch.Project.Root, "New"), "New", []).ProjectFilePath))
+            .Contains($"\"Plugins\": {Project.PluginsVersion}");
     }
 
     [Test]

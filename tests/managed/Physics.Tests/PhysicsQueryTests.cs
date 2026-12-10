@@ -4,16 +4,16 @@ using Crucible.Loop;
 using Crucible.Physics;
 using Crucible.Scenes;
 
-namespace Crucible.Tests;
+namespace Crucible.Tests.PhysicsPlugin;
 
-// Physics queries from C# (ADR 0090), under JIT and NativeAOT: a world
+// Physics queries from C# (ADR 0090), on the Physics plugin (ADR 0156): a world
 // played a few ticks by the engine's own physics systems, then asked. One at
 // a time: physics is main-thread only, and steps on the job system.
 [NotInParallel("jobs")]
 public class PhysicsQueryTests
 {
     [Before(Class)]
-    public static void Register() => EngineComponents.Register();
+    public static void Register() => PluginSetup.Start();
 
     private static Entity Block(World world, Vector3 at, bool trigger = false)
     {

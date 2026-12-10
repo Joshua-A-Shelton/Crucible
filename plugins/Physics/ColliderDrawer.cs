@@ -1,17 +1,17 @@
 using System.Text.Json.Nodes;
 using Crucible.Physics;
-using Crucible.Physics2D;
+using Crucible.Editor;
 using Crucible.Serialization;
 using Crucible.UI;
 
-namespace Crucible.Editor;
+namespace Crucible.Physics.Editor;
 
 /// <summary>
 /// The Collider's section (ADR 0087, 0126): its generated fields, with the
 /// notice that its model has no collision of that kind right under where the
 /// model is chosen, the model's fields marked while it shows.
 /// </summary>
-internal sealed class ColliderDrawer(Shell shell) : Drawer<Collider>
+internal sealed class ColliderDrawer(EditorContext plugin) : Drawer<Collider>
 {
     private readonly List<FieldEditor> _model = [];
     private ColliderNotice? _notice;
@@ -31,7 +31,7 @@ internal sealed class ColliderDrawer(Shell shell) : Drawer<Collider>
             }
             if (field.Name == "MeshIndex")
             {
-                _notice = new ColliderNotice(shell);
+                _notice = new ColliderNotice(plugin);
                 fields.Add(_notice);
             }
         }

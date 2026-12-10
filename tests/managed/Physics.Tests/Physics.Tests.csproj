@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The official Physics plugin's tests (ADR 0156): its components,
+       queries, joints, and characters from C#, which moved out of the
+       engine with it, on its native module loaded from the editor's
+       Plugins/Physics (CRUCIBLE_OFFICIAL_PLUGINS). JIT only; its native
+       code is the native tests' too. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Crucible.Tests.PhysicsPlugin</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TUnit" Version="1.76.28" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../plugins/Physics/Physics.Editor.csproj" />
+    <ProjectReference Include="../../../plugins/Physics/Runtime/Physics.csproj" />
+    <ProjectReference Include="../../../src/managed/Crucible.Editor/Crucible.Editor.csproj" />
+    <ProjectReference Include="../../../src/managed/Crucible.Engine/Crucible.Engine.csproj" />
+    <ProjectReference Include="../../../src/managed/Crucible.Assets/Crucible.Assets.csproj" />
+  </ItemGroup>
+
+</Project>

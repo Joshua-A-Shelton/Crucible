@@ -354,26 +354,16 @@ public sealed class AssetsPanel : EditorPanel
         if (tile.Asset is { Importer.Length: > 0 } asset)
         {
             menu.Add("Reimport", () => _shell.Reimport(asset.Id));
-            // Its settings in the inspector (ADR 0087); a model's Collision
-            // also here, applied and reimported at once.
-            if (_shell.Database?.SettingsOf(asset.Id) is { } settings)
+            // Its settings in the inspector (ADR 0087).
+            if (_shell.Database?.SettingsOf(asset.Id) is not null)
             {
                 menu.Add("Import Settings…", () => Select(tile));
-                if (settings["Collision"] is JsonValue current && current.TryGetValue(out string? chosen))
-                {
-                    Menu collision = new();
-                    foreach (string kind in (string[])["None", "Mesh", "Convex"])
-                    {
-                        MenuItem item = collision.Add(kind, () =>
-                        {
-                            settings["Collision"] = kind;
-                            _shell.ApplyImportSettings(asset.Id, settings);
-                        });
-                        item.IsChecked = kind == chosen;
-                    }
-                    menu.Add(new MenuItem("Generate Collision") { Submenu = collision });
-                }
             }
+        }
+        // Extensions' items for it (ADR 0156): the Physics plugin's Generate Collision.
+        if (tile.Asset is { } extended)
+        {
+            _shell.AddAssetMenuItems(menu, extended);
         }
         // New assets beside it, or in it if it's a folder.
         string folder = tile.IsFolder ? tile.Path : AssetPaths.FolderOf(tile.Path);

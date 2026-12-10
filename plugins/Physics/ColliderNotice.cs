@@ -3,30 +3,31 @@ using System.Text.Json.Nodes;
 using Crucible.Assets;
 using Crucible.Assets.Importers;
 using Crucible.Binary;
-using Crucible.Physics;
+using Crucible.Editor;
 using Crucible.UI;
 
-namespace Crucible.Editor;
+namespace Crucible.Physics.Editor;
 
 /// <summary>
 /// Under a Mesh or Convex Collider's Mesh field, when its model has no
 /// collision of that kind generated for its mesh (ADR 0087), unless the
 /// collider's Generate If Missing builds it at load: says so, with a button
-/// that sets the model's Generate Collision and reimports it. A model
+/// that sets the model's Generate Collision (the plugin's import extension,
+/// ADR 0156) and reimports it. A model
 /// generates one kind for all its meshes, so the other kind replaces it.
 /// </summary>
 internal sealed class ColliderNotice : UIElement
 {
-    private readonly Shell _shell;
+    private readonly EditorContext _editor;
     private readonly Label _text = new() { Wrap = true };
     private readonly Button _generate = new("");
     private string? _checked; // the model, kind, and mesh last looked at
     private AssetId _model;
     private ShapeKind _kind;
 
-    public ColliderNotice(Shell shell)
+    public ColliderNotice(EditorContext editor)
     {
-        _shell = shell;
+        _editor = editor;
         _text.Classes.Add("log-warning");
         _generate.Clicked += _ => Generate();
         _generate.HorizontalAlignment = HorizontalAlignment.Start;
@@ -41,9 +42,9 @@ internal sealed class ColliderNotice : UIElement
 
     public Button GenerateButton => _generate;
 
-    protected override void OnAttached(UIRoot root) => _shell.AssetsChanged += Forget;
+    protected override void OnAttached(UIRoot root) => _editor.Assets.Changed += Forget;
 
-    protected override void OnDetached(UIRoot root) => _shell.AssetsChanged -= Forget;
+    protected override void OnDetached(UIRoot root) => _editor.Assets.Changed -= Forget;
 
     private void Forget() => _checked = null;
 
@@ -62,7 +63,7 @@ internal sealed class ColliderNotice : UIElement
         _checked = key;
         _model = model;
         _kind = kind;
-        AssetEntry? entry = _shell.Database?.Find(model);
+        AssetEntry? entry = _editor.Assets.Database?.Find(model);
         bool missing = kind is ShapeKind.Mesh or ShapeKind.Convex && !generates && entry is not null &&
                        entry.Importer is "Mesh" or "Fbx" && !HasData(entry.Id, kind, index);
         Visibility = missing ? Visibility.Visible : Visibility.Collapsed;
@@ -70,7 +71,7 @@ internal sealed class ColliderNotice : UIElement
         {
             return;
         }
-        string imported = _shell.Database!.SettingsOf(model)?["Collision"]?.GetValue<string>() ?? "None";
+        string imported = PhysicsExtension.GeneratedCollision(_editor, model) ?? "None";
         string name = Path.GetFileName(entry!.Path);
         _text.Text = $"{name} has no {kind} collision generated";
         _generate.Text = imported is "None" || imported == kind.ToString()
@@ -82,7 +83,7 @@ internal sealed class ColliderNotice : UIElement
     // a model not imported yet is left alone (its import reports it).
     private bool HasData(AssetId model, ShapeKind kind, int index)
     {
-        if (_shell.Database!.ImportedFile(model) is not { } path)
+        if (_editor.Assets.Database!.ImportedFile(model) is not { } path)
         {
             return true;
         }
@@ -103,15 +104,7 @@ internal sealed class ColliderNotice : UIElement
         }
     }
 
-    private void Generate()
-    {
-        if (_shell.Database?.SettingsOf(_model) is not { } settings)
-        {
-            return;
-        }
-        settings["Collision"] = _kind.ToString();
-        _shell.ApplyImportSettings(_model, settings);
-    }
+    private void Generate() => PhysicsExtension.GenerateCollision(_editor, _model, _kind.ToString());
 
     private static ShapeKind Shape(JsonNode? node) => node is JsonValue value && value.TryGetValue(out string? name) &&
                                                       Enum.TryParse(name, out ShapeKind parsed)

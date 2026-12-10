@@ -15,15 +15,6 @@ internal sealed partial class Shell
     /// <summary>Changes when drawers are added or taken out (the Inspector rebuilds).</summary>
     internal int DrawersVersion { get; private set; }
 
-    // The editor's own drawers (ADR 0126), on the same API as extensions':
-    // the Collider's missing-collision notice. (The Collider2D's Edit Points
-    // is the Chains plugin's, ADR 0139.)
-    private void RegisterDrawers()
-    {
-        EditorContext editor = new(this, "Crucible.Editor");
-        editor.Inspector.AddComponentDrawer(() => new ColliderDrawer(this));
-    }
-
     internal void AddDrawer(DrawerRegistration drawer)
     {
         _drawers.Add(drawer);

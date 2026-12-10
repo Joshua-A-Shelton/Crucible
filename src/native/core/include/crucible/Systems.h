@@ -57,7 +57,7 @@ struct SystemDesc
 CRUCIBLE_EXPORT void registerSystem(const SystemDesc& desc);
 
 // Registers it unless a system of that name is registered already: an
-// engine default (the null physics, ADR 0075) that a replacement registered
+// engine default (the audio, ADR 0075) that a replacement registered
 // first keeps out. Thread-safe.
 CRUCIBLE_EXPORT void registerDefaultSystem(const SystemDesc& desc);
 

@@ -4,15 +4,15 @@ using Crucible.Loop;
 using Crucible.Physics;
 using Crucible.Scenes;
 
-namespace Crucible.Tests;
+namespace Crucible.Tests.PhysicsPlugin;
 
-// Characters from C# (ADR 0091), under JIT and NativeAOT: a world played a
+// Characters from C# (ADR 0091), on the Physics plugin (ADR 0156): a world played a
 // few ticks by the engine's physics, a character moved and launched.
 [NotInParallel("jobs")]
 public class CharacterTests
 {
     [Before(Class)]
-    public static void Register() => EngineComponents.Register();
+    public static void Register() => PluginSetup.Start();
 
     [Test]
     public async Task ACharacterFallsWithTheWorldsGravityAndEasesUpStepsByDefault()

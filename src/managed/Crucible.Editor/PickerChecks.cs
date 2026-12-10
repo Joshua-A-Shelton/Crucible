@@ -3,7 +3,6 @@ using Crucible.Animation;
 using Crucible.Audio;
 using Crucible.Ecs;
 using Crucible.Loop;
-using Crucible.Physics;
 using Crucible.Scenes;
 using Crucible.Serialization;
 using Crucible.UI;
@@ -97,31 +96,31 @@ internal sealed class PickerChecks : GameSystem
 
         // A collider: its Mesh lists models only, its Mesh Index waits for one.
         Entity prop = Make(shell, "Prop");
-        shell.SetComponent(prop, typeof(Collider).FullName!, new JsonObject { ["Shape"] = "Convex" }, "Add Component");
+        shell.SetComponent(prop, "Crucible.Physics.Collider", new JsonObject { ["Shape"] = "Convex" }, "Add Component");
         shell.Selection.Selected = prop;
         yield return 2;
         string[] meshes = [];
-        foreach (int wait in Open(inspector, typeof(Collider), "Mesh", options => meshes = options))
+        foreach (int wait in Open(inspector, "Crucible.Physics.Collider", "Mesh", options => meshes = options))
         {
             yield return wait;
         }
         Check(meshes.SequenceEqual(["None", "Models/House.gltf", "Models/Level.gltf", "Models/Walker.gltf"]), "a collider's Mesh lists only models",
             string.Join(", ", meshes));
-        ComboBox? index = Box(inspector, typeof(Collider), "MeshIndex");
+        ComboBox? index = Box(inspector, "Crucible.Physics.Collider", "MeshIndex");
         Check(index is { IsEnabled: false, SelectedOption: "Choose a model first" }, "Mesh Index waits for a model",
             index?.SelectedOption ?? "");
-        shell.SetComponent(prop, typeof(Collider).FullName!,
+        shell.SetComponent(prop, "Crucible.Physics.Collider",
             new JsonObject { ["Shape"] = "Convex", ["Mesh"] = walker.ToString(), ["MeshIndex"] = 0 }, "Edit");
         yield return 2;
         string[] names = [.. database.MeshNamesOf(walker)];
-        index = Box(inspector, typeof(Collider), "MeshIndex");
+        index = Box(inspector, "Crucible.Physics.Collider", "MeshIndex");
         Check(names.Length > 0 && index is { IsEnabled: true } && index.SelectedOption == $"{names[0]} (0)",
             "with a model, Mesh Index names its meshes", $"{index?.SelectedOption} of {string.Join(", ", names)}");
-        shell.SetComponent(prop, typeof(Collider).FullName!,
+        shell.SetComponent(prop, "Crucible.Physics.Collider",
             new JsonObject { ["Shape"] = "Convex", ["Mesh"] = walker.ToString(), ["MeshIndex"] = 3 }, "Edit");
         yield return 2;
-        Check(Box(inspector, typeof(Collider), "MeshIndex")?.SelectedOption == "Mesh 3 (missing)",
-            "an index past the model's meshes shows as missing", Box(inspector, typeof(Collider), "MeshIndex")?.SelectedOption ?? "");
+        Check(Box(inspector, "Crucible.Physics.Collider", "MeshIndex")?.SelectedOption == "Mesh 3 (missing)",
+            "an index past the model's meshes shows as missing", Box(inspector, "Crucible.Physics.Collider", "MeshIndex")?.SelectedOption ?? "");
 
         // An animator: Skeleton lists skinned models, Clip clips, State Machine state machines.
         Entity actor = Make(shell, "Actor");
@@ -129,15 +128,15 @@ internal sealed class PickerChecks : GameSystem
         shell.Selection.Selected = actor;
         yield return 2;
         string[] skeletons = [], clips = [], machines = [];
-        foreach (int wait in Open(inspector, typeof(Animator), "Skeleton", options => skeletons = options))
+        foreach (int wait in Open(inspector, typeof(Animator).FullName!, "Skeleton", options => skeletons = options))
         {
             yield return wait;
         }
-        foreach (int wait in Open(inspector, typeof(Animator), "Clip", options => clips = options))
+        foreach (int wait in Open(inspector, typeof(Animator).FullName!, "Clip", options => clips = options))
         {
             yield return wait;
         }
-        foreach (int wait in Open(inspector, typeof(Animator), "StateMachine", options => machines = options))
+        foreach (int wait in Open(inspector, typeof(Animator).FullName!, "StateMachine", options => machines = options))
         {
             yield return wait;
         }
@@ -159,7 +158,7 @@ internal sealed class PickerChecks : GameSystem
         shell.Selection.Selected = speaker;
         yield return 2;
         string[] sounds = [], gameSounds = [];
-        foreach (int wait in Open(inspector, typeof(AudioSource), "Clip", options => sounds = options))
+        foreach (int wait in Open(inspector, typeof(AudioSource).FullName!, "Clip", options => sounds = options))
         {
             yield return wait;
         }
@@ -169,7 +168,7 @@ internal sealed class PickerChecks : GameSystem
         Check(footsteps is not null, "the Walker's game has its Footsteps component");
         if (footsteps is not null)
         {
-            foreach (int wait in Open(inspector, footsteps.Type, "Sound", options => gameSounds = options))
+            foreach (int wait in Open(inspector, footsteps.Type.FullName!, "Sound", options => gameSounds = options))
             {
                 yield return wait;
             }
@@ -178,12 +177,12 @@ internal sealed class PickerChecks : GameSystem
 
         // A joint: Other lists other entities with a collider.
         Entity anchor = Make(shell, "Anchor");
-        shell.SetComponent(anchor, typeof(Collider).FullName!, new JsonObject(), "Add Component");
-        shell.SetComponent(prop, typeof(Joint).FullName!, new JsonObject(), "Add Component");
+        shell.SetComponent(anchor, "Crucible.Physics.Collider", new JsonObject(), "Add Component");
+        shell.SetComponent(prop, "Crucible.Physics.Joint", new JsonObject(), "Add Component");
         shell.Selection.Selected = prop;
         yield return 2;
         string[] others = [];
-        foreach (int wait in Open(inspector, typeof(Joint), "Other", options => others = options))
+        foreach (int wait in Open(inspector, "Crucible.Physics.Joint", "Other", options => others = options))
         {
             yield return wait;
         }
@@ -194,23 +193,23 @@ internal sealed class PickerChecks : GameSystem
         // lists its skeleton's bones, and a choice is kept as the name's hash.
         Entity hand = Make(shell, "Hand");
         shell.SetComponent(hand, typeof(BoneAttachment).FullName!, new JsonObject(), "Add Component");
-        shell.SetComponent(hand, typeof(Hitbox).FullName!, new JsonObject(), "Add Component");
+        shell.SetComponent(hand, "Crucible.Physics.Hitbox", new JsonObject(), "Add Component");
         shell.Selection.Selected = hand;
         yield return 2;
-        Check(Box(inspector, typeof(BoneAttachment), "Bone")?.SelectedOption == "No Animator above it",
-            "an attachment's Bone waits for an Animator above it", Box(inspector, typeof(BoneAttachment), "Bone")?.SelectedOption ?? "");
+        Check(Box(inspector, typeof(BoneAttachment).FullName!, "Bone")?.SelectedOption == "No Animator above it",
+            "an attachment's Bone waits for an Animator above it", Box(inspector, typeof(BoneAttachment).FullName!, "Bone")?.SelectedOption ?? "");
         shell.SetComponent(actor, typeof(Animator).FullName!, new JsonObject { ["Skeleton"] = walker.ToString() }, "Edit");
         Check(shell.Reparent(hand, actor, 0), "the hand goes under the actor");
         shell.Selection.Selected = hand;
         yield return 2;
         string[] bones = [], windows = [];
-        foreach (int wait in Open(inspector, typeof(BoneAttachment), "Bone", options => bones = options))
+        foreach (int wait in Open(inspector, typeof(BoneAttachment).FullName!, "Bone", options => bones = options))
         {
             yield return wait;
         }
         Check(bones.SequenceEqual(["None", .. database.BoneNamesOf(walker)]) && bones.Contains("RightFoot"),
             "an attachment's Bone lists the skeleton's bones", string.Join(", ", bones));
-        ComboBox? bone = Box(inspector, typeof(BoneAttachment), "Bone");
+        ComboBox? bone = Box(inspector, typeof(BoneAttachment).FullName!, "Bone");
         if (bone is not null)
         {
             bone.SelectedIndex = Array.IndexOf(bones, "RightFoot");
@@ -218,19 +217,19 @@ internal sealed class PickerChecks : GameSystem
         }
         Check(shell.World.Read<BoneAttachment>(hand).Bone == AnimationEvent.NameOf("RightFoot"), "choosing one keeps its hash",
             shell.World.Read<BoneAttachment>(hand).Bone.ToString("x8"));
-        Check(Box(inspector, typeof(BoneAttachment), "Bone")?.SelectedOption == "RightFoot", "and shows its name");
+        Check(Box(inspector, typeof(BoneAttachment).FullName!, "Bone")?.SelectedOption == "RightFoot", "and shows its name");
 
         // A hitbox's Window lists the windows on the project's clips.
-        foreach (int wait in Open(inspector, typeof(Hitbox), "Window", options => windows = options))
+        foreach (int wait in Open(inspector, "Crucible.Physics.Hitbox", "Window", options => windows = options))
         {
             yield return wait;
         }
         Check(windows.SequenceEqual(["None", .. database.WindowNames()]) && windows.Contains("Kick"),
             "a hitbox's Window lists the clips' windows", string.Join(", ", windows));
-        shell.SetComponent(hand, typeof(Hitbox).FullName!, new JsonObject { ["Window"] = 12345u }, "Edit");
+        shell.SetComponent(hand, "Crucible.Physics.Hitbox", new JsonObject { ["Window"] = 12345u }, "Edit");
         yield return 2;
-        Check(Box(inspector, typeof(Hitbox), "Window")?.SelectedOption == "#00003039 (not found)",
-            "a hash no window has shows as not found", Box(inspector, typeof(Hitbox), "Window")?.SelectedOption ?? "");
+        Check(Box(inspector, "Crucible.Physics.Hitbox", "Window")?.SelectedOption == "#00003039 (not found)",
+            "a hash no window has shows as not found", Box(inspector, "Crucible.Physics.Hitbox", "Window")?.SelectedOption ?? "");
     }
 
     private static Entity Make(Shell shell, string name)
@@ -240,16 +239,16 @@ internal sealed class PickerChecks : GameSystem
         return entity;
     }
 
-    private static ComboBox? Box(InspectorPanel inspector, Type component, string field) =>
-        H.Descendants(inspector).OfType<ComponentSection>().FirstOrDefault(section => section.Component == component.FullName)
+    private static ComboBox? Box(InspectorPanel inspector, string component, string field) =>
+        H.Descendants(inspector).OfType<ComponentSection>().FirstOrDefault(section => section.Component == component)
             ?.Editors.FirstOrDefault(editor => editor.Field.Name == field)?.Controls.OfType<ComboBox>().FirstOrDefault();
 
     // Opens a field's drop-down with a click (focused first, which scrolls
     // it into view), reads its choices, and closes it.
-    private IEnumerable<int> Open(InspectorPanel inspector, Type component, string field, Action<string[]> read)
+    private IEnumerable<int> Open(InspectorPanel inspector, string component, string field, Action<string[]> read)
     {
         ComboBox? box = Box(inspector, component, field);
-        Check(box is not null, $"{component.Name}.{field} is a drop-down");
+        Check(box is not null, $"{component[(component.LastIndexOf('.') + 1)..]}.{field} is a drop-down");
         if (box is null)
         {
             yield break;
@@ -258,7 +257,7 @@ internal sealed class PickerChecks : GameSystem
         yield return 1;
         V.Click(box.Root!, V.Center(box));
         yield return 1;
-        Check(box.IsOpen, $"{component.Name}.{field}'s list opens");
+        Check(box.IsOpen, $"{component[(component.LastIndexOf('.') + 1)..]}.{field}'s list opens");
         read([.. box.Options]);
         box.Popup.Close();
         yield return 1;

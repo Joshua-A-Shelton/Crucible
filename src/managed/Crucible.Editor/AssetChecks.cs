@@ -292,10 +292,13 @@ internal sealed class AssetChecks : GameSystem
     /// plugins left out of its project file (ADR 0123): a local Walker may
     /// have some, and the official ones add editors and extensions too, which
     /// would add to what a check of extensions sees. An official plugin's
-    /// own checks keep theirs (<paramref name="official"/>, ADR 0139).
+    /// own checks keep theirs (<paramref name="official"/>, ADR 0139). The
+    /// plugins the engine's own parts moved into stay (the Walker's game
+    /// uses Physics, ADR 0156).
     /// </summary>
     internal static void LeaveOutLocalCode(string copy, params string[] official)
     {
+        official = [.. Crucible.Assets.Project.MovedIntoPlugins.Union(official, StringComparer.Ordinal)];
         foreach (string folder in (string[])[Path.Combine(copy, "Code", GameBuilder.EditorFolder), Path.Combine(copy, "Plugins")])
         {
             if (Directory.Exists(folder))
@@ -308,6 +311,7 @@ internal sealed class AssetChecks : GameSystem
             if (System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file)) is System.Text.Json.Nodes.JsonObject project)
             {
                 project["Official"] = new System.Text.Json.Nodes.JsonArray([.. official.Select(name => System.Text.Json.Nodes.JsonValue.Create(name))]);
+                project["Plugins"] = Crucible.Assets.Project.PluginsVersion; // exactly these (ADR 0156)
                 File.WriteAllText(file, project.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
             }
         }

@@ -74,7 +74,6 @@ internal sealed partial class Shell
         RegisterPanels();
         // What the editor's own editors open (ADR 0120), and its tools (ADR 0121).
         RegisterTools();
-        RegisterDrawers();
         RegisterCommands();
         BuildMenus();
         RestoreLayout(Settings.Layout);
@@ -558,17 +557,15 @@ internal sealed partial class Shell
         }
         if (ShowsColliders)
         {
-            // Every collider's outline (ADR 0085), from its components.
-            Crucible.Physics.Collider.DrawColliders(world, _colliderColor);
-            Crucible.Physics2D.Collider2D.DrawColliders(world, _colliderColor);
+            // Every 2D collider's outline (ADR 0085), from its components;
+            // 3D's are the Physics plugin's overlay (ADR 0156).
+            Crucible.Physics2D.Collider2D.DrawColliders(world, ColliderColor);
         }
-        // The frame's queries (ADR 0090), kept by the core only while shown.
-        Crucible.Physics.Api.RecordQueries(ShowsQueries);
+        // The frame's 2D queries (ADR 0090), kept by the core only while shown.
         Crucible.Physics2D.Api.RecordQueries2D(ShowsQueries);
         if (ShowsQueries)
         {
-            Crucible.Physics.Api.DrawQueries(_queryMissColor, _queryHitColor);
-            Crucible.Physics2D.Api.DrawQueries2D(_queryMissColor, _queryHitColor);
+            Crucible.Physics2D.Api.DrawQueries2D(QueryMissedColor, QueryHitColor);
         }
         // Extensions' overlays (ADR 0156), every frame: each reads ShowsColliders
         // and ShowsQueries itself.
@@ -873,14 +870,14 @@ internal sealed partial class Shell
     public bool ShowsSkeletons { get; set; }
 
     // Green, apart from the skeletons' blue and the selection's orange.
-    private static readonly Vector4 _colliderColor = new(0.4f, 1.0f, 0.45f, 1.0f);
+    internal static readonly Vector4 ColliderColor = new(0.4f, 1.0f, 0.45f, 1.0f);
 
     /// <summary>Whether the views draw every collider's outline (View > Colliders, ADR 0085).</summary>
     public bool ShowsColliders { get; set; }
 
     // A query's path in a stronger green than the colliders', red where it hit.
-    private static readonly Vector4 _queryMissColor = new(0.1f, 0.85f, 0.1f, 1.0f);
-    private static readonly Vector4 _queryHitColor = new(1.0f, 0.25f, 0.2f, 1.0f);
+    internal static readonly Vector4 QueryMissedColor = new(0.1f, 0.85f, 0.1f, 1.0f);
+    internal static readonly Vector4 QueryHitColor = new(1.0f, 0.25f, 0.2f, 1.0f);
 
     /// <summary>Whether the views draw the game's physics queries each frame (View > Queries, ADR 0090).</summary>
     public bool ShowsQueries { get; set; }

@@ -55,7 +55,7 @@ public partial class PickerSample
     [AssetKind(".crmat")]
     public List<AssetId> Materials = [];
 
-    [EntityWith(typeof(Crucible.Physics.Collider))]
+    [EntityWith(typeof(Crucible.Physics2D.Collider2D))]
     public Entity Other;
 }
 
@@ -135,7 +135,7 @@ public class FieldTableTests
         await Assert.That(string.Join(",", fields[2].AssetKinds)).IsEqualTo(".crmesh");
         // A list's items pick as the list says.
         await Assert.That(string.Join(",", fields[3].Element!.AssetKinds)).IsEqualTo(".crmat");
-        await Assert.That(string.Join(",", fields[4].EntityComponents)).IsEqualTo("Crucible.Physics.Collider");
+        await Assert.That(string.Join(",", fields[4].EntityComponents)).IsEqualTo("Crucible.Physics2D.Collider2D");
         await Assert.That(TableSample.SerializedFields.Single(field => field.Name == "Model").AssetKinds.Count).IsEqualTo(0);
     }
 
@@ -143,11 +143,7 @@ public class FieldTableTests
     public async Task EngineComponentsCarryPickerHintsFromTheirHeaders()
     {
         // The binding generator's CRUCIBLE_HINT_ASSET and friends, through the C# mirrors.
-        SerializedField[] collider = [.. Crucible.Physics.Collider.SerializedFields];
-        await Assert.That(string.Join(",", collider.Single(field => field.Name == "Mesh").AssetKinds)).IsEqualTo(".crmesh");
-        await Assert.That(collider.Single(field => field.Name == "MeshIndex").MeshOf).IsEqualTo("Mesh");
-        SerializedField other = Crucible.Physics.Joint.SerializedFields.Single(field => field.Name == "Other");
-        await Assert.That(string.Join(",", other.EntityComponents)).IsEqualTo("Crucible.Physics.Collider");
+        // (The Physics plugin's Collider and Joint: its own tests, ADR 0156.)
         SerializedField skeleton = Crucible.Animation.Animator.SerializedFields.Single(field => field.Name == "Skeleton");
         await Assert.That(skeleton.NeedsSkeleton).IsTrue();
         SerializedField mesh = Crucible.Scenes.MeshInstance.SerializedFields.Single(field => field.Name == "Mesh");

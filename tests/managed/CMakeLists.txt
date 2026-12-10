@@ -20,6 +20,12 @@ crucible_add_dotnet_test(Crucible.Generators.Tests)
 # The official Tilemaps plugin's (ADR 0138): editor-side, so JIT only.
 crucible_add_dotnet_test(Tilemaps.Tests)
 
+# The official Physics plugin's (ADR 0156): JIT only, on its native module
+# in the editor's Plugins/Physics.
+crucible_add_dotnet_test(Physics.Tests)
+set_property(TEST Physics.Tests APPEND PROPERTY ENVIRONMENT
+    "CRUCIBLE_OFFICIAL_PLUGINS=${CRUCIBLE_DOTNET_ARTIFACTS_DIR}/bin/Crucible.Editor/${CRUCIBLE_DOTNET_CONFIGURATION_DIR}/Plugins")
+
 # The official Steam plugin's (ADR 0145): without Steam, JIT only.
 crucible_add_dotnet_test(Steam.Tests)
 

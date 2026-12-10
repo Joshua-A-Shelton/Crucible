@@ -6,12 +6,15 @@
 #                         (crucibleModuleStart_<Name>_Native), linked into
 #                         NativeAOT games of projects using it
 # and its CRUCIBLE_EXPOSE bindings' C# for the plugin's runtime assembly.
+# LIBRARIES: third-party libraries it links (Physics: Box3D, ADR 0156),
+# which NativeAOT games link through CRUCIBLE_AOT_NATIVE_LIBRARIES.
 
 set(CRUCIBLE_OFFICIAL_PLUGINS_DIR
     "${CRUCIBLE_DOTNET_ARTIFACTS_DIR}/bin/Crucible.Editor/${CRUCIBLE_DOTNET_CONFIGURATION_DIR}/Plugins")
 set(CRUCIBLE_OFFICIAL_MODULES "" CACHE INTERNAL "")
 
 function(crucible_add_official_module name)
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "LIBRARIES")
     set(native "${CMAKE_CURRENT_SOURCE_DIR}/${name}/Native")
     set(library "${name}.Native")
     string(REPLACE "." "_" symbol "${library}")
@@ -34,7 +37,7 @@ function(crucible_add_official_module name)
     add_library(${symbol} SHARED ${sources} "${generated}/Bindings.g.cpp")
     crucible_set_compile_options(${symbol})
     target_include_directories(${symbol} PRIVATE "${native}")
-    target_link_libraries(${symbol} PRIVATE crucible_core)
+    target_link_libraries(${symbol} PRIVATE crucible_core ${arg_LIBRARIES})
     set_target_properties(${symbol} PROPERTIES
         PREFIX "" OUTPUT_NAME ${library}
         CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON
@@ -51,7 +54,7 @@ function(crucible_add_official_module name)
     add_library(${symbol}_static STATIC ${sources} "${generated}/Bindings.g.cpp")
     crucible_set_compile_options(${symbol}_static)
     target_include_directories(${symbol}_static PRIVATE "${native}")
-    target_link_libraries(${symbol}_static PRIVATE crucible_core_static)
+    target_link_libraries(${symbol}_static PRIVATE crucible_core_static ${arg_LIBRARIES})
     target_compile_definitions(${symbol}_static PRIVATE
         crucibleModuleStart=crucibleModuleStart_${symbol} crucibleModuleStop=crucibleModuleStop_${symbol})
     set_target_properties(${symbol}_static PROPERTIES
@@ -64,3 +67,4 @@ function(crucible_add_official_module name)
 endfunction()
 
 crucible_add_official_module(Tilemaps)
+crucible_add_official_module(Physics LIBRARIES box3d)

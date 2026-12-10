@@ -6,7 +6,7 @@
 
 #include "SpriteAnimation.h"
 #include "StateMachine.h"
-#include "TransformParts.h"
+#include <crucible/TransformParts.h>
 
 #include <crucible/Animation.h>
 #include <crucible/AssetLoads.h>

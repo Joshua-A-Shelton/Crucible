@@ -79,12 +79,14 @@ internal sealed class EditorApiChecks : GameSystem
         Menu edit = bar.Menus.First(menu => menu.Title == "Edit");
         Menu window = bar.Menus.First(menu => menu.Title == "Window");
         int editItems = edit.Items.Count, windowItems = window.Items.Count, menus = bar.Menus.Count;
+        // The official plugins' kept with the copy (Physics, ADR 0156) run already.
+        int running = shell.Extensions.Count();
 
         // Started: its panel, commands, and menus.
         File.WriteAllText(toolsFile, Tools(1, panel: true));
         _logged.Clear();
         Check(shell.BuildCode(), "the project builds with an extension", Logged());
-        Check(shell.Extensions.Count() == 1, "the extension starts");
+        Check(shell.Extensions.Count() == running + 1, "the extension starts");
         Menu? tools = bar.Menus.FirstOrDefault(menu => menu.Title == "Tools");
         Check(tools is not null && IndexOf(bar, tools) == IndexOf(bar, window) - 1, "a Tools menu, before Window");
         Menu? walker = tools?.Items.OfType<MenuItem>().FirstOrDefault(item => item.Title == "Walker")?.Submenu;
@@ -152,7 +154,7 @@ internal sealed class EditorApiChecks : GameSystem
         // The old submenu went with the old version; the new one is made again.
         walker = bar.Menus.FirstOrDefault(menu => menu.Title == "Tools")?.Items.OfType<MenuItem>()
             .FirstOrDefault(item => item.Title == "Walker")?.Submenu;
-        Check(shell.Extensions.Count() == 1 && walker?.Items.Count == 6 && window.Items.Count == windowItems + 2 &&
+        Check(shell.Extensions.Count() == running + 1 && walker?.Items.Count == 6 && window.Items.Count == windowItems + 2 &&
               edit.Items.Count == editItems + 2 && bar.Menus.Count == menus, // Tools is the editor's (Unpack Save, ADR 0142)
             "its commands and menus once, not twice");
         Check(!stats.IsAlive && Locate(shell, "Walker.Stats") is ({ } again, int at, { IsAlive: true }) && again == group && at == tab,
@@ -184,7 +186,7 @@ internal sealed class EditorApiChecks : GameSystem
         // Gone: nothing of it left.
         File.Delete(toolsFile);
         Check(shell.BuildCode(), "the project builds without its editor code");
-        Check(!shell.Extensions.Any() && OpenPanel(shell, "Walker.Stats") is null && bar.Menus.Count == menus &&
+        Check(shell.Extensions.Count() == running && OpenPanel(shell, "Walker.Stats") is null && bar.Menus.Count == menus &&
               edit.Items.Count == editItems && window.Items.Count == windowItems && shell.Commands.Find("Walker.Click") is null,
             "the extension, its panel, commands, and menus gone");
         shell.Logged -= _logged.Add;

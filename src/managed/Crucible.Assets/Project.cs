@@ -23,6 +23,14 @@ public partial class ProjectFile
     /// </summary>
     public List<string> Official = [OfficialPlugins.All];
 
+    /// <summary>
+    /// Which of the engine's moves into official plugins the file's
+    /// <see cref="Official"/> has been given (ADR 0156): missing, 1, for a
+    /// file from before them; <see cref="Project.PluginsVersion"/> once a
+    /// list has gained the plugins.
+    /// </summary>
+    public int Plugins = 1;
+
     /// <summary>The game's input actions (ADR 0141), an input asset; none for none.</summary>
     [AssetKind(".crinp")]
     public AssetId Input;
@@ -342,9 +350,16 @@ public sealed class Project
         AssetPaths.PluginOf(assetPath) is { } name &&
         (name == EditorRootName || name == GameRootName && IsMod || PluginNamed(name) is { IsCompiled: true });
 
+    /// <summary>The project file's <see cref="ProjectFile.Plugins"/> now (ADR 0156).</summary>
+    public const int PluginsVersion = 2;
+
+    /// <summary>The official plugins the engine's own parts moved into (ADR 0156): an older project listing its plugins gains them.</summary>
+    public static readonly IReadOnlyList<string> MovedIntoPlugins = ["Physics"];
+
     public static Project Open(string projectFile)
     {
         ProjectFile file = Json.Deserialize<ProjectFile>(File.ReadAllBytes(projectFile));
+        GiveMovedPlugins(projectFile, file);
         ModKit? kit = null;
         if (file.ModKit.Length > 0)
         {
@@ -364,6 +379,31 @@ public sealed class Project
         Directory.CreateDirectory(project.CacheFolder);
         project.RefreshPlugins();
         return project;
+    }
+
+    // A file from before the engine's parts moved into plugins, listing the
+    // official plugins it uses, gains them once (ADR 0156), so what the
+    // project used is still there; written back, marked done. A file using
+    // all of them has nothing to gain and isn't written.
+    private static void GiveMovedPlugins(string projectFile, ProjectFile file)
+    {
+        if (file.Plugins >= PluginsVersion || file.Official.Contains(Crucible.Assets.OfficialPlugins.All))
+        {
+            return;
+        }
+        foreach (string name in MovedIntoPlugins.Where(name => !file.Official.Contains(name)))
+        {
+            file.Official.Add(name);
+        }
+        file.Plugins = PluginsVersion;
+        try
+        {
+            Files.WriteAtomically(projectFile, Json.Serialize(file));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Read-only: used with the plugins, given them again next time.
+        }
     }
 
     /// <summary>
@@ -399,7 +439,7 @@ public sealed class Project
     {
         Directory.CreateDirectory(folder);
         string projectFile = Path.Combine(folder, name + Extension);
-        ProjectFile file = new() { Name = name };
+        ProjectFile file = new() { Name = name, Plugins = PluginsVersion };
         if (official is not null)
         {
             file.Official = [.. official];
@@ -426,6 +466,7 @@ public sealed class Project
             Name = name,
             ModKit = Path.GetRelativePath(Path.GetFullPath(folder), kit.Folder).Replace('\\', '/'),
             Official = [.. kit.File.Official],
+            Plugins = PluginsVersion,
         }));
         Project project = Open(projectFile);
         MakeFolders(project);

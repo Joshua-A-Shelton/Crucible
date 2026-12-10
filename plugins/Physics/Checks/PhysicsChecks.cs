@@ -2,23 +2,24 @@ using System.Text.Json.Nodes;
 using Crucible.Assets;
 using Crucible.Ecs;
 using Crucible.Loop;
-using Crucible.Physics;
+using Crucible.Editor;
 using Crucible.UI;
 using H = Crucible.Editor.HierarchyChecks;
 
-namespace Crucible.Editor;
+namespace Crucible.Physics.Editor;
 
 /// <summary>
-/// Import settings and engine messages checking themselves (ADR 0087), for
-/// CTest's launcher.jit.import-settings: run with the Walker's project and
-/// <c>--game-arg check-import-settings=&lt;folder&gt;</c>. On a copy of the
-/// project (in the folder): a Convex collider on the Walker, whose model has
-/// no collision data, shows the notice, and in play the core's warning
-/// reaches the Log; the notice's button cooks it. Then the model's settings
-/// in the inspector: an edit held, reverted, made again, and applied.
+/// The Physics plugin's editor part and import settings checking themselves
+/// (ADR 0087, 0156), for CTest's launcher.jit.physics: run with the
+/// Walker's project and <c>--game-arg check-physics=&lt;folder&gt;</c>. On a
+/// copy of the project (in the folder): a Convex collider on the Walker,
+/// whose model has no collision data, shows the notice, and in play the
+/// plugin's warning reaches the Log; the notice's button cooks it. Then the
+/// model's settings in the inspector, the plugin's Generate Collision among
+/// them: an edit held, reverted, made again, and applied; and the Assets
+/// menu's Generate Collision. Shipped beside the official plugin Physics.
 /// </summary>
-[System(Phases.RenderPrepare)]
-internal sealed class ImportSettingsChecks : GameSystem
+internal sealed class PhysicsChecks : OfficialPluginChecks
 {
     private IEnumerator<int>? _script;
     private int _wait;
@@ -26,11 +27,10 @@ internal sealed class ImportSettingsChecks : GameSystem
     private int _failures;
     private string _folder = "";
 
-    public override void Start(FrameContext context)
+    public override void Start(Shell shell, FrameContext context)
     {
-        if (!context.GameArguments.TryGetValue("check-import-settings", out string? folder))
+        if (!context.GameArguments.TryGetValue("check-physics", out string? folder))
         {
-            Enabled = false;
             return;
         }
         _folder = folder;
@@ -38,7 +38,7 @@ internal sealed class ImportSettingsChecks : GameSystem
         _wait = 3;
     }
 
-    public override void Run(FrameContext context)
+    public override void Run(Shell shell, FrameContext context)
     {
         if (_script is null || _wait-- > 0)
         {
@@ -58,8 +58,8 @@ internal sealed class ImportSettingsChecks : GameSystem
         }
         _script = null;
         Console.WriteLine(_failures == 0
-            ? $"ImportSettingsChecks: all {_checks} checks passed"
-            : $"ImportSettingsChecks: {_failures} of {_checks} checks failed");
+            ? $"PhysicsChecks: all {_checks} checks passed"
+            : $"PhysicsChecks: {_failures} of {_checks} checks failed");
         context.QuitRequested = true;
     }
 
@@ -67,7 +67,7 @@ internal sealed class ImportSettingsChecks : GameSystem
     {
         Shell shell = Shell.Current ?? throw new InvalidOperationException("No editor shell");
         string source = Path.GetDirectoryName(AssetChecks.SourceProjectFile(shell)) ?? "";
-        string copy = Path.Combine(Path.GetFullPath(_folder), "import-settings-project");
+        string copy = Path.Combine(Path.GetFullPath(_folder), "physics-project");
         if (Directory.Exists(copy))
         {
             Directory.Delete(copy, recursive: true);
@@ -84,10 +84,9 @@ internal sealed class ImportSettingsChecks : GameSystem
         InspectorPanel inspector = shell.Main.DockSpace.Panels.OfType<InspectorPanel>().Single();
         // The copy starts without collision generated, whatever the project's
         // own sidecar says (someone may have set it trying it by hand).
-        if (database.SettingsOf(model) is { } start && start["Collision"]?.GetValue<string>() != "None")
+        if (database.SettingsOf(model)?["Extensions"]?["Physics"]?["Collision"]?.GetValue<string>() is not "None")
         {
-            start["Collision"] = "None";
-            shell.ApplyImportSettings(model, start);
+            PhysicsExtension.GenerateCollision(Context(shell), model, "None");
             yield return 2;
         }
 
@@ -110,7 +109,7 @@ internal sealed class ImportSettingsChecks : GameSystem
         Check(notice is not null && notice.Parent is { } parent && IndexAfter(parent, meshFields.LastOrDefault()) == notice,
             "the notice is right under the Mesh fields");
 
-        // In play, the core's warning (stderr before) reaches the Log.
+        // In play, the plugin's warning reaches the Log.
         shell.Play();
         string warning = "Warning: a Convex collider's model has no Convex collision generated";
         long started = Environment.TickCount64;
@@ -118,7 +117,7 @@ internal sealed class ImportSettingsChecks : GameSystem
         {
             yield return 1;
         }
-        Check(Log(shell).Contains(warning, StringComparison.Ordinal), "the core's warning is in the Log", Tail(Log(shell)));
+        Check(Log(shell).Contains(warning, StringComparison.Ordinal), "the plugin's warning is in the Log", Tail(Log(shell)));
         Check(H.Descendants(shell.LogPanel!).OfType<TextField>().Any(field =>
                 field.Text.StartsWith(warning, StringComparison.Ordinal) && field.Classes.Contains("log-warning")),
             "the warning is marked as one");
@@ -158,7 +157,7 @@ internal sealed class ImportSettingsChecks : GameSystem
             yield break;
         }
         FieldEditor? hull = section.Editors.FirstOrDefault(editor => editor.Field.Name == "MaxHullVertices");
-        Check(hull is not null, "its fields are the importer's settings",
+        Check(hull is not null, "its fields include the plugin's",
             string.Join(", ", section.Editors.Select(editor => editor.Field.Name)));
         Check(section.Editors.Any(editor => editor.Field.Name == "Collision" && editor.Value?.GetValue<string>() == "Convex"),
             "it shows the applied Collision");
@@ -167,7 +166,7 @@ internal sealed class ImportSettingsChecks : GameSystem
         // An edit is held: marked, Apply enabled, the sidecar untouched; Revert drops it.
         IFieldOwner owner = section;
         string before = File.ReadAllText(sidecar);
-        owner.Edit(["MaxHullVertices"], JsonValue.Create(16), "Edit");
+        owner.Edit(["Extensions", "Physics", "MaxHullVertices"], JsonValue.Create(16), "Edit");
         yield return 1;
         Check(section.HasChanges && section.ApplyButton.IsEnabled, "an edit enables Apply");
         Check(hull is { IsOverridden: true }, "the edited field is marked");
@@ -180,14 +179,15 @@ internal sealed class ImportSettingsChecks : GameSystem
             hull?.Value?.ToJsonString() ?? "");
 
         // Applied: saved to the sidecar and imported again.
-        owner.Edit(["MaxHullVertices"], JsonValue.Create(16), "Edit");
+        owner.Edit(["Extensions", "Physics", "MaxHullVertices"], JsonValue.Create(16), "Edit");
         section.ApplyButton.Focus();
         yield return 1;
         Press(section.ApplyButton);
         yield return 3;
         Check(File.ReadAllText(sidecar).Contains("\"MaxHullVertices\": 16", StringComparison.Ordinal),
             "Apply saves the sidecar", File.ReadAllText(sidecar));
-        Check(database.SettingsOf(model)?["MaxHullVertices"]?.GetValue<int>() == 16, "the database has the new settings");
+        Check(database.SettingsOf(model)?["Extensions"]?["Physics"]?["MaxHullVertices"]?.GetValue<int>() == 16,
+            "the database has the new settings");
         Check(Log(shell).Contains($"Applied {modelPath}'s import settings", StringComparison.Ordinal),
             "Apply is in the Log", Tail(Log(shell)));
         section = inspector.ImportSettings;
@@ -199,7 +199,7 @@ internal sealed class ImportSettingsChecks : GameSystem
         Check(shell.InspectedAsset.IsNone && inspector.ImportSettings is null, "selecting an entity replaces the asset");
 
         // The asset browser's right-click: Import Settings… and, on a model,
-        // Collision, which applies and reimports at once.
+        // the plugin's Generate Collision, which applies and reimports at once.
         AssetsPanel assets = shell.Main.DockSpace.Panels.OfType<AssetsPanel>().Single();
         assets.Group?.Activate(assets);
         assets.ShowFolder("Models");
@@ -258,6 +258,9 @@ internal sealed class ImportSettingsChecks : GameSystem
 
     // A real click at the button's center: it must be on screen (focused
     // first, which scrolls it into view) and enabled.
+    // The plugin's context, as its extension was given it.
+    private static EditorContext Context(Shell shell) => new(shell, "Physics.Checks");
+
     private static void Press(Button button) => ViewportChecks.Click(button.Root!, ViewportChecks.Center(button));
 
     // The element after another among its parent's children.
@@ -281,7 +284,7 @@ internal sealed class ImportSettingsChecks : GameSystem
         if (!passed)
         {
             ++_failures;
-            Console.WriteLine($"ImportSettingsChecks: FAILED: {what} {detail}");
+            Console.WriteLine($"PhysicsChecks: FAILED: {what} {detail}");
         }
     }
 }

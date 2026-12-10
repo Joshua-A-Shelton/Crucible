@@ -18,14 +18,14 @@
 // job system; its memory comes from Crucible's allocator.
 
 #include "Box3dPhysics.h"
-#include "Hitboxes.h"
-#include "TransformParts.h"
+#include <crucible/TransformParts.h>
 
 #include <crucible/AssetLoads.h>
 #include <crucible/AssetSource.h>
 #include <crucible/BinaryFile.h>
 #include <crucible/DebugLines.h>
 #include <crucible/HashMap.h>
+#include <crucible/HitboxSweeps.h>
 #include <crucible/Jobs.h>
 #include <crucible/Log.h>
 #include <crucible/Memory.h>
@@ -2169,7 +2169,6 @@ void releasePhysics(const ecs::World& world)
             b3DestroyWorld(worlds[i]->id);
             destroy(tag, worlds[i]);
             worlds.removeSwap(i);
-            forgetHitboxes(world);
             return;
         }
     }
@@ -2484,7 +2483,7 @@ void drawColliders(const ecs::World& world, Vector4 color)
                 shape.shape = hitboxes[i].shape;
                 shape.size = hitboxes[i].size;
                 const Vector4 shown =
-                    hitboxActive(*gather.world, entities[i])
+                    hitboxes::hitboxActive(*gather.world, entities[i])
                         ? Vector4{c.x + (1 - c.x) * 0.6f, c.y + (1 - c.y) * 0.6f, c.z + (1 - c.z) * 0.6f, 1}
                         : Vector4{c.x * 0.6f, c.y * 0.6f, c.z * 0.6f, c.w};
                 outline(shape, scenes::computeWorldTransform(*gather.world, entities[i]), shown);

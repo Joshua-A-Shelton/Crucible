@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The official plugin Physics' editor assembly (ADR 0156): the 3D
+       collider and query overlay, the Collider's notice, and Generate
+       Collision (an import extension), on the editor's public API alone (no
+       InternalsVisibleTo from the editor). Its runtime is Runtime/
+       (Physics.dll) and Native/ (Physics.Native). Built into the editor's
+       Plugins folder, where every project finds it. -->
+
+  <PropertyGroup>
+    <AssemblyName>Physics.Editor</AssemblyName>
+    <RootNamespace>Crucible.Physics.Editor</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <InternalsVisibleTo Include="Physics.Editor.Checks" />
+    <InternalsVisibleTo Include="Physics.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/managed/Crucible.Editor/Crucible.Editor.csproj" Private="false" />
+    <ProjectReference Include="../../src/managed/Crucible.Engine/Crucible.Engine.csproj" Private="false" />
+    <ProjectReference Include="../../src/managed/Crucible.Assets/Crucible.Assets.csproj" Private="false" />
+    <ProjectReference Include="Runtime/Physics.csproj" Private="false" />
+    <!-- The import extension's settings are a serialized type. -->
+    <ProjectReference Include="../../tools/Crucible.Generators/Crucible.Generators.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="CopyToEditorPlugins" AfterTargets="Build">
+    <!-- Where the editor looks for its official plugins (OfficialPlugins.Folder);
+         the artifacts pivot is only known once the build has started. -->
+    <PropertyGroup>
+      <CrucibleOfficialPluginFolder>$(ArtifactsPath)/bin/Crucible.Editor/$(ArtifactsPivots)/Plugins/Physics</CrucibleOfficialPluginFolder>
+    </PropertyGroup>
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).pdb;Physics.crplugin"
+          DestinationFolder="$(CrucibleOfficialPluginFolder)" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

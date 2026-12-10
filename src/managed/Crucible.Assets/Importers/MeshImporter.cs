@@ -76,19 +76,6 @@ public partial class MeshImportSettings
 
     /// <summary>Events and windows on the model's clips, by clip name (ADR 0081).</summary>
     public Dictionary<string, ClipImportSettings> Clips = [];
-
-    /// <summary>
-    /// Collision data generated for Mesh or Convex colliders as the model is
-    /// imported (ADR 0086): Mesh for level geometry (static bodies), Convex
-    /// for props and anything that moves. Shown as "Generate Collision" (ADR
-    /// 0087); the key stays Collision.
-    /// </summary>
-    [Label("Generate Collision")]
-    [Tooltip("Collision data to generate for Mesh or Convex colliders: Mesh for level geometry, Convex for anything that moves")]
-    public CollisionImport Collision = CollisionImport.None;
-
-    /// <summary>The most vertices a convex hull keeps (4 to 128).</summary>
-    public int MaxHullVertices = 32;
 }
 
 /// <summary>A clip's events and windows, marked on its timeline (ADR 0081).</summary>
@@ -139,8 +126,8 @@ public sealed class MeshImporter : Importer<MeshImportSettings>
     public override string Name => "Mesh";
 
     // 2: generated materials (MTLS); 3: remapped slots (MRMP); 5: skins and
-    // clips; 6: clip events and windows; 7: collision data (COLM, COLH; moving
-    // the Box3D pin to a changed data format bumps it too); 8: skin sections
+    // clips; 6: clip events and windows; 7: collision data (COLM, COLH; the
+    // Physics plugin's import extension's now, ADR 0156); 8: skin sections
     // renamed from joints to bones (BONE, BIDX, BWGT); 9: its references
     // recorded for cooking (ADR 0098).
     public override int Version => 9;
@@ -150,6 +137,12 @@ public sealed class MeshImporter : Importer<MeshImportSettings>
     public const string FileExtension = ".crmesh";
 
     public override string OutputExtension => FileExtension;
+
+    /// <summary>Generate Collision, the Physics plugin's since ADR 0156: old sidecars' fields move to its block.</summary>
+    internal static readonly IReadOnlyDictionary<string, string> CollisionMoved =
+        new Dictionary<string, string> { ["Collision"] = "Physics", ["MaxHullVertices"] = "Physics" };
+
+    protected override IReadOnlyDictionary<string, string> MovedToExtensions => CollisionMoved;
 
     public override void Import(ImportContext context, MeshImportSettings settings)
     {
@@ -223,8 +216,6 @@ public sealed class MeshImporter : Importer<MeshImportSettings>
         LodMaxError = Math.Max(0, settings.LodMaxError),
         MaxInfluences = settings.MaxInfluences > 4 ? 8u : 4u,
         ClipSampleRate = Math.Clamp(settings.ClipSampleRate, 1, 240),
-        Collision = settings.Collision,
-        MaxHullVertices = (uint)Math.Clamp(settings.MaxHullVertices, 4, 128),
     };
 
     /// <summary>

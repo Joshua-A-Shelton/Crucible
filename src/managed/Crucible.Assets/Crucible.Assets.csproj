@@ -32,6 +32,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Crucible.Assets.Tests" />
     <InternalsVisibleTo Include="Crucible.Editor" />
+    <InternalsVisibleTo Include="Physics.Tests" />
   </ItemGroup>
 
   <ItemGroup>

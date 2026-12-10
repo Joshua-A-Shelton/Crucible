@@ -80,9 +80,12 @@ internal sealed class PluginChecks : GameSystem
         string copy = Path.Combine(folder, "plugins-project");
         AssetChecks.OpenCopy(shell, copy, null, withoutEditorCode: true);
         Project first = shell.Project!;
-        // Its file leaves the official plugins out (ADR 0123): no map mode.
-        Check(first.Official.Count == 0 && !first.OfficialPlugins.Any() && !shell.RunCreateItem("2D/Tilemap", Entity.Null) &&
-              !_logged.Any(line => line.StartsWith("Official plugins:", StringComparison.Ordinal)),
+        // Its file leaves the official plugins out (ADR 0123), but for those
+        // the engine's parts moved into (ADR 0156): no map mode.
+        Check(first.Official.SequenceEqual(Project.MovedIntoPlugins) &&
+              first.OfficialPlugins.All(official => Project.MovedIntoPlugins.Contains(official.Name)) &&
+              !shell.RunCreateItem("2D/Tilemap", Entity.Null) &&
+              !_logged.Any(line => line.StartsWith("Official plugins:", StringComparison.Ordinal) && line.Contains("Tilemaps", StringComparison.Ordinal)),
             "a project leaving the official plugins out has none of theirs", Logged());
         // Nor their runtime (ADR 0138): Tilemaps' module isn't the project's, so it's not packaged or run with it.
         Check(!shell.NativeModules.Any(module => module.LibraryName == "Tilemaps.Native") &&

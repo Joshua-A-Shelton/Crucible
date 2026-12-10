@@ -23,6 +23,8 @@ public sealed class FbxImporter : Importer<MeshImportSettings>
 
     public override string OutputExtension => MeshImporter.FileExtension;
 
+    protected override IReadOnlyDictionary<string, string> MovedToExtensions => MeshImporter.CollisionMoved;
+
     public override void Import(ImportContext context, MeshImportSettings settings)
     {
         byte[] bytes = context.ReadSource();

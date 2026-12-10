@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using Crucible.Ecs;
 using Crucible.Loop;
-using Crucible.Physics;
 using Crucible.Scenes;
 using Crucible.UI;
 using V = Crucible.Editor.ViewportChecks;
@@ -83,7 +82,7 @@ internal sealed class PlayToolbarChecks : GameSystem
         // A ball high above everything, falling freely when played.
         Entity ball = shell.CreateEmpty(Entity.Null);
         shell.Rename(ball, "Ball");
-        string rigidBody = typeof(RigidBody).FullName!, collider = typeof(Collider).FullName!;
+        string rigidBody = "Crucible.Physics.RigidBody", collider = "Crucible.Physics.Collider";
         shell.SetComponent(ball, typeof(LocalTransform).FullName!,
             new JsonObject { ["Position"] = new JsonArray(0, 50, 0) }, "Move");
         shell.SetComponent(ball, rigidBody, new JsonObject { ["Kind"] = "Dynamic", ["Mass"] = 1, ["GravityScale"] = 1 },
@@ -148,7 +147,7 @@ internal sealed class PlayToolbarChecks : GameSystem
 
     // How fast the ball falls, from its RigidBody's velocity.
     private static double Speed(Shell shell, Entity ball) =>
-        SceneIds.Read(shell.World, ball, typeof(RigidBody).FullName!)?["LinearVelocity"] is JsonArray velocity
+        SceneIds.Read(shell.World, ball, "Crucible.Physics.RigidBody")?["LinearVelocity"] is JsonArray velocity
             ? -velocity[1]!.GetValue<double>()
             : double.NaN;
 

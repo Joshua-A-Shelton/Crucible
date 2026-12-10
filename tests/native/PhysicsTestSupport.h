@@ -5,8 +5,8 @@
 
 #include "SubsystemTestSupport.h"
 
+#include "Physics3D.h"
 #include <crucible/DebugLines.h>
-#include <crucible/Physics.h>
 #include <crucible/Transform.h>
 
 #include <doctest/doctest.h>

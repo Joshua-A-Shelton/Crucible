@@ -1,10 +1,10 @@
 #pragma once
 
-// The engine's physics (ADR 0085): Box3D behind the physics contract. Its
-// four systems, and the service calls it answers so far (contacts, and the
-// queries of ADR 0090, and the characters of ADR 0091).
+// The Physics plugin's Box3D (ADR 0085, 0156): its four systems, and the
+// calls Physics.cpp forwards (contacts, the queries of ADR 0090, and the
+// characters of ADR 0091).
 
-#include <crucible/Physics.h>
+#include "Physics3D.h"
 
 #include <span>
 
