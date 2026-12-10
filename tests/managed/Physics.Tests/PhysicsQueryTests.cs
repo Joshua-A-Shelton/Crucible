@@ -17,9 +17,9 @@ public class PhysicsQueryTests
 
     private static Entity Block(World world, Vector3 at, bool trigger = false)
     {
-        Entity entity = world.CreateEntity(Components.Of<Collider>(), Components.Of<LocalTransform>(),
+        Entity entity = world.CreateEntity(Components.Of<BoxCollider>(), Components.Of<LocalTransform>(),
             Components.Of<WorldTransform>());
-        world.Set(entity, new Collider { Size = Vector3.One, IsTrigger = trigger });
+        world.Set(entity, new BoxCollider { Size = Vector3.One, IsTrigger = trigger });
         world.Set(entity, LocalTransform.Identity with { Position = at });
         return entity;
     }

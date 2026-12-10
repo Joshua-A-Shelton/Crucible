@@ -25,6 +25,8 @@ public sealed record SceneLoad(AssetId Id, IReadOnlyList<Entity> Roots, IReadOnl
 /// 0156): changes <paramref name="component"/> in place, and puts components
 /// it moved values into in <paramref name="companions"/>, by name, each added
 /// unless the entity has one already. Returns whether it changed anything.
+/// A component nothing registers any more, emptied, is dropped, its
+/// companions replacing it (ADR 0157).
 /// </summary>
 public delegate bool ComponentUpgrade(JsonObject component, IDictionary<string, JsonObject> companions);
 

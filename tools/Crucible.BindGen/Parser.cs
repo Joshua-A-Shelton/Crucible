@@ -29,6 +29,9 @@ internal sealed class Parser
     private const string HintSortingLayer = "crucible_hint_sorting_layer";
     private const string HintIconPrefix = "crucible_hint_icon:";
     private const string HintFormerlyPrefix = "crucible_hint_formerly:";
+    private const string HintShownWhenPrefix = "crucible_hint_shown_when:";
+    private const string HintRequiresPrefix = "crucible_hint_requires:";
+    private const string HintHoldsPrefix = "crucible_hint_holds:";
 
     private readonly HashSet<string> _headerFiles;
     // The namespace exposed declarations are under: crucible, or a native
@@ -274,7 +277,8 @@ internal sealed class Parser
     // or the comment lines just above it.
     private FieldHints? HintsOf(CXCursor field, string display)
     {
-        string? tooltip = null, header = null, min = null, max = null, meshOf = null;
+        string? tooltip = null, header = null, min = null, max = null, meshOf = null, shownWhen = null;
+        string[] shownWhenValues = [];
         bool color = false, layers = false, skinned = false, bone = false, window = false, sortingLayer = false;
         List<string> assetKinds = [], entityWith = [];
         foreach (string annotation in Libclang.Children(field).Where(child => child.Kind == CursorKind.AnnotateAttr)
@@ -343,11 +347,25 @@ internal sealed class Parser
             {
                 meshOf = annotation[HintMeshOfPrefix.Length..].Trim();
             }
+            else if (annotation.StartsWith(HintShownWhenPrefix, StringComparison.Ordinal))
+            {
+                string[] parts = [.. annotation[HintShownWhenPrefix.Length..].Split(',').Select(part => part.Trim())
+                    .Where(part => part.Length > 0)];
+                if (parts.Length < 2)
+                {
+                    Error(field, $"{display}: CRUCIBLE_HINT_SHOWN_WHEN takes a field and at least one value");
+                }
+                else
+                {
+                    shownWhen = parts[0];
+                    shownWhenValues = [.. parts[1..].Select(value => value.Split("::")[^1])];
+                }
+            }
         }
         tooltip ??= CommentOf(field);
         return tooltip is null && header is null && min is null && !color && !layers && !skinned &&
                assetKinds.Count == 0 && entityWith.Count == 0 && meshOf is null && !bone && !window &&
-               !sortingLayer
+               !sortingLayer && shownWhen is null
             ? null
             : new FieldHints(tooltip, header, min, max, color, layers)
             {
@@ -358,6 +376,8 @@ internal sealed class Parser
                 Bone = bone,
                 Window = window,
                 SortingLayer = sortingLayer,
+                ShownWhen = shownWhen,
+                ShownWhenValues = shownWhenValues,
             };
     }
 
@@ -503,8 +523,29 @@ internal sealed class Parser
             .Select(Libclang.Spelling)
             .FirstOrDefault(annotation => annotation.StartsWith(HintIconPrefix, StringComparison.Ordinal))?
             [HintIconPrefix.Length..].Trim().Trim('"');
+        // What it requires and holds (ADR 0157): "RigidBody, CapsuleCollider";
+        // "RigidBody,kind,Kinematic", one annotation each.
+        string[] annotations = [.. Libclang.Children(cursor).Where(child => child.Kind == CursorKind.AnnotateAttr).Select(Libclang.Spelling)];
+        List<string> requires = [.. annotations.Where(annotation => annotation.StartsWith(HintRequiresPrefix, StringComparison.Ordinal))
+            .SelectMany(annotation => annotation[HintRequiresPrefix.Length..].Split(',')).Select(name => name.Trim().Split("::")[^1])
+            .Where(name => name.Length > 0)];
+        List<(string, string, string)> holds = [];
+        foreach (string annotation in annotations.Where(annotation => annotation.StartsWith(HintHoldsPrefix, StringComparison.Ordinal)))
+        {
+            string[] parts = [.. annotation[HintHoldsPrefix.Length..].Split(',').Select(part => part.Trim())];
+            if (parts.Length != 3 || parts.Any(part => part.Length == 0))
+            {
+                Error(cursor, $"{qualifiedName}: CRUCIBLE_HINT_HOLDS takes a component, its field, and a value");
+                continue;
+            }
+            holds.Add((parts[0].Split("::")[^1], parts[1], parts[2].Split("::")[^1]));
+        }
         ExposedStruct exposed = new(qualifiedName, Libclang.Spelling(cursor), scope, Libclang.TypeGetSizeOf(type),
-            mapped, icon);
+            mapped, icon)
+        {
+            Requires = requires,
+            Holds = holds,
+        };
         foreach (CXCursor field in Libclang.Children(cursor).Where(child => child.Kind == CursorKind.FieldDecl))
         {
             string name = Libclang.Spelling(field);
@@ -524,10 +565,7 @@ internal sealed class Parser
         }
 
         _structsByName[qualifiedName] = exposed;
-        if (!_inExtern)
-        {
-            model.Structs.Add(exposed);
-        }
+        (_inExtern ? model.ExternStructs : model.Structs).Add(exposed);
     }
 
     private void AddFunction(CXCursor cursor, Scope scope, BindingModel model)

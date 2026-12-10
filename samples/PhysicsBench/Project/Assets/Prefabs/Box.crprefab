@@ -25,8 +25,7 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Box",
+        "Crucible.Physics.BoxCollider": {
           "Size": [
             0.5,
             0.5,

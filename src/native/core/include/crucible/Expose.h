@@ -40,7 +40,7 @@
 //
 //     CRUCIBLE_HINT_ASSET(".crmesh") assets::AssetId model;
 //     CRUCIBLE_HINT_ASSET_SKINNED assets::AssetId skeleton;
-//     CRUCIBLE_HINT_ENTITY_WITH(Collider) ecs::Entity other;
+//     CRUCIBLE_HINT_ENTITY_WITH(RigidBody) ecs::Entity other;
 //     CRUCIBLE_HINT_MESH_OF(model) int32_t mesh;
 //
 // A name hash (animation::eventName; 0 for none) is picked by name (ADR
@@ -54,6 +54,15 @@
 // struct: the C# mirror's [ComponentIcon].
 //
 //     struct CRUCIBLE_EXPOSE CRUCIBLE_HINT_ICON("lightbulb") Lantern { ... };
+//
+// What a component needs on its entity, and a field of one it holds at a
+// value (ADR 0157), on the struct: the editor adds them with it and keeps
+// them while it's there ([RequiresComponents], [HoldsField] in C#). A field
+// shown only while another holds one of some values ([ShownWhen]).
+//
+//     struct CRUCIBLE_EXPOSE CRUCIBLE_HINT_REQUIRES(RigidBody, CapsuleCollider)
+//         CRUCIBLE_HINT_HOLDS(RigidBody, kind, Kinematic) CharacterController { ... };
+//     CRUCIBLE_HINT_SHOWN_WHEN(kind, Dynamic) float mass;
 //
 // An enumerator's earlier name (ADR 0138): saved data holding it still
 // reads, as the new one (C#'s [FormerlyNamed]).
@@ -82,6 +91,11 @@
 #define CRUCIBLE_HINT_WINDOW __attribute__((annotate("crucible_hint_window")))
 #define CRUCIBLE_HINT_ICON(name) __attribute__((annotate("crucible_hint_icon:" #name)))
 #define CRUCIBLE_HINT_FORMERLY(name) __attribute__((annotate("crucible_hint_formerly:" name)))
+#define CRUCIBLE_HINT_SHOWN_WHEN(field, ...)                                                                           \
+    __attribute__((annotate("crucible_hint_shown_when:" #field "," #__VA_ARGS__)))
+#define CRUCIBLE_HINT_REQUIRES(...) __attribute__((annotate("crucible_hint_requires:" #__VA_ARGS__)))
+#define CRUCIBLE_HINT_HOLDS(component, field, value)                                                                   \
+    __attribute__((annotate("crucible_hint_holds:" #component "," #field "," #value)))
 #else
 #define CRUCIBLE_EXPOSE
 #define CRUCIBLE_EXPOSE_STATUS
@@ -101,4 +115,7 @@
 #define CRUCIBLE_HINT_WINDOW
 #define CRUCIBLE_HINT_ICON(name)
 #define CRUCIBLE_HINT_FORMERLY(name)
+#define CRUCIBLE_HINT_SHOWN_WHEN(field, ...)
+#define CRUCIBLE_HINT_REQUIRES(...)
+#define CRUCIBLE_HINT_HOLDS(component, field, value)
 #endif

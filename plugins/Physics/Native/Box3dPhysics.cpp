@@ -45,6 +45,135 @@
 
 namespace crucible::physics {
 
+namespace {
+
+// An entity's collider, whichever kind (ADR 0157), as one description: the
+// kind, the size as a QueryShape's (a capsule's height between its caps'
+// centers, as Box3D takes it), and the rest.
+struct ColliderShape
+{
+    ShapeKind shape = ShapeKind::Box;
+    Vector3 size{};
+    Vector3 offset{};
+    float friction = 0;
+    float restitution = 0;
+    bool isTrigger = false;
+    assets::AssetId mesh{};
+    int32_t meshIndex = 0;
+    bool generateIfMissing = false;
+};
+
+// The colliders' components, in the order one is chosen when an entity has several.
+const ecs::ComponentId* colliderIds()
+{
+    static const ecs::ComponentId ids[] = {ecs::componentIdOf<BoxCollider>, ecs::componentIdOf<SphereCollider>,
+                                           ecs::componentIdOf<CapsuleCollider>, ecs::componentIdOf<ConvexCollider>,
+                                           ecs::componentIdOf<MeshCollider>};
+    return ids;
+}
+
+constexpr size_t colliderKinds = 5;
+
+// A collider component of the kind at `kind` (colliderIds' order) as the
+// one description.
+ColliderShape shapeOf(size_t kind, const void* component)
+{
+    switch (kind)
+    {
+    case 0:
+    {
+        const auto& box = *static_cast<const BoxCollider*>(component);
+        return {ShapeKind::Box, box.size, box.offset, box.friction, box.restitution, box.isTrigger};
+    }
+    case 1:
+    {
+        const auto& sphere = *static_cast<const SphereCollider*>(component);
+        return {ShapeKind::Sphere, {sphere.radius, 0, 0}, sphere.offset,
+                sphere.friction,   sphere.restitution,    sphere.isTrigger};
+    }
+    case 2:
+    {
+        const auto& capsule = *static_cast<const CapsuleCollider*>(component);
+        const float between = std::max(capsule.height - 2 * capsule.radius, 0.0f);
+        return {ShapeKind::Capsule, {capsule.radius, between, 0}, capsule.offset,
+                capsule.friction,   capsule.restitution,          capsule.isTrigger};
+    }
+    case 3:
+    {
+        const auto& hull = *static_cast<const ConvexCollider*>(component);
+        return {ShapeKind::Convex, {},        hull.offset,    hull.friction,         hull.restitution,
+                hull.isTrigger,    hull.mesh, hull.meshIndex, hull.generateIfMissing};
+    }
+    default:
+    {
+        const auto& mesh = *static_cast<const MeshCollider*>(component);
+        return {
+            ShapeKind::Mesh,       {}, {}, mesh.friction, mesh.restitution, mesh.isTrigger, mesh.mesh, mesh.meshIndex,
+            mesh.generateIfMissing};
+    }
+    }
+}
+
+size_t colliderSize(size_t kind)
+{
+    static const size_t sizes[] = {sizeof(BoxCollider), sizeof(SphereCollider), sizeof(CapsuleCollider),
+                                   sizeof(ConvexCollider), sizeof(MeshCollider)};
+    return sizes[kind];
+}
+
+// An entity with a collider and its collider as found.
+struct FoundCollider
+{
+    ecs::Entity entity;
+    ColliderShape collider;
+};
+
+// The query for one kind's entities: those with an earlier kind are
+// gathered with it, so each entity is found once.
+ecs::Query* colliderQuery(ecs::World& world, size_t kind)
+{
+    const ecs::ComponentId required[] = {colliderIds()[kind], ecs::componentIdOf<scenes::LocalTransform>};
+    const std::span<const ecs::ComponentId> excluded(colliderIds(), kind);
+    return ecs::createQuery(world, {.required = required, .excluded = excluded});
+}
+
+// Every entity with a collider and a transform, each once, with its
+// collider read from its chunk, so no entity is looked up again. With
+// `kept`, the colliderQuery of each kind, kept by the caller; without,
+// they're made for this call.
+void entitiesWithColliders(ecs::World& world, Vector<FoundCollider>& into, ecs::Query* const* kept = nullptr)
+{
+    struct Gather
+    {
+        Vector<FoundCollider>* into;
+        size_t kind;
+    };
+    for (size_t kind = 0; kind < colliderKinds; ++kind)
+    {
+        ecs::Query* query = kept != nullptr ? kept[kind] : colliderQuery(world, kind);
+        Gather gather{&into, kind};
+        ecs::forEachChunk(
+            *query,
+            [](const ecs::ChunkView& view, void* data) {
+                const Gather& gather = *static_cast<const Gather*>(data);
+                const ecs::Entity* chunk = ecs::entitiesOf(view);
+                const auto* column = static_cast<const std::byte*>(ecs::readColumn(view, colliderIds()[gather.kind]));
+                const size_t stride = colliderSize(gather.kind);
+                for (uint32_t i = 0; i < ecs::entityCountOf(view); ++i)
+                {
+                    gather.into->pushBack({chunk[i], shapeOf(gather.kind, column + i * stride)});
+                }
+            },
+            &gather);
+        if (kept == nullptr)
+        {
+            ecs::destroyQuery(query);
+        }
+    }
+}
+
+} // namespace
+
 namespace box3d {
 
 namespace {
@@ -124,8 +253,8 @@ bool same(Vector3 a, Vector3 b)
     return a.x == b.x && a.y == b.y && a.z == b.z;
 }
 
-// Field by field: Collider has padding a byte compare would read.
-bool same(const Collider& a, const Collider& b)
+// Field by field: ColliderShape has padding a byte compare would read.
+bool same(const ColliderShape& a, const ColliderShape& b)
 {
     return a.shape == b.shape && same(a.size, b.size) && same(a.offset, b.offset) && a.friction == b.friction &&
            a.restitution == b.restitution && a.isTrigger == b.isTrigger && a.mesh == b.mesh &&
@@ -141,9 +270,9 @@ struct Body
     b3BodyId body = b3_nullBodyId;
     b3ShapeId shape = b3_nullShapeId;
     CollisionData* data = nullptr;    // a Mesh or Convex shape's
-    BodyKind kind = BodyKind::Static; // a Collider alone is static
+    BodyKind kind = BodyKind::Static; // a ColliderShape alone is static
     // What the shape was made from.
-    Collider collider{};
+    ColliderShape collider{};
     Vector3 scale{1, 1, 1};
     uint32_t layers = 1;
     uint32_t mask = allLayers;
@@ -527,7 +656,7 @@ void startDataLoad(CollisionData* entry, bool generateIfMissing)
 
 // Whether a Mesh or Convex collider's data is still to come: loading, or a
 // load started now (the entry made for it). Bodies wait for it.
-bool dataLoading(const Collider& collider)
+bool dataLoading(const ColliderShape& collider)
 {
     if (collider.shape != ShapeKind::Mesh && collider.shape != ShapeKind::Convex)
     {
@@ -631,7 +760,26 @@ struct PhysicsWorld
     uint32_t mark = 0;
     Task tasks[maxTasks];
     uint32_t taskCount = 0;
+    // Each collider kind's query (ADR 0157), kept: making five a tick
+    // showed in Physics.Sync's time.
+    ecs::Query* colliders[colliderKinds] = {};
+    // What Sync gathers, kept between ticks: no allocation, and no regrowth
+    // copying, once warm.
+    Vector<FoundCollider> found{tag};
 };
+
+// The world's collider queries, made the first time.
+ecs::Query* const* colliderQueries(PhysicsWorld& physics, ecs::World& world)
+{
+    if (physics.colliders[0] == nullptr)
+    {
+        for (size_t kind = 0; kind < colliderKinds; ++kind)
+        {
+            physics.colliders[kind] = colliderQuery(world, kind);
+        }
+    }
+    return physics.colliders;
+}
 
 Vector<PhysicsWorld*> worlds{tag};
 
@@ -737,10 +885,11 @@ scenes::LocalTransform localOf(const ecs::World& world, ecs::Entity entity, Vect
     return local;
 }
 
-// The shape, from the Collider at the entity's world scale (Box3D shapes
+// The shape, from the ColliderShape at the entity's world scale (Box3D shapes
 // have none): boxes by their extents, spheres and capsules by the largest
 // axis. Mesh and Convex shapes come with step 2; until then they have none.
-void buildShape(Body& body, ecs::Entity entity, const Collider& collider, Vector3 scale, uint32_t layers, uint32_t mask)
+void buildShape(Body& body, ecs::Entity entity, const ColliderShape& collider, Vector3 scale, uint32_t layers,
+                uint32_t mask)
 {
     if (!B3_IS_NULL(body.shape))
     {
@@ -843,9 +992,8 @@ void applyMass(Body& body, float mass)
     }
 }
 
-void syncBody(ecs::World& world, PhysicsWorld& physics, ecs::Entity entity, float step)
+void syncBody(ecs::World& world, PhysicsWorld& physics, ecs::Entity entity, const ColliderShape& collider, float step)
 {
-    const Collider& collider = *ecs::read<Collider>(world, entity);
     const RigidBody* rigid = ecs::read<RigidBody>(world, entity);
     const BodyKind kind = rigid != nullptr ? rigid->kind : BodyKind::Static;
     const uint32_t layers = rigid != nullptr ? rigid->layers : 1u;
@@ -1195,27 +1343,15 @@ void sync(const loop::SystemContext& context, void*)
         physics.eventsFrame = context.frameNumber;
     }
     ++physics.mark;
-    Vector<ecs::Entity> entities(tag);
-    const ecs::ComponentId required[] = {ecs::componentIdOf<Collider>, ecs::componentIdOf<scenes::LocalTransform>};
-    ecs::Query* query = ecs::createQuery(world, {.required = required});
-    ecs::forEachChunk(
-        *query,
-        [](const ecs::ChunkView& view, void* data) {
-            const ecs::Entity* chunk = ecs::entitiesOf(view);
-            const size_t count = ecs::readColumn<Collider>(view).size();
-            for (size_t i = 0; i < count; ++i)
-            {
-                static_cast<Vector<ecs::Entity>*>(data)->pushBack(chunk[i]);
-            }
-        },
-        &entities);
-    ecs::destroyQuery(query);
+    Vector<FoundCollider>& found = physics.found;
+    found.clear();
+    entitiesWithColliders(world, found, colliderQueries(physics, world));
     const float step = stepOf(context);
-    for (const ecs::Entity entity : entities)
+    for (const FoundCollider& each : found)
     {
-        syncBody(world, physics, entity, step);
+        syncBody(world, physics, each.entity, each.collider, step);
     }
-    // Bodies whose entity, or Collider, is gone.
+    // Bodies whose entity, or collider, is gone.
     Vector<uint64_t> gone(tag);
     for (const auto& entry : physics.bodies)
     {
@@ -1412,19 +1548,13 @@ void interpolate(const loop::SystemContext& context, void*)
 // a collider waits while its data loads.
 uint32_t startColliderLoads(ecs::World& world)
 {
-    const ecs::ComponentId colliders[] = {ecs::componentIdOf<Collider>};
-    ecs::Query* query = ecs::createQuery(world, {.required = colliders});
     uint32_t waiting = 0;
-    ecs::forEachChunk(
-        *query,
-        [](const ecs::ChunkView& view, void* data) {
-            for (const Collider& collider : ecs::readColumn<Collider>(view))
-            {
-                *static_cast<uint32_t*>(data) += dataLoading(collider) ? 1 : 0;
-            }
-        },
-        &waiting);
-    ecs::destroyQuery(query);
+    Vector<FoundCollider> found(tag);
+    entitiesWithColliders(world, found);
+    for (const FoundCollider& each : found)
+    {
+        waiting += dataLoading(each.collider) ? 1 : 0;
+    }
     return waiting;
 }
 
@@ -1950,6 +2080,13 @@ void releasePhysics(const ecs::World& world)
                 releaseData(entry.value.data);
             }
             b3DestroyWorld(worlds[i]->id);
+            for (ecs::Query* query : worlds[i]->colliders)
+            {
+                if (query != nullptr)
+                {
+                    ecs::destroyQuery(query);
+                }
+            }
             destroy(tag, worlds[i]);
             worlds.removeSwap(i);
             return;
@@ -1973,7 +2110,7 @@ void circle(Vector3 center, Vector3 u, Vector3 v, float radius, const Matrix4x4&
     }
 }
 
-void outline(const Collider& collider, const Matrix4x4& toWorld, Vector4 color)
+void outline(const ColliderShape& collider, const Matrix4x4& toWorld, Vector4 color)
 {
     const Vector3 x{1, 0, 0}, y{0, 1, 0}, z{0, 0, 1};
     const Vector3 o = collider.offset;
@@ -2103,7 +2240,7 @@ void drawQueries(Vector4 missed, Vector4 hit)
         if (query.hasShape)
         {
             // The shape where it started (an overlap's) and where it stopped (a cast's).
-            Collider shape{};
+            ColliderShape shape{};
             shape.shape = query.shape.kind;
             shape.size = query.shape.size;
             const Matrix4x4 turn = Matrix4x4::rotation(query.rotation);
@@ -2191,22 +2328,13 @@ void drawColliders(const ecs::World& world, Vector4 color)
         const ecs::World* world;
         Vector4 color;
     } gather{&world, color};
-    const ecs::ComponentId required[] = {ecs::componentIdOf<Collider>, ecs::componentIdOf<scenes::LocalTransform>};
-    ecs::Query* query = ecs::createQuery(const_cast<ecs::World&>(world), {.required = required});
-    ecs::forEachChunk(
-        *query,
-        [](const ecs::ChunkView& view, void* data) {
-            const Gather& gather = *static_cast<const Gather*>(data);
-            const std::span<const Collider> colliders = ecs::readColumn<Collider>(view);
-            const ecs::Entity* entities = ecs::entitiesOf(view);
-            for (size_t i = 0; i < colliders.size(); ++i)
-            {
-                outline(colliders[i], scenes::computeWorldTransform(*gather.world, entities[i]), gather.color);
-            }
-        },
-        &gather);
-    ecs::destroyQuery(query);
-    // Joints (ADR 0092): each anchor, the line between them, the axis, and a
+    Vector<FoundCollider> found(MemoryTag::Physics);
+    entitiesWithColliders(const_cast<ecs::World&>(world), found);
+    for (const FoundCollider& each : found)
+    {
+        outline(each.collider, scenes::computeWorldTransform(world, each.entity), color);
+    }
+    ecs::Query* query = nullptr; // Joints (ADR 0092): each anchor, the line between them, the axis, and a
     // hinge's limits as an arc round it.
     const ecs::ComponentId jointed[] = {ecs::componentIdOf<Joint>, ecs::componentIdOf<scenes::LocalTransform>};
     query = ecs::createQuery(const_cast<ecs::World&>(world), {.required = jointed});
@@ -2240,7 +2368,7 @@ void drawColliders(const ecs::World& world, Vector4 color)
                 {
                     continue;
                 }
-                Collider shape{};
+                ColliderShape shape{};
                 shape.shape = hitboxes[i].shape;
                 shape.size = hitboxes[i].size;
                 const Vector4 shown =

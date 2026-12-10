@@ -1,6 +1,8 @@
 using Crucible.Ecs;
 using Crucible.Editor;
 using Crucible.Loop;
+using Crucible.UI;
+using H = Crucible.Editor.HierarchyChecks;
 
 namespace Crucible.Physics.Editor;
 
@@ -9,10 +11,12 @@ namespace Crucible.Physics.Editor;
 /// launcher.jit.character-controller: run with the Walker's project and
 /// <c>--game-arg check-character-controller=&lt;folder&gt;</c>. On a copy of
 /// the project (in the folder): a scene saved with the old controller (its
-/// own size and layers) opens with them in its capsule Collider and
-/// Kinematic RigidBody; adding a controller adds them too, in one undo step,
-/// leaving a Collider the entity has alone; and in play, a character whose
-/// body is Dynamic is warned about in the Log. Shipped beside the official
+/// own size and layers) opens with them in its CapsuleCollider and
+/// Kinematic RigidBody; adding a controller adds what it requires (ADR
+/// 0157), in one undo step, leaving a capsule the entity has alone; those
+/// can't be removed while it's there, and the body's Kind is held at
+/// Kinematic; and in play, a character whose body was made Dynamic in code is
+/// warned about in the Log. Shipped beside the official
 /// plugin CharacterController.
 /// </summary>
 internal sealed class CharacterControllerChecks : OfficialPluginChecks
@@ -101,38 +105,53 @@ internal sealed class CharacterControllerChecks : OfficialPluginChecks
         {
             yield break;
         }
-        Check(world.Has(character, Components.Of<Collider>()) && world.Has(character, Components.Of<RigidBody>()),
-            "its old size and layers became a Collider and a RigidBody");
-        Collider capsule = world.Get<Collider>(character);
-        Check(capsule.Shape == ShapeKind.Capsule && Near(capsule.Size.X, 0.3f) && Near(capsule.Size.Y, 1.3f) &&
-              Near(capsule.Offset.Y, 0.95f),
-            "a capsule as its body was, its radius and height above the step, down to its feet",
-            $"{capsule.Shape} {capsule.Size} {capsule.Offset}");
+        Check(world.Has(character, Components.Of<CapsuleCollider>()) && world.Has(character, Components.Of<RigidBody>()),
+            "its old size and layers became a CapsuleCollider and a RigidBody");
+        CapsuleCollider capsule = world.Get<CapsuleCollider>(character);
+        Check(Near(capsule.Radius, 0.3f) && Near(capsule.Height, 1.9f) && Near(capsule.Offset.Y, 0.95f),
+            "a capsule as its body was, from end to end above the step, down to its feet",
+            $"{capsule.Radius} {capsule.Height} {capsule.Offset}");
         RigidBody body = world.Get<RigidBody>(character);
         Check(body.Kind == BodyKind.Kinematic && body.Layers == 2 && body.Mask == 5, "a Kinematic body on its layers",
             $"{body.Kind} {body.Layers} {body.Mask}");
         CharacterController controller = world.Get<CharacterController>(character);
         Check(Near(controller.StepHeight, 0.3f) && Near(controller.SlopeLimit, 0.785f), "the controller keeps the rest");
 
-        // Added in the editor: with its body, one step.
+        // Added in the editor: what it requires, in one step (ADR 0157).
         Entity hero = shell.CreateForExtension("Hero", Entity.Null);
         int steps = shell.History.UndoCount;
         shell.AddComponent(hero, Controller);
         Check(world.Has(hero, Components.Of<CharacterController>()) && world.Has(hero, Components.Of<RigidBody>()) &&
-              world.Has(hero, Components.Of<Collider>()), "adding a controller adds its body");
+              world.Has(hero, Components.Of<CapsuleCollider>()), "adding a controller adds what it requires");
         Check(world.Has(hero, Components.Of<RigidBody>()) && world.Get<RigidBody>(hero).Kind == BodyKind.Kinematic &&
-              world.Has(hero, Components.Of<Collider>()) && world.Get<Collider>(hero).Shape == ShapeKind.Capsule,
-            "a Kinematic RigidBody and a capsule Collider");
+              world.Has(hero, Components.Of<CapsuleCollider>()) && Near(world.Get<CapsuleCollider>(hero).Height, 2.1f),
+            "a Kinematic RigidBody and a character's CapsuleCollider");
         Check(shell.History.UndoCount == steps + 1 && shell.History.NextUndo?.Title == "Add Component", "as one step",
             $"{shell.History.UndoCount - steps} {shell.History.NextUndo?.Title}");
+
+        // Required by it: said so on their cards, not removable, the Kind held.
+        shell.Selection.Selected = hero;
+        yield return 3;
+        InspectorPanel inspector = shell.Main.DockSpace.Panels.OfType<InspectorPanel>().Single();
+        Check(shell.RequirersOf(hero, typeof(RigidBody)).SequenceEqual(["CharacterController"]) &&
+              shell.RequirersOf(hero, typeof(CapsuleCollider)).SequenceEqual(["CharacterController"]),
+            "the RigidBody and CapsuleCollider are required by the controller");
+        Check(Texts(inspector).Contains("Required by CharacterController"), "their cards say so",
+            string.Join(" | ", Texts(inspector)));
+        FieldEditor? kind = H.Descendants(inspector).OfType<FieldEditor>().FirstOrDefault(editor => editor.Field.Name == "Kind");
+        Check(kind is { IsEnabled: false } && Texts(inspector).Contains("Kinematic: held by CharacterController"),
+            "the body's Kind is held at Kinematic, and says so");
+        FieldEditor? mass = H.Descendants(inspector).OfType<FieldEditor>().FirstOrDefault(editor => editor.Field.Name == "Mass");
+        Check(mass is { Visibility: Visibility.Collapsed }, "a Kinematic body's Mass isn't shown");
+
         shell.Commands.Find("Edit.Undo")!.Execute();
         Check(!world.Has(hero, Components.Of<CharacterController>()) && !world.Has(hero, Components.Of<RigidBody>()) &&
-              !world.Has(hero, Components.Of<Collider>()), "undone together");
+              !world.Has(hero, Components.Of<CapsuleCollider>()), "undone together");
 
-        // One with a Collider keeps it.
-        world.Set(hero, new Collider { Shape = ShapeKind.Sphere, Size = new System.Numerics.Vector3(0.5f, 0, 0) });
+        // One with a capsule keeps it.
+        world.Set(hero, new CapsuleCollider { Radius = 0.25f, Height = 1 });
         shell.AddComponent(hero, Controller);
-        Check(world.Get<Collider>(hero).Shape == ShapeKind.Sphere, "an entity's own Collider is left alone");
+        Check(Near(world.Get<CapsuleCollider>(hero).Radius, 0.25f), "an entity's own CapsuleCollider is left alone");
 
         // In play, a Dynamic body beside a controller is warned about.
         shell.OpenScene(Path.Combine(copy, "Assets", "Scenes", "Level.crscene"));
@@ -159,6 +178,9 @@ internal sealed class CharacterControllerChecks : OfficialPluginChecks
     }
 
     private static bool Near(float a, float b) => MathF.Abs(a - b) < 1e-4f;
+
+    private static string[] Texts(UIElement root) =>
+        [.. H.Descendants(root).OfType<Label>().Where(label => label.Visibility == Visibility.Visible).Select(label => label.Text)];
 
     private static string Log(Shell shell) =>
         shell.LogPanel is { } log

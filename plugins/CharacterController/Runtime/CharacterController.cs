@@ -44,12 +44,12 @@ public partial struct CharacterController
     private static WorldHandle Live(World world) =>
         world.Handle.IsNull ? throw new ObjectDisposedException(nameof(World)) : world.Handle;
 
-    /// <summary>A capsule Collider for a character: a radius, and a height between its caps' centers; its feet at the entity's origin.</summary>
-    public static Collider Capsule(float radius, float height) => new()
+    /// <summary>A CapsuleCollider for a character: a radius, and a height from end to end; its feet at the entity's origin.</summary>
+    public static CapsuleCollider Capsule(float radius, float height) => new()
     {
-        Shape = ShapeKind.Capsule,
-        Size = new Vector3(radius, height, 0),
-        Offset = new Vector3(0, radius + height / 2, 0),
+        Radius = radius,
+        Height = height,
+        Offset = new Vector3(0, height / 2, 0),
     };
 
     /// <summary>A character's Kinematic RigidBody, on <paramref name="layers"/>, colliding with <paramref name="mask"/>.</summary>
@@ -64,8 +64,8 @@ public partial struct CharacterController
 
     // A controller saved before ADR 0156 had its own radius, height (between
     // its caps above the step height), layers, and mask: they become its
-    // capsule Collider and Kinematic RigidBody, the capsule reaching down to
-    // the feet as its body did.
+    // CapsuleCollider (ADR 0157; its height from end to end) and Kinematic
+    // RigidBody, the capsule reaching down to the feet as its body did.
     internal static bool Upgrade(JsonObject component, IDictionary<string, JsonObject> companions)
     {
         if (!component.ContainsKey("Radius") && !component.ContainsKey("Height") &&
@@ -81,10 +81,10 @@ public partial struct CharacterController
         {
             component.Remove(gone);
         }
-        companions["Crucible.Physics.Collider"] = new JsonObject
+        companions["Crucible.Physics.CapsuleCollider"] = new JsonObject
         {
-            ["Shape"] = "Capsule",
-            ["Size"] = new JsonArray(radius, height, 0),
+            ["Radius"] = radius,
+            ["Height"] = height + 2 * radius,
             ["Offset"] = new JsonArray(0, radius + height / 2, 0),
         };
         companions["Crucible.Physics.RigidBody"] = new JsonObject

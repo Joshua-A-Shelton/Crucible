@@ -137,8 +137,7 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Box",
+        "Crucible.Physics.BoxCollider": {
           "Size": [
             30,
             1,
@@ -179,13 +178,8 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Sphere",
-          "Size": [
-            0.3,
-            0,
-            0
-          ],
+        "Crucible.Physics.SphereCollider": {
+          "Radius": 0.3,
           "Offset": [
             0,
             0,
@@ -261,8 +255,7 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Box",
+        "Crucible.Physics.BoxCollider": {
           "Size": [
             1.2,
             2,
@@ -343,13 +336,8 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Sphere",
-          "Size": [
-            0.1,
-            0,
-            0
-          ],
+        "Crucible.Physics.SphereCollider": {
+          "Radius": 0.1,
           "Offset": [
             0,
             0,
@@ -385,13 +373,8 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Sphere",
-          "Size": [
-            0.12,
-            0,
-            0
-          ],
+        "Crucible.Physics.SphereCollider": {
+          "Radius": 0.12,
           "Offset": [
             0,
             0,
@@ -467,13 +450,8 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Sphere",
-          "Size": [
-            0.12,
-            0,
-            0
-          ],
+        "Crucible.Physics.SphereCollider": {
+          "Radius": 0.12,
           "Offset": [
             0,
             0,
@@ -549,13 +527,8 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Sphere",
-          "Size": [
-            0.12,
-            0,
-            0
-          ],
+        "Crucible.Physics.SphereCollider": {
+          "Radius": 0.12,
           "Offset": [
             0,
             0,
@@ -631,13 +604,8 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Sphere",
-          "Size": [
-            0.12,
-            0,
-            0
-          ],
+        "Crucible.Physics.SphereCollider": {
+          "Radius": 0.12,
           "Offset": [
             0,
             0,
@@ -713,8 +681,7 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Box",
+        "Crucible.Physics.BoxCollider": {
           "Size": [
             0.8,
             0.8,
@@ -772,8 +739,7 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Box",
+        "Crucible.Physics.BoxCollider": {
           "Size": [
             0.8,
             0.8,
@@ -854,8 +820,7 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Box",
+        "Crucible.Physics.BoxCollider": {
           "Size": [
             1,
             0.2,
@@ -896,8 +861,7 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Box",
+        "Crucible.Physics.BoxCollider": {
           "Size": [
             0.2,
             1.5,

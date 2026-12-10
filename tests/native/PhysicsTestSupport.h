@@ -20,6 +20,65 @@ namespace crucible::physics::testing {
 
 constexpr double tickSeconds = 1.0 / 60;
 
+// A collider of any kind, as the tests write one (the Collider before ADR
+// 0157): added as the component of its shape, a capsule's size.y between its
+// caps' centers.
+struct Collider
+{
+    ShapeKind shape = ShapeKind::Box;
+    Vector3 size{};
+    Vector3 offset{};
+    float friction = 0;
+    float restitution = 0;
+    bool isTrigger = false;
+    assets::AssetId mesh{};
+    int32_t meshIndex = 0;
+    bool generateIfMissing = false;
+};
+
+// The component a test collider is added as.
+inline ecs::ComponentId componentOf(ShapeKind shape)
+{
+    switch (shape)
+    {
+    case ShapeKind::Sphere:
+        return ecs::componentIdOf<SphereCollider>;
+    case ShapeKind::Capsule:
+        return ecs::componentIdOf<CapsuleCollider>;
+    case ShapeKind::Convex:
+        return ecs::componentIdOf<ConvexCollider>;
+    case ShapeKind::Mesh:
+        return ecs::componentIdOf<MeshCollider>;
+    default:
+        return ecs::componentIdOf<BoxCollider>;
+    }
+}
+
+inline void setCollider(ecs::World& world, ecs::Entity entity, const Collider& c)
+{
+    switch (c.shape)
+    {
+    case ShapeKind::Sphere:
+        *ecs::get<SphereCollider>(world, entity) = {c.size.x, c.offset, c.friction, c.restitution, c.isTrigger};
+        break;
+    case ShapeKind::Capsule:
+        *ecs::get<CapsuleCollider>(world, entity) = {c.size.x,   c.size.y + 2 * c.size.x, c.offset,
+                                                     c.friction, c.restitution,           c.isTrigger};
+        break;
+    case ShapeKind::Convex:
+        *ecs::get<ConvexCollider>(world, entity) = {c.mesh,     c.meshIndex,   c.generateIfMissing, c.offset,
+                                                    c.friction, c.restitution, c.isTrigger};
+        break;
+    case ShapeKind::Mesh:
+        *ecs::get<MeshCollider>(world, entity) = {c.mesh,     c.meshIndex,   c.generateIfMissing,
+                                                  c.friction, c.restitution, c.isTrigger};
+        break;
+    default:
+        *ecs::get<BoxCollider>(world, entity) = {c.size, c.offset, c.friction, c.restitution, c.isTrigger};
+        break;
+    }
+}
+
 struct Scene
 {
     ecs::World* world = nullptr;
@@ -46,7 +105,7 @@ struct Scene
     ecs::Entity add(Collider collider, Vector3 at, const RigidBody* body = nullptr, Vector3 scale = {1, 1, 1})
     {
         Vector<ecs::ComponentId> set(MemoryTag::General);
-        set.pushBack(ecs::componentIdOf<Collider>);
+        set.pushBack(componentOf(collider.shape));
         set.pushBack(ecs::componentIdOf<scenes::LocalTransform>);
         set.pushBack(ecs::componentIdOf<scenes::WorldTransform>);
         if (body != nullptr)
@@ -54,7 +113,7 @@ struct Scene
             set.pushBack(ecs::componentIdOf<RigidBody>);
         }
         const ecs::Entity entity = ecs::createEntity(*world, set.span());
-        *ecs::get<Collider>(*world, entity) = collider;
+        setCollider(*world, entity, collider);
         *ecs::get<scenes::LocalTransform>(*world, entity) = {at, Quaternion::identity(), scale};
         if (body != nullptr)
         {
@@ -134,16 +193,13 @@ inline RigidBody dynamic(float mass = 1)
 inline ecs::Entity character(Scene& scene, Vector3 at, float gravityScale = 1)
 {
     const ecs::ComponentId set[] = {ecs::componentIdOf<CharacterController>, ecs::componentIdOf<RigidBody>,
-                                    ecs::componentIdOf<Collider>, ecs::componentIdOf<scenes::LocalTransform>,
+                                    ecs::componentIdOf<CapsuleCollider>, ecs::componentIdOf<scenes::LocalTransform>,
                                     ecs::componentIdOf<scenes::WorldTransform>};
     const ecs::Entity entity = ecs::createEntity(*scene.world, set);
     *ecs::get<CharacterController>(*scene.world, entity) = {0.3f, 0.785398f, gravityScale, 0};
     *ecs::get<RigidBody>(*scene.world, entity) = {BodyKind::Kinematic, 1, {}, {}, 1, 1, allLayers};
-    Collider& capsule = *ecs::get<Collider>(*scene.world, entity);
-    capsule.shape = ShapeKind::Capsule;
-    capsule.size = {0.4f, 1.3f, 0};
-    capsule.offset = {0, 0.4f + 0.65f, 0};
-    capsule.friction = 0.6f; // Box3D's default, which its own body had before
+    // Box3D's default friction, which its own body had before.
+    *ecs::get<CapsuleCollider>(*scene.world, entity) = {0.4f, 2.1f, {0, 1.05f, 0}, 0.6f, 0, false};
     *ecs::get<scenes::LocalTransform>(*scene.world, entity) = {at, Quaternion::identity(), {1, 1, 1}};
     return entity;
 }

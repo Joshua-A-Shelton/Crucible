@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Crucible.Assets;
+using Crucible.Ecs;
 using Crucible.Serialization;
 
 namespace Crucible.Scenes;
@@ -182,7 +183,10 @@ internal sealed class SceneFile
             {
                 continue;
             }
-            components[i] = new ComponentJson(components[i].Name, Encoding.UTF8.GetBytes(json.ToJsonString()));
+            // Emptied, a component nothing registers any more is replaced by
+            // its companions (ADR 0157: the Collider became one per shape).
+            bool replaced = json.Count == 0 && SavedComponents.Find(components[i].Name) is null;
+            components[i] = new ComponentJson(replaced ? "" : components[i].Name, Encoding.UTF8.GetBytes(json.ToJsonString()));
             foreach ((string name, JsonObject companion) in companions)
             {
                 if (!components.Exists(existing => existing.Name == name))
@@ -191,6 +195,7 @@ internal sealed class SceneFile
                 }
             }
         }
+        components.RemoveAll(component => component.Name.Length == 0);
     }
 
     private static void ReadComponents(ref Utf8JsonReader reader, byte[] bytes, List<ComponentJson> into)

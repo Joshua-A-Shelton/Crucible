@@ -37,6 +37,7 @@ public sealed class SerializerGenerator : IIncrementalGenerator
     private const string BoneNameName = "Crucible.Serialization.BoneNameAttribute";
     private const string WindowNameName = "Crucible.Serialization.WindowNameAttribute";
     private const string SortingLayerName = "Crucible.Serialization.SortingLayerAttribute";
+    private const string ShownWhenName = "Crucible.Serialization.ShownWhenAttribute";
     private const string InterfaceName = "Crucible.Serialization.IJsonSerialized`1";
     private const string VersionProperty = "$version";
 
@@ -225,6 +226,23 @@ public sealed class SerializerGenerator : IIncrementalGenerator
             new EquatableArray<DiagnosticInfo>([.. diagnostics]));
     }
 
+    // A [ShownWhen] value as it's saved (ADR 0157): an enum's member name, a
+    // bool's "true" or "false", anything else as its text.
+    private static string SavedForm(TypedConstant value)
+    {
+        if (value.Type is INamedTypeSymbol { TypeKind: TypeKind.Enum } type)
+        {
+            return type.GetMembers().OfType<IFieldSymbol>()
+                .FirstOrDefault(member => member.HasConstantValue && Equals(member.ConstantValue, value.Value))?.Name ?? "";
+        }
+        return value.Value switch
+        {
+            bool flag => flag ? "true" : "false",
+            IFormattable number => number.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
+            _ => value.Value?.ToString() ?? "",
+        };
+    }
+
     // The member's editor hints (ADR 0069), checked against what it holds.
     private static HintModel HintsOf(ISymbol member, TypeShape shape, string display, LocationInfo? location,
         Action<DiagnosticDescriptor, LocationInfo?, string[]> report)
@@ -232,7 +250,8 @@ public sealed class SerializerGenerator : IIncrementalGenerator
         float min = float.NaN, max = float.NaN;
         string? tooltip = null, header = null, label = null, meshOf = null, drawer = null;
         bool color = false, layers = false, skinned = false, boneName = false, windowName = false, sortingLayer = false;
-        string[] assetKinds = [], entityWith = [];
+        string[] assetKinds = [], entityWith = [], shownWhenValues = [];
+        string? shownWhen = null;
         foreach (AttributeData attribute in member.GetAttributes())
         {
             switch (attribute.AttributeClass?.ToDisplayString())
@@ -271,6 +290,10 @@ public sealed class SerializerGenerator : IIncrementalGenerator
                     break;
                 case EntityWithName when attribute.ConstructorArguments.Length == 1:
                     entityWith = [.. attribute.ConstructorArguments[0].Values.Select(value => (value.Value as ITypeSymbol)?.ToDisplayString() ?? "")];
+                    break;
+                case ShownWhenName when attribute.ConstructorArguments.Length == 2:
+                    shownWhen = attribute.ConstructorArguments[0].Value as string;
+                    shownWhenValues = [.. attribute.ConstructorArguments[1].Values.Select(SavedForm)];
                     break;
                 case MeshOfName when attribute.ConstructorArguments.Length == 1:
                     meshOf = attribute.ConstructorArguments[0].Value as string;
@@ -322,6 +345,8 @@ public sealed class SerializerGenerator : IIncrementalGenerator
             IsWindowName = windowName,
             IsSortingLayer = sortingLayer,
             Drawer = drawer,
+            ShownWhen = shownWhen,
+            ShownWhenValues = new EquatableArray<string>(shownWhenValues),
         };
     }
 
@@ -696,6 +721,10 @@ public sealed class SerializerGenerator : IIncrementalGenerator
             {
                 arguments.Add($"drawer: {Literal(drawer)}");
             }
+            if (hints.ShownWhen is { } shownWhen)
+            {
+                arguments.Add($"shownWhen: {Literal(shownWhen)}, shownWhenValues: [{string.Join(", ", hints.ShownWhenValues.Select(Literal))}]");
+            }
         }
         return $"new {Field}({string.Join(", ", arguments)})";
     }
@@ -975,6 +1004,8 @@ internal sealed record HintModel(float Min, float Max, string? Tooltip, string? 
     public bool IsWindowName { get; init; }
     public bool IsSortingLayer { get; init; }
     public string? Drawer { get; init; }
+    public string? ShownWhen { get; init; }
+    public EquatableArray<string> ShownWhenValues { get; init; } = new([]);
 
     // What a collection's items keep: only what picks them.
     public HintModel? ForItems() => AssetKinds.Length == 0 && !Skinned && EntityWith.Length == 0

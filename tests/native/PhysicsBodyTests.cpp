@@ -67,7 +67,7 @@ TEST_CASE("Removing a body's components removes it")
     const ecs::Entity ball = scene.add(sphere(0.5f), {0, 10, 0}, &body);
     scene.step();
     CHECK(bodyPose(*scene.world, ball).found);
-    ecs::removeComponent(*scene.world, ball, ecs::componentIdOf<Collider>);
+    ecs::removeComponent(*scene.world, ball, ecs::componentIdOf<SphereCollider>);
     scene.step();
     CHECK_FALSE(bodyPose(*scene.world, ball).found);
 }

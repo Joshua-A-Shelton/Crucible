@@ -137,8 +137,7 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Box",
+        "Crucible.Physics.BoxCollider": {
           "Size": [
             40,
             1,
@@ -151,10 +150,7 @@
           ],
           "Friction": 0.6,
           "Restitution": 0,
-          "IsTrigger": false,
-          "Mesh": null,
-          "MeshIndex": 0,
-          "GenerateIfMissing": false
+          "IsTrigger": false
         }
       }
     },
@@ -297,8 +293,7 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Box",
+        "Crucible.Physics.BoxCollider": {
           "Size": [
             0.4,
             0.4,
@@ -311,10 +306,7 @@
           ],
           "Friction": 0.6,
           "Restitution": 0,
-          "IsTrigger": false,
-          "Mesh": null,
-          "MeshIndex": 0,
-          "GenerateIfMissing": false
+          "IsTrigger": false
         },
         "Crucible.Physics.RigidBody": {
           "Kind": "Dynamic",
@@ -359,8 +351,7 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Box",
+        "Crucible.Physics.BoxCollider": {
           "Size": [
             0.4,
             0.4,
@@ -373,10 +364,7 @@
           ],
           "Friction": 0.6,
           "Restitution": 0,
-          "IsTrigger": false,
-          "Mesh": null,
-          "MeshIndex": 0,
-          "GenerateIfMissing": false
+          "IsTrigger": false
         },
         "Crucible.Physics.RigidBody": {
           "Kind": "Dynamic",
@@ -421,8 +409,7 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Box",
+        "Crucible.Physics.BoxCollider": {
           "Size": [
             0.4,
             0.4,
@@ -435,10 +422,7 @@
           ],
           "Friction": 0.6,
           "Restitution": 0,
-          "IsTrigger": false,
-          "Mesh": null,
-          "MeshIndex": 0,
-          "GenerateIfMissing": false
+          "IsTrigger": false
         },
         "Crucible.Physics.RigidBody": {
           "Kind": "Dynamic",
@@ -483,8 +467,7 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Box",
+        "Crucible.Physics.BoxCollider": {
           "Size": [
             0.4,
             0.4,
@@ -497,10 +480,7 @@
           ],
           "Friction": 0.6,
           "Restitution": 0,
-          "IsTrigger": false,
-          "Mesh": null,
-          "MeshIndex": 0,
-          "GenerateIfMissing": false
+          "IsTrigger": false
         },
         "Crucible.Physics.RigidBody": {
           "Kind": "Dynamic",

@@ -84,6 +84,12 @@ plugin should cost what it cost in the core. The editor may pay a little
   the NativeAOT packages of the Walker and the benchmark still run the
   plugins' code AOT. Rerun the benchmark when 2D physics moves.
   → 0155, 0156
+- **Compound bodies** (ADR 0157): an entity has one collider; a body
+  made of several shapes will come from child entities with colliders,
+  the body the parent's. → 0157
+- **2D colliders per shape** (ADR 0157): `Collider2D` keeps its Shape
+  until 2D physics moves into its plugin, then splits as 3D's did.
+  → 0157
 
 ## Needs a decision from the project owner
 

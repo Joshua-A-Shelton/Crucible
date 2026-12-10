@@ -6,9 +6,9 @@
 // (Physics3D.h), as another controller could be.
 //
 // A character is an entity with a CharacterController, a Kinematic RigidBody,
-// and a capsule Collider: the Collider is its size and the RigidBody its
-// layers and mask, and bodies meet it as that kinematic capsule, moved by
-// the physics' sync. Its entity's position is its feet: the bottom of the
+// and a CapsuleCollider, which the controller requires (ADR 0157): the
+// capsule is its size and the RigidBody its layers and mask, and bodies meet
+// it as that kinematic capsule, moved by the physics' sync. Its entity's position is its feet: the bottom of the
 // capsule. Characters are at the top of the hierarchy, and aren't scaled.
 
 #include <crucible/Ecs.h>
@@ -18,7 +18,8 @@
 namespace crucible::physics {
 
 // What a character keeps besides its body: the moving the controller does.
-struct CRUCIBLE_EXPOSE CharacterController
+struct CRUCIBLE_EXPOSE CRUCIBLE_HINT_REQUIRES(RigidBody, CapsuleCollider)
+    CRUCIBLE_HINT_HOLDS(RigidBody, kind, Kinematic) CharacterController
 {
     CRUCIBLE_HINT_RANGE(0, 1) float stepHeight;       // anything lower is stepped over
     CRUCIBLE_HINT_RANGE(0, 1.5708f) float slopeLimit; // radians; steeper is a wall
@@ -49,7 +50,7 @@ namespace crucible::physics::controller {
 // falling under gravity (times its gravityScale) off the ground and
 // following the ground down slopes and steps; writes its LocalTransform.
 // Dynamic bodies in its way are pushed. An entity without a
-// CharacterController, capsule Collider and RigidBody (warned once), or
+// CharacterController, CapsuleCollider and RigidBody (warned once), or
 // before the physics has a world (while editing), just moves.
 CRUCIBLE_EXPOSE_INTERNAL CharacterMove moveCharacter(ecs::World& world, ecs::Entity character, Vector3 displacement,
                                                      float seconds);

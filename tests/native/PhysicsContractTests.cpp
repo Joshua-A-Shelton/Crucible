@@ -27,7 +27,11 @@ TEST_CASE("The Physics plugin registers its components and gameplay systems")
     CHECK(loop::nativeSystemPhase(static_cast<uint32_t>(test::systemIndex("Physics.Step"))) == "Physics");
     CHECK(loop::nativeSystemPhase(static_cast<uint32_t>(test::systemIndex("Physics.WriteBack"))) == "PostPhysics");
     CHECK(ecs::componentIdOf<RigidBody> != ecs::invalidComponent);
-    CHECK(ecs::componentIdOf<Collider> != ecs::invalidComponent);
+    CHECK(ecs::componentIdOf<BoxCollider> != ecs::invalidComponent);
+    CHECK(ecs::componentIdOf<SphereCollider> != ecs::invalidComponent);
+    CHECK(ecs::componentIdOf<CapsuleCollider> != ecs::invalidComponent);
+    CHECK(ecs::componentIdOf<ConvexCollider> != ecs::invalidComponent);
+    CHECK(ecs::componentIdOf<MeshCollider> != ecs::invalidComponent);
     CHECK(ecs::componentIdOf<Joint> != ecs::invalidComponent);
 }
 
@@ -38,12 +42,11 @@ TEST_CASE("Physics finds nothing in an empty world and a character there moves f
     scenes::registerTransforms();
     ecs::World* world = ecs::createWorld();
     const ecs::ComponentId set[] = {ecs::componentIdOf<scenes::LocalTransform>, ecs::componentIdOf<CharacterController>,
-                                    ecs::componentIdOf<RigidBody>, ecs::componentIdOf<Collider>};
+                                    ecs::componentIdOf<RigidBody>, ecs::componentIdOf<CapsuleCollider>};
     const ecs::Entity character = ecs::createEntity(*world, set);
     *ecs::get<scenes::LocalTransform>(*world, character) = {{1, 0, 0}, {0, 0, 0, 1}, {1, 1, 1}};
     *ecs::get<RigidBody>(*world, character) = {BodyKind::Kinematic, 1, {}, {}, 1, 1, allLayers};
-    ecs::get<Collider>(*world, character)->shape = ShapeKind::Capsule;
-    ecs::get<Collider>(*world, character)->size = {0.4f, 1.3f, 0};
+    *ecs::get<CapsuleCollider>(*world, character) = {0.4f, 2.1f, {0, 1.05f, 0}, 0.6f, 0, false};
     CHECK_FALSE(simulates(*world));
 
     for (std::string_view name : {"Physics.Sync", "Physics.Step", "Physics.WriteBack"})

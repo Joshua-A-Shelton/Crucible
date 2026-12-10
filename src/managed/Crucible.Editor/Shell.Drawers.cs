@@ -16,28 +16,6 @@ internal sealed partial class Shell
     /// <summary>Changes when drawers are added or taken out (the Inspector rebuilds).</summary>
     internal int DrawersVersion { get; private set; }
 
-    // What components need beside them, by extension (ADR 0156).
-    private readonly List<(Type Component, Action<Entity> Add, EditorContext Owner)> _companions = [];
-
-    internal void AddCompanions(Type component, Action<Entity> add, EditorContext owner)
-    {
-        (Type, Action<Entity>, EditorContext) entry = (component, add, owner);
-        _companions.Add(entry);
-        owner.OnStop(() => _companions.Remove(entry));
-    }
-
-    // The companions of a component just added, in the step adding it.
-    private void AddCompanionsOf(Type component, Entity entity)
-    {
-        foreach ((Type type, Action<Entity> add, EditorContext owner) in _companions.ToArray())
-        {
-            if (type == component)
-            {
-                GuardExtension(owner, "AddCompanions", () => add(entity));
-            }
-        }
-    }
-
     internal void AddDrawer(DrawerRegistration drawer)
     {
         _drawers.Add(drawer);

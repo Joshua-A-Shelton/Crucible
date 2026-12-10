@@ -51,7 +51,8 @@ public sealed class SerializedField
         string? tooltip = null, string? header = null, bool isColor = false, bool isLayers = false,
         string? label = null, string[]? assetKinds = null, bool needsSkeleton = false,
         string[]? entityComponents = null, string? meshOf = null, int fixedLength = 0, bool isBoneName = false,
-        bool isWindowName = false, bool isSortingLayer = false, string? drawer = null)
+        bool isWindowName = false, bool isSortingLayer = false, string? drawer = null, string? shownWhen = null,
+        string[]? shownWhenValues = null)
     {
         Name = name;
         Kind = kind;
@@ -75,6 +76,8 @@ public sealed class SerializedField
         IsWindowName = isWindowName;
         IsSortingLayer = isSortingLayer;
         Drawer = drawer;
+        ShownWhen = shownWhen;
+        ShownWhenValues = shownWhenValues ?? [];
     }
 
     /// <summary>The member's name and JSON key; empty for a list's or dictionary's items.</summary>
@@ -139,4 +142,23 @@ public sealed class SerializedField
 
     /// <summary>From <see cref="DrawerAttribute"/> (ADR 0126): the drawer the Inspector uses for it, by name; null for the generated editor.</summary>
     public string? Drawer { get; }
+
+    /// <summary>From <see cref="ShownWhenAttribute"/> (ADR 0157): the member deciding whether it's shown; null for always.</summary>
+    public string? ShownWhen { get; }
+
+    /// <summary>The values of <see cref="ShownWhen"/> showing it, as saved (an enum's names, "true", "false", numbers).</summary>
+    public IReadOnlyList<string> ShownWhenValues { get; }
+
+    /// <summary>Whether it's shown, given the value its <see cref="ShownWhen"/> member holds.</summary>
+    public bool ShownFor(System.Text.Json.Nodes.JsonNode? value)
+    {
+        if (ShownWhen is null)
+        {
+            return true;
+        }
+        string saved = value is System.Text.Json.Nodes.JsonValue plain && plain.TryGetValue(out string? text)
+            ? text
+            : value?.ToJsonString() ?? "";
+        return ShownWhenValues.Contains(saved, StringComparer.Ordinal);
+    }
 }

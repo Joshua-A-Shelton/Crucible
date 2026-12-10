@@ -188,11 +188,20 @@ def transform(position, rotation=IDENTITY):
 
 
 def collider(shape, size, mesh=None, friction=0.5):
-    value = {"Shape": shape, "Size": list(size), "Offset": [0, 0, 0], "Friction": friction, "Restitution": 0,
-             "IsTrigger": False}
-    if mesh:
-        value.update({"Mesh": mesh, "MeshIndex": 0, "GenerateIfMissing": False})
-    return value
+    """The collider of the shape (ADR 0157), as {name: value}: a capsule's size
+    is its radius and its height between its caps' centers, saved from end to end."""
+    if shape == "Sphere":
+        value = {"Radius": size[0]}
+    elif shape == "Capsule":
+        value = {"Radius": size[0], "Height": round(size[1] + 2 * size[0], 6)}
+    elif shape in ("Mesh", "Convex"):
+        value = {"Mesh": mesh, "MeshIndex": 0, "GenerateIfMissing": False}
+    else:
+        value = {"Size": list(size)}
+    if shape != "Mesh":
+        value["Offset"] = [0, 0, 0]
+    value.update({"Friction": friction, "Restitution": 0, "IsTrigger": False})
+    return {f"Crucible.Physics.{shape}Collider": value}
 
 
 def body(mass=1):
@@ -215,7 +224,7 @@ def prefabs():
     def loose(name, shape, size, mass=1, mesh=None):
         prefab(name, entity("0000000000000001", name, {
             "Crucible.Scenes.LocalTransform": transform((0, 0, 0)),
-            "Crucible.Physics.Collider": collider(shape, size, mesh),
+            **collider(shape, size, mesh),
             "Crucible.Physics.RigidBody": body(mass),
         }))
 
@@ -234,7 +243,7 @@ def prefabs():
                  "UpperLimit": 0, "SwingLimit": 0, "TwistLimit": 0}
         links.append(entity(id_, f"Link {i + 1}", {
             "Crucible.Scenes.LocalTransform": transform((0, -0.25 - 0.5 * i, 0)),
-            "Crucible.Physics.Collider": collider("Capsule", (0.08, 0.34, 0)),
+            **collider("Capsule", (0.08, 0.34, 0)),
             "Crucible.Physics.RigidBody": body(0.5),
             "Crucible.Physics.Joint": joint,
         }))
@@ -244,11 +253,11 @@ def prefabs():
     prefab("Runner", entity("0000000000000001", "Runner", {
         "Crucible.Scenes.LocalTransform": transform((0, 0, 0)),
         # The CharacterController plugin's (ADR 0156): its body is a Kinematic
-        # RigidBody and a capsule Collider down to its feet.
+        # RigidBody and a CapsuleCollider down to its feet (ADR 0157).
         "Crucible.Physics.CharacterController": {"StepHeight": 0.3, "SlopeLimit": 0.785, "GravityScale": 1,
                                                  "StepSmoothing": 0.1},
         "Crucible.Physics.RigidBody": {"Kind": "Kinematic", "Layers": 1, "Mask": 4294967295},
-        "Crucible.Physics.Collider": {"Shape": "Capsule", "Size": [0.35, 1.3, 0], "Offset": [0, 1.0, 0]},
+        "Crucible.Physics.CapsuleCollider": {"Radius": 0.35, "Height": 2.0, "Offset": [0, 1.0, 0]},
     }))
 
 
@@ -278,13 +287,13 @@ def scene():
         {"Id": "be0c000000000004", "Prefab": ARENA_MODEL, "Overrides": {"be0c000000000004": {"Components": {
             "Crucible.Scenes.EntityName": {"Value": "Arena"},
             "Crucible.Scenes.LocalTransform": {"Position": [0, 0, 0]},
-            "Crucible.Physics.Collider": collider("Mesh", (1, 1, 1), ARENA_MODEL, friction=0.6),
+            **collider("Mesh", (1, 1, 1), ARENA_MODEL, friction=0.6),
         }}}},
         # A static rock in a corner, so the rocks' hull loads with the scene,
         # not when the first is spawned (a frame later on one run than another).
         entity("be0c000000000006", "Boulder", {
             "Crucible.Scenes.LocalTransform": transform((17, 0.3, 17)),
-            "Crucible.Physics.Collider": collider("Convex", (1, 1, 1), ROCK_MODEL),
+            **collider("Convex", (1, 1, 1), ROCK_MODEL),
         }),
         entity("be0c000000000005", "Bench", {
             "PhysicsBench.BenchPrefabs": {name: PREFABS[name] for name in PREFABS},

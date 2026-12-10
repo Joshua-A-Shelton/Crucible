@@ -96,31 +96,31 @@ internal sealed class PickerChecks : GameSystem
 
         // A collider: its Mesh lists models only, its Mesh Index waits for one.
         Entity prop = Make(shell, "Prop");
-        shell.SetComponent(prop, "Crucible.Physics.Collider", new JsonObject { ["Shape"] = "Convex" }, "Add Component");
+        shell.SetComponent(prop, "Crucible.Physics.ConvexCollider", new JsonObject(), "Add Component");
         shell.Selection.Selected = prop;
         yield return 2;
         string[] meshes = [];
-        foreach (int wait in Open(inspector, "Crucible.Physics.Collider", "Mesh", options => meshes = options))
+        foreach (int wait in Open(inspector, "Crucible.Physics.ConvexCollider", "Mesh", options => meshes = options))
         {
             yield return wait;
         }
         Check(meshes.SequenceEqual(["None", "Models/House.gltf", "Models/Level.gltf", "Models/Walker.gltf"]), "a collider's Mesh lists only models",
             string.Join(", ", meshes));
-        ComboBox? index = Box(inspector, "Crucible.Physics.Collider", "MeshIndex");
+        ComboBox? index = Box(inspector, "Crucible.Physics.ConvexCollider", "MeshIndex");
         Check(index is { IsEnabled: false, SelectedOption: "Choose a model first" }, "Mesh Index waits for a model",
             index?.SelectedOption ?? "");
-        shell.SetComponent(prop, "Crucible.Physics.Collider",
-            new JsonObject { ["Shape"] = "Convex", ["Mesh"] = walker.ToString(), ["MeshIndex"] = 0 }, "Edit");
+        shell.SetComponent(prop, "Crucible.Physics.ConvexCollider",
+            new JsonObject { ["Mesh"] = walker.ToString(), ["MeshIndex"] = 0 }, "Edit");
         yield return 2;
         string[] names = [.. database.MeshNamesOf(walker)];
-        index = Box(inspector, "Crucible.Physics.Collider", "MeshIndex");
+        index = Box(inspector, "Crucible.Physics.ConvexCollider", "MeshIndex");
         Check(names.Length > 0 && index is { IsEnabled: true } && index.SelectedOption == $"{names[0]} (0)",
             "with a model, Mesh Index names its meshes", $"{index?.SelectedOption} of {string.Join(", ", names)}");
-        shell.SetComponent(prop, "Crucible.Physics.Collider",
-            new JsonObject { ["Shape"] = "Convex", ["Mesh"] = walker.ToString(), ["MeshIndex"] = 3 }, "Edit");
+        shell.SetComponent(prop, "Crucible.Physics.ConvexCollider",
+            new JsonObject { ["Mesh"] = walker.ToString(), ["MeshIndex"] = 3 }, "Edit");
         yield return 2;
-        Check(Box(inspector, "Crucible.Physics.Collider", "MeshIndex")?.SelectedOption == "Mesh 3 (missing)",
-            "an index past the model's meshes shows as missing", Box(inspector, "Crucible.Physics.Collider", "MeshIndex")?.SelectedOption ?? "");
+        Check(Box(inspector, "Crucible.Physics.ConvexCollider", "MeshIndex")?.SelectedOption == "Mesh 3 (missing)",
+            "an index past the model's meshes shows as missing", Box(inspector, "Crucible.Physics.ConvexCollider", "MeshIndex")?.SelectedOption ?? "");
 
         // An animator: Skeleton lists skinned models, Clip clips, State Machine state machines.
         Entity actor = Make(shell, "Actor");
@@ -175,9 +175,9 @@ internal sealed class PickerChecks : GameSystem
             Check(gameSounds.SequenceEqual(sounds), "a game's [AssetKind] field lists the same", string.Join(", ", gameSounds));
         }
 
-        // A joint: Other lists other entities with a collider.
+        // A joint: Other lists other entities with a body (ADR 0157).
         Entity anchor = Make(shell, "Anchor");
-        shell.SetComponent(anchor, "Crucible.Physics.Collider", new JsonObject(), "Add Component");
+        shell.SetComponent(anchor, "Crucible.Physics.RigidBody", new JsonObject(), "Add Component");
         shell.SetComponent(prop, "Crucible.Physics.Joint", new JsonObject(), "Add Component");
         shell.Selection.Selected = prop;
         yield return 2;
@@ -186,7 +186,7 @@ internal sealed class PickerChecks : GameSystem
         {
             yield return wait;
         }
-        Check(others.SequenceEqual(["None", "Anchor"]), "a joint's Other lists only other entities with a collider",
+        Check(others.SequenceEqual(["None", "Anchor"]), "a joint's Other lists only other entities with a body",
             string.Join(", ", others));
 
         // An attachment (ADR 0096): its Bone waits for an Animator above it, then

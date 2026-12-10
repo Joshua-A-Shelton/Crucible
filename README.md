@@ -348,6 +348,9 @@ Longer explanations of decisions, written to be reread:
   (ADR 0156): why 3D physics and the character controller became
   plugins, the hooks the core gained, keeping names so files keep
   working, and one plugin calling another's native code.
+- [Required components and colliders per shape](docs/learning/required-components-and-colliders.md)
+  (ADR 0157): components that need each other, fields shown only when
+  they apply, and why each collider shape is its own component.
 - [Renaming and deleting assets](docs/learning/asset-files.md) (ADR
   0071): renaming in place, why the sidecar moves with the file, new
   folders, and deleting as an undo step rather than a prompt.

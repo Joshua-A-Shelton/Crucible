@@ -82,12 +82,12 @@ internal sealed class PlayToolbarChecks : GameSystem
         // A ball high above everything, falling freely when played.
         Entity ball = shell.CreateEmpty(Entity.Null);
         shell.Rename(ball, "Ball");
-        string rigidBody = "Crucible.Physics.RigidBody", collider = "Crucible.Physics.Collider";
+        string rigidBody = "Crucible.Physics.RigidBody", collider = "Crucible.Physics.SphereCollider";
         shell.SetComponent(ball, typeof(LocalTransform).FullName!,
             new JsonObject { ["Position"] = new JsonArray(0, 50, 0) }, "Move");
         shell.SetComponent(ball, rigidBody, new JsonObject { ["Kind"] = "Dynamic", ["Mass"] = 1, ["GravityScale"] = 1 },
             "Add Component");
-        shell.SetComponent(ball, collider, new JsonObject { ["Shape"] = "Sphere", ["Size"] = new JsonArray(0.5, 0, 0) },
+        shell.SetComponent(ball, collider, new JsonObject { ["Radius"] = 0.5 },
             "Add Component");
         yield return 2;
         Check(!toolbar.StepButton.IsEnabled, "Step is off before Play");

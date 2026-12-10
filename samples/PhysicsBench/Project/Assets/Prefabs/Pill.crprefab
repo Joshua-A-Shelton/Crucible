@@ -25,13 +25,9 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Capsule",
-          "Size": [
-            0.2,
-            0.4,
-            0
-          ],
+        "Crucible.Physics.CapsuleCollider": {
+          "Radius": 0.2,
+          "Height": 0.8,
           "Offset": [
             0,
             0,

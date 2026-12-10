@@ -32,9 +32,9 @@ public class JointTests
         using World world = new();
         Entity Block(float x)
         {
-            Entity entity = world.CreateEntity(Components.Of<Collider>(), Components.Of<RigidBody>(),
+            Entity entity = world.CreateEntity(Components.Of<BoxCollider>(), Components.Of<RigidBody>(),
                 Components.Of<LocalTransform>(), Components.Of<WorldTransform>());
-            world.Set(entity, new Collider());
+            world.Set(entity, new BoxCollider());
             world.Set(entity, new RigidBody());
             world.Set(entity, LocalTransform.Identity with { Position = new Vector3(x, 5, 0) });
             return entity;

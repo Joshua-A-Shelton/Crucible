@@ -2489,3 +2489,27 @@ building are marked *.
 | `"Official"` gains `"Physics"` and `"CharacterController"` once; `"Plugins": 2`; `ProjectFile.Plugins`*, `Project.PluginsVersion`*, `Project.MovedIntoPlugins`* | Project format | Old projects keep working |
 | `PhysicsChecks` (`check-physics`*, `launcher.jit.physics`*, was `launcher.jit.import-settings`), `CharacterControllerChecks` (`check-character-controller`*, `launcher.jit.character-controller`*) | Plugin checks | Each plugin checking itself |
 | `RootMotionMovesTheTransformWithoutAHook` (built as "Root motion moves the transform without a hook and calls one installed instead"*), `AWorldReleasedIsToldToEachListener` ("A world released is told to each listener"*), `AModelsExtensionSectionIsCookedAndRead` (built as `AnExtensionAddsItsSectionFromTheModelsTriangles`*, with `AnExtensionsDefaultsAreLeftOutAndAnotherPluginsSettingsAreKept`*, `TurningAnExtensionOnImportsAgain`*, `GenerateCollisionCooksEachMesh`*, `AModelWithoutCollisionHasNoSection`*), `OldCollisionSettingsMoveUnderTheExtension` (`OldCollisionSettingsMoveUnderThePlugin`*), `AnOldCharacterControllerIsUpgraded`, `AProjectFromBeforeGetsThePhysicsPlugins` (`AnOldProjectListingItsPluginsGetsThoseTheEngineMovedIntoOnce`*); `Physics.Tests`*, `PluginSetup`*, `CollisionExtensionTests`*, `CollisionTestSupport.h`*; `CRUCIBLE_OFFICIAL_PLUGINS`* | Tests | The hooks, the upgrades, the plugins from C# |
+
+## Required components and colliders per shape (2026-12-10, ADR 0157)
+
+Names proposed before building and approved to build as drafted
+(2026-12-10). Placeholders until settled; those added or changed while
+building are marked *.
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0157 "Required components and colliders per shape"; `docs/learning/required-components-and-colliders.md` | Decision record, learning note | This step |
+| `CRUCIBLE_HINT_REQUIRES(...)`; C# `[RequiresComponents(typeof(...), ...)]`, `RequiresComponentsAttribute` (`Components`) | Hint, attribute | What a component requires on its entity, added with it |
+| `CRUCIBLE_HINT_HOLDS(component, field, value)`; C# `[HoldsField(typeof(...), "Field", value)]`, `HoldsFieldAttribute` (`Component`, `Field`, `Value`) | Hint, attribute | A field of a required component held at a value |
+| `CRUCIBLE_HINT_SHOWN_WHEN(field, values...)`; C# `[ShownWhen("Field", values...)]`, `ShownWhenAttribute`; `SerializedField.ShownWhen`, `ShownWhenValues`, `ShownFor`* | Hint, attribute, field info | A field shown only while another holds one of the values |
+| "Required by CharacterController" (card text, Remove Component's tooltip); "Kinematic: held by CharacterController"; "Should be Kinematic: held by CharacterController"*; "Needs a CapsuleCollider, which it requires"* | Inspector text | What the cards say |
+| `editor.Inspector.SetUpRequired<T>(Action<Entity>)` (replaces ADR 0156's `AddCompanions`); `editor.Inspector.AddWarning<T>(Func<World, Entity, string?>)` | Editor API | An extension's set-up of what's required; a warning on a card |
+| `Shell.Requirements.cs`* (`RequirersOf`*, `HeldOf`*, `WarningsOf`*) | Editor internals | Reading the attributes |
+| `BoxCollider` (`size`, `offset`), `SphereCollider` (`radius`, `offset`), `CapsuleCollider` (`radius`, `height`, `offset`), `ConvexCollider` (`mesh`, `meshIndex`, `generateIfMissing`, `offset`), `MeshCollider` (`mesh`, `meshIndex`, `generateIfMissing`); each `friction`, `restitution`, `isTrigger` | Components | A collider per shape; `Collider` removed |
+| Icons box*, circle*, pill*, gem*, mountain* | Component icons | Box, Sphere, Capsule, Convex, Mesh colliders |
+| `ColliderUpgrade`*; an upgrade emptying a component no longer registered replaces it* | Scene upgrade | Old Colliders read as their shape's |
+| `Physics.CollidersOf(world, entity)`*, `Physics.DestroyShape`*, `Physics.DrawColliders`*; `MeshCollider.CreateMesh`*, `ConvexCollider.CreateHull`* | C# API | Which colliders an entity has; run-time shapes |
+| `ColliderDrawer<T>`*, `ColliderShape`* (native, internal), `BindingModel.ExternStructs`* | Internals | The model notice's drawer for both mesh kinds; physics' one description; BindGen naming another plugin's structs |
+| "This entity has more than one collider; physics uses the BoxCollider"; "A RigidBody needs a collider on its entity" | Warnings | On the cards |
+| Joint's `other` filtered by `RigidBody`* (was `Collider`; drafted as no filter) | Hint | What the picker lists |
+| `RequiredComponentsTests`* (`RequiredComponentsAreAddedAndCantBeRemoved`, `AHeldFieldStaysAtItsValue`), `AnOldColliderBecomesItsShapesComponent`, `ACapsulesHeightNowIncludesItsEnds`; checks in `launcher.jit.character-controller`* (drafted as `launcher.jit.required-components`, `RequiredComponentsChecks`) | Tests | The rule, the upgrade, the inspector |

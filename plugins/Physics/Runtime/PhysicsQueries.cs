@@ -15,6 +15,41 @@ public static class Physics
         world.Handle.IsNull ? throw new ObjectDisposedException(nameof(World)) : world.Handle;
 
     /// <summary>
+    /// The entity's colliders' types (ADR 0157), in the order physics picks
+    /// one: it uses the first. More than one is a mistake the editor warns about.
+    /// </summary>
+    public static IReadOnlyList<Type> CollidersOf(World world, Entity entity)
+    {
+        List<Type> found = [];
+        foreach ((Type type, ComponentId id) in ColliderTypes)
+        {
+            if (world.Has(entity, id))
+            {
+                found.Add(type);
+            }
+        }
+        return found;
+    }
+
+    private static readonly (Type Type, ComponentId Id)[] ColliderTypes =
+    [
+        (typeof(BoxCollider), Components.Of<BoxCollider>()),
+        (typeof(SphereCollider), Components.Of<SphereCollider>()),
+        (typeof(CapsuleCollider), Components.Of<CapsuleCollider>()),
+        (typeof(ConvexCollider), Components.Of<ConvexCollider>()),
+        (typeof(MeshCollider), Components.Of<MeshCollider>()),
+    ];
+
+    /// <summary>Frees collision data made with <see cref="MeshCollider.CreateMesh"/> or <see cref="ConvexCollider.CreateHull"/>.</summary>
+    public static void DestroyShape(Assets.AssetId shape) => Api.DestroyCollisionShape(shape);
+
+    /// <summary>Debug lines along every collider's outline, this frame (while editing too).</summary>
+    public static void DrawColliders(World world, Vector4 color) => Api.DrawColliders(world.Live(), color);
+
+    internal static Assets.AssetId Made(Assets.AssetId id) =>
+        id.IsNone ? throw new ArgumentException("No collision data could be made from that geometry.") : id;
+
+    /// <summary>
     /// Pushes a dynamic body: an impulse in newton-seconds at a point in world
     /// space, waking it. Any other body isn't pushed. A character controller
     /// pushes what it walks into this way (ADR 0156).

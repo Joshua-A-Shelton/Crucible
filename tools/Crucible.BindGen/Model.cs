@@ -107,6 +107,12 @@ internal sealed record FieldHints(string? Tooltip, string? Header, string? Min, 
 
     /// <summary>CRUCIBLE_HINT_SORTING_LAYER: a sorting layer's index (ADR 0104).</summary>
     public bool SortingLayer { get; init; }
+
+    /// <summary>CRUCIBLE_HINT_SHOWN_WHEN's field, as C++ names it (ADR 0157).</summary>
+    public string? ShownWhen { get; init; }
+
+    /// <summary>CRUCIBLE_HINT_SHOWN_WHEN's values, as spelled (enumerators, true, false).</summary>
+    public IReadOnlyList<string> ShownWhenValues { get; init; } = [];
 }
 
 /// <summary>
@@ -128,6 +134,12 @@ internal sealed record ExposedStruct(string QualifiedName, string Name, Scope Sc
     string? MappedCSharpType = null, string? Icon = null)
 {
     public List<Field> Fields { get; } = [];
+
+    /// <summary>CRUCIBLE_HINT_REQUIRES's components, as C++ struct names (ADR 0157).</summary>
+    public IReadOnlyList<string> Requires { get; init; } = [];
+
+    /// <summary>CRUCIBLE_HINT_HOLDS's, each a component (C++ struct name), its field (C++ name), and a value as spelled.</summary>
+    public IReadOnlyList<(string Component, string Field, string Value)> Holds { get; init; } = [];
 }
 
 // FormerNames: its earlier names (CRUCIBLE_HINT_FORMERLY, ADR 0138), read as it.
@@ -173,6 +185,9 @@ internal sealed class BindingModel
     public List<ExposedEnum> Enums { get; } = [];
     public List<ExposedOpaque> Opaques { get; } = [];
     public List<ExposedStruct> Structs { get; } = [];
+
+    /// <summary>Extern headers' structs: not generated here, named by hints (ADR 0157).</summary>
+    public List<ExposedStruct> ExternStructs { get; } = [];
     public List<ExposedFunction> Functions { get; } = [];
 
     /// <summary>crucible::Status, which Result-returning functions report in C#.</summary>

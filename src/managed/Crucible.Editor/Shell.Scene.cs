@@ -431,8 +431,8 @@ internal sealed partial class Shell
             SceneIds.Write(World, entity, component, new JsonObject());
         }
         RecordComponent(entity, component, before, "Add Component");
-        // And what it needs beside it (ADR 0156), in the same step.
-        AddCompanionsOf(saved.Type, entity);
+        // And what it requires (ADR 0157), in the same step.
+        AddRequiredOf(saved.Type, entity);
         History.EndGroup();
     }
 

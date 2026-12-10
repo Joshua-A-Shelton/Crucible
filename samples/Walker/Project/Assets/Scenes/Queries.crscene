@@ -137,8 +137,7 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Box",
+        "Crucible.Physics.BoxCollider": {
           "Size": [
             20,
             1,
@@ -179,8 +178,7 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Box",
+        "Crucible.Physics.BoxCollider": {
           "Size": [
             1,
             1,
@@ -221,13 +219,8 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Sphere",
-          "Size": [
-            0.5,
-            0,
-            0
-          ],
+        "Crucible.Physics.SphereCollider": {
+          "Radius": 0.5,
           "Offset": [
             0,
             0,
@@ -280,8 +273,7 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Box",
+        "Crucible.Physics.BoxCollider": {
           "Size": [
             1,
             1,
@@ -322,8 +314,7 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Box",
+        "Crucible.Physics.BoxCollider": {
           "Size": [
             2,
             1,
@@ -356,13 +347,10 @@
                 3
               ]
             },
-            "Crucible.Physics.Collider": {
-              "Shape": "Convex",
-              "Size": [
-                1,
-                1,
-                1
-              ],
+            "Crucible.Physics.ConvexCollider": {
+              "Mesh": "56dc8cab-d989-4bc0-87bf-f2754d45a10a",
+              "MeshIndex": 0,
+              "GenerateIfMissing": true,
               "Offset": [
                 0,
                 0,
@@ -370,10 +358,7 @@
               ],
               "Friction": 0.5,
               "Restitution": 0,
-              "IsTrigger": false,
-              "Mesh": "56dc8cab-d989-4bc0-87bf-f2754d45a10a",
-              "MeshIndex": 0,
-              "GenerateIfMissing": true
+              "IsTrigger": false
             }
           }
         }

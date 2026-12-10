@@ -129,24 +129,13 @@
                 0
               ]
             },
-            "Crucible.Physics.Collider": {
-              "Shape": "Mesh",
-              "Size": [
-                1,
-                1,
-                1
-              ],
-              "Offset": [
-                0,
-                0,
-                0
-              ],
-              "Friction": 0.6,
-              "Restitution": 0,
-              "IsTrigger": false,
+            "Crucible.Physics.MeshCollider": {
               "Mesh": "3ff3d634-651e-43f7-8479-41f347bc5208",
               "MeshIndex": 0,
-              "GenerateIfMissing": false
+              "GenerateIfMissing": false,
+              "Friction": 0.6,
+              "Restitution": 0,
+              "IsTrigger": false
             }
           }
         }
@@ -191,18 +180,17 @@
               "Layers": 1,
               "Mask": 4294967295
             },
-            "Crucible.Physics.Collider": {
-              "Shape": "Capsule",
-              "Size": [
-                0.3,
-                1.3,
-                0
-              ],
+            "Crucible.Physics.CapsuleCollider": {
+              "Radius": 0.3,
+              "Height": 1.9,
               "Offset": [
                 0,
                 0.95,
                 0
-              ]
+              ],
+              "Friction": 0.5,
+              "Restitution": 0,
+              "IsTrigger": false
             },
             "Walker.RouteFollower": {
               "First": "5e7e1a000000000a",
@@ -320,8 +308,7 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Box",
+        "Crucible.Physics.BoxCollider": {
           "Size": [
             0.3,
             1.2,
@@ -334,10 +321,7 @@
           ],
           "Friction": 0.6,
           "Restitution": 0,
-          "IsTrigger": false,
-          "Mesh": null,
-          "MeshIndex": 0,
-          "GenerateIfMissing": false
+          "IsTrigger": false
         },
         "Crucible.Physics.RigidBody": {
           "Kind": "Dynamic",

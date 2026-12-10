@@ -92,10 +92,10 @@ internal sealed class PhysicsChecks : OfficialPluginChecks
 
         // A static body with a Convex collider on the model, which has none cooked.
         Entity entity = shell.CreateEmpty(Entity.Null);
-        string rigidBody = typeof(RigidBody).FullName!, collider = typeof(Collider).FullName!;
+        string rigidBody = typeof(RigidBody).FullName!, collider = typeof(ConvexCollider).FullName!;
         shell.SetComponent(entity, rigidBody, new JsonObject { ["Kind"] = "Static" }, "Add Component");
         shell.SetComponent(entity, collider,
-            new JsonObject { ["Shape"] = "Convex", ["Mesh"] = model.ToString(), ["MeshIndex"] = 0 }, "Add Component");
+            new JsonObject { ["Mesh"] = model.ToString(), ["MeshIndex"] = 0 }, "Add Component");
         shell.Selection.Selected = entity;
         yield return 2;
         ColliderNotice? notice = H.Descendants(inspector).OfType<ColliderNotice>().FirstOrDefault();
@@ -127,7 +127,7 @@ internal sealed class PhysicsChecks : OfficialPluginChecks
         // The button cooks hulls into the model: the notice goes. (Stopping
         // restored the scene: the entity is found again.)
         World world = shell.World;
-        entity = SceneIds.Of(world).Entities.FirstOrDefault(found => world.Has(found, Components.Of<Collider>()));
+        entity = SceneIds.Of(world).Entities.FirstOrDefault(found => world.Has(found, Components.Of<ConvexCollider>()));
         Check(!entity.IsNull, "the collider's entity is back after play");
         shell.Selection.Selected = entity;
         yield return 2;
@@ -242,7 +242,6 @@ internal sealed class PhysicsChecks : OfficialPluginChecks
         // ...and hides while the collider builds its own at load.
         JsonObject generating = new()
         {
-            ["Shape"] = "Convex",
             ["Mesh"] = model.ToString(),
             ["MeshIndex"] = 0,
             ["GenerateIfMissing"] = true,

@@ -107,13 +107,13 @@ Character& characterOf(ecs::World& world, ecs::Entity entity)
     return *kept->characters.tryEmplace(entity.value).first;
 }
 
-// The capsule the mover casts, from the feet: the Collider's, its bottom
-// cap raised a step height (it rides above the ground, ADR 0091), never
-// above its top.
-MoverCapsule moverCapsule(const Collider& collider, float stepHeight)
+// The capsule the mover casts, from the feet: the CapsuleCollider's, its
+// bottom cap raised a step height (it rides above the ground, ADR 0091),
+// never above its top.
+MoverCapsule moverCapsule(const CapsuleCollider& collider, float stepHeight)
 {
-    const float radius = std::max(collider.size.x, 0.01f);
-    const float half = std::max(collider.size.y, 0.0f) * 0.5f;
+    const float radius = std::max(collider.radius, 0.01f);
+    const float half = std::max(collider.height - 2 * collider.radius, 0.0f) * 0.5f;
     const Vector3 top = collider.offset + Vector3{0, half, 0};
     Vector3 bottom = collider.offset + Vector3{0, -half + std::max(stepHeight, 0.0f), 0};
     bottom.y = std::min(bottom.y, top.y);
@@ -181,9 +181,9 @@ CharacterMove moveCharacter(ecs::World& world, ecs::Entity entity, Vector3 displ
         return {};
     }
     const CharacterController* controller = ecs::read<CharacterController>(world, entity);
-    const Collider* collider = ecs::read<Collider>(world, entity);
+    const CapsuleCollider* collider = ecs::read<CapsuleCollider>(world, entity);
     const RigidBody* body = ecs::read<RigidBody>(world, entity);
-    const bool hasBody = collider != nullptr && collider->shape == ShapeKind::Capsule && body != nullptr;
+    const bool hasBody = collider != nullptr && body != nullptr;
     // No character, one without its body, or before the physics has a world
     // (while editing): it just moves.
     if (controller == nullptr || !hasBody || !simulates(world))
@@ -194,7 +194,7 @@ CharacterMove moveCharacter(ecs::World& world, ecs::Entity entity, Vector3 displ
             if (!character.warned)
             {
                 character.warned = true;
-                log::warning("CharacterController: entity %llu has no capsule Collider and RigidBody; it moves "
+                log::warning("CharacterController: entity %llu has no CapsuleCollider and RigidBody; it moves "
                              "without colliding",
                              static_cast<unsigned long long>(entity.value));
             }
@@ -317,7 +317,7 @@ void registerCharacterController()
     // The Physics plugin's components, read here by the IDs its registration
     // gave their names.
     ecs::registerComponent<RigidBody>("Crucible.Physics.RigidBody");
-    ecs::registerComponent<Collider>("Crucible.Physics.Collider");
+    ecs::registerComponent<CapsuleCollider>("Crucible.Physics.CapsuleCollider");
     ecs::registerComponent<CharacterController>("Crucible.Physics.CharacterController");
     // Through the core's general hooks (ADR 0156): root motion walks a
     // character; a world's characters go with it.

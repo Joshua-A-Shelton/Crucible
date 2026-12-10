@@ -9,7 +9,7 @@ using Crucible.UI;
 namespace Crucible.Physics.Editor;
 
 /// <summary>
-/// Under a Mesh or Convex Collider's Mesh field, when its model has no
+/// Under a MeshCollider's or ConvexCollider's Mesh field (ADR 0157), when its model has no
 /// collision of that kind generated for its mesh (ADR 0087), unless the
 /// collider's Generate If Missing builds it at load: says so, with a button
 /// that sets the model's Generate Collision (the plugin's import extension,
@@ -48,10 +48,9 @@ internal sealed class ColliderNotice : UIElement
 
     private void Forget() => _checked = null;
 
-    /// <summary>Each frame, with the collider's JSON: looked at again when its model, shape, or mesh changes.</summary>
-    public void Update(JsonNode? collider)
+    /// <summary>Each frame, with the collider's JSON and its kind: looked at again when its model or mesh changes.</summary>
+    public void Update(JsonNode? collider, ShapeKind kind)
     {
-        ShapeKind kind = Shape(collider?["Shape"]);
         AssetId.TryParse(collider?["Mesh"]?.GetValue<string>(), out AssetId model);
         int index = collider?["MeshIndex"] is JsonValue value && value.TryGetValue(out int number) ? number : 0;
         bool generates = collider?["GenerateIfMissing"] is JsonValue flag && flag.TryGetValue(out bool on) && on;
@@ -105,9 +104,4 @@ internal sealed class ColliderNotice : UIElement
     }
 
     private void Generate() => PhysicsExtension.GenerateCollision(_editor, _model, _kind.ToString());
-
-    private static ShapeKind Shape(JsonNode? node) => node is JsonValue value && value.TryGetValue(out string? name) &&
-                                                      Enum.TryParse(name, out ShapeKind parsed)
-        ? parsed
-        : node is JsonValue number && number.TryGetValue(out uint raw) ? (ShapeKind)raw : ShapeKind.Box;
 }

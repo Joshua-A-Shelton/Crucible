@@ -3,7 +3,9 @@
 // The official plugin Physics (ADR 0156; was the core's physics contract,
 // ADR 0075): 3D physics on Box3D (ADR 0085). Three parts:
 //
-//   - Components, the data: RigidBody, Collider, Joint, Hitbox.
+//   - Components, the data: RigidBody, a collider of each shape (BoxCollider,
+//     SphereCollider, CapsuleCollider, ConvexCollider, MeshCollider; ADR
+//     0157), Joint, Hitbox.
 //   - Systems, the per-frame work, crossing the boundary once per tick:
 //     "Physics.Sync" (PrePhysics) pushes new, removed, and moved bodies into
 //     the simulation; "Physics.Step" (Physics) advances it; "Physics.WriteBack"
@@ -69,31 +71,79 @@ enum class CRUCIBLE_EXPOSE ShapeKind : uint32_t
     Convex,  // the convex hull of a model's mesh's vertices, likewise; scaled and offset
 };
 
-// An entity simulated by physics; it needs a Collider too (on itself).
+// An entity simulated by physics; it needs a collider too (on itself).
 struct CRUCIBLE_EXPOSE RigidBody
 {
     BodyKind kind;
-    CRUCIBLE_HINT_RANGE(0, 10000) float mass; // kilograms; dynamic bodies only
-    Vector3 linearVelocity;                   // meters per second
-    Vector3 angularVelocity;                  // radians per second, around each axis
-    CRUCIBLE_HINT_RANGE(-2, 2) float gravityScale;
+    CRUCIBLE_HINT_SHOWN_WHEN(kind, Dynamic) CRUCIBLE_HINT_RANGE(0, 10000) float mass; // kilograms
+    Vector3 linearVelocity;                                                           // meters per second
+    Vector3 angularVelocity; // radians per second, around each axis
+    CRUCIBLE_HINT_SHOWN_WHEN(kind, Dynamic) CRUCIBLE_HINT_RANGE(-2, 2) float gravityScale;
     CRUCIBLE_HINT_LAYERS uint32_t layers; // the layers it's on
     CRUCIBLE_HINT_LAYERS uint32_t mask;   // the layers it collides with
 };
 
-// The shape physics sees, in the entity's space.
-struct CRUCIBLE_EXPOSE Collider
+// The shape physics sees, in the entity's space: one collider per entity, of
+// one of these kinds (ADR 0157); with more, physics uses the first in this
+// order. A collider alone is a static body. Each is scaled with the entity:
+// a box by each axis, a sphere's and a capsule's radius by the largest.
+
+// A box.
+struct CRUCIBLE_EXPOSE BoxCollider
 {
-    ShapeKind shape;
-    Vector3 size;   // see ShapeKind
+    Vector3 size;   // its full extents
     Vector3 offset; // from the entity's origin
     CRUCIBLE_HINT_RANGE(0, 2) float friction;
-    CRUCIBLE_HINT_RANGE(0, 1) float restitution;         // bounciness
-    bool isTrigger;                                      // reports contacts but doesn't collide
-    CRUCIBLE_HINT_ASSET(".crmesh") assets::AssetId mesh; // Mesh and Convex: the model
+    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+    bool isTrigger;                              // reports contacts but doesn't collide
+};
+
+// A sphere.
+struct CRUCIBLE_EXPOSE SphereCollider
+{
+    float radius;
+    Vector3 offset; // from the entity's origin
+    CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+    bool isTrigger;                              // reports contacts but doesn't collide
+};
+
+// A capsule, upright along Y.
+struct CRUCIBLE_EXPOSE CapsuleCollider
+{
+    float radius;
+    float height;   // from end to end, its rounded ends included (at least twice its radius)
+    Vector3 offset; // from the entity's origin to its middle
+    CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+    bool isTrigger;                              // reports contacts but doesn't collide
+};
+
+// The convex hull of a model's mesh's vertices (ADR 0086): imported (its
+// Collision setting), built at load, or made at run time; any body.
+struct CRUCIBLE_EXPOSE ConvexCollider
+{
+    CRUCIBLE_HINT_ASSET(".crmesh") assets::AssetId mesh; // the model
     CRUCIBLE_HINT_MESH_OF(mesh) int32_t meshIndex;       // which of its meshes
     CRUCIBLE_HINT_TOOLTIP("Generate the collision data at load if the model has none generated")
-    bool generateIfMissing; // Mesh and Convex: build from the model's triangles when not imported (ADR 0086)
+    bool generateIfMissing; // build from the model's triangles when not imported (ADR 0086)
+    Vector3 offset;         // from the entity's origin
+    CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+    bool isTrigger;                              // reports contacts but doesn't collide
+};
+
+// A model's triangles (ADR 0086): imported, built at load, or made at run
+// time; static bodies only (Box3D collides meshes only there); not offset.
+struct CRUCIBLE_EXPOSE MeshCollider
+{
+    CRUCIBLE_HINT_ASSET(".crmesh") assets::AssetId mesh; // the model
+    CRUCIBLE_HINT_MESH_OF(mesh) int32_t meshIndex;       // which of its meshes
+    CRUCIBLE_HINT_TOOLTIP("Generate the collision data at load if the model has none generated")
+    bool generateIfMissing; // build from the model's triangles when not imported (ADR 0086)
+    CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+    bool isTrigger;                              // reports contacts but doesn't collide
 };
 
 enum class CRUCIBLE_EXPOSE JointKind : uint32_t
@@ -109,17 +159,19 @@ enum class CRUCIBLE_EXPOSE JointKind : uint32_t
 struct CRUCIBLE_EXPOSE Joint
 {
     JointKind kind;
-    CRUCIBLE_HINT_ENTITY_WITH(Collider) ecs::Entity other; // the body it's joined to
-    Vector3 anchor;                                        // in this entity's space
-    Vector3 otherAnchor;                                   // in the other's
-    Vector3 axis;                                          // in this entity's space
+    CRUCIBLE_HINT_ENTITY_WITH(RigidBody) ecs::Entity other; // the body it's joined to; none: the world
+    Vector3 anchor;                                         // in this entity's space
+    Vector3 otherAnchor;                                    // in the other's
+    Vector3 axis;                                           // in this entity's space
     float lowerLimit;
     float upperLimit;
     CRUCIBLE_HINT_RANGE(0, 3.14159f) float swingLimit; // radians
     CRUCIBLE_HINT_RANGE(0, 3.14159f) float twistLimit; // radians
 };
 
-// A shape for casts and overlaps: Box, Sphere, or Capsule, sized as a Collider.
+// A shape for casts and overlaps: Box (size: its full extents), Sphere
+// (size.x: its radius), or Capsule (size.x: its radius; size.y: the height
+// between its end caps' centers, along Y).
 struct CRUCIBLE_EXPOSE QueryShape
 {
     ShapeKind kind;
@@ -159,7 +211,7 @@ struct CRUCIBLE_EXPOSE ContactEvent
 struct CRUCIBLE_EXPOSE Hitbox
 {
     ShapeKind shape;                      // Box, Sphere, or Capsule
-    Vector3 size;                         // as a Collider's, scaled the same way
+    Vector3 size;                         // as a QueryShape's, scaled as a collider is
     CRUCIBLE_HINT_LAYERS uint32_t mask;   // the layers it hits
     CRUCIBLE_HINT_WINDOW uint32_t window; // the animation window it's active in; none: whenever enabled
     bool enabled;
@@ -311,7 +363,7 @@ CRUCIBLE_EXPOSE_INTERNAL uint32_t cookCollision(std::span<const Vector3> positio
 CRUCIBLE_EXPOSE_INTERNAL void copyCooked(std::span<uint8_t> into);
 
 // Built at run time, from geometry the game makes (generated, or changing):
-// an ID a Collider's mesh takes (meshIndex 0), as an imported model's would;
+// an ID a Mesh or Convex collider's mesh takes (meshIndex 0), as an imported model's would;
 // none if it can't be made. Destroyed, colliders using it lose their shape.
 CRUCIBLE_EXPOSE assets::AssetId createCollisionMesh(std::span<const Vector3> positions,
                                                     std::span<const uint32_t> indices);

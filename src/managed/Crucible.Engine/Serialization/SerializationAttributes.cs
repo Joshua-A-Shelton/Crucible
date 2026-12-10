@@ -158,3 +158,16 @@ public sealed class WindowNameAttribute : Attribute;
 /// </summary>
 [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, Inherited = false)]
 public sealed class SortingLayerAttribute : Attribute;
+
+/// <summary>
+/// Editor hint (ADR 0157): the member is shown only while another member of
+/// the same type holds one of <paramref name="values"/> (enum values, or
+/// their names; bools); hidden otherwise, its value kept.
+/// </summary>
+[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, Inherited = false)]
+public sealed class ShownWhenAttribute(string field, params object[] values) : Attribute
+{
+    public string Field { get; } = field;
+
+    public IReadOnlyList<object> Values { get; } = values;
+}

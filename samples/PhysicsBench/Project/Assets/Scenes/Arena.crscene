@@ -129,24 +129,13 @@
                 0
               ]
             },
-            "Crucible.Physics.Collider": {
-              "Shape": "Mesh",
-              "Size": [
-                1,
-                1,
-                1
-              ],
-              "Offset": [
-                0,
-                0,
-                0
-              ],
-              "Friction": 0.6,
-              "Restitution": 0,
-              "IsTrigger": false,
+            "Crucible.Physics.MeshCollider": {
               "Mesh": "b3e4c000-0155-4000-8000-000000000001",
               "MeshIndex": 0,
-              "GenerateIfMissing": false
+              "GenerateIfMissing": false,
+              "Friction": 0.6,
+              "Restitution": 0,
+              "IsTrigger": false
             }
           }
         }
@@ -176,13 +165,10 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Convex",
-          "Size": [
-            1,
-            1,
-            1
-          ],
+        "Crucible.Physics.ConvexCollider": {
+          "Mesh": "b3e4c000-0155-4000-8000-000000000003",
+          "MeshIndex": 0,
+          "GenerateIfMissing": false,
           "Offset": [
             0,
             0,
@@ -190,10 +176,7 @@
           ],
           "Friction": 0.5,
           "Restitution": 0,
-          "IsTrigger": false,
-          "Mesh": "b3e4c000-0155-4000-8000-000000000003",
-          "MeshIndex": 0,
-          "GenerateIfMissing": false
+          "IsTrigger": false
         }
       }
     },

@@ -25,13 +25,8 @@
             1
           ]
         },
-        "Crucible.Physics.Collider": {
-          "Shape": "Sphere",
-          "Size": [
-            0.25,
-            0,
-            0
-          ],
+        "Crucible.Physics.SphereCollider": {
+          "Radius": 0.25,
           "Offset": [
             0,
             0,

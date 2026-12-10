@@ -1748,7 +1748,20 @@ step with design questions first.
     core, the names are kept, Generate Collision is a general import
     extension. Built (2026-12-10): the core's general hooks, the Physics
     plugin, and the CharacterController plugin; benchmarked before and
-    after (ADR 0156).
+    after (ADR 0156). Amended after the owner's try (2026-12-10, ADR 0157,
+    built 2026-12-10): required components (`[RequiresComponents]`,
+    `[HoldsField]`, `CRUCIBLE_HINT_REQUIRES` / `_HOLDS`; added with their
+    requirer, not removable while it's there, the held field not
+    editable), `[ShownWhen]` / `CRUCIBLE_HINT_SHOWN_WHEN` (RigidBody's
+    mass and gravity scale only when Dynamic), card warnings
+    (`editor.Inspector.AddWarning`), `SetUpRequired` replacing
+    `AddCompanions`; the Collider split into BoxCollider, SphereCollider,
+    CapsuleCollider (height including its ends), MeshCollider (static
+    only), ConvexCollider, old ones upgraded on read; one collider per
+    entity (a second kind warned), compound bodies from children later;
+    2D colliders split when 2D moves; the controller stays three
+    components; benchmark rerun before and after. Names approved as
+    drafted, placeholders.
 
 ## After the review: the first game
 

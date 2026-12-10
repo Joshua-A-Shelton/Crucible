@@ -135,15 +135,28 @@ public sealed class EditorInspector
     }
 
     /// <summary>
-    /// What component <typeparamref name="T"/> needs beside it (ADR 0156):
-    /// when it's added in the editor, <paramref name="add"/> runs on the
-    /// entity, in the same undo step, to add the rest (with
-    /// <c>editor.Scene.Add</c>, which leaves alone one it has already).
+    /// Sets up what component <typeparamref name="T"/> requires (ADR 0157):
+    /// when it's added in the editor, <paramref name="setUp"/> runs on the
+    /// entity first, in the same undo step, to add them with their starting
+    /// values (with <c>editor.Scene.Add</c>, which leaves alone one the entity
+    /// has already); those its <c>[RequiresComponents]</c> names still missing
+    /// are then added with their defaults, and the fields it holds set.
     /// </summary>
-    public void AddCompanions<T>(Action<Entity> add) where T : unmanaged
+    public void SetUpRequired<T>(Action<Entity> setUp) where T : unmanaged
     {
-        ArgumentNullException.ThrowIfNull(add);
-        _shell.AddCompanions(typeof(T), add, _context);
+        ArgumentNullException.ThrowIfNull(setUp);
+        _shell.SetUpRequired(typeof(T), setUp, _context);
+    }
+
+    /// <summary>
+    /// A warning on component <typeparamref name="T"/>'s card while editing
+    /// (ADR 0157): <paramref name="check"/> runs as the Inspector updates and
+    /// returns the warning, or null when there's nothing to warn about.
+    /// </summary>
+    public void AddWarning<T>(Func<World, Entity, string?> check) where T : unmanaged
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        _shell.AddWarning(typeof(T), check, _context);
     }
 
     private Func<DrawerHost, IDrawerInstance> Adapter<T>(Func<Drawer<T>> create)

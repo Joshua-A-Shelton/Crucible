@@ -66,7 +66,11 @@ void copyCooked(std::span<uint8_t> into)
 void registerPhysics()
 {
     ecs::registerComponent<RigidBody>("Crucible.Physics.RigidBody");
-    ecs::registerComponent<Collider>("Crucible.Physics.Collider");
+    ecs::registerComponent<BoxCollider>("Crucible.Physics.BoxCollider");
+    ecs::registerComponent<SphereCollider>("Crucible.Physics.SphereCollider");
+    ecs::registerComponent<CapsuleCollider>("Crucible.Physics.CapsuleCollider");
+    ecs::registerComponent<ConvexCollider>("Crucible.Physics.ConvexCollider");
+    ecs::registerComponent<MeshCollider>("Crucible.Physics.MeshCollider");
     ecs::registerComponent<Joint>("Crucible.Physics.Joint");
     box3d::registerSystems();
     registerHitboxes();

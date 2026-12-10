@@ -335,6 +335,13 @@ public sealed class ComponentSection : UIElement, IFieldOwner
     private readonly IconButton _open = new("square-arrow-out-up-right", "Open") { Visibility = Visibility.Collapsed };
     private JsonNode? _value;
     private JsonNode?[] _values = []; // every selected entity's, with several (ADR 0149)
+    // Required components (ADR 0157): "Required by …" and the card's warnings,
+    // over its fields; a held field's note under it.
+    private readonly StackPanel _notices = new() { Spacing = 2 };
+    private readonly Label _requiredBy = new("") { Visibility = Visibility.Collapsed };
+    private readonly Dictionary<string, Label> _heldNotes = new(StringComparer.Ordinal);
+    private string _shownNotices = "";
+    private IReadOnlyList<string> _requirers = [];
 
     internal ComponentSection(InspectorPanel inspector, SavedComponent saved)
     {
@@ -380,6 +387,9 @@ public sealed class ComponentSection : UIElement, IFieldOwner
         body.Classes.Add("component");
         _fields.Classes.Add("component-fields");
         body.Add(header);
+        _requiredBy.Classes.Add("placeholder");
+        _notices.Add(_requiredBy);
+        body.Add(_notices);
         body.Add(_fields);
         AddChild(body);
         // A custom inspector draws one entity's: with several, the fields are shown as generated.
@@ -417,6 +427,10 @@ public sealed class ComponentSection : UIElement, IFieldOwner
             FieldEditor editor = new(this, field, field.Label ?? InspectorPanel.Pretty(field.Name), [field.Name]);
             _editors.Add(editor);
             _fields.Add(editor);
+            Label held = new("") { Visibility = Visibility.Collapsed, Margin = new Thickness(12, 0, 0, 2) };
+            held.Classes.Add("placeholder");
+            _heldNotes[field.Name] = held;
+            _fields.Add(held);
         }
         if (saved.Fields.Count == 0)
         {
@@ -477,6 +491,7 @@ public sealed class ComponentSection : UIElement, IFieldOwner
         {
             host.UpdateDefaults();
             Shell.GuardDrawer(_registration!, "Update", drawer.Update);
+            UpdateRequirements();
             return;
         }
         foreach (FieldEditor editor in _editors)
@@ -486,7 +501,67 @@ public sealed class ComponentSection : UIElement, IFieldOwner
             editor.Update(value, overridden, _values.Length > 1 ? [.. _values.Select(each => (each as JsonObject)?[editor.Field.Name])] : null);
             editor.Origin = InPrefab ? OriginOf(editor.Field.Name, overridden) : "";
         }
+        UpdateRequirements();
     }
+
+    // What's required of it and what it requires (ADR 0157), as of now: who
+    // requires it (it can't be removed then), the fields they hold (not
+    // editable while they hold their value), the card's warnings, and the
+    // fields shown only while another holds some value.
+    private void UpdateRequirements()
+    {
+        Entity entity = Entity;
+        _requirers = Shell.RequirersOf(entity, _saved.Type);
+        _requiredBy.Text = _requirers.Count > 0 ? $"Required by {string.Join(", ", _requirers)}" : "";
+        _requiredBy.Visibility = _requirers.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        IReadOnlyList<string> warnings = Shell.WarningsOf(entity, _saved.Type);
+        string shown = string.Join("\n", warnings);
+        if (shown != _shownNotices)
+        {
+            _shownNotices = shown;
+            while (_notices.Children.Count > 1)
+            {
+                _notices.Remove(_notices.Children[^1]);
+            }
+            foreach (string warning in warnings)
+            {
+                Label line = new(warning);
+                line.Classes.Add("log-warning");
+                _notices.Add(line);
+            }
+        }
+        _notices.Visibility = _requirers.Count > 0 || warnings.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        IReadOnlyList<(string Field, JsonNode? Value, string Holder)> held = Shell.HeldOf(entity, _saved.Type);
+        foreach (FieldEditor editor in Editors)
+        {
+            string name = editor.Field.Name;
+            (string Field, JsonNode? Value, string Holder) holding = held.FirstOrDefault(each => each.Field == name);
+            bool isHeld = holding.Holder is not null;
+            JsonNode? value = (_value as JsonObject)?[name];
+            // Held at its value, it can't be changed; held at another (a scene
+            // saved before), it can, so it can be put right.
+            bool locked = isHeld && JsonNode.DeepEquals(value, holding.Value);
+            editor.State = locked ? editor.State | UIState.Disabled : editor.State & ~UIState.Disabled;
+            if (_heldNotes.TryGetValue(name, out Label? note))
+            {
+                string text = !isHeld ? ""
+                    : locked ? $"{Shown(holding.Value)}: held by {holding.Holder}"
+                    : $"Should be {Shown(holding.Value)}: held by {holding.Holder}";
+                note.Text = text;
+                note.Visibility = isHeld ? Visibility.Visible : Visibility.Collapsed;
+                note.Classes.Set("log-warning", isHeld && !locked);
+                note.Classes.Set("placeholder", locked);
+            }
+            if (editor.Field.ShownWhen is { } when)
+            {
+                bool visible = editor.Field.ShownFor((_value as JsonObject)?[when]);
+                editor.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+    }
+
+    private static string Shown(JsonNode? value) =>
+        value is JsonValue plain && plain.TryGetValue(out string? text) ? text : value?.ToJsonString() ?? "";
 
     /// <summary>Sets the value at a path inside the component (keys and list indices) and records it.</summary>
     internal void Edit(IReadOnlyList<object> path, JsonNode? value, string title)
@@ -639,7 +714,9 @@ public sealed class ComponentSection : UIElement, IFieldOwner
             menu.AddSeparator();
         }
         Entity[] all = [.. _inspector.Entities.Count > 1 ? _inspector.Entities : [entity]];
-        menu.Add("Remove Component", () =>
+        // Not while another component requires it (ADR 0157).
+        string[] requirers = [.. all.SelectMany(each => Shell.RequirersOf(each, _saved.Type)).Distinct()];
+        MenuItem remove = menu.Add("Remove Component", () =>
         {
             Shell.History.BeginGroup("Remove Component");
             foreach (Entity each in all)
@@ -648,6 +725,11 @@ public sealed class ComponentSection : UIElement, IFieldOwner
             }
             Shell.History.EndGroup();
         });
+        if (requirers.Length > 0)
+        {
+            remove.State |= UIState.Disabled;
+            remove.ToolTip = $"Required by {string.Join(", ", requirers)}";
+        }
         if (InPrefab && !JsonNode.DeepEquals(PrefabValue, _value))
         {
             JsonNode? prefab = PrefabValue?.DeepClone();

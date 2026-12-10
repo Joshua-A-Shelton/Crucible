@@ -138,13 +138,13 @@ internal sealed class DrawerChecks : GameSystem
         Check(Text(stats, "stats: strength 13, crit 0, overridden True") && shell.History.UndoCount == steps + 1,
             "three sets in a change are one undo step", $"{shell.History.UndoCount - steps}");
 
-        // An official plugin's: a Collider's section by the Physics plugin's drawer.
+        // An official plugin's: a MeshCollider's section by the Physics plugin's drawer.
         Entity box = shell.CreateEmpty(Entity.Null);
-        shell.AddComponent(box, "Crucible.Physics.Collider");
+        shell.AddComponent(box, "Crucible.Physics.MeshCollider");
         shell.Selection.Selected = box;
         yield return 3;
-        Check(inspector.Sections.FirstOrDefault(section => section.Component == "Crucible.Physics.Collider")?.HasDrawer == true,
-            "the Physics plugin's Collider section is a drawer too");
+        Check(inspector.Sections.FirstOrDefault(section => section.Component == "Crucible.Physics.MeshCollider")?.HasDrawer == true,
+            "the Physics plugin's MeshCollider section is a drawer too");
 
         // A reload: the new drawers, the old code gone.
         stats = null;
