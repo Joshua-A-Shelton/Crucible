@@ -1,8 +1,9 @@
 # 0155 — A physics benchmark
 
 **Status:** Accepted (2026-12-08); step B of moving 3D physics into an
-official plugin (milestones, after ADR 0154). Built 2026-12-08. Names are
-placeholders until the owner tries it (docs/naming.md).
+official plugin (milestones, after ADR 0154). Built 2026-12-08; tried
+by hand by the owner. Names settled as built (2026-12-09;
+docs/naming.md).
 
 ## Context
 

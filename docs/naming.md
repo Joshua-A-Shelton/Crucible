@@ -2439,18 +2439,18 @@ added while building (2026-12-08).
 ## A physics benchmark (2026-12-08, ADR 0155)
 
 Names proposed before building and approved to build as drafted
-(2026-12-08); placeholders until settled (`*`). Those added while
-building are marked as such.
+(2026-12-08); settled by the owner as drafted, including those added
+while building (2026-12-09).
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0155 "A physics benchmark"; `docs/learning/benchmarking-frames.md` * | Decision record, learning note | This step |
-| `samples/PhysicsBench`, `PhysicsBench.crproject`; `make_bench.py` * | Sample, project, generator | The benchmark's project and what makes its assets |
-| `Arena.gltf`, `Rock.gltf`; `Arena.crscene`; "Boulder" (its static rock, added while building) * | Models, scene | The level, the rocks' hull, the scene |
-| `Box`, `Ball`, `Pill`, `Rock`, `Chain`, `Runner` (`.crprefab`) * | Prefabs | What's spawned |
-| `BenchPrefabs` (added while building): `Box`, `Ball`, `Pill`, `Rock`, `Chain`, `Runner` * | Component | The scene naming the prefabs |
-| `BenchSpawner`, `BenchRunners`, `BenchQueries`, `BenchReport`; `BenchSettings`, `BenchRandom` (internal, added while building) * | Systems, helpers | Spawning, characters, queries, timing; the sizes; the seeded sequence |
-| `bodies`, `characters`, `queries`, `steps`, `warmup`, `seed`, `report` * | Game arguments | The sizes and where the report goes |
-| `physics-bench.json`: `Runtime`, `Bodies`, `Lost`, `Characters`, `Queries`, `Warmup`, `Steps`, `Workers`, `Checksum`, `Unit`, `Systems` (`Name`, `Median`, `P95`, `Max`) (`Lost` and `Unit` added while building) * | Report | The times and the checksum |
-| `tests/packaging/bench_game.cmake` (`ARGS`, `REPORTS`) * | CMake script | Packages, runs, prints, compares |
-| `samples.physics-bench-jit`, `-aot`, `-match`; `samples.physics-bench-warm` (added while building) * | Tests | The benchmark in every suite |
+| ADR 0155 "A physics benchmark"; `docs/learning/benchmarking-frames.md` | Decision record, learning note | This step |
+| `samples/PhysicsBench`, `PhysicsBench.crproject`; `make_bench.py` | Sample, project, generator | The benchmark's project and what makes its assets |
+| `Arena.gltf`, `Rock.gltf`; `Arena.crscene`; "Boulder" (its static rock, added while building) | Models, scene | The level, the rocks' hull, the scene |
+| `Box`, `Ball`, `Pill`, `Rock`, `Chain`, `Runner` (`.crprefab`) | Prefabs | What's spawned |
+| `BenchPrefabs` (added while building): `Box`, `Ball`, `Pill`, `Rock`, `Chain`, `Runner` | Component | The scene naming the prefabs |
+| `BenchSpawner`, `BenchRunners`, `BenchQueries`, `BenchReport`; `BenchSettings`, `BenchRandom` (internal, added while building) | Systems, helpers | Spawning, characters, queries, timing; the sizes; the seeded sequence |
+| `bodies`, `characters`, `queries`, `steps`, `warmup`, `seed`, `report` | Game arguments | The sizes and where the report goes |
+| `physics-bench.json`: `Runtime`, `Bodies`, `Lost`, `Characters`, `Queries`, `Warmup`, `Steps`, `Workers`, `Checksum`, `Unit`, `Systems` (`Name`, `Median`, `P95`, `Max`) (`Lost` and `Unit` added while building) | Report | The times and the checksum |
+| `tests/packaging/bench_game.cmake` (`ARGS`, `REPORTS`) | CMake script | Packages, runs, prints, compares |
+| `samples.physics-bench-jit`, `-aot`, `-match`; `samples.physics-bench-warm` (added while building) | Tests | The benchmark in every suite |

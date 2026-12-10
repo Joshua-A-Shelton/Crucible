@@ -1726,7 +1726,8 @@ step with design questions first.
     on a fixed clock, reporting each physics system's median, p95, and
     maximum per step, with a checksum the runtimes must agree on; small
     in every suite. The numbers before the move are in ADR 0155; after
-    it, in step C's. Built (2026-12-08).
+    it, in step C's. Built (2026-12-08); tried by hand by the owner, names
+    settled (2026-12-09).
   - **C. The move**, its names and details designed then. Decided
     already (2026-12-08): the character controller is a plugin of its
     own, using the physics plugin's (a game may bring its own controller
