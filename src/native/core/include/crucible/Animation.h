@@ -199,6 +199,13 @@ struct CRUCIBLE_EXPOSE RootMotion
 
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE RootMotion rootMotion(const ecs::World& world, ecs::Entity entity);
 
+// Who moves an entity by root motion (ADR 0156): a displacement in its
+// parent's space over a frame's seconds. A character controller installs
+// one that walks it; by default its LocalTransform just moves. Null puts
+// the default back. Main thread, between frames.
+using RootMotionMove = void (*)(ecs::World& world, ecs::Entity entity, Vector3 displacement, float seconds);
+CRUCIBLE_EXPORT void installRootMotion(RootMotionMove move);
+
 // --- IK (ADR 0081) ----------------------------------------------------------
 
 // Two-bone IK: `bone` (a hand, a foot), its parent, and theirs bend so it

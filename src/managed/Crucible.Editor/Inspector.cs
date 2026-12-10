@@ -244,7 +244,8 @@ public sealed class InspectorPanel : EditorPanel
             }
             else if (_shell.Database!.SettingsOf(asset.Id) is { } settings)
             {
-                _sections.Add(new ImportSettingsSection(this, asset.Id, _shell.Database.SettingsFieldsOf(asset.Id), settings));
+                _sections.Add(new ImportSettingsSection(this, asset.Id, _shell.Database.SettingsFieldsOf(asset.Id), settings,
+                    _shell.Database.ImportExtensionsOf(asset.Id)));
             }
             else
             {
@@ -802,9 +803,10 @@ public sealed class ImportSettingsSection : UIElement, IFieldOwner
     private readonly Button _revert = new("Revert");
     private JsonObject _applied;
     private JsonObject _edited;
+    private readonly Dictionary<FieldEditor, object[]> _paths = []; // an extension's fields (ADR 0156)
 
     internal ImportSettingsSection(InspectorPanel inspector, AssetId asset, IReadOnlyList<SerializedField> fields,
-        JsonObject applied)
+        JsonObject applied, IReadOnlyList<ImportExtension>? extensions = null)
     {
         _inspector = inspector;
         Asset = asset;
@@ -834,6 +836,23 @@ public sealed class ImportSettingsSection : UIElement, IFieldOwner
             Label tag = new("No fields");
             tag.Classes.Add("placeholder");
             list.Add(tag);
+        }
+        // Each plugin's import extension (ADR 0156): its fields under its
+        // name, kept in the sidecar under Extensions.
+        foreach (ImportExtension extension in extensions ?? [])
+        {
+            Label heading = new(extension.Name);
+            heading.Classes.Add("field-header");
+            list.Add(heading);
+            ExtensionFields owner = new(this, extension.Name);
+            foreach (SerializedField field in extension.SettingsFields)
+            {
+                FieldEditor editor = new(owner, field, field.Label ?? InspectorPanel.Pretty(field.Name),
+                    ["Extensions", extension.Name, field.Name]);
+                _editors.Add(editor);
+                _paths[editor] = ["Extensions", extension.Name, field.Name];
+                list.Add(editor);
+            }
         }
         _apply.Clicked += _ => Apply();
         _revert.Clicked += _ => Revert();
@@ -919,8 +938,9 @@ public sealed class ImportSettingsSection : UIElement, IFieldOwner
     {
         foreach (FieldEditor editor in _editors)
         {
-            JsonNode? value = _edited[editor.Field.Name];
-            editor.Update(value, !JsonNode.DeepEquals(value, _applied[editor.Field.Name]));
+            object[] path = _paths.GetValueOrDefault(editor) ?? [editor.Field.Name];
+            JsonNode? value = ComponentSection.Json.Get(_edited, path);
+            editor.Update(value, !JsonNode.DeepEquals(value, ComponentSection.Json.Get(_applied, path)));
         }
         UIState disabled = HasChanges ? 0 : UIState.Disabled;
         _apply.State = (_apply.State & ~UIState.Disabled) | disabled;
@@ -952,7 +972,44 @@ public sealed class ImportSettingsSection : UIElement, IFieldOwner
         Update();
     }
 
+    // A field at a path back to the applied settings' value.
+    internal void RevertAt(IReadOnlyList<object> path)
+    {
+        ComponentSection.Json.Set(_edited, path, ComponentSection.Json.Get(_applied, path)?.DeepClone());
+        Update();
+    }
+
     // Edits aren't undo steps until applied: nothing to group.
+    void IFieldOwner.BeginGroup(string title)
+    {
+    }
+
+    void IFieldOwner.EndGroup()
+    {
+    }
+}
+
+// An import extension's fields in the section (ADR 0156): as the section's
+// own, but a field reverted is the extension's.
+internal sealed class ExtensionFields(ImportSettingsSection section, string extension) : IFieldOwner
+{
+    private IFieldOwner Section => section;
+
+    Shell IFieldOwner.Shell => Section.Shell;
+
+    Entity IFieldOwner.Entity => Entity.Null;
+
+    JsonNode? IFieldOwner.ValueAt(IReadOnlyList<object> path) => Section.ValueAt(path);
+
+    void IFieldOwner.Edit(IReadOnlyList<object> path, JsonNode? value, string title) => Section.Edit(path, value, title);
+
+    void IFieldOwner.EditEach(IReadOnlyList<object> path, Func<JsonNode?, JsonNode?> change, string title) =>
+        Section.EditEach(path, change, title);
+
+    bool IFieldOwner.IsSeveral => false;
+
+    void IFieldOwner.Revert(string field) => section.RevertAt(["Extensions", extension, field]);
+
     void IFieldOwner.BeginGroup(string title)
     {
     }

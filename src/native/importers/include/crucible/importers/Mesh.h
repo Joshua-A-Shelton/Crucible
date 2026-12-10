@@ -87,6 +87,14 @@ CRUCIBLE_EXPOSE uint32_t meshSectionCount(const MeshImport& mesh);
 CRUCIBLE_EXPOSE MeshSectionInfo meshSection(const MeshImport& mesh, uint32_t index);
 CRUCIBLE_EXPOSE void copyMeshSection(const MeshImport& mesh, uint32_t index, std::span<uint8_t> destination);
 
+// Each mesh's triangles, for import extensions (ADR 0156): its positions
+// (x, y, z each), and level 0's indices into them, every submesh's.
+CRUCIBLE_EXPOSE uint32_t meshTriangleSetCount(const MeshImport& mesh);
+CRUCIBLE_EXPOSE uint32_t meshPositionCount(const MeshImport& mesh, uint32_t index);
+CRUCIBLE_EXPOSE void copyMeshPositions(const MeshImport& mesh, uint32_t index, std::span<float> destination);
+CRUCIBLE_EXPOSE uint32_t meshIndexCount(const MeshImport& mesh, uint32_t index);
+CRUCIBLE_EXPOSE void copyMeshIndices(const MeshImport& mesh, uint32_t index, std::span<uint32_t> destination);
+
 // Materials, with texture IDs left zero for C# to fill: each texture's file
 // (relative to the source's folder; for FBX, possibly absolute) or empty.
 // Textures embedded in the source aren't supported yet: they are reported as

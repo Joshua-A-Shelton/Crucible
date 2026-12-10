@@ -57,6 +57,8 @@ struct Registry
     Vector<ComponentRecord> components{MemoryTag::Ecs};
     // Every live world, so hot reload can migrate them all.
     Vector<World*> worlds{MemoryTag::Ecs};
+    // Told before a world is destroyed (ADR 0156).
+    Vector<WorldReleased> released{MemoryTag::Ecs};
 };
 
 Registry& registry()
@@ -867,11 +869,51 @@ World* createWorld()
     return world;
 }
 
+void addWorldReleased(WorldReleased callback)
+{
+    Registry& components = registry();
+    std::lock_guard lock(components.mutex);
+    if (callback != nullptr &&
+        std::find(components.released.begin(), components.released.end(), callback) == components.released.end())
+    {
+        components.released.pushBack(callback);
+    }
+}
+
+void removeWorldReleased(WorldReleased callback)
+{
+    Registry& components = registry();
+    std::lock_guard lock(components.mutex);
+    WorldReleased* found = std::find(components.released.begin(), components.released.end(), callback);
+    if (found != components.released.end())
+    {
+        // In order: a listener added after another is told after it.
+        std::move(found + 1, components.released.end(), found);
+        components.released.popBack();
+    }
+}
+
 void destroyWorld(World* world)
 {
     if (world == nullptr)
     {
         return;
+    }
+    {
+        // Copied, so a listener may remove itself (a module stopping).
+        Vector<WorldReleased> listeners(MemoryTag::Ecs);
+        {
+            Registry& components = registry();
+            std::lock_guard lock(components.mutex);
+            for (WorldReleased callback : components.released)
+            {
+                listeners.pushBack(callback);
+            }
+        }
+        for (WorldReleased callback : listeners)
+        {
+            callback(*world);
+        }
     }
     {
         Registry& components = registry();

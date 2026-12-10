@@ -18,6 +18,7 @@ internal sealed partial class Shell
     private readonly List<(string Path, Action<string, AssetEntry?> Create, EditorContext Owner)> _assetCreateItems = [];
     private readonly List<(string Kind, Func<World, AssetEntry, AssetPreview?> Fill, EditorContext Owner)> _assetPreviews = [];
     private readonly List<(Func<Entity, bool> Has, Action<Entity, ToolView, ToolCanvas> Draw, EditorContext Owner)> _gizmos = [];
+    private readonly List<(Action<World> Draw, EditorContext Owner)> _overlays = [];
 
     // -----------------------------------------------------------------------
     // Extensions' own edits: no questions, no events
@@ -108,6 +109,25 @@ internal sealed partial class Shell
         (Func<Entity, bool>, Action<Entity, ToolView, ToolCanvas>, EditorContext) gizmo = (has, draw, owner);
         _gizmos.Add(gizmo);
         owner.OnStop(() => _gizmos.Remove(gizmo));
+    }
+
+    internal void AddOverlay(Action<World> draw, EditorContext owner)
+    {
+        (Action<World>, EditorContext) overlay = (draw, owner);
+        _overlays.Add(overlay);
+        owner.OnStop(() => _overlays.Remove(overlay));
+    }
+
+    /// <summary>
+    /// Extensions' overlays (ADR 0156): each frame, before the views render,
+    /// as View > Colliders' outlines are drawn.
+    /// </summary>
+    internal void DrawOverlays(World world)
+    {
+        foreach ((Action<World> draw, EditorContext owner) in _overlays.ToArray())
+        {
+            Guard(owner, "Scene.AddOverlay", () => draw(world));
+        }
     }
 
     /// <summary>The selected entity's gizmos (ADR 0139), over a view showing the scene.</summary>

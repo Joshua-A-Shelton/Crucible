@@ -101,3 +101,30 @@ TEST_CASE("A blend space's root motion is its clips' weighted")
     walker.step(1.0f);
     CHECK(placed(walker).position.z == doctest::Approx(0.5f * strideSpeed).epsilon(1e-3));
 }
+
+// The root motion hook (ADR 0156): without one the transform moves; one
+// installed is given the move instead, and null puts the default back.
+TEST_CASE("Root motion moves the transform without a hook and calls one installed instead")
+{
+    installRootMotion(nullptr);
+    Character walker(4);
+    moveByRoot(walker);
+    walker.step(0.5f);
+    CHECK(placed(walker).position.z == doctest::Approx(0.5f * strideSpeed).epsilon(1e-3));
+
+    static Vector3 given{};
+    static uint32_t calls = 0;
+    installRootMotion([](ecs::World&, ecs::Entity, Vector3 displacement, float) {
+        given = given + displacement;
+        ++calls;
+    });
+    walker.step(0.25f);
+    CHECK(calls > 0);
+    CHECK(given.z == doctest::Approx(0.25f * strideSpeed).epsilon(1e-3));
+    // The hook didn't move it: it's where the default left it.
+    CHECK(placed(walker).position.z == doctest::Approx(0.5f * strideSpeed).epsilon(1e-3));
+
+    installRootMotion(nullptr);
+    walker.step(0.25f);
+    CHECK(placed(walker).position.z == doctest::Approx(0.75f * strideSpeed).epsilon(1e-3));
+}

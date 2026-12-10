@@ -145,6 +145,13 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL World* createWorld();
 // command buffers must be destroyed first.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void destroyWorld(World* world);
 
+// Told when a world is about to be destroyed, its entities still there, so
+// what a module keeps for it can go (a plugin's physics world; ADR 0156).
+// In the order added; adding one twice adds it once. Main thread.
+using WorldReleased = void (*)(const World& world);
+CRUCIBLE_EXPORT void addWorldReleased(WorldReleased callback);
+CRUCIBLE_EXPORT void removeWorldReleased(WorldReleased callback);
+
 // A new entity with `components`, zero-initialized.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL Entity createEntity(World& world,
                                                              std::span<const ComponentId> components = {});

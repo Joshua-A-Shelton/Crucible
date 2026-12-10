@@ -16,7 +16,6 @@
 #include <crucible/HashMap.h>
 #include <crucible/Jobs.h>
 #include <crucible/MeshFile.h>
-#include <crucible/Physics.h>
 #include <crucible/SimdWide.h>
 #include <crucible/Systems.h>
 #include <crucible/Transform.h>
@@ -1503,6 +1502,18 @@ Travel frameTravel(const Contribution& c, const Skeleton& skeleton)
             wrapAngle(after.yaw - before.yaw) + wrapAngle(binding.last.yaw - binding.first.yaw) * wraps};
 }
 
+// Root motion's default move (ADR 0156): the transform, without a
+// controller to walk it.
+void moveTransform(ecs::World& world, ecs::Entity entity, Vector3 displacement, float)
+{
+    if (scenes::LocalTransform* local = ecs::get<scenes::LocalTransform>(world, entity))
+    {
+        local->position = local->position + displacement;
+    }
+}
+
+RootMotionMove rootMotionMove = moveTransform;
+
 void applyRootMotion(ecs::World& world, Pose& pose, const Contribution* contributions, uint32_t count, float delta)
 {
     Vector3 moved{};
@@ -1524,7 +1535,7 @@ void applyRootMotion(ecs::World& world, Pose& pose, const Contribution* contribu
     }
     const Quaternion turn = Quaternion::fromAxisAngle({0, 1, 0}, yaw);
     const Vector3 displacement = rotate(moved * local->scale, local->rotation);
-    (void)physics::moveCharacter(world, pose.entity, displacement, delta);
+    rootMotionMove(world, pose.entity, displacement, delta);
     local = ecs::get<scenes::LocalTransform>(world, pose.entity);
     local->rotation = normalize(concatenate(turn, local->rotation));
     pose.moved = {displacement, turn};
@@ -2792,6 +2803,11 @@ void registerAnimation()
     static constexpr std::string_view afterPose[] = {poseSystemName};
     loop::registerDefaultSystem(
         {.name = boneAttachmentSystemName, .phase = "Animation", .function = boneAttachmentSystem, .after = afterPose});
+}
+
+void installRootMotion(RootMotionMove move)
+{
+    rootMotionMove = move != nullptr ? move : moveTransform;
 }
 
 } // namespace crucible::animation

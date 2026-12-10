@@ -7,6 +7,7 @@
 
 #include <crucible/importers/Mesh.h>
 
+#include <crucible/Math.h>
 #include <crucible/Memory.h>
 #include <crucible/Vector.h>
 
@@ -170,6 +171,12 @@ struct MeshImport : SectionBlob
     // The animation clips (ADR 0078), each a CLIP file's sections, by name.
     Vector<SectionBlob*> clips{MemoryTag::Assets};
     StringList clipNames;
+    // Each mesh's positions and level 0's indices, for import extensions
+    // (ADR 0156): where each mesh's start, then all of them back to back.
+    Vector<uint32_t> positionStarts{MemoryTag::Assets}; // mesh count + 1
+    Vector<uint32_t> indexStarts{MemoryTag::Assets};    // mesh count + 1
+    Vector<Vector3> positions{MemoryTag::Assets};
+    Vector<uint32_t> indices{MemoryTag::Assets};
 
     MeshImport() = default;
     MeshImport(const MeshImport&) = delete;

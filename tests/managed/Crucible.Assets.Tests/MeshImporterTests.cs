@@ -79,6 +79,8 @@ public class MeshImporterTests
 
         public AssetDatabase Open() => AssetDatabase.Open(Project, [new MeshImporter()]);
 
+        public AssetDatabase Open(params ImportExtension[] extensions) => AssetDatabase.Open(Project, [new MeshImporter()], extensions);
+
         public string PathOf(string assetPath)
         {
             string path = Path.Combine(Project.AssetsFolder, assetPath);
@@ -113,6 +115,73 @@ public class MeshImporterTests
         await Assert.That(entry.Size > 0).IsEqualTo(made);
         await Assert.That(result.Warnings.Any(warning => warning.Contains("no collision", StringComparison.Ordinal)))
             .IsEqualTo(!made);
+    }
+
+    // Import extensions (ADR 0156): a plugin's settings under Extensions,
+    // its section added to the model from its triangles.
+    private const string TriangleSidecar = """
+        { "Guid": "7d3f1c2b-5a4e-4b6d-9c8f-0e1d2c3b4a5a", "Importer": "Mesh",
+          "Settings": { "Extensions": { "Counting": { "Scale": 3 }, "Elsewhere": { "Kept": true } } } }
+        """;
+
+    private static void WriteTriangle(Scratch scratch, string sidecar)
+    {
+        File.WriteAllBytes(scratch.PathOf("Models/tri.bin"), TriangleBuffer());
+        File.WriteAllText(scratch.PathOf("Models/tri.gltf"), TriangleJson("tri.bin", "../Textures/none.png"));
+        File.WriteAllText(scratch.PathOf("Models/tri.gltf") + Sidecar.Extension, sidecar);
+    }
+
+    [Test]
+    public async Task AnExtensionAddsItsSectionFromTheModelsTriangles()
+    {
+        using Scratch scratch = new();
+        WriteTriangle(scratch, TriangleSidecar);
+        CountingExtension counting = new();
+        ImportResult result = Result(scratch.Open(counting), "Models/tri.gltf");
+        await Assert.That(result.Error).IsNull();
+        await Assert.That(counting.Runs).IsEqualTo(1);
+        using ImportedFile file = ImportedFile.Open(result.OutputPath!, MeshImporter.Kind, MeshImporter.KindVersion);
+        int index = file.Find(CountingExtension.Section);
+        await Assert.That(index).IsGreaterThanOrEqualTo(0);
+        float[] counted = MemoryMarshal.Cast<byte, float>(file.Read(index)).ToArray();
+        // One mesh: three positions, three indices, its positions' x and y
+        // summed (mirrored on X by the importer), times the setting's scale.
+        await Assert.That((counted[0], counted[1], counted[2])).IsEqualTo((1f, 3f, 3f));
+        await Assert.That(counted[3]).IsEqualTo(0f);
+    }
+
+    [Test]
+    public async Task AnExtensionsDefaultsAreLeftOutAndAnotherPluginsSettingsAreKept()
+    {
+        using Scratch scratch = new();
+        WriteTriangle(scratch, TriangleSidecar);
+        AssetDatabase database = scratch.Open(new CountingExtension());
+        AssetId id = database.Find("Models/tri.gltf")!.Id;
+        System.Text.Json.Nodes.JsonObject settings = database.SettingsOf(id)!;
+        await Assert.That(string.Join(",", database.ImportExtensionsOf(id).Select(extension => extension.Name))).IsEqualTo("Counting");
+        await Assert.That((int)settings["Extensions"]!["Counting"]!["Scale"]!).IsEqualTo(3);
+
+        settings["Extensions"]!["Counting"]!["Scale"] = 1; // its default
+        database.SetSettings(id, settings);
+        string sidecar = File.ReadAllText(scratch.PathOf("Models/tri.gltf") + Sidecar.Extension);
+        await Assert.That(sidecar).DoesNotContain("Counting");
+        await Assert.That(sidecar).Contains("\"Elsewhere\"");
+        // Shown with its defaults still.
+        await Assert.That((int)database.SettingsOf(id)!["Extensions"]!["Counting"]!["Scale"]!).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task TurningAnExtensionOnImportsAgain()
+    {
+        using Scratch scratch = new();
+        WriteTriangle(scratch, TriangleSidecar);
+        ImportResult without = Result(scratch.Open(), "Models/tri.gltf");
+        await Assert.That(without.Outcome).IsEqualTo(ImportOutcome.Imported);
+        await Assert.That(Result(scratch.Open(), "Models/tri.gltf").Outcome).IsEqualTo(ImportOutcome.UpToDate);
+        ImportResult with = Result(scratch.Open(new CountingExtension()), "Models/tri.gltf");
+        await Assert.That(with.Outcome).IsEqualTo(ImportOutcome.Imported);
+        using ImportedFile file = ImportedFile.Open(with.OutputPath!, MeshImporter.Kind, MeshImporter.KindVersion);
+        await Assert.That(file.Find(CountingExtension.Section)).IsGreaterThanOrEqualTo(0);
     }
 
     [Test]
@@ -264,5 +333,39 @@ public class MeshImporterTests
         File.WriteAllText(scratch.PathOf("escape.gltf"), TriangleJson("../outside.bin", "x.png"));
         database.Refresh();
         await Assert.That(Result(database, "escape.gltf").Error).Contains("outside Assets/");
+    }
+}
+
+[Crucible.Serialization.Serialized]
+public partial class CountingSettings
+{
+    public int Scale = 1;
+}
+
+// An import extension for the tests (ADR 0156): per mesh, how many
+// positions and indices it was given, then its positions' x and y summed,
+// scaled by its setting.
+public sealed class CountingExtension : MeshImportExtension<CountingSettings>
+{
+    public static readonly uint Section = Tag.Of("CNT_");
+
+    public int Runs { get; private set; }
+
+    public override string Name => "Counting";
+
+    public override int Version => 1;
+
+    public override void Import(ImportContext context, CountingSettings settings, MeshImportInput input, ImportedFileWriter output)
+    {
+        Runs++;
+        List<float> counted = [];
+        foreach (MeshTriangles mesh in input.Meshes)
+        {
+            counted.Add(input.Meshes.Count);
+            counted.Add(mesh.Positions.Length);
+            counted.Add(mesh.Indices.Length);
+            counted.Add(settings.Scale * mesh.Positions.Sum(position => position.X + position.Y));
+        }
+        output.Add(Section, 1, MemoryMarshal.AsBytes(counted.ToArray().AsSpan()));
     }
 }

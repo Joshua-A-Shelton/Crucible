@@ -1134,6 +1134,28 @@ Result<MeshImport*> buildMeshImport(SourceScene& scene, MeshSettings settings)
         result->addSection(binary::tag(hull ? "COLH" : "COLM"), collision.bytes);
     }
 
+    // Each mesh's triangles, for the import extensions (ADR 0156).
+    result->positionStarts.pushBack(0);
+    result->indexStarts.pushBack(0);
+    for (const BuiltMesh* mesh : built)
+    {
+        for (uint32_t v = 0; v < mesh->vertexCount; ++v)
+        {
+            result->positions.pushBack(
+                {mesh->positions[3 * v], mesh->positions[3 * v + 1], mesh->positions[3 * v + 2]});
+        }
+        for (uint32_t s = 0; s < mesh->submeshCount && !mesh->ranges.empty(); ++s)
+        {
+            const BuiltMesh::Range range = mesh->ranges[s];
+            for (uint32_t i = 0; i < range.count; ++i)
+            {
+                result->indices.pushBack(mesh->indices[range.first + i]);
+            }
+        }
+        result->positionStarts.pushBack(static_cast<uint32_t>(result->positions.size()));
+        result->indexStarts.pushBack(static_cast<uint32_t>(result->indices.size()));
+    }
+
     for (BuiltMesh* mesh : built)
     {
         destroy(MemoryTag::Assets, mesh);
@@ -1172,6 +1194,43 @@ MeshSectionInfo meshSection(const MeshImport& mesh, uint32_t index)
         return {};
     }
     return {mesh.sections[index].tag, mesh.sections[index].version, mesh.sections[index].size};
+}
+
+uint32_t meshTriangleSetCount(const MeshImport& mesh)
+{
+    return mesh.positionStarts.empty() ? 0 : static_cast<uint32_t>(mesh.positionStarts.size() - 1);
+}
+
+uint32_t meshPositionCount(const MeshImport& mesh, uint32_t index)
+{
+    return index < meshTriangleSetCount(mesh) ? mesh.positionStarts[index + 1] - mesh.positionStarts[index] : 0;
+}
+
+void copyMeshPositions(const MeshImport& mesh, uint32_t index, std::span<float> destination)
+{
+    const uint32_t count =
+        std::min<uint32_t>(meshPositionCount(mesh, index), static_cast<uint32_t>(destination.size() / 3));
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        const Vector3 p = mesh.positions[mesh.positionStarts[index] + i];
+        destination[3 * i] = p.x;
+        destination[3 * i + 1] = p.y;
+        destination[3 * i + 2] = p.z;
+    }
+}
+
+uint32_t meshIndexCount(const MeshImport& mesh, uint32_t index)
+{
+    return index < meshTriangleSetCount(mesh) ? mesh.indexStarts[index + 1] - mesh.indexStarts[index] : 0;
+}
+
+void copyMeshIndices(const MeshImport& mesh, uint32_t index, std::span<uint32_t> destination)
+{
+    const uint32_t count = std::min<uint32_t>(meshIndexCount(mesh, index), static_cast<uint32_t>(destination.size()));
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        destination[i] = mesh.indices[mesh.indexStarts[index] + i];
+    }
 }
 
 void copyMeshSection(const MeshImport& mesh, uint32_t index, std::span<uint8_t> destination)

@@ -59,13 +59,15 @@ public sealed class NoGpuBuild : INoGpuEntry
         // The importers: the editor's, and its plugins' (official and compiled), from their editor assemblies.
         Plugin[] editors = [.. project.Plugins.Where(plugin => plugin.IsCompiled && plugin.HasEditorAssembly)];
         List<Importer> importers = [.. Shell.BuiltInImporters()];
+        List<ImportExtension> extensions = [];
         if (editors.Length > 0)
         {
             LoadedPlugins loaded = GameLoader.LoadPlugins([.. editors.Select(plugin =>
                 (plugin.HasCode ? plugin.Assembly : null, (string?)plugin.EditorAssembly))]);
             importers.AddRange(Shell.ImportersIn(loaded.EditorAssemblies, message => Diagnostics.Log.Error($"Crucible.Editor: {message}")));
+            extensions.AddRange(Shell.ImportExtensionsIn(loaded.EditorAssemblies, message => Diagnostics.Log.Error($"Crucible.Editor: {message}")));
         }
-        AssetDatabase database = AssetDatabase.Open(project, importers);
+        AssetDatabase database = AssetDatabase.Open(project, importers, extensions);
         foreach (ImportResult result in database.ImportAll().Where(result => result.Outcome == ImportOutcome.Failed))
         {
             Diagnostics.Log.Error($"Crucible.Editor: can't import {result.Path}: {result.Error}");

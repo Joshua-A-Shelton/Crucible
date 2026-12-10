@@ -47,27 +47,42 @@ internal sealed partial class Shell
         .. _compiledPlugins?.EditorAssemblies ?? [],
     ], LogError);
 
+    // The plugins' import extensions (ADR 0156), found as their importers are.
+    private List<ImportExtension> PluginImportExtensions(Project project) => ImportExtensionsIn(
+    [
+        .. project.OfficialPlugins.Select(plugin => _officialEditors.GetValueOrDefault(plugin.Name)).OfType<Assembly>(),
+        .. _compiledPlugins?.EditorAssemblies ?? [],
+    ], LogError);
+
     /// <summary>The importers in assemblies: each concrete Importer with a constructor taking nothing.</summary>
+    internal static List<Importer> ImportersIn(IEnumerable<Assembly> assemblies, Action<string> logError) =>
+        MadeIn<Importer>(assemblies, "importer", logError);
+
+    /// <summary>The import extensions in assemblies (ADR 0156), found as importers are.</summary>
+    internal static List<ImportExtension> ImportExtensionsIn(IEnumerable<Assembly> assemblies, Action<string> logError) =>
+        MadeIn<ImportExtension>(assemblies, "import extension", logError);
+
+    // Each concrete T in the assemblies with a constructor taking nothing, made.
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = JitOnly)]
     [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = JitOnly)]
     [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = JitOnly)]
-    internal static List<Importer> ImportersIn(IEnumerable<Assembly> assemblies, Action<string> logError)
+    private static List<T> MadeIn<T>(IEnumerable<Assembly> assemblies, string what, Action<string> logError) where T : class
     {
-        List<Importer> importers = [];
+        List<T> made = [];
         foreach (Type type in assemblies.SelectMany(assembly => assembly.GetTypes())
-                     .Where(type => type is { IsClass: true, IsAbstract: false } && type.IsSubclassOf(typeof(Importer)) &&
+                     .Where(type => type is { IsClass: true, IsAbstract: false } && type.IsSubclassOf(typeof(T)) &&
                                     type.GetConstructor(Type.EmptyTypes) is not null))
         {
             try
             {
-                importers.Add((Importer)Activator.CreateInstance(type)!);
+                made.Add((T)Activator.CreateInstance(type)!);
             }
             catch (TargetInvocationException exception)
             {
-                logError($"The importer {type.Name} can't be made: {exception.InnerException?.Message}");
+                logError($"The {what} {type.Name} can't be made: {exception.InnerException?.Message}");
             }
         }
-        return importers;
+        return made;
     }
 
     // Starting: every official plugin beside the editor loaded (its runtime

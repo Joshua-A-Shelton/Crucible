@@ -3,6 +3,7 @@
 #include <crucible/Ecs.h>
 #include <crucible/Jobs.h>
 #include <crucible/Memory.h>
+#include <crucible/Vector.h>
 
 #include <doctest/doctest.h>
 
@@ -942,4 +943,40 @@ TEST_CASE("Sparse components migrate and removed types leave every entity")
     CHECK_FALSE(hasComponent(*world, b, goneSparse));
     CHECK(hasComponent(*world, b, c.position));
     CHECK(registerComponent("RemovedType", 8, 8) != gone); // the name is free for a new layout
+}
+
+// Listeners told before a world is destroyed (ADR 0156): each in the order
+// added, once however often it was added, with the entities still there;
+// one removed isn't told.
+TEST_CASE("A world released is told to each listener")
+{
+    static crucible::Vector<int> told{crucible::MemoryTag::Ecs};
+    static uint32_t entitiesSeen = 0;
+    told.clear();
+    const ecs::WorldReleased first = [](const ecs::World& world) {
+        told.pushBack(1);
+        entitiesSeen = ecs::entityCount(world);
+    };
+    const ecs::WorldReleased second = [](const ecs::World&) {
+        told.pushBack(2);
+    };
+    ecs::addWorldReleased(first);
+    ecs::addWorldReleased(second);
+    ecs::addWorldReleased(first);
+
+    ecs::World* world = ecs::createWorld();
+    (void)ecs::createEntity(*world);
+    (void)ecs::createEntity(*world);
+    ecs::destroyWorld(world);
+    REQUIRE(told.size() == 2);
+    CHECK(told[0] == 1);
+    CHECK(told[1] == 2);
+    CHECK(entitiesSeen == 2);
+
+    ecs::removeWorldReleased(first);
+    told.clear();
+    ecs::destroyWorld(ecs::createWorld());
+    REQUIRE(told.size() == 1);
+    CHECK(told[0] == 2);
+    ecs::removeWorldReleased(second);
 }

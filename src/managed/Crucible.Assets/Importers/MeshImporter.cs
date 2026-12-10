@@ -186,6 +186,33 @@ public sealed class MeshImporter : Importer<MeshImportSettings>
         }
     }
 
+    // The plugins' import extensions (ADR 0156), each given every mesh's
+    // triangles; read from the import only when there's one.
+    private static void RunExtensions(ImportContext context, MeshImportHandle mesh, ImportedFileWriter output)
+    {
+        if (context.Extensions.Count == 0)
+        {
+            return;
+        }
+        List<MeshTriangles> meshes = [];
+        for (uint m = 0; m < ImportersApi.MeshTriangleSetCount(mesh); ++m)
+        {
+            System.Numerics.Vector3[] positions = new System.Numerics.Vector3[ImportersApi.MeshPositionCount(mesh, m)];
+            ImportersApi.CopyMeshPositions(mesh, m, MemoryMarshal.Cast<System.Numerics.Vector3, float>(positions.AsSpan()));
+            uint[] indices = new uint[ImportersApi.MeshIndexCount(mesh, m)];
+            ImportersApi.CopyMeshIndices(mesh, m, indices);
+            meshes.Add(new MeshTriangles(positions, indices));
+        }
+        MeshImportInput input = new(meshes);
+        foreach ((ImportExtension extension, System.Text.Json.Nodes.JsonNode? settings) in context.Extensions)
+        {
+            if (extension is IMeshImportExtension forMeshes)
+            {
+                forMeshes.Run(context, settings, input, output);
+            }
+        }
+    }
+
     internal static MeshSettings ToNative(MeshImportSettings settings) => new()
     {
         Optimize = settings.Optimize,
@@ -242,6 +269,7 @@ public sealed class MeshImporter : Importer<MeshImportSettings>
             }
             materials[m] = material;
         }
+        RunExtensions(context, mesh, output);
         output.Add(MaterialSection, 1, MemoryMarshal.AsBytes(materials.AsSpan()));
         output.Add(GeneratedMaterialsSection, 1, GeneratedMaterials(materials, settings.Shading, settings.Outline));
         if (settings.Materials.Any(id => !id.IsNone))

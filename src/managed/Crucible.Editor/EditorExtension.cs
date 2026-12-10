@@ -349,6 +349,24 @@ public sealed class EditorScene
     }
 
     /// <summary>
+    /// An overlay (ADR 0156): <paramref name="draw"/> runs every frame before
+    /// the views render, given the world they show, and adds debug lines
+    /// (a plugin's colliders and queries). It decides what to draw, from
+    /// <see cref="ShowsColliders"/> and <see cref="ShowsQueries"/> or its own.
+    /// </summary>
+    public void AddOverlay(Action<World> draw)
+    {
+        ArgumentNullException.ThrowIfNull(draw);
+        _shell.AddOverlay(draw, _context);
+    }
+
+    /// <summary>Whether View > Colliders is on: every collider's outline drawn.</summary>
+    public bool ShowsColliders => _shell.ShowsColliders;
+
+    /// <summary>Whether View > Queries is on: the frame's physics queries drawn.</summary>
+    public bool ShowsQueries => _shell.ShowsQueries;
+
+    /// <summary>
     /// An item in the Hierarchy's right-click Create menu, at a path
     /// ("2D/Tilemap"), given the entity clicked (the parent) or none.
     /// </summary>

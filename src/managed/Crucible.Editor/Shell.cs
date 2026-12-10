@@ -405,7 +405,7 @@ internal sealed partial class Shell
         {
             AssetTile.ImporterIcons[importer.Name] = importer.Icon!;
         }
-        AssetDatabase database = AssetDatabase.Open(project, importers);
+        AssetDatabase database = AssetDatabase.Open(project, importers, PluginImportExtensions(project));
         int imported = 0, failed = 0;
         foreach (ImportResult result in database.ImportAll())
         {
@@ -570,6 +570,9 @@ internal sealed partial class Shell
             Crucible.Physics.Api.DrawQueries(_queryMissColor, _queryHitColor);
             Crucible.Physics2D.Api.DrawQueries2D(_queryMissColor, _queryHitColor);
         }
+        // Extensions' overlays (ADR 0156), every frame: each reads ShowsColliders
+        // and ShowsQueries itself.
+        DrawOverlays(world);
         // Workspaces (ADR 0119) close when what they work on goes, shown or not.
         TickWorkspaces();
         RenderWorkspaces(world, edited, outlined);

@@ -112,11 +112,17 @@ public sealed class AssetDatabase
     private readonly List<AssetWarning> _warnings = [];
     private ImportRecordFile _records = new();
 
-    private AssetDatabase(Project project, IEnumerable<Importer> importers)
+    private AssetDatabase(Project project, IEnumerable<Importer> importers, IEnumerable<ImportExtension> extensions)
     {
         Project = project;
+        ImportExtension[] all = [.. extensions];
+        foreach (IGrouping<string, ImportExtension> named in all.GroupBy(extension => extension.Extends + " " + extension.Name).Where(group => group.Count() > 1))
+        {
+            throw new ArgumentException($"Two import extensions of {named.First().Extends} are named {named.First().Name}.", nameof(extensions));
+        }
         foreach (Importer importer in importers)
         {
+            importer.ImportExtensions = [.. all.Where(extension => extension.Extends == importer.OutputExtension)];
             if (!_importersByName.TryAdd(importer.Name, importer))
             {
                 throw new ArgumentException($"Two importers are named {importer.Name}.", nameof(importers));
@@ -131,10 +137,13 @@ public sealed class AssetDatabase
         }
     }
 
-    /// <summary>Opens the project's database and scans its assets.</summary>
-    public static AssetDatabase Open(Project project, IEnumerable<Importer> importers)
+    /// <summary>
+    /// Opens the project's database and scans its assets, with the import
+    /// extensions of its plugins (ADR 0156).
+    /// </summary>
+    public static AssetDatabase Open(Project project, IEnumerable<Importer> importers, IEnumerable<ImportExtension>? extensions = null)
     {
-        AssetDatabase database = new(project, importers);
+        AssetDatabase database = new(project, importers, extensions ?? []);
         database._records = ReadOrDefault<ImportRecordFile>(database.RecordsPath);
         database.Refresh();
         return database;
@@ -297,11 +306,34 @@ public sealed class AssetDatabase
     /// for an asset without them (a sub-asset, a file of Crucible's own, one
     /// whose importer isn't installed).
     /// </summary>
-    public JsonObject? SettingsOf(AssetId id) =>
-        SettingsImporter(id) is not null ? JsonNode.Parse(_byId[id].Settings) as JsonObject : null;
+    public JsonObject? SettingsOf(AssetId id)
+    {
+        if (SettingsImporter(id) is not { } importer || JsonNode.Parse(_byId[id].Settings) is not JsonObject settings)
+        {
+            return null;
+        }
+        // Each installed extension's too (ADR 0156), its defaults where the
+        // sidecar has none, so every field shows a value.
+        if (importer.ImportExtensions.Count > 0)
+        {
+            JsonObject extensions = settings["Extensions"] as JsonObject ?? [];
+            foreach (ImportExtension extension in importer.ImportExtensions.Where(extension => !extensions.ContainsKey(extension.Name)))
+            {
+                extensions[extension.Name] = JsonNode.Parse(extension.Defaults());
+            }
+            settings["Extensions"] = extensions;
+        }
+        return settings;
+    }
 
     /// <summary>The fields of an asset's import settings (empty when it has none), for the inspector.</summary>
     public IReadOnlyList<SerializedField> SettingsFieldsOf(AssetId id) => SettingsImporter(id)?.SettingsFields ?? [];
+
+    /// <summary>
+    /// The installed import extensions (ADR 0156) of an asset's importer,
+    /// whose settings are under <c>Extensions</c> by name in <see cref="SettingsOf"/>.
+    /// </summary>
+    public IReadOnlyList<ImportExtension> ImportExtensionsOf(AssetId id) => SettingsImporter(id)?.ImportExtensions ?? [];
 
     /// <summary>
     /// Replaces an asset's import settings and writes its sidecar. The next
@@ -951,7 +983,8 @@ public sealed class AssetDatabase
         StringBuilder text = new();
         text.Append("crucible-import ").Append(KeyFormat).Append('\n')
             .Append(importer.Name).Append(' ').Append(importer.Version).Append('\n')
-            .Append(entry.Hash).Append('\n');
+            .Append(entry.Hash).Append('\n')
+            .Append(importer.ExtensionKey(entry.Settings));
         foreach ((string path, string hash) in dependencies.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
             text.Append(path).Append('=').Append(hash).Append('\n');

@@ -5,6 +5,7 @@
 #include "Box3dPhysics.h"
 #include "Hitboxes.h"
 
+#include <crucible/Animation.h>
 #include <crucible/Physics.h>
 #include <crucible/Systems.h>
 #include <crucible/Transform.h>
@@ -87,6 +88,11 @@ void registerPhysics()
     ecs::registerComponent<CharacterController>("Crucible.Physics.CharacterController");
     box3d::registerSystems();
     registerHitboxes();
+    // Through the core's general hooks (ADR 0156), as the plugin will.
+    animation::installRootMotion([](ecs::World& world, ecs::Entity entity, Vector3 displacement, float seconds) {
+        (void)moveCharacter(world, entity, displacement, seconds);
+    });
+    ecs::addWorldReleased(releasePhysics);
 }
 
 } // namespace crucible::physics
