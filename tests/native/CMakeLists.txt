@@ -86,10 +86,12 @@ target_link_libraries(crucible_native_tests PRIVATE crucible::core_static SDL3::
 # collision tests: started by them, as its module's start would.
 target_link_libraries(crucible_native_tests PRIVATE Tilemaps_Native_static)
 target_include_directories(crucible_native_tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/Tilemaps/Native")
-# The official Physics plugin's (ADR 0156), for its Box3D tests: registered
-# by them (registerPhysics), as its module's start would.
-target_link_libraries(crucible_native_tests PRIVATE Physics_Native_static)
-target_include_directories(crucible_native_tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/Physics/Native")
+# The official Physics and CharacterController plugins' (ADR 0156), for
+# their Box3D and character tests: registered by them (registerPhysics,
+# registerCharacterController), as their modules' starts would.
+target_link_libraries(crucible_native_tests PRIVATE Physics_Native_static CharacterController_Native_static)
+target_include_directories(crucible_native_tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/Physics/Native"
+    "${PROJECT_SOURCE_DIR}/plugins/CharacterController/Native")
 # The shader toolchain's test shader (ADR 0047), with its C++ mirror here and
 # its C# mirror for Crucible.Engine.Tests.
 crucible_add_shader(crucible_native_tests SOURCE shaders/LayoutProbe.slang
@@ -128,10 +130,12 @@ target_compile_definitions(crucible_importers_tests PRIVATE DOCTEST_CONFIG_NO_EX
     CRUCIBLE_SOUNDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/sounds")
 target_include_directories(crucible_importers_tests SYSTEM PRIVATE "${stb_SOURCE_DIR}") # stb_image_write, to make test images
 target_link_libraries(crucible_importers_tests PRIVATE crucible_importers_static doctest::doctest)
-# The Physics plugin (ADR 0156): its import extension's cooking, and the
-# colliders, hitboxes, and characters the importers' tests drive.
-target_link_libraries(crucible_importers_tests PRIVATE Physics_Native_static)
-target_include_directories(crucible_importers_tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/Physics/Native")
+# The Physics and CharacterController plugins (ADR 0156): the import
+# extension's cooking, and the colliders, hitboxes, and characters the
+# importers' tests drive.
+target_link_libraries(crucible_importers_tests PRIVATE Physics_Native_static CharacterController_Native_static)
+target_include_directories(crucible_importers_tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/Physics/Native"
+    "${PROJECT_SOURCE_DIR}/plugins/CharacterController/Native")
 doctest_discover_tests(crucible_importers_tests ADD_LABELS 1 PROPERTIES LABELS "native;importers")
 
 # ADR 0032: the core includes only standard headers that don't allocate.

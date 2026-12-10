@@ -243,9 +243,12 @@ def prefabs():
 
     prefab("Runner", entity("0000000000000001", "Runner", {
         "Crucible.Scenes.LocalTransform": transform((0, 0, 0)),
-        "Crucible.Physics.CharacterController": {"Radius": 0.35, "Height": 1.0, "StepHeight": 0.3,
-                                                 "SlopeLimit": 0.785, "Layers": 1, "Mask": 4294967295,
-                                                 "GravityScale": 1, "StepSmoothing": 0.1},
+        # The CharacterController plugin's (ADR 0156): its body is a Kinematic
+        # RigidBody and a capsule Collider down to its feet.
+        "Crucible.Physics.CharacterController": {"StepHeight": 0.3, "SlopeLimit": 0.785, "GravityScale": 1,
+                                                 "StepSmoothing": 0.1},
+        "Crucible.Physics.RigidBody": {"Kind": "Kinematic", "Layers": 1, "Mask": 4294967295},
+        "Crucible.Physics.Collider": {"Shape": "Capsule", "Size": [0.35, 1.3, 0], "Offset": [0, 1.0, 0]},
     }))
 
 

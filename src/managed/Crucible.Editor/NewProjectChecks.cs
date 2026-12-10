@@ -111,7 +111,8 @@ internal sealed class NewProjectChecks : GameSystem
         {
             yield break;
         }
-        Check(fresh.Official.SequenceEqual(chosen) && fresh.OfficialPlugins.Select(plugin => plugin.Name).SequenceEqual(chosen),
+        // Loaded each after those it uses (CharacterController after Physics), not by name.
+        Check(fresh.Official.SequenceEqual(chosen) && fresh.OfficialPlugins.Select(plugin => plugin.Name).Order().SequenceEqual(chosen.Order()),
             "with the plugins left ticked, by name", string.Join(", ", fresh.Official));
         Check(shell.ScenePath is null && RootOrder.RootsOf(shell.SceneWorld).Count == 0 &&
               Log().Contains($"Made the project Fresh in {fresh.Root}", StringComparison.Ordinal),

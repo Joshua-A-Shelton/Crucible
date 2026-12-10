@@ -344,6 +344,10 @@ Longer explanations of decisions, written to be reread:
 - [Benchmarking frames](docs/learning/benchmarking-frames.md) (ADR
   0155): timing systems in a packaged game, why the median and not the
   mean, a fixed clock, and a checksum proving two runs did the same work.
+- [Moving a part of the engine into a plugin](docs/learning/moving-into-a-plugin.md)
+  (ADR 0156): why 3D physics and the character controller became
+  plugins, the hooks the core gained, keeping names so files keep
+  working, and one plugin calling another's native code.
 - [Renaming and deleting assets](docs/learning/asset-files.md) (ADR
   0071): renaming in place, why the sidecar moves with the file, new
   folders, and deleting as an undo step rather than a prompt.

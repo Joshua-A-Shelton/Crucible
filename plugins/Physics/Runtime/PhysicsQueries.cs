@@ -14,6 +14,14 @@ public static class Physics
     internal static WorldHandle Live(this World world) =>
         world.Handle.IsNull ? throw new ObjectDisposedException(nameof(World)) : world.Handle;
 
+    /// <summary>
+    /// Pushes a dynamic body: an impulse in newton-seconds at a point in world
+    /// space, waking it. Any other body isn't pushed. A character controller
+    /// pushes what it walks into this way (ADR 0156).
+    /// </summary>
+    public static void ApplyImpulse(World world, Entity entity, Vector3 impulse, Vector3 at) =>
+        Api.ApplyImpulse(world.Live(), entity, impulse, at);
+
     /// <summary>The first hit along a ray (<paramref name="direction"/> normalized here), or one whose <c>Hit</c> is false.</summary>
     public static RayHit Raycast(World world, Vector3 from, Vector3 direction, float distance, QueryFilter? filter = null) =>
         Api.Raycast(world.Live(), from, Vector3.Normalize(direction), distance, filter ?? QueryFilter.Default);

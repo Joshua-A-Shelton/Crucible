@@ -24,7 +24,7 @@ public sealed class BenchRunners : GameSystem
             float radius = flat.Length();
             // Round the middle, counterclockwise; from the very middle, out.
             Vector3 along = radius > 0.01f ? new Vector3(-flat.Z, 0, flat.X) / radius : Vector3.UnitX;
-            Crucible.Physics.Api.MoveCharacter(world.Handle, runner, along * (Speed * seconds), seconds);
+            Crucible.Physics.CharacterController.Move(world, runner, along * (Speed * seconds), seconds);
         }
     }
 }

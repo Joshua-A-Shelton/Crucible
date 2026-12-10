@@ -1,11 +1,10 @@
 // The Physics plugin's module (ADR 0156): the calls of Physics3D.h, on
-// Box3D (ADR 0085, Box3dPhysics.cpp; its queries ADR 0090, its characters
-// ADR 0091), and its start and stop.
+// Box3D (ADR 0085, Box3dPhysics.cpp; its queries ADR 0090), and its start
+// and stop.
 
 #include "Box3dPhysics.h"
 #include "Physics3D.h"
 
-#include <crucible/Animation.h>
 #include <crucible/Module.h>
 #include <crucible/Systems.h>
 #include <crucible/Transform.h>
@@ -44,16 +43,6 @@ uint32_t contacts(ecs::World& world, std::span<ContactEvent> into)
     return box3d::contacts(world, into);
 }
 
-CharacterMove moveCharacter(ecs::World& world, ecs::Entity character, Vector3 displacement, float seconds)
-{
-    return box3d::moveCharacter(world, character, displacement, seconds);
-}
-
-void launchCharacter(ecs::World& world, ecs::Entity character, float upwardSpeed)
-{
-    box3d::launchCharacter(world, character, upwardSpeed);
-}
-
 namespace {
 
 thread_local Vector<uint8_t> cooked{MemoryTag::Physics};
@@ -79,13 +68,9 @@ void registerPhysics()
     ecs::registerComponent<RigidBody>("Crucible.Physics.RigidBody");
     ecs::registerComponent<Collider>("Crucible.Physics.Collider");
     ecs::registerComponent<Joint>("Crucible.Physics.Joint");
-    ecs::registerComponent<CharacterController>("Crucible.Physics.CharacterController");
     box3d::registerSystems();
     registerHitboxes();
-    // Through the core's general hooks (ADR 0156).
-    animation::installRootMotion([](ecs::World& world, ecs::Entity entity, Vector3 displacement, float seconds) {
-        (void)moveCharacter(world, entity, displacement, seconds);
-    });
+    // Through the core's general hook (ADR 0156).
     ecs::addWorldReleased(releasePhysics);
     ecs::addWorldReleased(forgetHitboxHits);
 }
@@ -94,7 +79,6 @@ void unregisterPhysics()
 {
     ecs::removeWorldReleased(forgetHitboxHits);
     ecs::removeWorldReleased(releasePhysics);
-    animation::installRootMotion(nullptr);
 }
 
 } // namespace crucible::physics

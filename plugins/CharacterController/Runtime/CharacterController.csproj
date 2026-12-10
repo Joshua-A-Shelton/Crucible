@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The official plugin CharacterController's runtime assembly (ADR 0138,
+       0156): its component's C# half, Move and Launch, and the upgrade of
+       its old shape in scenes, on the Physics plugin's runtime. Built into
+       the editor's Plugins/CharacterController, and packaged with games of
+       projects using the plugin, as a compiled plugin's runtime assembly is
+       (ADR 0118). -->
+
+  <PropertyGroup>
+    <AssemblyName>CharacterController</AssemblyName>
+    <RootNamespace>Crucible.Physics</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(CrucibleGeneratedDir)/plugins/CharacterController/Bindings.g.cs" />
+    <InternalsVisibleTo Include="Physics.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../src/managed/Crucible.Engine/Crucible.Engine.csproj" Private="false" />
+    <ProjectReference Include="../../Physics/Runtime/Physics.csproj" Private="false" />
+    <ProjectReference Include="../../../tools/Crucible.Generators/Crucible.Generators.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="CopyToEditorPlugins" AfterTargets="Build">
+    <PropertyGroup>
+      <CrucibleOfficialPluginFolder>$(ArtifactsPath)/bin/Crucible.Editor/$(ArtifactsPivots)/Plugins/CharacterController</CrucibleOfficialPluginFolder>
+    </PropertyGroup>
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).pdb" DestinationFolder="$(CrucibleOfficialPluginFolder)" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

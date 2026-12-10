@@ -1,5 +1,5 @@
-// Root motion (ADR 0081): the root's travel moves the entity through
-// moveCharacter and is taken out of the pose, the same at any frame rate,
+// Root motion (ADR 0081): the root's travel moves the entity (through the
+// root motion hook, ADR 0156) and is taken out of the pose, the same at any frame rate,
 // turned and scaled with the entity, and weighted in a blend space.
 
 #include "AnimationTestSupport.h"

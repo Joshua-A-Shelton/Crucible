@@ -5,6 +5,7 @@
 
 #include "SubsystemTestSupport.h"
 
+#include "CharacterController.h"
 #include "Physics3D.h"
 #include <crucible/DebugLines.h>
 #include <crucible/Transform.h>
@@ -27,6 +28,7 @@ struct Scene
     Scene()
     {
         registerPhysics();
+        controller::registerCharacterController();
         scenes::registerTransforms();
         world = ecs::createWorld();
     }
@@ -126,14 +128,22 @@ inline RigidBody dynamic(float mass = 1)
     return {BodyKind::Dynamic, mass, {}, {}, 1, 1, allLayers};
 }
 
-// A character (ADR 0091): 0.4 m by 1 m between its caps, 0.3 m steps, 45
-// degree slopes, falling under gravity; its feet at `at`.
+// A character (ADR 0091, 0156): a capsule 0.4 m by 1 m between its caps
+// above 0.3 m steps, down to its feet at `at`, on a Kinematic body; 45
+// degree slopes, falling under gravity.
 inline ecs::Entity character(Scene& scene, Vector3 at, float gravityScale = 1)
 {
-    const ecs::ComponentId set[] = {ecs::componentIdOf<CharacterController>, ecs::componentIdOf<scenes::LocalTransform>,
+    const ecs::ComponentId set[] = {ecs::componentIdOf<CharacterController>, ecs::componentIdOf<RigidBody>,
+                                    ecs::componentIdOf<Collider>, ecs::componentIdOf<scenes::LocalTransform>,
                                     ecs::componentIdOf<scenes::WorldTransform>};
     const ecs::Entity entity = ecs::createEntity(*scene.world, set);
-    *ecs::get<CharacterController>(*scene.world, entity) = {0.4f, 1, 0.3f, 0.785398f, 1, allLayers, gravityScale};
+    *ecs::get<CharacterController>(*scene.world, entity) = {0.3f, 0.785398f, gravityScale, 0};
+    *ecs::get<RigidBody>(*scene.world, entity) = {BodyKind::Kinematic, 1, {}, {}, 1, 1, allLayers};
+    Collider& capsule = *ecs::get<Collider>(*scene.world, entity);
+    capsule.shape = ShapeKind::Capsule;
+    capsule.size = {0.4f, 1.3f, 0};
+    capsule.offset = {0, 0.4f + 0.65f, 0};
+    capsule.friction = 0.6f; // Box3D's default, which its own body had before
     *ecs::get<scenes::LocalTransform>(*scene.world, entity) = {at, Quaternion::identity(), {1, 1, 1}};
     return entity;
 }
@@ -145,7 +155,7 @@ inline CharacterMove walk(Scene& scene, ecs::Entity entity, Vector3 perMove, int
     CharacterMove last{};
     for (int i = 0; i < moves; ++i)
     {
-        last = moveCharacter(*scene.world, entity, perMove, static_cast<float>(tickSeconds));
+        last = controller::moveCharacter(*scene.world, entity, perMove, static_cast<float>(tickSeconds));
         scene.step();
     }
     return last;

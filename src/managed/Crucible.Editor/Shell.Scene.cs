@@ -421,6 +421,7 @@ internal sealed partial class Shell
             return;
         }
         JsonNode? before = SceneIds.Read(World, entity, component);
+        History.BeginGroup("Add Component");
         if (saved.Type == typeof(LocalTransform))
         {
             World.Set(entity, LocalTransform.Identity);
@@ -430,6 +431,9 @@ internal sealed partial class Shell
             SceneIds.Write(World, entity, component, new JsonObject());
         }
         RecordComponent(entity, component, before, "Add Component");
+        // And what it needs beside it (ADR 0156), in the same step.
+        AddCompanionsOf(saved.Type, entity);
+        History.EndGroup();
     }
 
     public void RemoveComponent(Entity entity, string component) => SetComponent(entity, component, null, "Remove Component");

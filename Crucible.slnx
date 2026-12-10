@@ -11,6 +11,9 @@
     <Project Path="plugins/Physics/Runtime/Physics.csproj" />
     <Project Path="plugins/Physics/Physics.Editor.csproj" />
     <Project Path="plugins/Physics/Checks/Physics.Editor.Checks.csproj" />
+    <Project Path="plugins/CharacterController/Runtime/CharacterController.csproj" />
+    <Project Path="plugins/CharacterController/CharacterController.Editor.csproj" />
+    <Project Path="plugins/CharacterController/Checks/CharacterController.Editor.Checks.csproj" />
     <Project Path="plugins/SpriteSheets/SpriteSheets.Editor.csproj" />
     <Project Path="plugins/SpriteSheets/Checks/SpriteSheets.Editor.Checks.csproj" />
     <Project Path="plugins/Chains/Chains.Editor.csproj" />

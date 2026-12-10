@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Crucible.Assets;
 using Crucible.Serialization;
 
@@ -79,6 +81,7 @@ internal sealed class SceneFile
             {
                 reader.Read();
                 ReadComponents(ref reader, bytes, node.Components);
+                Upgrade(node.Components);
             }
             else if (reader.ValueTextEquals("Children"u8))
             {
@@ -137,6 +140,7 @@ internal sealed class SceneFile
             {
                 reader.Read();
                 ReadComponents(ref reader, bytes, node.Components);
+                Upgrade(node.Components);
             }
             else if (reader.ValueTextEquals("Removed"u8))
             {
@@ -155,6 +159,38 @@ internal sealed class SceneFile
             }
         }
         return node;
+    }
+
+    // Components of an older shape, rewritten by their plugins' upgrades
+    // (ADR 0156); nothing to do, or to parse, without one for a name here.
+    private static void Upgrade(List<ComponentJson> components)
+    {
+        IReadOnlyDictionary<string, ComponentUpgrade> upgrades = Scene.Upgrades;
+        if (upgrades.Count == 0)
+        {
+            return;
+        }
+        for (int i = 0, count = components.Count; i < count; ++i)
+        {
+            if (!upgrades.TryGetValue(components[i].Name, out ComponentUpgrade? upgrade) ||
+                JsonNode.Parse(components[i].Json.Span) is not JsonObject json)
+            {
+                continue;
+            }
+            Dictionary<string, JsonObject> companions = new(StringComparer.Ordinal);
+            if (!upgrade(json, companions))
+            {
+                continue;
+            }
+            components[i] = new ComponentJson(components[i].Name, Encoding.UTF8.GetBytes(json.ToJsonString()));
+            foreach ((string name, JsonObject companion) in companions)
+            {
+                if (!components.Exists(existing => existing.Name == name))
+                {
+                    components.Add(new ComponentJson(name, Encoding.UTF8.GetBytes(companion.ToJsonString())));
+                }
+            }
+        }
     }
 
     private static void ReadComponents(ref Utf8JsonReader reader, byte[] bytes, List<ComponentJson> into)

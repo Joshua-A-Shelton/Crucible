@@ -3,6 +3,7 @@
 
 #include "SubsystemTestSupport.h"
 
+#include "CharacterController.h"
 #include "Physics3D.h"
 
 #include <crucible/Transform.h>
@@ -28,18 +29,22 @@ TEST_CASE("The Physics plugin registers its components and gameplay systems")
     CHECK(ecs::componentIdOf<RigidBody> != ecs::invalidComponent);
     CHECK(ecs::componentIdOf<Collider> != ecs::invalidComponent);
     CHECK(ecs::componentIdOf<Joint> != ecs::invalidComponent);
-    CHECK(ecs::componentIdOf<CharacterController> != ecs::invalidComponent);
 }
 
-TEST_CASE("Physics finds nothing in an empty world and moves characters freely")
+TEST_CASE("Physics finds nothing in an empty world and a character there moves freely")
 {
     registerPhysics();
+    controller::registerCharacterController();
     scenes::registerTransforms();
     ecs::World* world = ecs::createWorld();
-    const ecs::ComponentId set[] = {ecs::componentIdOf<scenes::LocalTransform>,
-                                    ecs::componentIdOf<CharacterController>};
+    const ecs::ComponentId set[] = {ecs::componentIdOf<scenes::LocalTransform>, ecs::componentIdOf<CharacterController>,
+                                    ecs::componentIdOf<RigidBody>, ecs::componentIdOf<Collider>};
     const ecs::Entity character = ecs::createEntity(*world, set);
     *ecs::get<scenes::LocalTransform>(*world, character) = {{1, 0, 0}, {0, 0, 0, 1}, {1, 1, 1}};
+    *ecs::get<RigidBody>(*world, character) = {BodyKind::Kinematic, 1, {}, {}, 1, 1, allLayers};
+    ecs::get<Collider>(*world, character)->shape = ShapeKind::Capsule;
+    ecs::get<Collider>(*world, character)->size = {0.4f, 1.3f, 0};
+    CHECK_FALSE(simulates(*world));
 
     for (std::string_view name : {"Physics.Sync", "Physics.Step", "Physics.WriteBack"})
     {
@@ -50,11 +55,14 @@ TEST_CASE("Physics finds nothing in an empty world and moves characters freely")
                           defaultQueryFilter())
                     .hit);
     ecs::Entity found[4];
-    CHECK(overlap(*world, {ShapeKind::Box, {10, 10, 10}}, {0, 0, 0}, {0, 0, 0, 1}, defaultQueryFilter(), found) == 0);
+    // But for the character's own body.
+    CHECK(overlap(*world, {ShapeKind::Box, {10, 10, 10}}, {0, 0, 0}, {0, 0, 0, 1}, {allLayers, character, false},
+                  found) == 0);
     ContactEvent events[4];
     CHECK(contacts(*world, events) == 0);
+    CHECK(simulates(*world));
 
-    const CharacterMove moved = moveCharacter(*world, character, {0, 0, 2}, 0.5f);
+    const CharacterMove moved = controller::moveCharacter(*world, character, {0, 0, 2}, 0.5f);
     CHECK(moved.position.x == 1);
     CHECK(moved.position.z == 2);
     CHECK_FALSE(moved.grounded);

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Crucible.Assets;
 using Crucible.Ecs;
 
@@ -18,6 +19,14 @@ public struct SceneEntityId
 /// <param name="Roots">The entities it created at the top of the hierarchy, in file order.</param>
 /// <param name="SkippedComponents">Component names in the file this build doesn't save, which were left out.</param>
 public sealed record SceneLoad(AssetId Id, IReadOnlyList<Entity> Roots, IReadOnlyList<string> SkippedComponents);
+
+/// <summary>
+/// Rewrites a component of an older shape as a scene or prefab is read (ADR
+/// 0156): changes <paramref name="component"/> in place, and puts components
+/// it moved values into in <paramref name="companions"/>, by name, each added
+/// unless the entity has one already. Returns whether it changed anything.
+/// </summary>
+public delegate bool ComponentUpgrade(JsonObject component, IDictionary<string, JsonObject> companions);
 
 /// <summary>
 /// Scenes (ADR 0021, 0041): a world's entities as authored JSON, with their
@@ -48,6 +57,31 @@ public static class Scene
     /// out, naming them in <see cref="SceneLoad.SkippedComponents"/>.
     /// </summary>
     internal static bool KeepUnregistered { get; set; }
+
+    private static readonly Lock _upgradesLock = new();
+    private static Dictionary<string, ComponentUpgrade> _upgrades = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Upgrades component <paramref name="component"/> (its saved name) as
+    /// scenes and prefabs are read, from now on (ADR 0156): a plugin whose
+    /// component changed shape reads its old files. One per component; a
+    /// second replaces the first. Thread-safe. A prefab instance's overrides
+    /// are upgraded as they are, companions becoming overrides too: an
+    /// override of some old fields alone is upgraded with the old defaults
+    /// for the rest.
+    /// </summary>
+    public static void AddComponentUpgrade(string component, ComponentUpgrade upgrade)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(component);
+        ArgumentNullException.ThrowIfNull(upgrade);
+        lock (_upgradesLock)
+        {
+            // Copied, so a scene being read on a loading thread sees one or the other.
+            _upgrades = new(_upgrades, StringComparer.Ordinal) { [component] = upgrade };
+        }
+    }
+
+    internal static IReadOnlyDictionary<string, ComponentUpgrade> Upgrades => Volatile.Read(ref _upgrades);
 
     // ---------------------------------------------------------------------
     // Saving

@@ -779,7 +779,8 @@ and 3; one commit each, tried by hand like a milestone's steps):
 Step 1 built (ADR 0087): the core's messages through one sink
 (crucible/Log.h) and into the editor's Log; a selected asset's import
 settings in the inspector, held until Apply or Revert; the Collider's notice
-and its cook button; checked by launcher.jit.import-settings. Amended after
+and its cook button; checked by launcher.jit.import-settings (now the
+Physics plugin's launcher.jit.physics, ADR 0156). Amended after
 the owner's try (ADRs 0086, 0087): no "cook" in the editor; a Collider's
 Generate If Missing builds data at load when the model wasn't imported with
 it; the asset browser's right-click has Import Settings… and Collision.
@@ -1742,7 +1743,12 @@ step with design questions first.
     of its size and layers, the controller keeping step height and the
     like; adding a controller adds the two; scenes from before are
     migrated on load; a Dynamic body beside one is a validation warning.
-    The controller installs the root-motion hook.
+    The controller installs the root-motion hook. Designed (ADR 0156,
+    2026-12-09): one ADR, three commits; the shared words stay in the
+    core, the names are kept, Generate Collision is a general import
+    extension. Built (2026-12-10): the core's general hooks, the Physics
+    plugin, and the CharacterController plugin; benchmarked before and
+    after (ADR 0156).
 
 ## After the review: the first game
 

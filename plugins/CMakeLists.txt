@@ -5,39 +5,61 @@
 #   <Name>.Native.Static  static, its entry points renamed
 #                         (crucibleModuleStart_<Name>_Native), linked into
 #                         NativeAOT games of projects using it
-# and its CRUCIBLE_EXPOSE bindings' C# for the plugin's runtime assembly.
+# and its CRUCIBLE_EXPOSE bindings' C# for the plugin's runtime assembly,
+# their interop in Crucible.Interop.<Name> (not Crucible.<Name>.Interop: a
+# namespace Crucible.CharacterController would hide the type
+# Crucible.Physics.CharacterController from code in Crucible's namespaces).
 # LIBRARIES: third-party libraries it links (Physics: Box3D, ADR 0156),
 # which NativeAOT games link through CRUCIBLE_AOT_NATIVE_LIBRARIES.
+# USES: official plugins whose native API it calls (CharacterController:
+# Physics, ADR 0156), each declared before it: its shared module links the
+# other's shared one (already loaded by then: a plugin's uses load first),
+# its static module the other's static one. A module's own headers say
+# what they export: <Name>_Native_BUILDING is defined while its shared
+# module builds, <Name>_Native_STATIC for its static one and whoever links
+# that.
 
 set(CRUCIBLE_OFFICIAL_PLUGINS_DIR
     "${CRUCIBLE_DOTNET_ARTIFACTS_DIR}/bin/Crucible.Editor/${CRUCIBLE_DOTNET_CONFIGURATION_DIR}/Plugins")
 set(CRUCIBLE_OFFICIAL_MODULES "" CACHE INTERNAL "")
 
 function(crucible_add_official_module name)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "LIBRARIES")
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "LIBRARIES;USES")
     set(native "${CMAKE_CURRENT_SOURCE_DIR}/${name}/Native")
     set(library "${name}.Native")
     string(REPLACE "." "_" symbol "${library}")
     file(GLOB_RECURSE sources CONFIGURE_DEPENDS "${native}/*.cpp")
     file(GLOB_RECURSE headers CONFIGURE_DEPENDS "${native}/*.h")
     file(GLOB engineHeaders CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/native/core/include/crucible/*.h")
+    set(usedIncludes "")
+    set(usedShared "")
+    set(usedStatic "")
+    foreach(used IN LISTS arg_USES)
+        file(GLOB usedHeaders CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${used}/Native/*.h")
+        list(APPEND engineHeaders ${usedHeaders})
+        list(APPEND usedIncludes "${CMAKE_CURRENT_SOURCE_DIR}/${used}/Native")
+        list(APPEND usedShared ${used}_Native)
+        list(APPEND usedStatic ${used}_Native_static)
+    endforeach()
     set(generated "${CRUCIBLE_GENERATED_DIR}/plugins/${name}")
     crucible_generate_bindings(
         TARGET ${symbol}_bindings
         OUTPUT_CPP "${generated}/Bindings.g.cpp"
         OUTPUT_CS "${generated}/Bindings.g.cs"
         LIBRARY ${library}
-        INTEROP_NAMESPACE "Crucible.${name}.Interop"
+        INTEROP_NAMESPACE "Crucible.Interop.${name}"
         EXPORT_MACRO CRUCIBLE_MODULE_EXPORT
         EXPORT_HEADER crucible/Module.h
-        INCLUDE_DIRECTORIES "${native}" "${PROJECT_SOURCE_DIR}/src/native/core/include" "${slag_SOURCE_DIR}/include"
+        INCLUDE_DIRECTORIES "${native}" ${usedIncludes} "${PROJECT_SOURCE_DIR}/src/native/core/include"
+            "${slag_SOURCE_DIR}/include"
         HEADERS ${headers}
         EXTERN_HEADERS ${engineHeaders})
 
     add_library(${symbol} SHARED ${sources} "${generated}/Bindings.g.cpp")
     crucible_set_compile_options(${symbol})
-    target_include_directories(${symbol} PRIVATE "${native}")
-    target_link_libraries(${symbol} PRIVATE crucible_core ${arg_LIBRARIES})
+    target_include_directories(${symbol} PRIVATE "${native}" ${usedIncludes})
+    target_link_libraries(${symbol} PRIVATE crucible_core ${arg_LIBRARIES} ${usedShared})
+    target_compile_definitions(${symbol} PRIVATE ${symbol}_BUILDING)
     set_target_properties(${symbol} PROPERTIES
         PREFIX "" OUTPUT_NAME ${library}
         CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON
@@ -53,8 +75,9 @@ function(crucible_add_official_module name)
 
     add_library(${symbol}_static STATIC ${sources} "${generated}/Bindings.g.cpp")
     crucible_set_compile_options(${symbol}_static)
-    target_include_directories(${symbol}_static PRIVATE "${native}")
-    target_link_libraries(${symbol}_static PRIVATE crucible_core_static ${arg_LIBRARIES})
+    target_include_directories(${symbol}_static PRIVATE "${native}" ${usedIncludes})
+    target_link_libraries(${symbol}_static PRIVATE crucible_core_static ${arg_LIBRARIES} ${usedStatic})
+    target_compile_definitions(${symbol}_static PUBLIC ${symbol}_STATIC)
     target_compile_definitions(${symbol}_static PRIVATE
         crucibleModuleStart=crucibleModuleStart_${symbol} crucibleModuleStop=crucibleModuleStop_${symbol})
     set_target_properties(${symbol}_static PROPERTIES
@@ -68,3 +91,4 @@ endfunction()
 
 crucible_add_official_module(Tilemaps)
 crucible_add_official_module(Physics LIBRARIES box3d)
+crucible_add_official_module(CharacterController USES Physics)

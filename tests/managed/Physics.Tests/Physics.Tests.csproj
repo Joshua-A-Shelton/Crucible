@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The official Physics plugin's tests (ADR 0156): its components,
-       queries, joints, and characters from C#, which moved out of the
-       engine with it, on its native module loaded from the editor's
-       Plugins/Physics (CRUCIBLE_OFFICIAL_PLUGINS). JIT only; its native
-       code is the native tests' too. -->
+  <!-- The official Physics and CharacterController plugins' tests (ADR
+       0156): their components, queries, joints, and characters from C#,
+       which moved out of the engine with them, on their native modules
+       loaded from the editor's Plugins/<Name> (CRUCIBLE_OFFICIAL_PLUGINS).
+       JIT only; their native code is the native tests' too. -->
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -19,6 +19,8 @@
   <ItemGroup>
     <ProjectReference Include="../../../plugins/Physics/Physics.Editor.csproj" />
     <ProjectReference Include="../../../plugins/Physics/Runtime/Physics.csproj" />
+    <ProjectReference Include="../../../plugins/CharacterController/CharacterController.Editor.csproj" />
+    <ProjectReference Include="../../../plugins/CharacterController/Runtime/CharacterController.csproj" />
     <ProjectReference Include="../../../src/managed/Crucible.Editor/Crucible.Editor.csproj" />
     <ProjectReference Include="../../../src/managed/Crucible.Engine/Crucible.Engine.csproj" />
     <ProjectReference Include="../../../src/managed/Crucible.Assets/Crucible.Assets.csproj" />

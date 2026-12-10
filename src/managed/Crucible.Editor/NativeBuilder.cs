@@ -64,7 +64,7 @@ public sealed partial class NativeBuilder
     /// </summary>
     public static NativeModule OfficialModule(Project project, OfficialModule official, string variant = "") =>
         new($"{official.Plugin}.Native", "", Path.Combine(project.CacheFolder, "Build", "NativeOfficial" + variant, official.Plugin),
-            "crucible", $"Crucible.{official.Plugin}.Interop", [], official.Shared, official.Static);
+            "crucible", $"Crucible.Interop.{official.Plugin}", [], official.Shared, official.Static);
 
     /// <summary>
     /// Every module of a project, in the order they load (ADR 0137, 0138):

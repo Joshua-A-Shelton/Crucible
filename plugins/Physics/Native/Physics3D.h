@@ -3,8 +3,7 @@
 // The official plugin Physics (ADR 0156; was the core's physics contract,
 // ADR 0075): 3D physics on Box3D (ADR 0085). Three parts:
 //
-//   - Components, the data: RigidBody, Collider, Joint, CharacterController,
-//     Hitbox.
+//   - Components, the data: RigidBody, Collider, Joint, Hitbox.
 //   - Systems, the per-frame work, crossing the boundary once per tick:
 //     "Physics.Sync" (PrePhysics) pushes new, removed, and moved bodies into
 //     the simulation; "Physics.Step" (Physics) advances it; "Physics.WriteBack"
@@ -13,12 +12,18 @@
 //     between its last two ticks, so motion is smooth at any frame rate. They're
 //     gameplay systems: they run while the game plays, not while editing.
 //   - The calls: queries (ADR 0090), which see the last tick's world,
-//     contacts, and characters (ADR 0091), which collide and slide.
+//     contacts, and what a character controller needs (a capsule's moves and
+//     the planes it touches, and pushing bodies), the CharacterController
+//     plugin's (ADR 0156).
 //
 // The words 2D shares (layers, BodyKind, QueryFilter, ContactKind) are the
 // core's (crucible/Physics.h).
 //
 // Units are meters, seconds, and kilograms; Y is up (ADR 0024).
+//
+// Another official plugin's module calls these from its own native code
+// (CharacterController's, ADR 0156), so they're exported from the shared
+// module and linked from the static one.
 
 #include <crucible/Ecs.h>
 #include <crucible/Expose.h>
@@ -30,6 +35,18 @@
 #include <cstdint>
 #include <span>
 #include <string_view>
+
+#if defined(Physics_Native_STATIC)
+#define CRUCIBLE_PHYSICS_API
+#elif defined(_WIN32)
+#if defined(Physics_Native_BUILDING)
+#define CRUCIBLE_PHYSICS_API __declspec(dllexport)
+#else
+#define CRUCIBLE_PHYSICS_API __declspec(dllimport)
+#endif
+#else
+#define CRUCIBLE_PHYSICS_API __attribute__((visibility("default")))
+#endif
 
 namespace crucible::physics {
 
@@ -102,25 +119,6 @@ struct CRUCIBLE_EXPOSE Joint
     CRUCIBLE_HINT_RANGE(0, 3.14159f) float twistLimit; // radians
 };
 
-// A capsule moved by the game with moveCharacter, sliding along what it
-// hits, climbing steps, and falling (ADR 0027, 0091); not a RigidBody,
-// though bodies meet it as a kinematic capsule. Its entity's position is its
-// feet: the capsule's bottom. Characters are at the top of the hierarchy.
-struct CRUCIBLE_EXPOSE CharacterController
-{
-    CRUCIBLE_HINT_RANGE(0, 2) float radius;
-    CRUCIBLE_HINT_RANGE(0, 4) float height;           // between the end caps' centers
-    CRUCIBLE_HINT_RANGE(0, 1) float stepHeight;       // anything lower is stepped over
-    CRUCIBLE_HINT_RANGE(0, 1.5708f) float slopeLimit; // radians; steeper is a wall
-    CRUCIBLE_HINT_LAYERS uint32_t layers;             // the layers it's on
-    CRUCIBLE_HINT_LAYERS uint32_t mask;               // the layers it collides with
-    // Of the world's gravity; 0 leaves moving up and down to the game.
-    CRUCIBLE_HINT_RANGE(0, 4) float gravityScale;
-    // Seconds to rise onto a step or settle down one (nine-tenths of the way);
-    // 0 snaps at once.
-    CRUCIBLE_HINT_RANGE(0, 0.5) float stepSmoothing;
-};
-
 // A shape for casts and overlaps: Box, Sphere, or Capsule, sized as a Collider.
 struct CRUCIBLE_EXPOSE QueryShape
 {
@@ -181,25 +179,19 @@ struct CRUCIBLE_EXPOSE HitboxHit
     uint64_t timestamp;
 };
 
-struct CRUCIBLE_EXPOSE CharacterMove
-{
-    Vector3 position; // where it ended up (its feet)
-    bool grounded;    // standing on something walkable
-    Vector3 groundNormal;
-    float fallSpeed; // its speed up (positive) or down after the move, meters per second
-};
-
 // Queries (ADR 0090) see where bodies were at the last tick: a body the
 // game moves is seen there after the next Physics.Sync. Only while the game
 // plays is there a world to hit.
 //
 // The first hit along a ray (direction normalized), or none. A ray starting
 // inside a collider doesn't hit it; a mesh's back faces are never hit.
-CRUCIBLE_EXPOSE RayHit raycast(ecs::World& world, Vector3 from, Vector3 direction, float distance, QueryFilter filter);
+CRUCIBLE_EXPOSE CRUCIBLE_PHYSICS_API RayHit raycast(ecs::World& world, Vector3 from, Vector3 direction, float distance,
+                                                    QueryFilter filter);
 // The first hit of a shape swept along a ray: hitboxes (ADR 0027). One
 // already touching something at the start hits it at distance 0.
-CRUCIBLE_EXPOSE RayHit shapeCast(ecs::World& world, QueryShape shape, Vector3 from, Quaternion rotation,
-                                 Vector3 direction, float distance, QueryFilter filter);
+CRUCIBLE_EXPOSE CRUCIBLE_PHYSICS_API RayHit shapeCast(ecs::World& world, QueryShape shape, Vector3 from,
+                                                      Quaternion rotation, Vector3 direction, float distance,
+                                                      QueryFilter filter);
 // Every hit of a shape swept along a ray (ADR 0096), nearest first, each
 // entity once (where it's first touched), as many as fit; returns how many
 // there are. Like shapeCast, one touching at the start is hit at 0.
@@ -212,16 +204,65 @@ CRUCIBLE_EXPOSE uint32_t overlap(ecs::World& world, QueryShape shape, Vector3 at
 // The contact events of every tick since the last frame, as many as fit;
 // returns how many there are.
 CRUCIBLE_EXPOSE uint32_t contacts(ecs::World& world, std::span<ContactEvent> into);
-// Moves a character by a displacement over a time (ADR 0091), sliding
-// along what it hits and stepping over what's lower than its step height,
-// falling under gravity (times its gravityScale) off the ground and
-// following the ground down slopes and steps; writes its LocalTransform.
-// Dynamic bodies in its way are pushed. An entity without a
-// CharacterController, or before the physics has a world, just moves.
-CRUCIBLE_EXPOSE CharacterMove moveCharacter(ecs::World& world, ecs::Entity character, Vector3 displacement,
-                                            float seconds);
-// Sets a character's speed up (a jump), off the ground from its next move.
-CRUCIBLE_EXPOSE void launchCharacter(ecs::World& world, ecs::Entity character, float upwardSpeed);
+// --- For character controllers (ADR 0091, 0156) ----------------------------
+//
+// Box3D's mover: a controller gathers the planes its capsule touches,
+// solves its move against them, and casts what's left, a few times over
+// (the CharacterController plugin's moveCharacter is one). These see the
+// last tick's world, as queries do, and aren't drawn with them.
+
+// A capsule: its caps' centers, relative to where it's cast from or
+// gathers at, and its radius.
+struct CRUCIBLE_EXPOSE MoverCapsule
+{
+    Vector3 bottom;
+    Vector3 top;
+    float radius;
+};
+
+// How far along its displacement a capsule went before touching something
+// (1: all the way).
+struct CRUCIBLE_EXPOSE MoverHit
+{
+    bool hit;
+    float fraction;
+};
+
+// A plane a capsule touches: the side it's pushed out to, how far it
+// overlaps (negative) or keeps clear, where it touches (in world space),
+// and whose collider it is.
+struct CRUCIBLE_EXPOSE MoverPlane
+{
+    Vector3 normal;
+    float offset;
+    Vector3 point;
+    ecs::Entity entity;
+};
+
+// Casts a capsule from `from` along `displacement`, stopping short of what
+// it would go into; one already touching moves on away from it.
+CRUCIBLE_EXPOSE CRUCIBLE_PHYSICS_API MoverHit castMover(ecs::World& world, MoverCapsule capsule, Vector3 from,
+                                                        Vector3 displacement, QueryFilter filter);
+// The planes of what a capsule at `at` touches, as many as fit; returns how
+// many there are.
+CRUCIBLE_EXPOSE CRUCIBLE_PHYSICS_API uint32_t moverPlanes(ecs::World& world, MoverCapsule capsule, Vector3 at,
+                                                          QueryFilter filter, std::span<MoverPlane> into);
+// The part of a displacement the planes leave: what a capsule can move
+// without going into them (Box3D's plane solver; every plane is rigid).
+CRUCIBLE_EXPOSE CRUCIBLE_PHYSICS_API Vector3 solveMover(Vector3 displacement, std::span<MoverPlane> planes);
+// The impulse along `normal` that stops a dynamic body closing on
+// something moving at `velocity` at `at` (0 for any other body, or one
+// already moving away).
+CRUCIBLE_EXPOSE CRUCIBLE_PHYSICS_API float stoppingImpulse(ecs::World& world, ecs::Entity entity, Vector3 at,
+                                                           Vector3 normal, Vector3 velocity);
+// Whether the physics has a world for this one: from its first Physics.Sync
+// (while the game plays) until it's released. Before, a controller's
+// character just moves.
+CRUCIBLE_PHYSICS_API bool simulates(const ecs::World& world);
+// Pushes a dynamic body (newton-seconds, at a point in world space), waking
+// it; any other body isn't pushed.
+CRUCIBLE_EXPOSE CRUCIBLE_PHYSICS_API void applyImpulse(ecs::World& world, ecs::Entity entity, Vector3 impulse,
+                                                       Vector3 at);
 
 // A dynamic body's pose as of the last tick (its LocalTransform is
 // interpolated, up to a tick behind), in world space; found false for an

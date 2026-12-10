@@ -86,7 +86,9 @@ Decided by the owner (2026-11-11):
   `ColliderNotice`*; `LogPanel.Add`'s style; the styles `log-warning`* and
   `log-error`*.
 - Tests: `LogTests` (native), `ImportSettingsChecks`* (CTest's
-  `launcher.jit.import-settings`, on a copy of the Walker's project).
+  `launcher.jit.import-settings`, on a copy of the Walker's project; the
+  Physics plugin's `PhysicsChecks` and `launcher.jit.physics` since ADR
+  0156).
 
 ## Amendment (2026-11-11): wording, Generate If Missing, and the asset browser
 

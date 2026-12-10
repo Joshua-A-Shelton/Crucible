@@ -77,6 +77,13 @@ plugin should cost what it cost in the core. The editor may pay a little
   physics system per step, JIT and NativeAOT, to compare before and after
   3D physics moves out (step C). The Tilemaps plugin isn't measured yet.
   → 0138, 0155
+- **3D physics and the character controller moved** (ADR 0156): measured
+  before and after at the same sizes on the same machines; the numbers
+  are in ADR 0156. Their C# tests now run under the JIT only
+  (`Physics.Tests`; they also ran NativeAOT in `Crucible.Engine.Tests`):
+  the NativeAOT packages of the Walker and the benchmark still run the
+  plugins' code AOT. Rerun the benchmark when 2D physics moves.
+  → 0155, 0156
 
 ## Needs a decision from the project owner
 

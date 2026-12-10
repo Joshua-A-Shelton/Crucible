@@ -1,0 +1,1 @@
+{ "Name": "CharacterController", "Version": "0.1.0", "Description": "A capsule character that walks, steps, and slides, on the Physics plugin's bodies.", "Uses": ["Physics"] }

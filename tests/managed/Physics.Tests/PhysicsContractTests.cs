@@ -47,7 +47,6 @@ public class PhysicsContractTests
         // Added in the editor (an empty object read), it gets the same.
         RigidBody added = Crucible.Serialization.Json.Deserialize<RigidBody>("{}");
         await Assert.That(added.Mask).IsEqualTo(uint.MaxValue);
-        await Assert.That(new CharacterController().Layers).IsEqualTo(1u);
     }
 
     [Test]

@@ -1,8 +1,7 @@
 #pragma once
 
 // The Physics plugin's Box3D (ADR 0085, 0156): its four systems, and the
-// calls Physics.cpp forwards (contacts, the queries of ADR 0090, and the
-// characters of ADR 0091).
+// calls Physics.cpp forwards (contacts, and the queries of ADR 0090).
 
 #include "Physics3D.h"
 
@@ -22,7 +21,5 @@ uint32_t shapeCastAll(ecs::World& world, QueryShape shape, Vector3 from, Quatern
                       float distance, QueryFilter filter, std::span<RayHit> into);
 uint32_t overlap(ecs::World& world, QueryShape shape, Vector3 at, Quaternion rotation, QueryFilter filter,
                  std::span<ecs::Entity> into);
-CharacterMove moveCharacter(ecs::World& world, ecs::Entity character, Vector3 displacement, float seconds);
-void launchCharacter(ecs::World& world, ecs::Entity character, float upwardSpeed);
 
 } // namespace crucible::physics::box3d

@@ -134,6 +134,18 @@ public sealed class EditorInspector
         _shell.AddDrawer(new DrawerRegistration(DrawerTarget.Named, typeof(T), null, name, Adapter(create), _context));
     }
 
+    /// <summary>
+    /// What component <typeparamref name="T"/> needs beside it (ADR 0156):
+    /// when it's added in the editor, <paramref name="add"/> runs on the
+    /// entity, in the same undo step, to add the rest (with
+    /// <c>editor.Scene.Add</c>, which leaves alone one it has already).
+    /// </summary>
+    public void AddCompanions<T>(Action<Entity> add) where T : unmanaged
+    {
+        ArgumentNullException.ThrowIfNull(add);
+        _shell.AddCompanions(typeof(T), add, _context);
+    }
+
     private Func<DrawerHost, IDrawerInstance> Adapter<T>(Func<Drawer<T>> create)
     {
         DrawerCodec<T> codec = DrawerCodecs.For<T>();

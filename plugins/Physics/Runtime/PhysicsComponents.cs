@@ -74,33 +74,6 @@ public partial struct Collider
 public partial struct Joint;
 
 /// <summary>
-/// A capsule the game moves with <c>Api.MoveCharacter</c> (ADR 0091), sliding along what
-/// it hits, stepping over what's lower than its step height, and falling; its
-/// entity's position is its feet.
-/// </summary>
-[System.ComponentModel.Category("Physics"), System.ComponentModel.Description("Walks a character over the ground and up steps and slopes.")]
-[Component, Serialized]
-[Crucible.Scenes.ComponentIcon("footprints")]
-public partial struct CharacterController
-{
-    /// <summary>Sets a character's speed up (a jump), off the ground from its next move.</summary>
-    public static void Launch(Ecs.World world, Ecs.Entity character, float upwardSpeed) =>
-        Api.LaunchCharacter(world.Live(), character, upwardSpeed);
-
-    public CharacterController()
-    {
-        Radius = 0.4f;
-        Height = 1;
-        StepHeight = 0.3f;
-        SlopeLimit = 0.785f; // 45 degrees
-        Layers = 1;
-        Mask = uint.MaxValue;
-        GravityScale = 1;
-        StepSmoothing = 0.1f;
-    }
-}
-
-/// <summary>
 /// A shape that strikes (ADR 0096), swept each frame while active, from where it was
 /// to where it is; read what it touched with <see cref="Physics.HitboxHits"/>.
 /// </summary>

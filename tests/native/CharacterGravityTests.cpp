@@ -52,7 +52,7 @@ TEST_CASE("Launching makes a character jump and come back down")
     const ecs::Entity jumper = character(scene, {0, 0, 0});
     scene.step();
     walk(scene, jumper, {}, 2);
-    launchCharacter(*scene.world, jumper, 5);
+    controller::launchCharacter(*scene.world, jumper, 5);
     float highest = 0;
     for (int i = 0; i < 90; ++i)
     {
@@ -71,7 +71,7 @@ TEST_CASE("A ceiling stops a jump")
     const ecs::Entity jumper = character(scene, {0, 0, 0});
     scene.step();
     walk(scene, jumper, {}, 2);
-    launchCharacter(*scene.world, jumper, 10);
+    controller::launchCharacter(*scene.world, jumper, 10);
     float highest = 0;
     for (int i = 0; i < 60; ++i)
     {

@@ -121,7 +121,7 @@ TEST_CASE("Easing down settles the same at 30 and 240 fps")
         CharacterMove moved{};
         for (int i = 0; i < rates[r] / 10; ++i) // 0.1 s
         {
-            moved = moveCharacter(*scene.world, walker, {}, 1.0f / static_cast<float>(rates[r]));
+            moved = controller::moveCharacter(*scene.world, walker, {}, 1.0f / static_cast<float>(rates[r]));
         }
         CHECK(moved.grounded);
         settled[r] = moved.position.y;

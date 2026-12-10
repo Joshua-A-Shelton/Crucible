@@ -354,7 +354,7 @@ public sealed class Project
     public const int PluginsVersion = 2;
 
     /// <summary>The official plugins the engine's own parts moved into (ADR 0156): an older project listing its plugins gains them.</summary>
-    public static readonly IReadOnlyList<string> MovedIntoPlugins = ["Physics"];
+    public static readonly IReadOnlyList<string> MovedIntoPlugins = ["Physics", "CharacterController"];
 
     public static Project Open(string projectFile)
     {
