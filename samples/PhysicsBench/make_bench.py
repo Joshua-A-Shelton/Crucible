@@ -372,6 +372,10 @@ def collider2d(shape, size=(1, 1), points=(), chain=None, friction=0.5):
     return {f"Crucible.Physics2D.{shape}Collider2D": value}
 
 
+# The 2D runners' own physics layer (bit 1, layer 2).
+RUNNERS = 2
+
+
 def body2d(mass=1):
     return {"Crucible.Physics2D.RigidBody2D": {"Kind": "Dynamic", "Mass": mass, "LinearVelocity": [0, 0],
                                                "AngularVelocity": 0, "GravityScale": 1, "Layers": 1,
@@ -447,9 +451,17 @@ def prefabs2d():
     # A character whose child swings a hitbox round it (BenchRunners2D turns it).
     prefab2d("Runner2D", entity("0000000000000001", "Runner", {
         "Crucible.Scenes.Transform2D": transform2d((0, 0)),
-        "Crucible.Physics2D.CharacterController2D": {"Radius": 0.3, "Height": 0.8, "StepHeight": 0.3,
-                                                     "SlopeLimit": 0.785, "Layers": 1, "Mask": 4294967295,
-                                                     "GravityScale": 1, "StepSmoothing": 0.1},
+        # The CharacterController2D plugin's (ADR 0159): 0.3 m round, 1.7 m end
+        # to end (0.8 m between its caps above 0.3 m steps), as before. The
+        # runners have layer 2 to themselves, left out of their mask: they
+        # walk through each other, as 2D characters did before the move.
+        "Crucible.Physics2D.CharacterController2D": {"StepHeight": 0.3, "SlopeLimit": 0.785, "GravityScale": 1,
+                                                     "StepSmoothing": 0.1},
+        "Crucible.Physics2D.RigidBody2D": {"Kind": "Kinematic", "Mass": 1, "LinearVelocity": [0, 0],
+                                           "AngularVelocity": 0, "GravityScale": 1, "Layers": RUNNERS,
+                                           "Mask": 0xFFFFFFFF & ~RUNNERS},
+        "Crucible.Physics2D.CapsuleCollider2D": {"Radius": 0.3, "Height": 1.7, "Offset": [0, 0.85],
+                                                 "Friction": 0.6, "Restitution": 0, "IsTrigger": False},
     }, [entity("0000000000000002", "Swing", {
         "Crucible.Scenes.Transform2D": transform2d((0.7, 0.7)),
         "Crucible.Physics2D.Hitbox2D": {"Shape": "Circle", "Size": [0.3, 0], "Mask": 4294967295,

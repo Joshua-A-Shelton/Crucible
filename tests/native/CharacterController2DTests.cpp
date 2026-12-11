@@ -1,7 +1,9 @@
-// 2D characters on Box2D's mover (ADR 0094), as 3D's (ADR 0091): walking
-// and stopping at walls, over low steps but not high ones, up walkable
-// slopes but not steep ones, falling, jumping, pushing bodies, through
-// triggers, and met by bodies and queries.
+// 2D characters on Box2D's mover (ADR 0094), the CharacterController2D
+// plugin's on the Physics2D plugin's mover calls (ADR 0159), as 3D's (ADR
+// 0091): walking and stopping at walls, over low steps but not high ones,
+// up walkable slopes but not steep ones, falling, jumping, pushing bodies,
+// through triggers, met by bodies and queries, and blocking each other
+// unless their layers say otherwise.
 
 #include "Physics2DTestSupport.h"
 
@@ -130,7 +132,7 @@ TEST_CASE("A 2D character falls lands and jumps")
     const CharacterMove2D landed = walk2D(scene, jumper, {}, 90);
     CHECK(landed.grounded);
     CHECK(landed.position.y == doctest::Approx(0).epsilon(0.02));
-    launchCharacter2D(*scene.world, jumper, 5);
+    controller::launchCharacter(*scene.world, jumper, 5);
     float highest = 0;
     for (int i = 0; i < 90; ++i)
     {
@@ -169,4 +171,27 @@ TEST_CASE("Bodies and queries meet a 2D character's capsule")
     const RayHit2D hit = physics2d::raycast(*scene.world, {3, 1}, {-1, 0}, 10, physics::defaultQueryFilter());
     REQUIRE(hit.hit);
     CHECK(hit.entity.value == walker.value);
+}
+
+TEST_CASE("2D characters block each other unless their layers say otherwise")
+{
+    Scene2D scene;
+    ground2D(scene);
+    // One standing in the way, then one walking into it.
+    const ecs::Entity standing = character2D(scene, {2, 0});
+    const ecs::Entity walker = character2D(scene, {0, 0});
+    scene.step();
+    walk2D(scene, walker, {0.05f, 0}, 60);
+    CHECK(scene.transform(walker).position.x < 2 - 0.7f); // stopped by the other's capsule
+    CHECK(scene.transform(standing).position.x == doctest::Approx(2));
+
+    // A party: on a layer of their own, left out of their masks.
+    constexpr uint32_t party = 1u << 3;
+    Scene2D partyScene;
+    ground2D(partyScene);
+    character2D(partyScene, {2, 0}, 1, party, physics::allLayers & ~party);
+    const ecs::Entity member = character2D(partyScene, {0, 0}, 1, party, physics::allLayers & ~party);
+    partyScene.step();
+    walk2D(partyScene, member, {0.05f, 0}, 60);
+    CHECK(partyScene.transform(member).position.x > 2.5f); // walked through
 }

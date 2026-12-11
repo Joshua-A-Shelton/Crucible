@@ -106,36 +106,6 @@ public partial struct ChainCollider2D
 [Crucible.Scenes.ComponentIcon("link-2")]
 public partial struct Joint2D;
 
-/// <summary>
-/// A capsule the game moves with <see cref="Move"/> (ADR 0094), sliding, stepping, and
-/// falling as 3D's does; its entity's position is its feet.
-/// </summary>
-[System.ComponentModel.Category("Physics/2D"), System.ComponentModel.Description("Walks a 2D character over the ground and up steps and slopes.")]
-[Component, Serialized]
-[Crucible.Scenes.ComponentIcon("footprints")]
-public partial struct CharacterController2D
-{
-    /// <summary>Moves a character by a displacement over a time; where it ended up, and whether it's on the ground.</summary>
-    public static CharacterMove2D Move(World world, Entity character, Vector2 displacement, float seconds) =>
-        Api.MoveCharacter2D(world.Live(), character, displacement, seconds);
-
-    /// <summary>Sets a character's speed up (a jump), off the ground from its next move.</summary>
-    public static void Launch(World world, Entity character, float upwardSpeed) =>
-        Api.LaunchCharacter2D(world.Live(), character, upwardSpeed);
-
-    public CharacterController2D()
-    {
-        Radius = 0.4f;
-        Height = 1;
-        StepHeight = 0.3f;
-        SlopeLimit = 0.785f; // 45 degrees
-        Layers = 1;
-        Mask = uint.MaxValue;
-        GravityScale = 1;
-        StepSmoothing = 0.1f;
-    }
-}
-
 /// <summary>A 2D shape that strikes (ADR 0096), swept as 3D's <c>Hitbox</c> is.</summary>
 [System.ComponentModel.Category("Physics/2D"), System.ComponentModel.Description("A 2D shape that finds what it overlaps, for attacks and triggers.")]
 [Component, Serialized]
@@ -211,6 +181,14 @@ public static class Physics2D
 
     /// <summary>Debug lines along every 2D collider's outline, this frame (while editing too).</summary>
     public static void DrawColliders(World world, Vector4 color) => Api.DrawColliders2D(world.Live(), color);
+
+    /// <summary>
+    /// Pushes a dynamic body by <paramref name="impulse"/> (newton-seconds) at
+    /// <paramref name="at"/> in world space, waking it; any other body isn't
+    /// pushed.
+    /// </summary>
+    public static void ApplyImpulse(World world, Entity entity, Vector2 impulse, Vector2 at) =>
+        Api.ApplyImpulse(world.Live(), entity, impulse, at);
 
     /// <summary>The first hit along a ray (<paramref name="direction"/> normalized here), or one whose <c>Hit</c> is false.</summary>
     public static RayHit2D Raycast(World world, Vector2 from, Vector2 direction, float distance, QueryFilter? filter = null) =>

@@ -41,9 +41,9 @@ using physics::ContactKind;
 using physics::QueryFilter;
 
 constexpr MemoryTag tag = MemoryTag::Physics;
-// Box2D's mover cast has no shape filter, so what characters move through
-// (triggers, characters' own capsules) leaves this bit out of its shapes'
-// Box2D masks, and character moves query with only it (ADR 0094).
+// Box2D's mover cast has no shape filter, so what movers pass through
+// (triggers) leaves this bit out of its shapes' Box2D masks, and mover
+// calls query with only it (ADR 0094, 0159).
 constexpr uint64_t moverBit = uint64_t{1} << 63;
 constexpr int subSteps = 4;
 constexpr uint32_t maxTasks = 64;
@@ -247,27 +247,12 @@ struct JointState
     uint32_t seen = 0;
 };
 
-// A character (ADR 0094): what moveCharacter2D keeps between moves, and
-// its kinematic capsule.
-struct Character
-{
-    b2BodyId body = b2_nullBodyId;
-    b2ShapeId shape = b2_nullShapeId;
-    CharacterController2D controller{};
-    Vector2 position{};
-    float fallSpeed = 0;
-    bool grounded = false;
-    Vector2 groundNormal{0, 1};
-    uint32_t seen = 0;
-};
-
 struct PhysicsWorld
 {
     const ecs::World* world = nullptr;
     b2WorldId id = b2_nullWorldId;
     HashMap<uint64_t, Body> bodies{tag};
     HashMap<uint64_t, JointState> joints{tag};
-    HashMap<uint64_t, Character> characters{tag};
     b2BodyId ground = b2_nullBodyId; // the static body joints to the world hold on to
     Vector<ContactEvent2D> events{tag};
     uint64_t eventsFrame = UINT64_MAX;
@@ -1206,72 +1191,6 @@ void syncJoint(PhysicsWorld& physics, ecs::World& world, ecs::Entity entity)
     makeJoint(physics, world, entity, joint, a, b, *state);
 }
 
-// --- Characters (ADR 0094) -----------------------------------------------------
-
-// A character's capsule from its feet: riding a step height above them, or
-// (its body) reaching down to them.
-b2Capsule characterCapsule(const CharacterController2D& controller, bool toFeet)
-{
-    const float radius = std::max(controller.radius, 0.01f);
-    const float bottom = radius + (toFeet ? 0.0f : std::max(controller.stepHeight, 0.0f));
-    const float top = radius + std::max(controller.stepHeight, 0.0f) + std::max(controller.height, 0.0f);
-    return {{0, bottom}, {0, std::max(top, bottom)}, radius};
-}
-
-bool sameController(const CharacterController2D& a, const CharacterController2D& b)
-{
-    return a.radius == b.radius && a.height == b.height && a.stepHeight == b.stepHeight && a.layers == b.layers &&
-           a.mask == b.mask;
-}
-
-void syncCharacter(ecs::World& world, PhysicsWorld& physics, ecs::Entity entity, float step)
-{
-    const CharacterController2D& controller = *ecs::read<CharacterController2D>(world, entity);
-    const Vector2 at = ecs::read<scenes::Transform2D>(world, entity)->position;
-    Character* character = physics.characters.find(entity.value);
-    if (character == nullptr)
-    {
-        physics.characters.insertOrAssign(entity.value, Character{});
-        character = physics.characters.find(entity.value);
-    }
-    character->seen = physics.mark;
-    if (B2_IS_NULL(character->body))
-    {
-        b2BodyDef def = b2DefaultBodyDef();
-        def.type = b2_kinematicBody;
-        def.position = toB2(at);
-        def.userData = entityData(entity);
-        character->body = b2CreateBody(physics.id, &def);
-        character->position = at;
-    }
-    if (B2_IS_NULL(character->shape) || !sameController(controller, character->controller))
-    {
-        if (B2_IS_NON_NULL(character->shape))
-        {
-            b2DestroyShape(character->shape, false);
-        }
-        b2ShapeDef def = b2DefaultShapeDef();
-        def.userData = entityData(entity);
-        // Not for movers: its own moves (and others') pass it by.
-        def.filter = {uint64_t{controller.layers} | (uint64_t{controller.mask} << 32), ~moverBit, 0};
-        def.enableCustomFiltering = true;
-        def.enableContactEvents = true;
-        def.enableSensorEvents = true;
-        const b2Capsule capsule = characterCapsule(controller, true);
-        character->shape = b2CreateCapsuleShape(character->body, &def, &capsule);
-        character->controller = controller;
-    }
-    if (!same(at, character->position))
-    {
-        b2Body_SetTargetTransform(character->body, {toB2(at), b2Rot_identity}, step, true);
-        character->position = at;
-    }
-    else
-    {
-        b2Body_SetLinearVelocity(character->body, {0, 0});
-    }
-}
-
 float stepOf(const loop::SystemContext& context)
 {
     return context.fixedStepSeconds > 0 ? static_cast<float>(context.fixedStepSeconds) : 1.0f / 60;
@@ -1319,7 +1238,7 @@ void sync(const loop::SystemContext& context, void*)
         physics.bodies.erase(key);
     }
 
-    // Joints, after the bodies they join; characters; and those gone.
+    // Joints, after the bodies they join; and those gone.
     const auto gatherEntities = [&](std::span<const ecs::ComponentId> components, Vector<ecs::Entity>& into) {
         ecs::Query* found = ecs::createQuery(world, {.required = components});
         ecs::forEachChunk(
@@ -1353,31 +1272,6 @@ void sync(const loop::SystemContext& context, void*)
     {
         destroyJoint(*physics.joints.find(key));
         physics.joints.erase(key);
-    }
-    Vector<ecs::Entity> characters(tag);
-    const ecs::ComponentId controlled[] = {ecs::componentIdOf<CharacterController2D>,
-                                           ecs::componentIdOf<scenes::Transform2D>};
-    gatherEntities(controlled, characters);
-    for (const ecs::Entity entity : characters)
-    {
-        syncCharacter(world, physics, entity, step);
-    }
-    gone.clear();
-    for (const auto& entry : physics.characters)
-    {
-        if (entry.value.seen != physics.mark)
-        {
-            gone.pushBack(entry.key);
-        }
-    }
-    for (const uint64_t key : gone)
-    {
-        Character* character = physics.characters.find(key);
-        if (B2_IS_NON_NULL(character->body))
-        {
-            b2DestroyBody(character->body);
-        }
-        physics.characters.erase(key);
     }
 }
 
@@ -1744,213 +1638,6 @@ uint32_t contactsBox2D(ecs::World& world, std::span<ContactEvent2D> into)
     return static_cast<uint32_t>(physics->events.size());
 }
 
-// --- Character moves (ADR 0094, as 3D's, ADR 0091) -------------------------------
-
-constexpr int maxCharacterPlanes = 16;
-constexpr int moveIterations = 5;
-constexpr float groundSkin = 0.02f;
-
-struct Mover
-{
-    ecs::Entity self;
-    float walkable; // the cosine of the slope limit
-    int count = 0;
-    b2CollisionPlane planes[maxCharacterPlanes];
-    b2ShapeId shapes[maxCharacterPlanes];
-    Vector2 points[maxCharacterPlanes]; // relative to the origin
-};
-
-bool gatherPlanes(b2ShapeId shape, const b2PlaneResult* result, void* context)
-{
-    Mover& mover = *static_cast<Mover*>(context);
-    if (b2Shape_IsSensor(shape) || entityOf(shape).value == mover.self.value || mover.count == maxCharacterPlanes)
-    {
-        return true;
-    }
-    b2Plane plane = result->plane;
-    // Too steep to walk up: a wall, pushing only sideways.
-    if (plane.normal.y > 0 && plane.normal.y < mover.walkable && std::fabs(plane.normal.x) > 1e-4f)
-    {
-        plane.normal = {plane.normal.x > 0 ? 1.0f : -1.0f, 0};
-    }
-    mover.planes[mover.count] = {plane, 3.4e38f, 0, true};
-    mover.shapes[mover.count] = shape;
-    mover.points[mover.count] = fromB2(result->point);
-    ++mover.count;
-    return true;
-}
-
-Character& characterOf(PhysicsWorld& physics, ecs::Entity entity)
-{
-    Character* character = physics.characters.find(entity.value);
-    if (character == nullptr)
-    {
-        physics.characters.insertOrAssign(entity.value, Character{});
-        character = physics.characters.find(entity.value);
-    }
-    return *character;
-}
-
-// Feet up onto higher ground and down to lower ground eased over the step
-// smoothing, as in 3D; landing from a fall isn't.
-float settle(float feet, float ground, const CharacterController2D& controller, bool wasGrounded, float seconds)
-{
-    if (!wasGrounded || controller.stepSmoothing <= 0 || seconds <= 0)
-    {
-        return ground;
-    }
-    return feet + (ground - feet) * (1 - std::exp(-seconds * 2.302585f / controller.stepSmoothing));
-}
-
-float cross2(Vector2 a, Vector2 b)
-{
-    return a.x * b.y - a.y * b.x;
-}
-
-// Dynamic bodies walked into get an impulse along each plane to stop closing on them.
-void pushBodies(const Mover& mover, Vector2 origin, Vector2 velocity)
-{
-    for (int i = 0; i < mover.count; ++i)
-    {
-        const b2BodyId body = b2Shape_GetBody(mover.shapes[i]);
-        if (b2Body_GetType(body) != b2_dynamicBody)
-        {
-            continue;
-        }
-        const Vector2 point = origin + mover.points[i];
-        const Vector2 normal = -fromB2(mover.planes[i].plane.normal);
-        const Vector2 arm = point - fromB2(b2Body_GetWorldCenter(body));
-        const float mass = b2Body_GetMass(body), inertia = b2Body_GetRotationalInertia(body);
-        const float armNormal = cross2(arm, normal);
-        const float k = (mass > 0 ? 1 / mass : 0) + (inertia > 0 ? armNormal * armNormal / inertia : 0);
-        if (k <= 0)
-        {
-            continue;
-        }
-        const float spin = b2Body_GetAngularVelocity(body);
-        const Vector2 bodyVelocity = fromB2(b2Body_GetLinearVelocity(body)) + Vector2{-spin * arm.y, spin * arm.x};
-        const float closing = dot(bodyVelocity - velocity, normal);
-        const float impulse = std::max(-closing / k, 0.0f);
-        if (impulse > 0)
-        {
-            b2Body_ApplyLinearImpulse(body, toB2(normal * impulse), toB2(point), true);
-        }
-    }
-}
-
-CharacterMove2D moveCharacterBox2D(ecs::World& world, ecs::Entity entity, Vector2 displacement, float seconds)
-{
-    scenes::Transform2D* transform = ecs::get<scenes::Transform2D>(world, entity);
-    if (transform == nullptr)
-    {
-        return {};
-    }
-    const CharacterController2D* controller = ecs::read<CharacterController2D>(world, entity);
-    PhysicsWorld* physics = find(world);
-    if (controller == nullptr || physics == nullptr)
-    {
-        transform->position = transform->position + displacement;
-        return {transform->position, false, {0, 1}, 0};
-    }
-    Character& character = characterOf(*physics, entity);
-    const float time = std::max(seconds, 0.0f);
-    if (!character.grounded || character.fallSpeed > 0)
-    {
-        character.fallSpeed += gravity.y * controller->gravityScale * time;
-    }
-    else
-    {
-        character.fallSpeed = 0;
-    }
-    Mover mover{entity, std::cos(std::clamp(controller->slopeLimit, 0.0f, 1.5707963f))};
-    const b2Capsule capsule = characterCapsule(*controller, false);
-    b2QueryFilter filter = b2DefaultQueryFilter();
-    filter.categoryBits = moverBit;
-    filter.maskBits = controller->mask;
-
-    const Vector2 start = transform->position;
-    const Vector2 target = start + displacement + Vector2{0, character.fallSpeed * time};
-    Vector2 at = start;
-    for (int iteration = 0; iteration < moveIterations; ++iteration)
-    {
-        mover.count = 0;
-        b2World_CollideMover(physics->id, toB2(at), &capsule, filter, gatherPlanes, &mover);
-        const b2PlaneSolverResult solved = b2SolvePlanes(toB2(target - at), mover.planes, mover.count);
-        const float fraction = b2World_CastMover(physics->id, toB2(at), &capsule, solved.delta, filter);
-        const Vector2 moved = fromB2(solved.delta) * fraction;
-        at = at + moved;
-        if (length(moved) < 0.001f)
-        {
-            break;
-        }
-    }
-    if (character.fallSpeed > 0 && at.y - start.y < character.fallSpeed * time * 0.5f)
-    {
-        character.fallSpeed = 0; // a head against a ceiling
-    }
-
-    // The ground: a circle a little smaller than the capsule cast down from
-    // its bottom cap; over an edge, a ray straight down from the middle.
-    const bool wasGrounded = character.grounded;
-    character.grounded = false;
-    character.groundNormal = {0, 1};
-    if (character.fallSpeed <= 0)
-    {
-        const float radius = capsule.radius * 0.95f;
-        const float ride = capsule.center1.y - radius;
-        const float reach = ride + groundSkin + (wasGrounded ? controller->stepHeight : 0.0f);
-        const physics::QueryFilter own{controller->mask, entity, false};
-        b2QueryFilter probeFilter = b2DefaultQueryFilter();
-        probeFilter.categoryBits = UINT64_MAX;
-        probeFilter.maskBits = controller->mask;
-        const b2Vec2 center{0, 0};
-        const b2ShapeProxy probe = b2MakeProxy(&center, 1, radius);
-        Closest closest{own, reach};
-        const Vector2 from = at + Vector2{0, capsule.center1.y};
-        b2World_CastShape(physics->id, toB2(from), &probe, toB2(Vector2{0, -reach}), probeFilter, keepClosest,
-                          &closest);
-        if (closest.hit.hit && closest.hit.normal.y >= mover.walkable)
-        {
-            at.y = settle(at.y, from.y - closest.hit.distance - radius, *controller, wasGrounded, time);
-            character.grounded = true;
-            character.groundNormal = closest.hit.normal;
-        }
-        else
-        {
-            Closest below{own, ride + reach, false};
-            const Vector2 middle = at + Vector2{0, ride};
-            b2World_CastRay(physics->id, toB2(middle), toB2(Vector2{0, -(ride + reach)}), probeFilter, keepClosest,
-                            &below);
-            if (below.hit.hit && below.hit.normal.y >= mover.walkable)
-            {
-                at.y = settle(at.y, middle.y - below.hit.distance, *controller, wasGrounded, time);
-                character.grounded = true;
-                character.groundNormal = below.hit.normal;
-            }
-        }
-        if (character.grounded)
-        {
-            character.fallSpeed = 0;
-        }
-    }
-    if (time > 0)
-    {
-        pushBodies(mover, at, (at - start) * (1 / time));
-    }
-    transform->position = at;
-    return {at, character.grounded, character.groundNormal, character.fallSpeed};
-}
-
-void launchCharacterBox2D(ecs::World& world, ecs::Entity entity, float upwardSpeed)
-{
-    if (PhysicsWorld* physics = find(world))
-    {
-        Character& character = characterOf(*physics, entity);
-        character.fallSpeed = upwardSpeed;
-        character.grounded = false;
-    }
-}
-
 // --- Collider outlines (drawn) ------------------------------------------------
 
 Vector3 at(const Matrix4x4& toWorld, Vector2 point)
@@ -2091,14 +1778,134 @@ uint32_t contacts(ecs::World& world, std::span<ContactEvent2D> into)
     return contactsBox2D(world, into);
 }
 
-CharacterMove2D moveCharacter2D(ecs::World& world, ecs::Entity character, Vector2 displacement, float seconds)
+// --- For character controllers (ADR 0094, 0159) ------------------------------
+
+namespace {
+
+constexpr size_t maxSolvedPlanes = 16;
+
+b2Capsule moverShape(const MoverCapsule2D& capsule)
 {
-    return moveCharacterBox2D(world, character, displacement, seconds);
+    return {toB2(capsule.bottom), toB2(capsule.top), std::max(capsule.radius, 0.01f)};
 }
 
-void launchCharacter2D(ecs::World& world, ecs::Entity character, float upwardSpeed)
+// The mover's filter: only shapes on the filter's layers, and never
+// triggers (they leave the mover bit out of their masks).
+b2QueryFilter moverFilter(const QueryFilter& filter)
 {
-    launchCharacterBox2D(world, character, upwardSpeed);
+    b2QueryFilter b2 = b2DefaultQueryFilter();
+    b2.categoryBits = moverBit;
+    b2.maskBits = filter.layers;
+    return b2;
+}
+
+struct GatheredPlanes
+{
+    QueryFilter filter;
+    Vector2 at;
+    std::span<MoverPlane2D> into;
+    uint32_t count = 0;
+};
+
+bool gatherMoverPlanes(b2ShapeId shape, const b2PlaneResult* result, void* context)
+{
+    GatheredPlanes& gathered = *static_cast<GatheredPlanes*>(context);
+    if (!admits(shape, gathered.filter))
+    {
+        return true;
+    }
+    if (gathered.count < gathered.into.size())
+    {
+        gathered.into[gathered.count] = {fromB2(result->plane.normal), result->plane.offset,
+                                         gathered.at + fromB2(result->point), entityOf(shape)};
+    }
+    ++gathered.count;
+    return true;
+}
+
+// A dynamic body's, or null.
+b2BodyId dynamicBody(const ecs::World& world, ecs::Entity entity)
+{
+    const PhysicsWorld* physics = find(world);
+    const Body* body = physics != nullptr ? physics->bodies.find(entity.value) : nullptr;
+    return body != nullptr && B2_IS_NON_NULL(body->body) && b2Body_GetType(body->body) == b2_dynamicBody
+               ? body->body
+               : b2_nullBodyId;
+}
+
+} // namespace
+
+bool simulates2D(const ecs::World& world)
+{
+    return find(world) != nullptr;
+}
+
+MoverHit2D castMover(ecs::World& world, MoverCapsule2D capsule, Vector2 from, Vector2 displacement, QueryFilter filter)
+{
+    const PhysicsWorld* physics = find(world);
+    if (physics == nullptr)
+    {
+        return {false, 1};
+    }
+    const b2Capsule shape = moverShape(capsule);
+    const float fraction = b2World_CastMover(physics->id, toB2(from), &shape, toB2(displacement), moverFilter(filter));
+    return {fraction < 1, fraction};
+}
+
+uint32_t moverPlanes(ecs::World& world, MoverCapsule2D capsule, Vector2 at, QueryFilter filter,
+                     std::span<MoverPlane2D> into)
+{
+    const PhysicsWorld* physics = find(world);
+    if (physics == nullptr)
+    {
+        return 0;
+    }
+    const b2Capsule shape = moverShape(capsule);
+    GatheredPlanes gathered{filter, at, into};
+    b2World_CollideMover(physics->id, toB2(at), &shape, moverFilter(filter), gatherMoverPlanes, &gathered);
+    return gathered.count;
+}
+
+Vector2 solveMover2D(Vector2 displacement, std::span<MoverPlane2D> planes)
+{
+    b2CollisionPlane solved[maxSolvedPlanes];
+    const size_t count = std::min(planes.size(), maxSolvedPlanes);
+    for (size_t i = 0; i < count; ++i)
+    {
+        // Rigid: never pushed into.
+        solved[i] = {{toB2(planes[i].normal), planes[i].offset}, 3.4e38f, 0, true};
+    }
+    return fromB2(b2SolvePlanes(toB2(displacement), solved, static_cast<int>(count)).delta);
+}
+
+float stoppingImpulse2D(ecs::World& world, ecs::Entity entity, Vector2 at, Vector2 normal, Vector2 velocity)
+{
+    const b2BodyId body = dynamicBody(world, entity);
+    if (B2_IS_NULL(body))
+    {
+        return 0;
+    }
+    const Vector2 arm = at - fromB2(b2Body_GetWorldCenter(body));
+    const float mass = b2Body_GetMass(body), inertia = b2Body_GetRotationalInertia(body);
+    const float armNormal = arm.x * normal.y - arm.y * normal.x;
+    const float k = (mass > 0 ? 1 / mass : 0) + (inertia > 0 ? armNormal * armNormal / inertia : 0);
+    if (k <= 0)
+    {
+        return 0;
+    }
+    const float spin = b2Body_GetAngularVelocity(body);
+    const Vector2 bodyVelocity = fromB2(b2Body_GetLinearVelocity(body)) + Vector2{-spin * arm.y, spin * arm.x};
+    const float closing = dot(bodyVelocity - velocity, normal);
+    return std::max(-closing / k, 0.0f);
+}
+
+void applyImpulse(ecs::World& world, ecs::Entity entity, Vector2 impulse, Vector2 at)
+{
+    const b2BodyId body = dynamicBody(world, entity);
+    if (B2_IS_NON_NULL(body))
+    {
+        b2Body_ApplyLinearImpulse(body, toB2(impulse), toB2(at), true);
+    }
 }
 
 BodyPose2D bodyPose(const ecs::World& world, ecs::Entity entity)
@@ -2140,7 +1947,6 @@ void registerPhysics2D()
     ecs::registerComponent<PolygonCollider2D>("Crucible.Physics2D.PolygonCollider2D");
     ecs::registerComponent<ChainCollider2D>("Crucible.Physics2D.ChainCollider2D");
     ecs::registerComponent<Joint2D>("Crucible.Physics2D.Joint2D");
-    ecs::registerComponent<CharacterController2D>("Crucible.Physics2D.CharacterController2D");
     loop::registerDefaultSystem({.name = syncSystemName, .phase = "PrePhysics", .function = sync, .gameplay = true});
     loop::registerDefaultSystem({.name = stepSystemName, .phase = "Physics", .function = stepWorld, .gameplay = true});
     loop::registerDefaultSystem(
@@ -2234,33 +2040,9 @@ void drawColliders2D(const ecs::World& world, Vector4 color)
     {
         outline(each.collider, scenes::computeWorldTransform(world, each.entity), color);
     }
-    // Characters' capsules, from their feet up.
-    const ecs::ComponentId controlled[] = {ecs::componentIdOf<CharacterController2D>,
-                                           ecs::componentIdOf<scenes::Transform2D>};
-    ecs::Query* query = ecs::createQuery(const_cast<ecs::World&>(world), {.required = controlled});
-    ecs::forEachChunk(
-        *query,
-        [](const ecs::ChunkView& view, void* data) {
-            const Gather& gather = *static_cast<const Gather*>(data);
-            const std::span<const CharacterController2D> controllers = ecs::readColumn<CharacterController2D>(view);
-            const std::span<const scenes::Transform2D> transforms = ecs::readColumn<scenes::Transform2D>(view);
-            for (size_t i = 0; i < controllers.size(); ++i)
-            {
-                const b2Capsule capsule = characterCapsule(controllers[i], true);
-                ColliderShape2D shape{};
-                shape.shape = ShapeKind2D::Capsule;
-                shape.size = {capsule.radius, capsule.center2.y - capsule.center1.y};
-                shape.offset = {0, (capsule.center1.y + capsule.center2.y) * 0.5f};
-                Matrix4x4 placed = Matrix4x4::identity();
-                placed.rows[3] = {transforms[i].position.x, transforms[i].position.y, transforms[i].depth, 1};
-                outline(shape, placed, gather.color);
-            }
-        },
-        &gather);
-    ecs::destroyQuery(query);
     // Joints: each anchor, the line between, a slider's axis, a hinge's limits.
     const ecs::ComponentId jointed[] = {ecs::componentIdOf<Joint2D>, ecs::componentIdOf<scenes::Transform2D>};
-    query = ecs::createQuery(const_cast<ecs::World&>(world), {.required = jointed});
+    ecs::Query* query = ecs::createQuery(const_cast<ecs::World&>(world), {.required = jointed});
     ecs::forEachChunk(
         *query,
         [](const ecs::ChunkView& view, void* data) {

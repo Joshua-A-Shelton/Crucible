@@ -3,14 +3,15 @@
 // The official plugin Physics2D (ADR 0159; was the core's 2D physics
 // contract, ADR 0093): 2D physics on Box2D, the same shape as the Physics
 // plugin's 3D (Physics3D.h, ADR 0156) for entities with a Transform2D:
-//   - Components, the data: RigidBody2D, the colliders (one per shape, ADR 0159), Joint2D,
-//     CharacterController2D (ADR 0094).
+//   - Components, the data: RigidBody2D, the colliders (one per shape, ADR
+//     0159), Joint2D.
 //   - Systems, by name: "Physics2D.Sync" (PrePhysics) makes, changes, and
 //     removes bodies to match; "Physics2D.Step" (Physics) advances it;
 //     "Physics2D.WriteBack" (PostPhysics) writes dynamic bodies back; and
 //     once a frame "Physics2D.Interpolate" (Update) sets each dynamic body's
 //     Transform2D between its last two ticks. Gameplay systems, like 3D's.
-//   - The calls: queries, contacts, and character moves.
+//   - The calls: queries, contacts, and the mover calls a character
+//     controller moves on (the CharacterController2D plugin's, ADR 0159).
 //
 // Box2D's (Box2dPhysics.cpp). Bodies live in the XY plane:
 // a Transform2D's position and angle; its depth is left alone. Units are
@@ -162,35 +163,6 @@ struct CRUCIBLE_EXPOSE Joint2D
     float upperLimit;
 };
 
-// A capsule moved by the game with moveCharacter2D (ADR 0094), as 3D's
-// (ADR 0091) in the plane: sliding, riding a step height above the ground,
-// steeper than the slope limit a wall, falling under gravity times its
-// scale, eased up steps; bodies meet it as a kinematic capsule. Its
-// entity's position is its feet. Characters are at the top of the
-// hierarchy, and pass through each other.
-struct CRUCIBLE_EXPOSE CharacterController2D
-{
-    CRUCIBLE_HINT_RANGE(0, 2) float radius;
-    CRUCIBLE_HINT_RANGE(0, 4) float height;           // between the end caps' centers
-    CRUCIBLE_HINT_RANGE(0, 1) float stepHeight;       // anything lower is stepped over
-    CRUCIBLE_HINT_RANGE(0, 1.5708f) float slopeLimit; // radians; steeper is a wall
-    CRUCIBLE_HINT_LAYERS uint32_t layers;             // the layers it's on
-    CRUCIBLE_HINT_LAYERS uint32_t mask;               // the layers it collides with
-    // Of 2D gravity; 0 leaves moving up and down to the game.
-    CRUCIBLE_HINT_RANGE(0, 4) float gravityScale;
-    // Seconds to rise onto a step or settle down one (nine-tenths of the way);
-    // 0 snaps at once.
-    CRUCIBLE_HINT_RANGE(0, 0.5) float stepSmoothing;
-};
-
-struct CRUCIBLE_EXPOSE CharacterMove2D
-{
-    Vector2 position; // where it ended up (its feet)
-    bool grounded;    // standing on something walkable
-    Vector2 groundNormal;
-    float fallSpeed; // its speed up (positive) or down after the move, meters per second
-};
-
 // A shape for casts and overlaps: Box, Circle, or Capsule, sized as the collider of that shape.
 struct CRUCIBLE_EXPOSE QueryShape2D
 {
@@ -251,11 +223,12 @@ struct CRUCIBLE_EXPOSE BodyPose2D
 
 // Queries see the last tick's world, as 3D's do (ADR 0090): the first hit
 // along a ray (direction normalized), not counting the collider it starts in.
-CRUCIBLE_EXPOSE RayHit2D raycast(ecs::World& world, Vector2 from, Vector2 direction, float distance,
-                                 physics::QueryFilter filter);
+CRUCIBLE_EXPOSE CRUCIBLE_PHYSICS2D_API RayHit2D raycast(ecs::World& world, Vector2 from, Vector2 direction,
+                                                        float distance, physics::QueryFilter filter);
 // The first hit of a shape swept along a ray; one touching at its start hits at 0.
-CRUCIBLE_EXPOSE RayHit2D shapeCast(ecs::World& world, QueryShape2D shape, Vector2 from, float angle, Vector2 direction,
-                                   float distance, physics::QueryFilter filter);
+CRUCIBLE_EXPOSE CRUCIBLE_PHYSICS2D_API RayHit2D shapeCast(ecs::World& world, QueryShape2D shape, Vector2 from,
+                                                          float angle, Vector2 direction, float distance,
+                                                          physics::QueryFilter filter);
 // Every hit of a shape swept along a ray (ADR 0096), nearest first, each
 // entity once (where it's first touched), as many as fit; returns how many
 // there are. One touching at its start is hit at 0.
@@ -270,14 +243,70 @@ CRUCIBLE_EXPOSE uint32_t overlap(ecs::World& world, QueryShape2D shape, Vector2 
 // returns how many there are.
 CRUCIBLE_EXPOSE uint32_t contacts(ecs::World& world, std::span<ContactEvent2D> into);
 
-// Moves a 2D character by a displacement over a time (ADR 0094), as
-// physics::moveCharacter does in 3D; writes its Transform2D. An entity
-// without a CharacterController2D, or before the physics has a world, just
-// moves.
-CRUCIBLE_EXPOSE CharacterMove2D moveCharacter2D(ecs::World& world, ecs::Entity character, Vector2 displacement,
-                                                float seconds);
-// Sets a 2D character's speed up (a jump), off the ground from its next move.
-CRUCIBLE_EXPOSE void launchCharacter2D(ecs::World& world, ecs::Entity character, float upwardSpeed);
+// --- For character controllers (ADR 0094, 0159) ----------------------------
+//
+// Box2D's mover, as the Physics plugin's in 3D (Physics3D.h): a controller
+// gathers the planes its capsule touches, solves its move against them, and
+// casts what's left, a few times over (the CharacterController2D plugin's
+// moveCharacter is one). These see the last tick's world, as queries do, and
+// aren't drawn with them. They never see triggers; what else they see is the
+// filter's layers, so characters pass through each other only where their
+// layers and masks say so.
+
+// A capsule: its caps' centers, relative to where it's cast from or
+// gathers at, and its radius.
+struct CRUCIBLE_EXPOSE MoverCapsule2D
+{
+    Vector2 bottom;
+    Vector2 top;
+    float radius;
+};
+
+// How far along its displacement a capsule went before touching something
+// (1: all the way).
+struct CRUCIBLE_EXPOSE MoverHit2D
+{
+    bool hit;
+    float fraction;
+};
+
+// A plane a capsule touches: the side it's pushed out to, how far it
+// overlaps (negative) or keeps clear, where it touches (in world space),
+// and whose collider it is.
+struct CRUCIBLE_EXPOSE MoverPlane2D
+{
+    Vector2 normal;
+    float offset;
+    Vector2 point;
+    ecs::Entity entity;
+};
+
+// Casts a capsule from `from` along `displacement`, stopping short of what
+// it would go into. What it starts inside is passed through (Box2D's mover
+// cast takes no filter callback, so the filter's ignored entity is left out
+// that way: a character's own capsule is always round it).
+CRUCIBLE_EXPOSE CRUCIBLE_PHYSICS2D_API MoverHit2D castMover(ecs::World& world, MoverCapsule2D capsule, Vector2 from,
+                                                            Vector2 displacement, physics::QueryFilter filter);
+// The planes of what a capsule at `at` touches, as many as fit; returns how
+// many there are.
+CRUCIBLE_EXPOSE CRUCIBLE_PHYSICS2D_API uint32_t moverPlanes(ecs::World& world, MoverCapsule2D capsule, Vector2 at,
+                                                            physics::QueryFilter filter, std::span<MoverPlane2D> into);
+// The part of a displacement the planes leave: what a capsule can move
+// without going into them (Box2D's plane solver; every plane is rigid).
+CRUCIBLE_EXPOSE CRUCIBLE_PHYSICS2D_API Vector2 solveMover2D(Vector2 displacement, std::span<MoverPlane2D> planes);
+// The impulse along `normal` that stops a dynamic body closing on
+// something moving at `velocity` at `at` (0 for any other body, or one
+// already moving away).
+CRUCIBLE_EXPOSE CRUCIBLE_PHYSICS2D_API float stoppingImpulse2D(ecs::World& world, ecs::Entity entity, Vector2 at,
+                                                               Vector2 normal, Vector2 velocity);
+// Whether the physics has a world for this one: from its first
+// Physics2D.Sync (while the game plays) until it's released. Before, a
+// controller's character just moves.
+CRUCIBLE_PHYSICS2D_API bool simulates2D(const ecs::World& world);
+// Pushes a dynamic body (newton-seconds, at a point in world space), waking
+// it; any other body isn't pushed.
+CRUCIBLE_EXPOSE CRUCIBLE_PHYSICS2D_API void applyImpulse(ecs::World& world, ecs::Entity entity, Vector2 impulse,
+                                                         Vector2 at);
 
 // Reads a chain asset again after a reimport; the colliders using it are
 // rebuilt at the next sync (ADR 0095). False if no collider had read it.

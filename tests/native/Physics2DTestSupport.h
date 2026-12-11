@@ -5,6 +5,7 @@
 
 #include "SubsystemTestSupport.h"
 
+#include "CharacterController2D.h"
 #include "Physics2D.h"
 #include <crucible/Transform.h>
 
@@ -25,6 +26,7 @@ struct Scene2D
     Scene2D()
     {
         registerPhysics2D();
+        controller::registerCharacterController2D();
         scenes::registerTransforms();
         world = ecs::createWorld();
     }
@@ -135,15 +137,21 @@ inline void join2D(Scene2D& scene, ecs::Entity entity, const Joint2D& joint)
     *ecs::get<Joint2D>(*scene.world, entity) = joint;
 }
 
-// A 2D character: 0.4 m by 1 m between its caps, 0.3 m steps, 45 degree
-// slopes, falling under gravity; its feet at `at`.
-inline ecs::Entity character2D(Scene2D& scene, Vector2 at, float gravityScale = 1)
+// A 2D character (the CharacterController2D plugin's, ADR 0159): a Kinematic
+// body and a capsule 0.4 m round and 2.1 m end to end (1 m between its caps
+// above 0.3 m steps), 45 degree slopes, falling under gravity; its feet at
+// `at`, on `layers`, colliding with `mask`.
+inline ecs::Entity character2D(Scene2D& scene, Vector2 at, float gravityScale = 1, uint32_t layers = 1,
+                               uint32_t mask = physics::allLayers)
 {
-    const ecs::ComponentId set[] = {ecs::componentIdOf<CharacterController2D>, ecs::componentIdOf<scenes::Transform2D>,
+    const ecs::ComponentId set[] = {ecs::componentIdOf<CharacterController2D>, ecs::componentIdOf<RigidBody2D>,
+                                    ecs::componentIdOf<CapsuleCollider2D>, ecs::componentIdOf<scenes::Transform2D>,
                                     ecs::componentIdOf<scenes::WorldTransform>};
     const ecs::Entity entity = ecs::createEntity(*scene.world, set);
-    *ecs::get<CharacterController2D>(*scene.world, entity) = {0.4f,         1, 0.3f, 0.785398f, 1, physics::allLayers,
-                                                              gravityScale, 0};
+    *ecs::get<CharacterController2D>(*scene.world, entity) = {0.3f, 0.785398f, gravityScale, 0};
+    *ecs::get<RigidBody2D>(*scene.world, entity) = {physics::BodyKind::Kinematic, 1, {}, 0, 1, layers, mask};
+    // Box2D's default friction, which its own capsule had before.
+    *ecs::get<CapsuleCollider2D>(*scene.world, entity) = {0.4f, 2.1f, {0, 1.05f}, 0.6f, 0, false};
     *ecs::get<scenes::Transform2D>(*scene.world, entity) = {at, 0, {1, 1}, 0};
     return entity;
 }
@@ -154,7 +162,7 @@ inline CharacterMove2D walk2D(Scene2D& scene, ecs::Entity entity, Vector2 perMov
     CharacterMove2D last{};
     for (int i = 0; i < moves; ++i)
     {
-        last = moveCharacter2D(*scene.world, entity, perMove, static_cast<float>(tickSeconds));
+        last = controller::moveCharacter(*scene.world, entity, perMove, static_cast<float>(tickSeconds));
         scene.step();
     }
     return last;

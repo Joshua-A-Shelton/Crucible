@@ -20,14 +20,33 @@
           "Depth": 0
         },
         "Crucible.Physics2D.CharacterController2D": {
-          "Radius": 0.3,
-          "Height": 0.8,
           "StepHeight": 0.3,
           "SlopeLimit": 0.785,
-          "Layers": 1,
-          "Mask": 4294967295,
           "GravityScale": 1,
           "StepSmoothing": 0.1
+        },
+        "Crucible.Physics2D.RigidBody2D": {
+          "Kind": "Kinematic",
+          "Mass": 1,
+          "LinearVelocity": [
+            0,
+            0
+          ],
+          "AngularVelocity": 0,
+          "GravityScale": 1,
+          "Layers": 2,
+          "Mask": 4294967293
+        },
+        "Crucible.Physics2D.CapsuleCollider2D": {
+          "Radius": 0.3,
+          "Height": 1.7,
+          "Offset": [
+            0,
+            0.85
+          ],
+          "Friction": 0.6,
+          "Restitution": 0,
+          "IsTrigger": false
         }
       },
       "Children": [

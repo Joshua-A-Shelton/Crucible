@@ -26,7 +26,7 @@ crucible_add_dotnet_test(Physics.Tests)
 set_property(TEST Physics.Tests APPEND PROPERTY ENVIRONMENT
     "CRUCIBLE_OFFICIAL_PLUGINS=${CRUCIBLE_DOTNET_ARTIFACTS_DIR}/bin/Crucible.Editor/${CRUCIBLE_DOTNET_CONFIGURATION_DIR}/Plugins")
 
-# The official Physics2D plugin's (ADR 0159), likewise.
+# The official Physics2D and CharacterController2D plugins' (ADR 0159), likewise.
 crucible_add_dotnet_test(Physics2D.Tests)
 set_property(TEST Physics2D.Tests APPEND PROPERTY ENVIRONMENT
     "CRUCIBLE_OFFICIAL_PLUGINS=${CRUCIBLE_DOTNET_ARTIFACTS_DIR}/bin/Crucible.Editor/${CRUCIBLE_DOTNET_CONFIGURATION_DIR}/Plugins")

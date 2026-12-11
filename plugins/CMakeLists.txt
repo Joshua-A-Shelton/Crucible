@@ -13,7 +13,8 @@
 # Physics2D: Box2D, ADR 0159),
 # which NativeAOT games link through CRUCIBLE_AOT_NATIVE_LIBRARIES.
 # USES: official plugins whose native API it calls (CharacterController:
-# Physics, ADR 0156; Tilemaps: Physics2D, ADR 0159), each declared before
+# Physics, ADR 0156; Tilemaps and CharacterController2D: Physics2D, ADR
+# 0159), each declared before
 # it: its shared module links the other's shared one (already loaded by then: a plugin's uses load first),
 # its static module the other's static one. A module's own headers say
 # what they export: <Name>_Native_BUILDING is defined while its shared
@@ -92,5 +93,6 @@ endfunction()
 
 crucible_add_official_module(Physics2D LIBRARIES box2d)
 crucible_add_official_module(Tilemaps USES Physics2D)
+crucible_add_official_module(CharacterController2D USES Physics2D)
 crucible_add_official_module(Physics LIBRARIES box3d)
 crucible_add_official_module(CharacterController USES Physics)

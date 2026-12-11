@@ -1,6 +1,6 @@
 {
   "Name": "PhysicsBench",
-  "Official": ["Physics", "CharacterController", "Physics2D", "Tilemaps"],
+  "Official": ["Physics", "CharacterController", "Physics2D", "CharacterController2D", "Tilemaps"],
   "Plugins": 3,
   "Build": {
     "Scenes": ["b3e4c000-0155-4000-8000-000000000010", "b3e4c000-0158-4000-8000-000000000010"],

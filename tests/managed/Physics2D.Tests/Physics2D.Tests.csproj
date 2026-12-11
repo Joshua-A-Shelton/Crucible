@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The official Physics2D plugin's tests (ADR 0159): its components,
+  <!-- The official Physics2D and CharacterController2D plugins' tests (ADR 0159): their components,
        queries, joints, characters, and chain importer from C#, which moved
        out of the engine with it, on its native module loaded from the
        editor's Plugins/Physics2D (CRUCIBLE_OFFICIAL_PLUGINS). JIT only; its
@@ -19,6 +19,8 @@
   <ItemGroup>
     <ProjectReference Include="../../../plugins/Physics2D/Physics2D.Editor.csproj" />
     <ProjectReference Include="../../../plugins/Physics2D/Runtime/Physics2D.csproj" />
+    <ProjectReference Include="../../../plugins/CharacterController2D/CharacterController2D.Editor.csproj" />
+    <ProjectReference Include="../../../plugins/CharacterController2D/Runtime/CharacterController2D.csproj" />
     <ProjectReference Include="../../../src/managed/Crucible.Editor/Crucible.Editor.csproj" />
     <ProjectReference Include="../../../src/managed/Crucible.Engine/Crucible.Engine.csproj" />
     <ProjectReference Include="../../../src/managed/Crucible.Assets/Crucible.Assets.csproj" />

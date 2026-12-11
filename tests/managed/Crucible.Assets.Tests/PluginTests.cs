@@ -299,7 +299,7 @@ public class PluginTests
         File.WriteAllText(scratch.Project.ProjectFilePath,
             "{ \"Name\": \"Game\", \"Official\": [\"Tilemaps\"], \"Plugins\": 2 }");
         Project old = Project.Open(scratch.Project.ProjectFilePath);
-        await Assert.That(string.Join(",", old.Official)).IsEqualTo("Tilemaps,Physics2D");
+        await Assert.That(string.Join(",", old.Official)).IsEqualTo("Tilemaps,Physics2D,CharacterController2D");
         await Assert.That(File.ReadAllText(scratch.Project.ProjectFilePath)).Contains($"\"Plugins\": {Project.PluginsVersion}");
         // Taken out again afterwards, it stays out.
         old.SetOfficial(["Tilemaps"]);

@@ -358,7 +358,7 @@ public sealed class Project
     private static readonly (int Version, string[] Plugins)[] Moves =
     [
         (2, ["Physics", "CharacterController"]),
-        (3, ["Physics2D"]),
+        (3, ["Physics2D", "CharacterController2D"]),
     ];
 
     // Official plugins folded into others (ADR 0159): a project listing the

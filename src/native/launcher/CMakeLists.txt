@@ -826,6 +826,19 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "CharacterControllerChecks: all [0-9]+ checks passed")
 
+    # The CharacterController2D plugin checking itself (ADR 0159), as 3D's:
+    # an old scene's controller upgraded to its body, a controller added with
+    # its body in one undo step, and a Dynamic body warned about in play
+    # (CharacterController2DChecks, beside the plugin).
+    add_test(NAME launcher.jit.character-controller-2d
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${walkerWarm}/Walker.crproject"
+            --game-arg "check-character-controller-2d=${CMAKE_CURRENT_BINARY_DIR}"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/character-controller-2d-settings.json")
+    set_tests_properties(launcher.jit.character-controller-2d PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "CharacterController2DChecks: all [0-9]+ checks passed")
+
     # The Sprite Sheet Editor checking itself (ADR 0107): a copy of the
     # Walker's project with a sheet added, opened from the inspector and by
     # becoming a sprite, sliced into a grid, a clip applied as a sub-asset.
@@ -1157,6 +1170,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.build-settings
         launcher.jit.physics
         launcher.jit.character-controller
+        launcher.jit.character-controller-2d
         launcher.jit.sprite-sheet
         launcher.jit.tilemaps
         launcher.jit.play-toolbar

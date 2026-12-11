@@ -5,8 +5,8 @@ using Crucible.Physics2D;
 
 namespace Crucible.Tests.Physics2DPlugin;
 
-// The plugins as a project using them gets them (ADR 0156, 0159): Physics2D,
-// its native module loaded and started from the editor's Plugins/<Name>, its
+// The plugins as a project using them gets them (ADR 0156, 0159): Physics2D
+// and CharacterController2D, each one's native module loaded and started from the editor's Plugins/<Name>, its
 // bindings pointed at it, and its components registered beside the engine's.
 internal static class PluginSetup
 {
@@ -27,6 +27,7 @@ internal static class PluginSetup
                             throw new InvalidOperationException("CRUCIBLE_OFFICIAL_PLUGINS isn't set");
             // Each after the plugins it uses, as the editor loads them.
             Load(folder, "Physics2D", typeof(RigidBody2D).Assembly);
+            Load(folder, "CharacterController2D", typeof(CharacterController2D).Assembly);
         }
     }
 
