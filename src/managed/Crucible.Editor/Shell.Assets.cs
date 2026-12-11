@@ -189,11 +189,9 @@ internal sealed partial class Shell
             {
                 Crucible.Animation.Api.ReloadAnimationAsset(clip.Id);
             }
-            // A chain's points, and the Chain colliders made from them (ADR
-            // 0095); an Outlines collider's asset likewise (ADR 0138). A
-            // plugin reloads its own assets' runtime data (Reimported): the
-            // Physics plugin a model's collision data (ADR 0086, 0156).
-            Crucible.Physics2D.Api.ReloadChainAsset(result.Id);
+            // A plugin reloads its own assets' runtime data (Reimported): the
+            // Physics plugin a model's collision data (ADR 0086, 0156), the
+            // Physics2D plugin a chain's points (ADR 0095, 0159).
             AssetReimported?.Invoke(result.Id);
             try
             {

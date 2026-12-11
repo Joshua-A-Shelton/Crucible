@@ -35,8 +35,9 @@
     <!-- The editor's undo reads and writes saved components as JSON (ADR 0068). -->
     <InternalsVisibleTo Include="Crucible.Editor" />
     <InternalsVisibleTo Include="Crucible.Engine.HotReloadTests" />
-    <!-- The Physics plugin's tests moved out of Crucible.Engine.Tests with it (ADR 0156). -->
+    <!-- The Physics plugins' tests moved out of Crucible.Engine.Tests with them (ADR 0156, 0159). -->
     <InternalsVisibleTo Include="Physics.Tests" />
+    <InternalsVisibleTo Include="Physics2D.Tests" />
   </ItemGroup>
 
 </Project>

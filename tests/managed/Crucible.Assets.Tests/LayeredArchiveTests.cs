@@ -1,5 +1,6 @@
 using Crucible.Assets;
 using Crucible.Assets.Importers;
+using Crucible.Physics2D.Editor;
 
 namespace Crucible.Tests;
 

@@ -4,8 +4,8 @@
 
 #include "Physics2DTestSupport.h"
 
+#include "ChainFile.h"
 #include <crucible/BinaryFile.h>
-#include <crucible/ChainFile.h>
 #include <crucible/Memory.h>
 
 #include <algorithm>

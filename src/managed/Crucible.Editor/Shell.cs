@@ -386,7 +386,7 @@ internal sealed partial class Shell
     internal static Importer[] BuiltInImporters() =>
     [
         new TextureImporter(), new MeshImporter(), new ShaderImporter(), new MaterialImporter(), new FontImporter(), new StyleImporter(),
-        new StateMachineImporter(), new SoundImporter(), new ChainImporter(), new InputImporter(),
+        new StateMachineImporter(), new SoundImporter(), new InputImporter(),
     ];
 
     // Everything changed since the last import, imported now; the renderer
@@ -555,20 +555,9 @@ internal sealed partial class Shell
             // Every posed character's bones (ADR 0079), in every view.
             Crucible.Animation.Animator.DrawSkeletons(world, _skeletonColor);
         }
-        if (ShowsColliders)
-        {
-            // Every 2D collider's outline (ADR 0085), from its components;
-            // 3D's are the Physics plugin's overlay (ADR 0156).
-            Crucible.Physics2D.Collider2D.DrawColliders(world, ColliderColor);
-        }
-        // The frame's 2D queries (ADR 0090), kept by the core only while shown.
-        Crucible.Physics2D.Api.RecordQueries2D(ShowsQueries);
-        if (ShowsQueries)
-        {
-            Crucible.Physics2D.Api.DrawQueries2D(QueryMissedColor, QueryHitColor);
-        }
         // Extensions' overlays (ADR 0156), every frame: each reads ShowsColliders
-        // and ShowsQueries itself.
+        // and ShowsQueries itself (colliders and queries are the Physics and
+        // Physics2D plugins', ADR 0156, 0159).
         DrawOverlays(world);
         // Workspaces (ADR 0119) close when what they work on goes, shown or not.
         TickWorkspaces();

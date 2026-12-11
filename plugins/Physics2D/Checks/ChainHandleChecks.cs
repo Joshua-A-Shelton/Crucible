@@ -7,7 +7,6 @@ using Crucible.Assets.Importers;
 using Crucible.Binary;
 using Crucible.Ecs;
 using Crucible.Loop;
-using Crucible.Physics2D;
 using Crucible.Platform;
 using Crucible.Scenes;
 using Crucible.UI;
@@ -16,13 +15,13 @@ using V = Crucible.Editor.ViewportChecks;
 
 using Crucible.Editor;
 
-namespace Crucible.Chains.Editor;
+namespace Crucible.Physics2D.Editor;
 
 /// <summary>
 /// A chain's point handles checking themselves (ADR 0095), for CTest's
 /// launcher.jit.chain-handles: run with the Walker's project and
 /// <c>--game-arg check-chain-handles=&lt;folder&gt;</c>. Shipped beside the
-/// official plugin Chains (ADR 0139). On a copy of the
+/// official plugin Physics2D (ADR 0139, 0159). On a copy of the
 /// project (in the folder), Create > Chain makes a chain; a 2D entity's Chain
 /// collider uses it; Edit Points turns the handles on; dragging a middle dot
 /// inserts a point, dragging a point (Ctrl) moves it snapped, and Delete
@@ -94,7 +93,7 @@ internal sealed class ChainHandleChecks : OfficialPluginChecks
         UIRoot root = shell.Main.Root;
         SceneView view = shell.Main.DockSpace.Panels.OfType<ViewportPanel>().Single().View;
         InspectorPanel inspector = shell.Main.DockSpace.Panels.OfType<InspectorPanel>().Single();
-        ChainsExtension plugin = ChainsExtension.Current ?? throw new InvalidOperationException("The Chains plugin isn't running");
+        Physics2DExtension plugin = Physics2DExtension.Current ?? throw new InvalidOperationException("The Physics2D plugin isn't running");
         ChainHandles chains = plugin.Chains!;
 
         // Create > Chain: two points of ground, imported.

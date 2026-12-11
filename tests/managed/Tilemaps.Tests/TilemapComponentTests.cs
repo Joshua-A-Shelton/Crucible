@@ -51,6 +51,9 @@ public class TilemapComponentTests
         SavedComponents.Add<Tilemap>();
         Components.Register<TilemapLayers>();
         SavedComponents.Add<TilemapLayers>();
+        // Its collider is the Physics2D plugin's (ADR 0159), which Tilemaps uses.
+        Components.Register<Crucible.Physics2D.Collider2D>();
+        SavedComponents.Add<Crucible.Physics2D.Collider2D>();
         using World world = new();
         SceneLoad load = Scene.Load(world, System.Text.Encoding.UTF8.GetBytes(OldScene));
         await Assert.That(load.SkippedComponents).IsEmpty();

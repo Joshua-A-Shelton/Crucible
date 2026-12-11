@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using Crucible.Assets;
 using Crucible.Assets.Importers;
 using Crucible.Binary;
+using Crucible.Physics2D.Editor;
 
 namespace Crucible.Tests;
 

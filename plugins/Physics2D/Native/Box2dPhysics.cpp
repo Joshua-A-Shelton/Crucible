@@ -1,5 +1,5 @@
-// The engine's 2D physics (ADR 0093): Box2D behind the 2D physics contract,
-// built as Box3D is behind the 3D one (ADR 0085, Box3dPhysics.cpp):
+// The Physics2D plugin's Box2D (ADR 0093, 0159), built as the Physics
+// plugin's Box3D is (ADR 0085, its Box3dPhysics.cpp):
 //   "Physics2D.Sync" (PrePhysics)        bodies made, changed, and removed to match
 //                                        RigidBody2D, Collider2D, and Transform2D
 //   "Physics2D.Step" (Physics)           one Box2D step; its contact events kept
@@ -10,19 +10,18 @@
 // position and angle (its depth and scale are kept; scale shapes the
 // colliders).
 
-#include "Hitboxes.h"
+#include "ChainFile.h"
+#include "Physics2D.h"
 
 #include <crucible/HitboxSweeps.h>
 
 #include <crucible/AssetLoads.h>
 #include <crucible/BinaryFile.h>
-#include <crucible/ChainFile.h>
 #include <crucible/DebugLines.h>
 #include <crucible/HashMap.h>
 #include <crucible/Jobs.h>
 #include <crucible/Log.h>
 #include <crucible/Memory.h>
-#include <crucible/Physics2D.h>
 #include <crucible/Systems.h>
 #include <crucible/Transform.h>
 #include <crucible/Vector.h>
@@ -1783,11 +1782,6 @@ void launchCharacterBox2D(ecs::World& world, ecs::Entity entity, float upwardSpe
     }
 }
 
-constexpr Physics2DService box2dPhysics{raycastBox2D,       shapeCastBox2D,       overlapBox2D,     contactsBox2D,
-                                        moveCharacterBox2D, launchCharacterBox2D, shapeCastAllBox2D};
-
-Physics2DService installed = box2dPhysics;
-
 // --- Outlines ------------------------------------------------------------------
 
 Vector3 at(const Matrix4x4& toWorld, Vector2 point)
@@ -1901,57 +1895,42 @@ void outline(const Collider2D& collider, const Matrix4x4& toWorld, Vector4 color
 
 } // namespace
 
-void installPhysics2D(const Physics2DService& service)
-{
-    installed = service;
-}
-
-const Physics2DService& physics2DService()
-{
-    return installed;
-}
-
 RayHit2D raycast(ecs::World& world, Vector2 from, Vector2 direction, float distance, QueryFilter filter)
 {
-    return installed.raycast(world, from, direction, distance, filter);
+    return raycastBox2D(world, from, direction, distance, filter);
 }
 
 RayHit2D shapeCast(ecs::World& world, QueryShape2D shape, Vector2 from, float angle, Vector2 direction, float distance,
                    QueryFilter filter)
 {
-    return installed.shapeCast(world, shape, from, angle, direction, distance, filter);
+    return shapeCastBox2D(world, shape, from, angle, direction, distance, filter);
 }
 
 uint32_t shapeCastAll(ecs::World& world, QueryShape2D shape, Vector2 from, float angle, Vector2 direction,
                       float distance, QueryFilter filter, std::span<RayHit2D> into)
 {
-    return installed.shapeCastAll != nullptr
-               ? installed.shapeCastAll(world, shape, from, angle, direction, distance, filter, into)
-               : 0;
+    return shapeCastAllBox2D(world, shape, from, angle, direction, distance, filter, into);
 }
 
 uint32_t overlap(ecs::World& world, QueryShape2D shape, Vector2 at, float angle, QueryFilter filter,
                  std::span<ecs::Entity> into)
 {
-    return installed.overlap(world, shape, at, angle, filter, into);
+    return overlapBox2D(world, shape, at, angle, filter, into);
 }
 
 uint32_t contacts(ecs::World& world, std::span<ContactEvent2D> into)
 {
-    return installed.contacts(world, into);
+    return contactsBox2D(world, into);
 }
 
 CharacterMove2D moveCharacter2D(ecs::World& world, ecs::Entity character, Vector2 displacement, float seconds)
 {
-    return installed.moveCharacter(world, character, displacement, seconds);
+    return moveCharacterBox2D(world, character, displacement, seconds);
 }
 
 void launchCharacter2D(ecs::World& world, ecs::Entity character, float upwardSpeed)
 {
-    if (installed.launchCharacter != nullptr)
-    {
-        installed.launchCharacter(world, character, upwardSpeed);
-    }
+    launchCharacterBox2D(world, character, upwardSpeed);
 }
 
 BodyPose2D bodyPose(const ecs::World& world, ecs::Entity entity)
@@ -2010,6 +1989,15 @@ void registerPhysics2D()
     loop::registerDefaultSystem(
         {.name = interpolateSystemName, .phase = "Update", .function = interpolate, .gameplay = true});
     registerHitboxes2D();
+    // Through the core's general hook (ADR 0156).
+    ecs::addWorldReleased(releasePhysics2D);
+    ecs::addWorldReleased(forgetHitboxHits2D);
+}
+
+void unregisterPhysics2D()
+{
+    ecs::removeWorldReleased(forgetHitboxHits2D);
+    ecs::removeWorldReleased(releasePhysics2D);
 }
 
 void releasePhysics2D(const ecs::World& world)
@@ -2021,7 +2009,6 @@ void releasePhysics2D(const ecs::World& world)
             b2DestroyWorld(worlds[i]->id);
             destroy(tag, worlds[i]);
             worlds.removeSwap(i);
-            hitboxes::forgetHitboxes(world);
             if (worlds.empty())
             {
                 freeChains(); // nothing is made from them now

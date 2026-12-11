@@ -4,16 +4,16 @@ using Crucible.Loop;
 using Crucible.Physics2D;
 using Crucible.Scenes;
 
-namespace Crucible.Tests;
+namespace Crucible.Tests.Physics2DPlugin;
 
-// 2D characters and joints from C# (ADR 0094), under JIT and NativeAOT: the
-// defaults, and a world played a few ticks, then a character walked and
-// launched, and a block held by a joint.
+// 2D characters and joints from C# (ADR 0094), on the Physics2D plugin (ADR
+// 0159): the defaults, and a world played a few ticks, then a character walked
+// and launched, and a block held by a joint.
 [NotInParallel("jobs")]
 public class Physics2DCharacterTests
 {
     [Before(Class)]
-    public static void Register() => EngineComponents.Register();
+    public static void Register() => PluginSetup.Start();
 
     [Test]
     public async Task ACharacterStartsAsThe3DOneDoes()

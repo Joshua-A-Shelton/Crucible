@@ -1,7 +1,7 @@
 #pragma once
 
-// Swept hitboxes (ADR 0096, 0156): the core's 2D sweep, and what Box2D's
-// physics asks of the shared bookkeeping (Hitboxes.cpp, crucible/HitboxSweeps.h).
+// Swept hitboxes' bookkeeping (ADR 0096, 0156, 0159): the core's side of
+// crucible/HitboxSweeps.h (Hitboxes.cpp).
 
 #include <crucible/Ecs.h>
 
@@ -16,10 +16,3 @@ WorldHitboxes& worldFor(const ecs::World& world);
 void forgetHitboxes(const ecs::World& world);
 
 } // namespace crucible::hitboxes
-
-namespace crucible::physics2d {
-
-// Registers Hitbox2D and "Physics2D.Hitboxes".
-void registerHitboxes2D();
-
-} // namespace crucible::physics2d

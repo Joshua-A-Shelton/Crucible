@@ -9,11 +9,12 @@
 # their interop in Crucible.Interop.<Name> (not Crucible.<Name>.Interop: a
 # namespace Crucible.CharacterController would hide the type
 # Crucible.Physics.CharacterController from code in Crucible's namespaces).
-# LIBRARIES: third-party libraries it links (Physics: Box3D, ADR 0156),
+# LIBRARIES: third-party libraries it links (Physics: Box3D, ADR 0156;
+# Physics2D: Box2D, ADR 0159),
 # which NativeAOT games link through CRUCIBLE_AOT_NATIVE_LIBRARIES.
 # USES: official plugins whose native API it calls (CharacterController:
-# Physics, ADR 0156), each declared before it: its shared module links the
-# other's shared one (already loaded by then: a plugin's uses load first),
+# Physics, ADR 0156; Tilemaps: Physics2D, ADR 0159), each declared before
+# it: its shared module links the other's shared one (already loaded by then: a plugin's uses load first),
 # its static module the other's static one. A module's own headers say
 # what they export: <Name>_Native_BUILDING is defined while its shared
 # module builds, <Name>_Native_STATIC for its static one and whoever links
@@ -89,6 +90,7 @@ function(crucible_add_official_module name)
     set(CRUCIBLE_OFFICIAL_MODULES ${CRUCIBLE_OFFICIAL_MODULES} ${symbol} CACHE INTERNAL "")
 endfunction()
 
-crucible_add_official_module(Tilemaps)
+crucible_add_official_module(Physics2D LIBRARIES box2d)
+crucible_add_official_module(Tilemaps USES Physics2D)
 crucible_add_official_module(Physics LIBRARIES box3d)
 crucible_add_official_module(CharacterController USES Physics)

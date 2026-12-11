@@ -71,8 +71,8 @@ internal sealed class ViewportToolChecks : GameSystem
         Shell shell = Shell.Current ?? throw new InvalidOperationException("No editor shell");
         shell.Logged += _logged.Add;
         string copy = Path.Combine(Path.GetFullPath(_folder), "viewport-tools-project");
-        // The Chains plugin kept (ADR 0139): Edit Points is its tool.
-        AssetChecks.OpenCopy(shell, copy, Path.Combine("Assets", "Scenes", "Walk.crscene"), withoutEditorCode: true, "Chains");
+        // The Physics2D plugin kept (ADR 0139, 0159): Edit Points is its tool.
+        AssetChecks.OpenCopy(shell, copy, Path.Combine("Assets", "Scenes", "Walk.crscene"), withoutEditorCode: true, "Physics2D");
         shell.RestoreLayout(null);
         yield return 3;
         string tools = Path.Combine(shell.Project!.CodeFolder, "Editor", "Marks.cs");

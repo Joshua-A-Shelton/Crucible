@@ -1,7 +1,8 @@
 #pragma once
 
-// The 2D physics contract (ADR 0093), the same shape as the 3D one
-// (crucible/Physics.h, ADR 0075) for entities with a Transform2D:
+// The official plugin Physics2D (ADR 0159; was the core's 2D physics
+// contract, ADR 0093): 2D physics on Box2D, the same shape as the Physics
+// plugin's 3D (Physics3D.h, ADR 0156) for entities with a Transform2D:
 //   - Components, the data: RigidBody2D, Collider2D, Joint2D,
 //     CharacterController2D (ADR 0094).
 //   - Systems, by name: "Physics2D.Sync" (PrePhysics) makes, changes, and
@@ -9,17 +10,20 @@
 //     "Physics2D.WriteBack" (PostPhysics) writes dynamic bodies back; and
 //     once a frame "Physics2D.Interpolate" (Update) sets each dynamic body's
 //     Transform2D between its last two ticks. Gameplay systems, like 3D's.
-//   - A service, the calls: queries, contacts, and character moves. The
-//     functions below forward to the installed Physics2DService.
+//   - The calls: queries, contacts, and character moves.
 //
-// The engine's own is Box2D (Box2dPhysics.cpp). Bodies live in the XY plane:
+// Box2D's (Box2dPhysics.cpp). Bodies live in the XY plane:
 // a Transform2D's position and angle; its depth is left alone. Units are
 // meters, seconds, and kilograms; Y is up. Layers and query filters are 3D's
-// (the project's 32 named layers, physics::QueryFilter).
+// (the project's 32 named layers, physics::QueryFilter), the core's
+// (crucible/Physics.h).
+//
+// Another official plugin's module calls some of these from its own native
+// code (Tilemaps' outlines), so they're exported from the shared module and
+// linked from the static one.
 
 #include <crucible/AssetSource.h>
 #include <crucible/Ecs.h>
-#include <crucible/Export.h>
 #include <crucible/Expose.h>
 #include <crucible/Math.h>
 #include <crucible/Physics.h>
@@ -28,6 +32,18 @@
 #include <cstdint>
 #include <span>
 #include <string_view>
+
+#if defined(Physics2D_Native_STATIC)
+#define CRUCIBLE_PHYSICS2D_API
+#elif defined(_WIN32)
+#if defined(Physics2D_Native_BUILDING)
+#define CRUCIBLE_PHYSICS2D_API __declspec(dllexport)
+#else
+#define CRUCIBLE_PHYSICS2D_API __declspec(dllimport)
+#endif
+#else
+#define CRUCIBLE_PHYSICS2D_API __attribute__((visibility("default")))
+#endif
 
 namespace crucible::physics2d {
 
@@ -193,84 +209,67 @@ struct CRUCIBLE_EXPOSE BodyPose2D
     float angle;
 };
 
-// What an implementation provides for the calls below; main thread.
-struct Physics2DService
-{
-    RayHit2D (*raycast)(ecs::World& world, Vector2 from, Vector2 direction, float distance,
-                        physics::QueryFilter filter);
-    RayHit2D (*shapeCast)(ecs::World& world, QueryShape2D shape, Vector2 from, float angle, Vector2 direction,
-                          float distance, physics::QueryFilter filter);
-    uint32_t (*overlap)(ecs::World& world, QueryShape2D shape, Vector2 at, float angle, physics::QueryFilter filter,
-                        std::span<ecs::Entity> into);
-    uint32_t (*contacts)(ecs::World& world, std::span<ContactEvent2D> into);
-    CharacterMove2D (*moveCharacter)(ecs::World& world, ecs::Entity character, Vector2 displacement, float seconds);
-    void (*launchCharacter)(ecs::World& world, ecs::Entity character, float upwardSpeed);
-    // Optional (none finds nothing): a hitbox's sweep (ADR 0096).
-    uint32_t (*shapeCastAll)(ecs::World& world, QueryShape2D shape, Vector2 from, float angle, Vector2 direction,
-                             float distance, physics::QueryFilter filter, std::span<RayHit2D> into);
-};
-
-// Replaces the service; the default is Box2D's. Main thread.
-CRUCIBLE_EXPORT void installPhysics2D(const Physics2DService& service);
-CRUCIBLE_EXPORT const Physics2DService& physics2DService();
-
 // Queries see the last tick's world, as 3D's do (ADR 0090): the first hit
 // along a ray (direction normalized), not counting the collider it starts in.
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE RayHit2D raycast(ecs::World& world, Vector2 from, Vector2 direction, float distance,
-                                                 physics::QueryFilter filter);
+CRUCIBLE_EXPOSE RayHit2D raycast(ecs::World& world, Vector2 from, Vector2 direction, float distance,
+                                 physics::QueryFilter filter);
 // The first hit of a shape swept along a ray; one touching at its start hits at 0.
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE RayHit2D shapeCast(ecs::World& world, QueryShape2D shape, Vector2 from, float angle,
-                                                   Vector2 direction, float distance, physics::QueryFilter filter);
+CRUCIBLE_EXPOSE RayHit2D shapeCast(ecs::World& world, QueryShape2D shape, Vector2 from, float angle, Vector2 direction,
+                                   float distance, physics::QueryFilter filter);
 // Every hit of a shape swept along a ray (ADR 0096), nearest first, each
 // entity once (where it's first touched), as many as fit; returns how many
 // there are. One touching at its start is hit at 0.
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE uint32_t shapeCastAll(ecs::World& world, QueryShape2D shape, Vector2 from, float angle,
-                                                      Vector2 direction, float distance, physics::QueryFilter filter,
-                                                      std::span<RayHit2D> into);
+CRUCIBLE_EXPOSE uint32_t shapeCastAll(ecs::World& world, QueryShape2D shape, Vector2 from, float angle,
+                                      Vector2 direction, float distance, physics::QueryFilter filter,
+                                      std::span<RayHit2D> into);
 // The entities whose colliders overlap the shape, each once, as many as fit;
 // returns how many there are.
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE uint32_t overlap(ecs::World& world, QueryShape2D shape, Vector2 at, float angle,
-                                                 physics::QueryFilter filter, std::span<ecs::Entity> into);
+CRUCIBLE_EXPOSE uint32_t overlap(ecs::World& world, QueryShape2D shape, Vector2 at, float angle,
+                                 physics::QueryFilter filter, std::span<ecs::Entity> into);
 // The contact events of every tick since the last frame, as many as fit;
 // returns how many there are.
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE uint32_t contacts(ecs::World& world, std::span<ContactEvent2D> into);
+CRUCIBLE_EXPOSE uint32_t contacts(ecs::World& world, std::span<ContactEvent2D> into);
 
 // Moves a 2D character by a displacement over a time (ADR 0094), as
 // physics::moveCharacter does in 3D; writes its Transform2D. An entity
 // without a CharacterController2D, or before the physics has a world, just
 // moves.
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE CharacterMove2D moveCharacter2D(ecs::World& world, ecs::Entity character,
-                                                                Vector2 displacement, float seconds);
+CRUCIBLE_EXPOSE CharacterMove2D moveCharacter2D(ecs::World& world, ecs::Entity character, Vector2 displacement,
+                                                float seconds);
 // Sets a 2D character's speed up (a jump), off the ground from its next move.
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void launchCharacter2D(ecs::World& world, ecs::Entity character, float upwardSpeed);
+CRUCIBLE_EXPOSE void launchCharacter2D(ecs::World& world, ecs::Entity character, float upwardSpeed);
 
 // Reads a chain asset again after a reimport; the colliders using it are
 // rebuilt at the next sync (ADR 0095). False if no collider had read it.
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE bool reloadChainAsset(assets::AssetId chain);
+CRUCIBLE_EXPOSE bool reloadChainAsset(assets::AssetId chain);
 
 // A dynamic body's pose as of the last tick (its Transform2D is
 // interpolated), in the world; found false without a body.
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE BodyPose2D bodyPose(const ecs::World& world, ecs::Entity entity);
+CRUCIBLE_EXPOSE BodyPose2D bodyPose(const ecs::World& world, ecs::Entity entity);
 
 // The last "Physics2D.Hitboxes" run's hits in the world, by timestamp, as
 // many as fit; returns how many there are.
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE uint32_t hitboxHits(const ecs::World& world, std::span<HitboxHit2D> into);
+CRUCIBLE_EXPOSE uint32_t hitboxHits(const ecs::World& world, std::span<HitboxHit2D> into);
 // "Physics2D.Hitboxes"' body, for tests and schedules built by hand.
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void sweepHitboxes(ecs::World& world, float deltaSeconds,
-                                                            uint64_t frameStartNs);
+CRUCIBLE_EXPOSE_INTERNAL void sweepHitboxes(ecs::World& world, float deltaSeconds, uint64_t frameStartNs);
 
-// Registers the components and the four systems (unless an implementation
-// registered systems under those names first). Registering again is harmless.
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void registerPhysics2D();
-// Frees a world's 2D physics (World.Dispose).
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void releasePhysics2D(const ecs::World& world);
+// Registers the components, Box2D's systems, and "Physics2D.Hitboxes", and
+// hooks world release; the module's start calls it. unregisterPhysics2D
+// undoes the hooks, at its stop. Registering again is harmless.
+void registerPhysics2D();
+void unregisterPhysics2D();
+void registerHitboxes2D();
+// Frees a world's 2D physics, and its hitboxes' hits (when it's released,
+// ecs::addWorldReleased).
+void releasePhysics2D(const ecs::World& world);
+void forgetHitboxHits2D(const ecs::World& world);
 
 // Adds debug lines along every 2D collider's outline, from the components,
 // so it works while editing too.
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void drawColliders2D(const ecs::World& world, Vector4 color);
+CRUCIBLE_EXPOSE void drawColliders2D(const ecs::World& world, Vector4 color);
 // The editor's View > Queries for 2D, as physics::recordQueries and drawQueries.
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void recordQueries2D(bool on);
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void drawQueries2D(Vector4 missed, Vector4 hit);
+CRUCIBLE_EXPOSE_INTERNAL void recordQueries2D(bool on);
+CRUCIBLE_EXPOSE_INTERNAL void drawQueries2D(Vector4 missed, Vector4 hit);
 
 // Where an Outlines collider's loops come from (ADR 0138): a component on
 // its entity naming an asset, whose bytes the source reads. The physics
@@ -291,7 +290,7 @@ struct OutlineSource
 // Adds a source for its component (replacing one for the same component),
 // or removes the component's. The first source whose component an entity
 // has gives its Outlines collider's loops.
-CRUCIBLE_EXPORT void addOutlineSource(const OutlineSource& source);
-CRUCIBLE_EXPORT void removeOutlineSource(ecs::ComponentId component);
+CRUCIBLE_PHYSICS2D_API void addOutlineSource(const OutlineSource& source);
+CRUCIBLE_PHYSICS2D_API void removeOutlineSource(ecs::ComponentId component);
 
 } // namespace crucible::physics2d

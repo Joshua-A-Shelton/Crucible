@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../src/managed/Crucible.Assets/Crucible.Assets.csproj" />
+    <!-- The Physics2D plugin's chain importer, for the Walker's chains (ADR 0159). -->
+    <ProjectReference Include="../../../plugins/Physics2D/Physics2D.Editor.csproj" />
     <!-- The test importers' settings are serialized types. -->
     <ProjectReference Include="../../../tools/Crucible.Generators/Crucible.Generators.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

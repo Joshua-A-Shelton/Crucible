@@ -25,6 +25,7 @@
     <ProjectReference Include="../../src/managed/Crucible.Engine/Crucible.Engine.csproj" Private="false" />
     <ProjectReference Include="../../src/managed/Crucible.Assets/Crucible.Assets.csproj" Private="false" />
     <ProjectReference Include="Runtime/Tilemaps.csproj" Private="false" />
+    <ProjectReference Include="../Physics2D/Runtime/Physics2D.csproj" Private="false" />
     <!-- The importers' settings are serialized types. -->
     <ProjectReference Include="../../tools/Crucible.Generators/Crucible.Generators.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

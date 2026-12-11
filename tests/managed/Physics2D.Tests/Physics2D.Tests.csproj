@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The official Physics2D plugin's tests (ADR 0159): its components,
+       queries, joints, characters, and chain importer from C#, which moved
+       out of the engine with it, on its native module loaded from the
+       editor's Plugins/Physics2D (CRUCIBLE_OFFICIAL_PLUGINS). JIT only; its
+       native code is the native tests' too. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Crucible.Tests.Physics2DPlugin</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TUnit" Version="1.76.28" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../plugins/Physics2D/Physics2D.Editor.csproj" />
+    <ProjectReference Include="../../../plugins/Physics2D/Runtime/Physics2D.csproj" />
+    <ProjectReference Include="../../../src/managed/Crucible.Editor/Crucible.Editor.csproj" />
+    <ProjectReference Include="../../../src/managed/Crucible.Engine/Crucible.Engine.csproj" />
+    <ProjectReference Include="../../../src/managed/Crucible.Assets/Crucible.Assets.csproj" />
+  </ItemGroup>
+
+</Project>

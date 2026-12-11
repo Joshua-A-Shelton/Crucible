@@ -46,7 +46,6 @@ target_sources(crucible_core_objects PRIVATE
     AssetSource.cpp
     Audio.cpp
     BindingProbe.cpp
-    Box2dPhysics.cpp
     Checksum.cpp
     Core.cpp
     DebugLines.cpp
@@ -99,8 +98,6 @@ else()
 endif()
 target_include_directories(crucible_core_objects SYSTEM PRIVATE "${stb_SOURCE_DIR}")
 target_link_libraries(crucible_core_objects PRIVATE crucible_stb_vorbis)
-# Box2D (ADR 0093); Box3D is the Physics plugin's (ADR 0156).
-target_link_libraries(crucible_core_objects PRIVATE box2d)
 # Compression for binary files (ADR 0039).
 target_link_libraries(crucible_core_objects PRIVATE libzstd_static)
 # Loading native modules (ADR 0074).

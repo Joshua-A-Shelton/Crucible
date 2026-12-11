@@ -3,11 +3,12 @@ using System.Runtime.InteropServices;
 using Crucible.Assets;
 using Crucible.Assets.Importers;
 using Crucible.Binary;
+using Crucible.Physics2D.Editor;
 
-namespace Crucible.Tests;
+namespace Crucible.Tests.Physics2DPlugin;
 
-// The Chain importer (ADR 0095): a .crchain (JSON, its GUID inside) checked
-// and laid out as ChainFile.h has it, in a .crchn.
+// The Physics2D plugin's chain importer (ADR 0095, 0159): a .crchain (JSON,
+// its GUID inside) checked and laid out as ChainFile.h has it, in a .crchn.
 public class ChainImporterTests
 {
     private sealed class Scratch : IDisposable

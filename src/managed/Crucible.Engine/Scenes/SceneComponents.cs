@@ -68,9 +68,9 @@ internal static class EngineComponents
         Crucible.Render.Api.RegisterCamera();
         Api.RegisterMeshInstance();
         Crucible.Render.Api.RegisterLights();
-        // The physics and audio contracts (ADR 0075): their components, and
-        // the null defaults' systems unless an implementation's came first.
-        Crucible.Physics2D.Api.RegisterPhysics2D();
+        // The audio contract (ADR 0075): its components, and the null
+        // default's systems unless an implementation's came first. Physics
+        // is the Physics and Physics2D plugins' (ADR 0156, 0159).
         Crucible.Audio.Api.RegisterAudio();
         // The pose runtime (ADR 0079) and the frame's debug lines.
         Crucible.Animation.Api.RegisterAnimation();
@@ -91,11 +91,6 @@ internal static class EngineComponents
         Components.Register<Crucible.Render.SpotLight>();
         Components.Register<Crucible.Render.AmbientLight>();
         Components.Register<Crucible.Render.Sky>();
-        Components.Register<Crucible.Physics2D.RigidBody2D>();
-        Components.Register<Crucible.Physics2D.Collider2D>();
-        Components.Register<Crucible.Physics2D.Joint2D>();
-        Components.Register<Crucible.Physics2D.CharacterController2D>();
-        Components.Register<Crucible.Physics2D.Hitbox2D>();
         Components.Register<Crucible.Audio.AudioSource>();
         Components.RegisterTag<Crucible.Audio.AudioListener>();
         Components.Register<Crucible.Animation.Animator>();
@@ -135,11 +130,6 @@ internal static class EngineComponents
         SavedComponents.Add<Crucible.Render2D.PointLight2D>();
         SavedComponents.Add<Crucible.Render2D.SpotLight2D>();
         SavedComponents.Add<Crucible.Render2D.AmbientLight2D>();
-        SavedComponents.Add<Crucible.Physics2D.RigidBody2D>();
-        SavedComponents.Add<Crucible.Physics2D.Collider2D>();
-        SavedComponents.Add<Crucible.Physics2D.Joint2D>();
-        SavedComponents.Add<Crucible.Physics2D.CharacterController2D>();
-        SavedComponents.Add<Crucible.Physics2D.Hitbox2D>();
         SavedComponents.Add<Crucible.Audio.AudioSource>();
         SavedComponents.AddTag<Crucible.Audio.AudioListener>();
         SavedComponents.Add<Crucible.Animation.Animator>();

@@ -2,7 +2,7 @@ using Crucible.Editor;
 using Crucible.Platform;
 using Crucible.UI;
 
-namespace Crucible.Chains.Editor;
+namespace Crucible.Physics2D.Editor;
 
 /// <summary>
 /// Edit Points (ADR 0095, 0121, 0139): a Chain collider's points, for the
@@ -10,7 +10,7 @@ namespace Crucible.Chains.Editor;
 /// Delete removes the selected one; a click away selects what's under it,
 /// ending it, and the Viewport goes back to Move.
 /// </summary>
-internal sealed class EditPointsTool(EditorContext editor, ChainHandles chains) : ViewportTool(ChainsExtension.ToolId, "Edit Points")
+internal sealed class EditPointsTool(EditorContext editor, ChainHandles chains) : ViewportTool(Physics2DExtension.ToolId, "Edit Points")
 {
     public override string? Icon => "spline";
 

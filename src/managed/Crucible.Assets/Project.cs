@@ -25,7 +25,7 @@ public partial class ProjectFile
 
     /// <summary>
     /// Which of the engine's moves into official plugins the file's
-    /// <see cref="Official"/> has been given (ADR 0156): missing, 1, for a
+    /// <see cref="Official"/> has been given (ADR 0156, 0159): missing, 1, for a
     /// file from before them; <see cref="Project.PluginsVersion"/> once a
     /// list has gained the plugins.
     /// </summary>
@@ -350,11 +350,23 @@ public sealed class Project
         AssetPaths.PluginOf(assetPath) is { } name &&
         (name == EditorRootName || name == GameRootName && IsMod || PluginNamed(name) is { IsCompiled: true });
 
-    /// <summary>The project file's <see cref="ProjectFile.Plugins"/> now (ADR 0156).</summary>
-    public const int PluginsVersion = 2;
+    /// <summary>The project file's <see cref="ProjectFile.Plugins"/> now (ADR 0156, 0159).</summary>
+    public const int PluginsVersion = 3;
 
-    /// <summary>The official plugins the engine's own parts moved into (ADR 0156): an older project listing its plugins gains them.</summary>
-    public static readonly IReadOnlyList<string> MovedIntoPlugins = ["Physics", "CharacterController"];
+    // Each move, and the plugins a file from before it gains: 3D physics
+    // (ADR 0156), then 2D physics (ADR 0159).
+    private static readonly (int Version, string[] Plugins)[] Moves =
+    [
+        (2, ["Physics", "CharacterController"]),
+        (3, ["Physics2D"]),
+    ];
+
+    // Official plugins folded into others (ADR 0159): a project listing the
+    // old name gets the new one.
+    private static readonly (string Old, string New)[] FoldedPlugins = [("Chains", "Physics2D")];
+
+    /// <summary>The official plugins the engine's own parts moved into (ADR 0156, 0159): an older project listing its plugins gains them.</summary>
+    public static readonly IReadOnlyList<string> MovedIntoPlugins = [.. Moves.SelectMany(move => move.Plugins)];
 
     public static Project Open(string projectFile)
     {
@@ -382,20 +394,39 @@ public sealed class Project
     }
 
     // A file from before the engine's parts moved into plugins, listing the
-    // official plugins it uses, gains them once (ADR 0156), so what the
-    // project used is still there; written back, marked done. A file using
-    // all of them has nothing to gain and isn't written.
+    // official plugins it uses, gains each move's once (ADR 0156, 0159), so
+    // what the project used is still there; a plugin folded into another is
+    // listed as that one. Written back, marked done. A file using all of
+    // them has nothing to gain and isn't written.
     private static void GiveMovedPlugins(string projectFile, ProjectFile file)
     {
-        if (file.Plugins >= PluginsVersion || file.Official.Contains(Crucible.Assets.OfficialPlugins.All))
+        if (file.Official.Contains(Crucible.Assets.OfficialPlugins.All))
         {
             return;
         }
-        foreach (string name in MovedIntoPlugins.Where(name => !file.Official.Contains(name)))
+        bool changed = false;
+        foreach ((string old, string now) in FoldedPlugins.Where(folded => file.Official.Contains(folded.Old)))
         {
-            file.Official.Add(name);
+            file.Official[file.Official.IndexOf(old)] = now;
+            file.Official = [.. file.Official.Distinct()];
+            changed = true;
         }
-        file.Plugins = PluginsVersion;
+        if (file.Plugins < PluginsVersion)
+        {
+            foreach (string name in Moves.Where(move => move.Version > file.Plugins).SelectMany(move => move.Plugins))
+            {
+                if (!file.Official.Contains(name))
+                {
+                    file.Official.Add(name);
+                }
+            }
+            file.Plugins = PluginsVersion;
+            changed = true;
+        }
+        if (!changed)
+        {
+            return;
+        }
         try
         {
             Files.WriteAtomically(projectFile, Json.Serialize(file));

@@ -1,17 +1,19 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Crucible.Assets;
+using Crucible.Assets.Importers;
 using Crucible.Binary;
 using Crucible.Serialization;
 
-namespace Crucible.Assets.Importers;
+namespace Crucible.Physics2D.Editor;
 
 /// <summary>A chain has no import settings: everything is in the file.</summary>
 [Serialized]
 public partial class ChainImportSettings;
 
 /// <summary>
-/// Imports chains (ADR 0095): an authored <c>.crchain</c> (JSON with its GUID
+/// Imports chains (ADR 0095; the Physics2D plugin's, ADR 0159): an authored <c>.crchain</c> (JSON with its GUID
 /// inside, like materials), checked so a mistake fails the import saying
 /// where, into a <c>.crchn</c>: a CHAN file (ChainFile.h) 2D physics makes a
 /// Chain collider's segments from.

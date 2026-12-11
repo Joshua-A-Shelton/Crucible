@@ -3,25 +3,26 @@ using System.Text.Json.Nodes;
 using Crucible.Assets;
 using Crucible.Assets.Importers;
 using Crucible.Editor;
-using Crucible.Serialization;
-using Crucible.Physics2D;
 using Crucible.Platform;
+using Crucible.Serialization;
 using Crucible.UI;
 
-namespace Crucible.Chains.Editor;
+namespace Crucible.Physics2D.Editor;
 
 /// <summary>
-/// The official plugin Chains (ADR 0139): Edit Points (P) on a Chain
-/// collider's points (ADR 0095, 0121), its button in the collider's
-/// Inspector, and Assets' Create > Chain. The Chain collider and its
-/// importer stay in the engine. Only the editor's public API.
+/// The official plugin Physics2D's editor part (ADR 0159): View > Colliders'
+/// and View > Queries' 2D overlay, a chain's points read again once it's
+/// reimported, and what was the plugin Chains (ADR 0139): Edit Points (P)
+/// on a Chain collider's points (ADR 0095, 0121), its button in the
+/// collider's Inspector, and Assets' Create > Chain. The chain importer is
+/// <see cref="ChainImporter"/>. Only the editor's public API.
 /// </summary>
-public sealed class ChainsExtension : EditorExtension
+public sealed class Physics2DExtension : EditorExtension
 {
     internal const string ToolId = "Scene.EditPoints";
 
     /// <summary>The running plugin (the checks drive it); null while it isn't running.</summary>
-    internal static ChainsExtension? Current { get; private set; }
+    internal static Physics2DExtension? Current { get; private set; }
 
     /// <summary>The points being edited.</summary>
     internal ChainHandles? Chains { get; private set; }
@@ -32,6 +33,22 @@ public sealed class ChainsExtension : EditorExtension
     {
         _editor = editor;
         Current = this;
+        editor.Scene.AddOverlay(world =>
+        {
+            if (editor.Scene.ShowsColliders)
+            {
+                Collider2D.DrawColliders(world, editor.Scene.ColliderColor);
+            }
+            // Box2D keeps the frame's queries only while they're shown.
+            Api.RecordQueries2D(editor.Scene.ShowsQueries);
+            if (editor.Scene.ShowsQueries)
+            {
+                Api.DrawQueries2D(editor.Scene.QueryMissedColor, editor.Scene.QueryHitColor);
+            }
+        });
+        // A chain's points, and the Chain colliders made from them (ADR
+        // 0095); an Outlines collider's asset likewise (ADR 0138).
+        editor.Assets.Reimported += asset => Api.ReloadChainAsset(asset);
         ChainHandles chains = new(editor);
         Chains = chains;
         EditPointsTool tool = new(editor, chains);
@@ -43,6 +60,7 @@ public sealed class ChainsExtension : EditorExtension
 
     public override void Stop()
     {
+        Api.RecordQueries2D(false);
         Chains?.Stop();
         Chains = null;
         _editor = null;
@@ -97,7 +115,7 @@ internal sealed class Collider2DDrawer(EditorContext editor, ChainHandles chains
             }
             if (field.Name == "Chain")
             {
-                _editPoints.Clicked += _ => editor.Tools.Activate(chains.IsEditing ? "Scene.Move" : ChainsExtension.ToolId);
+                _editPoints.Clicked += _ => editor.Tools.Activate(chains.IsEditing ? "Scene.Move" : Physics2DExtension.ToolId);
                 fields.Add(_editPoints);
             }
         }

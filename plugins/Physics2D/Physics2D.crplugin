@@ -1,0 +1,1 @@
+{ "Name": "Physics2D", "Version": "0.1.0", "Description": "2D physics on Box2D: bodies, colliders, chains, joints, queries, hitboxes.", "Uses": [] }

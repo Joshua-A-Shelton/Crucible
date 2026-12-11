@@ -38,9 +38,9 @@ public class PluginTests
         string folder = Path.Combine(Path.GetTempPath(), "crucible-official-" + Guid.NewGuid().ToString("N"));
         try
         {
-            Project made = Project.Create(folder, "Game", ["Chains", "Tilemaps"]);
-            await Assert.That(string.Join(",", made.Official)).IsEqualTo("Chains,Tilemaps");
-            await Assert.That(string.Join(",", Project.Open(made.ProjectFilePath).Official)).IsEqualTo("Chains,Tilemaps");
+            Project made = Project.Create(folder, "Game", ["Physics2D", "Tilemaps"]);
+            await Assert.That(string.Join(",", made.Official)).IsEqualTo("Physics2D,Tilemaps");
+            await Assert.That(string.Join(",", Project.Open(made.ProjectFilePath).Official)).IsEqualTo("Physics2D,Tilemaps");
             made.SetOfficial([]);
             await Assert.That(Project.Open(made.ProjectFilePath).Official.Count).IsEqualTo(0);
             await Assert.That(Project.Open(made.ProjectFilePath).Name).IsEqualTo("Game");
@@ -263,7 +263,8 @@ public class PluginTests
         // A file from before the list, without it: all of them too.
         File.WriteAllText(scratch.Project.ProjectFilePath, "{ \"Name\": \"Game\" }");
         await Assert.That(Project.Open(scratch.Project.ProjectFilePath).Official.Single()).IsEqualTo(OfficialPlugins.All);
-        File.WriteAllText(scratch.Project.ProjectFilePath, "{ \"Name\": \"Game\", \"Official\": [], \"Plugins\": 2 }");
+        File.WriteAllText(scratch.Project.ProjectFilePath,
+            $"{{ \"Name\": \"Game\", \"Official\": [], \"Plugins\": {Project.PluginsVersion} }}");
         Project none = Project.Open(scratch.Project.ProjectFilePath);
         await Assert.That(none.Official).IsEmpty();
         // Saving the build settings keeps the list as it is.
@@ -287,6 +288,36 @@ public class PluginTests
         // A new project is marked from the start.
         await Assert.That(File.ReadAllText(Project.Create(Path.Combine(scratch.Project.Root, "New"), "New", []).ProjectFilePath))
             .Contains($"\"Plugins\": {Project.PluginsVersion}");
+    }
+
+    [Test]
+    public async Task AProjectFromBeforeGetsThe2DPhysicsPlugins()
+    {
+        using Scratch scratch = new();
+        // Given 3D's (ADR 0156) but from before 2D's move (ADR 0159): only 2D's
+        // are added, so 3D's taken out stay out.
+        File.WriteAllText(scratch.Project.ProjectFilePath,
+            "{ \"Name\": \"Game\", \"Official\": [\"Tilemaps\"], \"Plugins\": 2 }");
+        Project old = Project.Open(scratch.Project.ProjectFilePath);
+        await Assert.That(string.Join(",", old.Official)).IsEqualTo("Tilemaps,Physics2D");
+        await Assert.That(File.ReadAllText(scratch.Project.ProjectFilePath)).Contains($"\"Plugins\": {Project.PluginsVersion}");
+        // Taken out again afterwards, it stays out.
+        old.SetOfficial(["Tilemaps"]);
+        await Assert.That(string.Join(",", Project.Open(scratch.Project.ProjectFilePath).Official)).IsEqualTo("Tilemaps");
+    }
+
+    [Test]
+    public async Task AProjectListingChainsGetsPhysics2D()
+    {
+        using Scratch scratch = new();
+        // Chains was folded into Physics2D (ADR 0159), however new the file.
+        File.WriteAllText(scratch.Project.ProjectFilePath,
+            $"{{ \"Name\": \"Game\", \"Official\": [\"Chains\", \"Tilemaps\"], \"Plugins\": {Project.PluginsVersion} }}");
+        await Assert.That(string.Join(",", Project.Open(scratch.Project.ProjectFilePath).Official)).IsEqualTo("Physics2D,Tilemaps");
+        File.WriteAllText(scratch.Project.ProjectFilePath,
+            $"{{ \"Name\": \"Game\", \"Official\": [\"Physics2D\", \"Chains\"], \"Plugins\": {Project.PluginsVersion} }}");
+        await Assert.That(string.Join(",", Project.Open(scratch.Project.ProjectFilePath).Official)).IsEqualTo("Physics2D");
+        await Assert.That(File.ReadAllText(scratch.Project.ProjectFilePath)).DoesNotContain("Chains");
     }
 
     [Test]

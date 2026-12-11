@@ -3,12 +3,12 @@
 // the outlines baked into that layer of its map (the TMAP file's LOOP and
 // PNTS), which the physics loads, waits for, and reloads as a chain's.
 
+#include "Physics2D.h"
 #include "Tilemap.h"
 #include "TilemapFile.h"
 
 #include <crucible/BinaryFile.h>
 #include <crucible/Ecs.h>
-#include <crucible/Physics2D.h>
 
 #include <type_traits>
 

@@ -55,7 +55,7 @@ public partial class PickerSample
     [AssetKind(".crmat")]
     public List<AssetId> Materials = [];
 
-    [EntityWith(typeof(Crucible.Physics2D.Collider2D))]
+    [EntityWith(typeof(Crucible.Render2D.Sprite))]
     public Entity Other;
 }
 
@@ -135,7 +135,7 @@ public class FieldTableTests
         await Assert.That(string.Join(",", fields[2].AssetKinds)).IsEqualTo(".crmesh");
         // A list's items pick as the list says.
         await Assert.That(string.Join(",", fields[3].Element!.AssetKinds)).IsEqualTo(".crmat");
-        await Assert.That(string.Join(",", fields[4].EntityComponents)).IsEqualTo("Crucible.Physics2D.Collider2D");
+        await Assert.That(string.Join(",", fields[4].EntityComponents)).IsEqualTo("Crucible.Render2D.Sprite");
         await Assert.That(TableSample.SerializedFields.Single(field => field.Name == "Model").AssetKinds.Count).IsEqualTo(0);
     }
 

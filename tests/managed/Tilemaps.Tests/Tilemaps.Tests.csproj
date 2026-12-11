@@ -17,6 +17,7 @@
   <ItemGroup>
     <ProjectReference Include="../../../plugins/Tilemaps/Tilemaps.Editor.csproj" />
     <ProjectReference Include="../../../plugins/Tilemaps/Runtime/Tilemaps.csproj" />
+    <ProjectReference Include="../../../plugins/Physics2D/Runtime/Physics2D.csproj" />
     <ProjectReference Include="../../../src/managed/Crucible.Editor/Crucible.Editor.csproj" />
     <ProjectReference Include="../../../src/managed/Crucible.Engine/Crucible.Engine.csproj" />
     <ProjectReference Include="../../../src/managed/Crucible.Assets/Crucible.Assets.csproj" />

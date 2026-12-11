@@ -14,25 +14,6 @@
         "resolved": "10.0.14",
         "contentHash": "YlTamXppEQls6DYWt7RdUuwWDb0lyw/vXCaGeQpLCpsLmfwGuCkOz/vIGgMTV7ECsJcavkCOkxZXv9s8rdAHkQ=="
       },
-      "System.IO.Hashing": {
-        "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "lVqovhCt3HlZe7ONG5ydaj6BYwYI004gldVfMMkJl/lR5ueeCtWNpW4nejOX75sPmzm8vXCxB69GqwHaYCnyUQ=="
-      },
-      "crucible.assets": {
-        "type": "Project",
-        "dependencies": {
-          "Crucible.Engine": "[0.1.0, )",
-          "System.IO.Hashing": "[10.0.14, )"
-        }
-      },
-      "crucible.editor": {
-        "type": "Project",
-        "dependencies": {
-          "Crucible.Assets": "[0.1.0, )",
-          "Crucible.Engine": "[0.1.0, )"
-        }
-      },
       "crucible.engine": {
         "type": "Project"
       }

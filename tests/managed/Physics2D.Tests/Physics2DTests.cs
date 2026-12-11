@@ -5,16 +5,16 @@ using Crucible.Physics2D;
 using Crucible.Scenes;
 using Crucible.Serialization;
 
-namespace Crucible.Tests;
+namespace Crucible.Tests.Physics2DPlugin;
 
-// 2D physics from C# (ADR 0093), under JIT and NativeAOT: the components'
-// defaults, saving (a polygon's points as a fixed array), and a world played
-// by the engine's 2D systems, queried.
+// 2D physics from C# (ADR 0093), on the Physics2D plugin (ADR 0159): the
+// components' defaults, saving (a polygon's points as a fixed array), and a
+// world played by its 2D systems, queried.
 [NotInParallel("jobs")]
 public class Physics2DTests
 {
     [Before(Class)]
-    public static void Register() => EngineComponents.Register();
+    public static void Register() => PluginSetup.Start();
 
     [Test]
     public async Task ComponentsStartUsable()

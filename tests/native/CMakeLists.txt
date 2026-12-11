@@ -86,6 +86,10 @@ target_link_libraries(crucible_native_tests PRIVATE crucible::core_static SDL3::
 # collision tests: started by them, as its module's start would.
 target_link_libraries(crucible_native_tests PRIVATE Tilemaps_Native_static)
 target_include_directories(crucible_native_tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/Tilemaps/Native")
+# The official Physics2D plugin's (ADR 0159), for the Box2D tests:
+# registered by them (registerPhysics2D), as its module's start would.
+target_link_libraries(crucible_native_tests PRIVATE Physics2D_Native_static)
+target_include_directories(crucible_native_tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/Physics2D/Native")
 # The official Physics and CharacterController plugins' (ADR 0156), for
 # their Box3D and character tests: registered by them (registerPhysics,
 # registerCharacterController), as their modules' starts would.

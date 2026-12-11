@@ -16,7 +16,7 @@
     <!-- The official Tilemaps plugin's checks (ADR 0123); the plugin itself sees only the public API. -->
     <InternalsVisibleTo Include="Tilemaps.Editor.Checks" />
     <InternalsVisibleTo Include="SpriteSheets.Editor.Checks" />
-    <InternalsVisibleTo Include="Chains.Editor.Checks" />
+    <InternalsVisibleTo Include="Physics2D.Editor.Checks" />
     <InternalsVisibleTo Include="Lights2D.Editor.Checks" />
     <InternalsVisibleTo Include="Physics.Editor.Checks" />
     <InternalsVisibleTo Include="CharacterController.Editor.Checks" />

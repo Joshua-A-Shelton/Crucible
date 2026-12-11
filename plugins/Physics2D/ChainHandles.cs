@@ -6,12 +6,11 @@ using System.Text.Json.Nodes;
 using Crucible.Assets;
 using Crucible.Assets.Importers;
 using Crucible.Ecs;
-using Crucible.Physics2D;
 using Crucible.UI;
 
 using Crucible.Editor;
 
-namespace Crucible.Chains.Editor;
+namespace Crucible.Physics2D.Editor;
 
 /// <summary>
 /// Edits a Chain collider's points over the viewports (ADR 0095), while Edit

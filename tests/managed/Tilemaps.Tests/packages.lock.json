@@ -140,6 +140,12 @@
       "crucible.engine": {
         "type": "Project"
       },
+      "physics2d": {
+        "type": "Project",
+        "dependencies": {
+          "Crucible.Engine": "[0.1.0, )"
+        }
+      },
       "tilemaps": {
         "type": "Project",
         "dependencies": {
@@ -152,6 +158,7 @@
           "Crucible.Assets": "[0.1.0, )",
           "Crucible.Editor": "[0.1.0, )",
           "Crucible.Engine": "[0.1.0, )",
+          "Physics2D": "[0.1.0, )",
           "Tilemaps": "[0.1.0, )"
         }
       }

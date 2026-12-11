@@ -5,7 +5,7 @@
 
 #include "SubsystemTestSupport.h"
 
-#include <crucible/Physics2D.h>
+#include "Physics2D.h"
 #include <crucible/Transform.h>
 
 #include <doctest/doctest.h>

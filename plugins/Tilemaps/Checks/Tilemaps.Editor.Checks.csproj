@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../Tilemaps.Editor.csproj" Private="false" />
+    <ProjectReference Include="../../Physics2D/Runtime/Physics2D.csproj" Private="false" />
     <ProjectReference Include="../../../src/managed/Crucible.Editor/Crucible.Editor.csproj" Private="false" />
     <ProjectReference Include="../../../src/managed/Crucible.Engine/Crucible.Engine.csproj" Private="false" />
     <ProjectReference Include="../../../src/managed/Crucible.Assets/Crucible.Assets.csproj" Private="false" />

@@ -1069,9 +1069,10 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "SceneLoadingChecks: all [0-9]+ checks passed")
 
-    # A chain's point handles checking themselves (ADR 0095): a copy of the
-    # Walker's project (in the test's folder), a chain made, its points
-    # inserted, moved, and deleted by drags and keys, undone and redone.
+    # A chain's point handles checking themselves (ADR 0095; the Physics2D
+    # plugin's, ADR 0159): a copy of the Walker's project (in the test's
+    # folder), a chain made, its points inserted, moved, and deleted by drags
+    # and keys, undone and redone.
     add_test(NAME launcher.jit.chain-handles
         COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
             --game-arg "warm-project=${walkerWarm}/Walker.crproject"
