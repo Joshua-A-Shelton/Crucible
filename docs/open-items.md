@@ -103,6 +103,15 @@ plugin should cost what it cost in the core. The editor may pay a little
 
 ## Revisit (owner's notes)
 
+- Physics steps slower on Linux than its hardware suggests (owner,
+  2026-12-10): the benchmark's Physics2D.Step is 0.72 ms on the Linux
+  machine (Ryzen 9 7900X, 23 workers) and 0.54 ms on the Windows one
+  (Core i7-9700, 7 workers), though every other row is faster on Linux
+  (ADR 0158); 3D's Physics.Step is about level (1.01 against 1.03,
+  ADRs 0157, 0158), where the Linux machine is much the faster. Find
+  out why: the workers (try fewer), how Box2D's and Box3D's tasks are
+  handed to the job system, the compiler and its flags (GCC against
+  MSVC), or the processor's two dies. → 0155, 0158
 - Flaky Crucible.Engine.Tests (Linux debug, 2026-11-25): in full parallel
   runs, `SettingsComeFromAProjectFileAndTellTheRendererWhichLayersYSort`
   and `ADefaultIsInstalledWhenNothingElseIs` each failed once and passed

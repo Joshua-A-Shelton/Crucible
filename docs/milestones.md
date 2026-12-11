@@ -1778,6 +1778,7 @@ step with design questions first.
     chain under bodies of every 2D shape, hinged chains, characters
     swinging hitboxes, and queries; the same sizes, report, and tests as
     3D's (`samples.physics-bench-2d-jit`, `-aot`, `-match`). Built
+    (2026-12-10); tried by hand by the owner, names settled
     (2026-12-10).
   - **B. The move**, designed after A, its numbers set beside A's.
 

@@ -1,8 +1,9 @@
 # 0158 — A 2D physics benchmark
 
 **Status:** Accepted (2026-12-10); step A of moving 2D physics into an
-official plugin (milestones, after ADRs 0154–0157). Built 2026-12-10.
-Names are placeholders (docs/naming.md).
+official plugin (milestones, after ADRs 0154–0157). Built 2026-12-10;
+tried by hand by the owner. Names settled as built (2026-12-10;
+docs/naming.md).
 
 ## Context
 
@@ -73,7 +74,7 @@ or changed while building are listed below.
   would have met it. Each benchmark's systems look for their own
   scene's component and do nothing without it, so a 2D run carries 3D's
   systems idle, as it will after the move too.
-- **Added while building** (names marked `*` in docs/naming.md):
+- **Added while building** (settled with the rest):
   - `scene=<Arena2D's ID>`, above;
   - `bench_game.cmake`'s `REPORT_NAME`, and `crucible_add_bench_test`'s
     `SCENE` and `REPORT_NAME`;
@@ -130,7 +131,8 @@ The 3D benchmark kept ADR 0157's checksum there too
 Physics2D.Step is faster on Windows than on Linux (0.54 ms against
 0.72) though everything else is slower; why wasn't looked into (the
 machines differ in workers, compiler, and processor). The numbers to
-compare are each machine's own, before and after.
+compare are each machine's own, before and after. Why Linux is slower
+here is an open item (Revisit).
 
 ## Consequences
 
