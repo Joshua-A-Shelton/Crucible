@@ -182,11 +182,15 @@ struct ColliderShape2D
     uint32_t loopKey = 0;
 };
 
-// An entity with a collider and its collider as found.
+// An entity with a collider: its kind and its component in the chunk,
+// valid until the world's next structural change. Not the shape itself:
+// Sync gathers every collider each tick, and a copy of each (seven times
+// this) showed in Physics2D.Sync (ADR 0159).
 struct FoundCollider
 {
     ecs::Entity entity;
-    ColliderShape2D collider;
+    size_t kind;
+    const void* component;
 };
 
 bool same(const ColliderShape2D& a, const ColliderShape2D& b)
@@ -266,6 +270,8 @@ struct PhysicsWorld
     uint32_t collidersVersion = 0;
     // What Sync gathers, kept between ticks: no allocation once warm.
     Vector<FoundCollider> found{tag};
+    // Those without a body yet, made after the rest in entity order.
+    Vector<FoundCollider> unmade{tag};
 };
 
 Vector<PhysicsWorld*> worlds{tag};
@@ -667,8 +673,7 @@ void entitiesWithColliders(const ecs::World& world, Vector<FoundCollider>& into,
                     stride > 0 ? static_cast<const std::byte*>(ecs::readColumn(view, gather.id)) : nullptr;
                 for (uint32_t i = 0; i < ecs::entityCountOf(view); ++i)
                 {
-                    gather.into->pushBack({chunk[i], shapeOf(*gather.world, chunk[i], gather.kind,
-                                                             column != nullptr ? column + i * stride : nullptr)});
+                    gather.into->pushBack({chunk[i], gather.kind, column != nullptr ? column + i * stride : nullptr});
                 }
             },
             &gather);
@@ -908,7 +913,9 @@ void applyMass(Body& body, float mass)
     }
 }
 
-void syncBody(ecs::World& world, PhysicsWorld& physics, ecs::Entity entity, const ColliderShape2D& collider, float step)
+// `known` is the entity's Body if the caller found it already, else null.
+void syncBody(ecs::World& world, PhysicsWorld& physics, ecs::Entity entity, const ColliderShape2D& collider, float step,
+              Body* known = nullptr)
 {
     const RigidBody2D* rigid = ecs::read<RigidBody2D>(world, entity);
     const BodyKind kind = rigid != nullptr ? rigid->kind : BodyKind::Static;
@@ -920,7 +927,7 @@ void syncBody(ecs::World& world, PhysicsWorld& physics, ecs::Entity entity, cons
     // A body is made once its chain is loaded (ADR 0099); one that has a
     // shape keeps it until the new chain is.
     const bool waiting = chainLoading(collider);
-    Body* body = physics.bodies.find(entity.value);
+    Body* body = known != nullptr ? known : physics.bodies.find(entity.value);
     if (body == nullptr && waiting)
     {
         return;
@@ -1215,9 +1222,28 @@ void sync(const loop::SystemContext& context, void*)
     found.clear();
     entitiesWithColliders(world, found, colliderQueries(physics, world));
     const float step = stepOf(context);
+    // Bodies are made in entity order, which is usually the order they were
+    // spawned in, not kind by kind as they're gathered. The order shapes
+    // Box2D's islands and solver: made kind by kind, the benchmark's settled
+    // pile never slept (ADR 0159).
+    Vector<FoundCollider>& unmade = physics.unmade;
+    unmade.clear();
     for (const FoundCollider& each : found)
     {
-        syncBody(world, physics, each.entity, each.collider, step);
+        Body* body = physics.bodies.find(each.entity.value);
+        if (body == nullptr || B2_IS_NULL(body->body))
+        {
+            unmade.pushBack(each);
+            continue;
+        }
+        // No body is added in this loop, so the map doesn't move.
+        syncBody(world, physics, each.entity, shapeOf(world, each.entity, each.kind, each.component), step, body);
+    }
+    std::sort(unmade.begin(), unmade.end(),
+              [](const FoundCollider& a, const FoundCollider& b) { return a.entity.value < b.entity.value; });
+    for (const FoundCollider& each : unmade)
+    {
+        syncBody(world, physics, each.entity, shapeOf(world, each.entity, each.kind, each.component), step);
     }
     // Bodies whose entity, or collider, is gone.
     Vector<uint64_t> gone(tag);
@@ -1930,7 +1956,7 @@ uint32_t startChainLoads(ecs::World& world)
     uint32_t waiting = 0;
     for (const FoundCollider& each : found)
     {
-        waiting += chainLoading(each.collider) ? 1 : 0;
+        waiting += chainLoading(shapeOf(world, each.entity, each.kind, each.component)) ? 1 : 0;
     }
     return waiting;
 }
@@ -2038,7 +2064,8 @@ void drawColliders2D(const ecs::World& world, Vector4 color)
     entitiesWithColliders(world, found);
     for (const FoundCollider& each : found)
     {
-        outline(each.collider, scenes::computeWorldTransform(world, each.entity), color);
+        outline(shapeOf(world, each.entity, each.kind, each.component),
+                scenes::computeWorldTransform(world, each.entity), color);
     }
     // Joints: each anchor, the line between, a slider's axis, a hinge's limits.
     const ecs::ComponentId jointed[] = {ecs::componentIdOf<Joint2D>, ecs::componentIdOf<scenes::Transform2D>};
