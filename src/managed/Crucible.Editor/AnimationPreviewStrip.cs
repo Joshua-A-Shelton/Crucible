@@ -20,6 +20,7 @@ public sealed class AnimationPreviewStrip : UIElement
     private readonly Entity _entity;
     private readonly IconButton _play = new("play", "Play the preview");
     private readonly Slider _scrub = new() { Minimum = 0, Maximum = 1, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly Label _state = new("") { VerticalAlignment = VerticalAlignment.Center, Trimming = TextTrimming.End };
     private readonly Label _time = new("") { VerticalAlignment = VerticalAlignment.Center };
     private readonly ComboBox _clip = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly NumberField _speed = new() { Minimum = 0, Maximum = 10, Step = 0.1, Value = 1, Width = 56 };
@@ -75,12 +76,20 @@ public sealed class AnimationPreviewStrip : UIElement
         choices.Add(_clip);
         DockPanel times = new();
         DockPanel.SetDock(_play, Dock.Left);
-        DockPanel.SetDock(_time, Dock.Left);
-        _time.Margin = new Thickness(6, 0, 0, 0);
+        // What plays and when, in a fixed width so the slider never moves as
+        // they change: the time on the right, the state's name trimmed
+        // before it (its tooltip shows it whole).
+        DockPanel now = new() { Width = TextWidth, Margin = new Thickness(6, 0, 0, 0) };
+        DockPanel.SetDock(now, Dock.Left);
+        DockPanel.SetDock(_time, Dock.Right);
+        _state.Margin = new Thickness(0, 0, 4, 0);
+        _state.Classes.Add("placeholder");
         _time.Classes.Add("placeholder");
+        now.Add(_time);
+        now.Add(_state);
         _scrub.Margin = new Thickness(6, 0, 0, 0);
         times.Add(_play);
-        times.Add(_time);
+        times.Add(now);
         times.Add(_scrub);
         StackPanel body = new() { Spacing = 4, Margin = new Thickness(0, 4, 0, 0) };
         body.Add(heading);
@@ -94,8 +103,13 @@ public sealed class AnimationPreviewStrip : UIElement
 
     internal IconButton PlayButton => _play;
 
+    internal Slider Scrubber => _scrub;
+
     /// <summary>What it shows of the time: the state's name while a state machine plays, then "time / length s".</summary>
-    public string TimeText => _time.Text;
+    public string TimeText => _state.Text.Length > 0 ? $"{_state.Text} {_time.Text}" : _time.Text;
+
+    // Room for "10.00 / 10.00 s" and a short state's name.
+    private const float TextWidth = 140;
 
     /// <summary>The clips offered: "Inherit from" its source first, then the model's or sprite sheet's, by name.</summary>
     public IReadOnlyList<string> ClipNames => _clip.Options;
@@ -135,6 +149,7 @@ public sealed class AnimationPreviewStrip : UIElement
         Visibility = _shell.IsPlaying ? Visibility.Collapsed : Visibility.Visible;
         if (!previewing)
         {
+            _state.Text = "";
             _time.Text = "";
             Follow(0);
             return;
@@ -142,7 +157,8 @@ public sealed class AnimationPreviewStrip : UIElement
         float time = _shell.PreviewTime;
         float length = _shell.PreviewLength;
         string state = _clip.SelectedIndex <= 0 ? StateName() : "";
-        _time.Text = length > 0 ? $"{(state.Length > 0 ? state + " " : "")}{time:0.00} / {length:0.00} s" : "Loading…";
+        _state.Text = length > 0 ? state : "";
+        _time.Text = length > 0 ? $"{time:0.00} / {length:0.00} s" : "Loading…";
         if (running && length > 0)
         {
             Follow(time / length);

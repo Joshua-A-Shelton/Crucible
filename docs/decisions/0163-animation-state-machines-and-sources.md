@@ -62,8 +62,12 @@ reads the old names (ADR 0162's rule).
 
 ## Consequences
 
-- A long state name shortens the slider while it shows, since the two
-  share a line.
+- What plays and when share a fixed width before the slider, the time on
+  the right and the state's name trimmed before it (its tooltip shows it
+  whole), so the slider never moves as they change. First built sized to
+  its text, the slider jumped as the state's name changed; the owner
+  asked for a fixed width or the name moved after the slider, and a
+  fixed width keeps both of the slider's ends still.
 - Projects with `.crstates` files rename them to `.cranimstates`; their
   GUIDs are inside, so references keep working. Saved scenes naming the
   old components lose their sources, as with ADR 0162.
@@ -75,4 +79,4 @@ The names above, plus:
 - tests `AnimationStateMachineImporterTests`* (its
   `AnAnimationStateMachineImportsLaidOutForTheRuntime`*) and the native
   `AnimationStateMachineTests.cpp`*;
-- `AnimationPreviewStrip.Inherited`* (internal).
+- `AnimationPreviewStrip.Inherited`* and `Scrubber`* (internal).

@@ -143,10 +143,13 @@ internal sealed class AnimationPreviewChecks : GameSystem
         V.Save(shell.Main.Surface, Path.Combine(_folder, "animation-preview.png"));
         Check(strip.TimeText.StartsWith("Idle ", StringComparison.Ordinal) || strip.TimeText.StartsWith("Walk ", StringComparison.Ordinal),
             "the time names the state playing", strip.TimeText);
+        float scrubAt = strip.Scrubber.Bounds.X;
 
         // A clip in place of its state machine.
         strip.Choose(1);
         yield return 2;
+        Check(strip.Scrubber.Bounds.X == scrubAt, "the slider stays put when no state is named",
+            $"{scrubAt} then {strip.Scrubber.Bounds.X}");
         started = Environment.TickCount64;
         while (Environment.TickCount64 - started < 15000 && shell.PreviewTime <= 0.1f)
         {

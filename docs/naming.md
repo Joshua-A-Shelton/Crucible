@@ -2630,4 +2630,4 @@ settled. The ADR 0162 rows above carry the sources' new names.
 | Importer "AnimationStateMachine"*, `AnimationStateMachineImporter`*, `AnimationStateMachineImportSettings`* (version 3) | C# | |
 | `AnimationStateMachineFile.h`*, `animationStateMachineFileKind`*, `animationStateMachineFileVersion`*, `AnimationStateMachineInfo`* | Native, the file | Tag `STAT`, other structs kept |
 | "Inherit from State Machine Animation Source"*, "Inherit from Clip Animation Source"* (and 2D), "Inherit (no source)"* | Preview strip | The first clip choice |
-| `AnimationStateMachineImporterTests`* (`AnAnimationStateMachineImportsLaidOutForTheRuntime`*), `AnimationStateMachineTests.cpp`*; `AnimationPreviewStrip.Inherited`* (internal) | Tests, editor | Added while building |
+| `AnimationStateMachineImporterTests`* (`AnAnimationStateMachineImportsLaidOutForTheRuntime`*), `AnimationStateMachineTests.cpp`*; `AnimationPreviewStrip.Inherited`*, `Scrubber`* (internal) | Tests, editor | Added while building |
