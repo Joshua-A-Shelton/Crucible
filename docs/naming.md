@@ -682,9 +682,9 @@ owner tried step 3 by hand):
 
 ## State machines, events, root motion, and IK (2026-11-10, M8 step 4)
 
-Settled as drafted: the source `.crstates` (JSON) imported into
-`.crstatemachine` (kind `STAT`) by the importer "StateMachine" (C#
-`StateMachineImporter`); `Animator.stateMachine`, `Animator.rootMotion`;
+Settled as drafted: the source `.cranimstates` (JSON) imported into
+`.cranimmachine` (kind `STAT`) by the importer "AnimationStateMachine" (C#
+`AnimationStateMachineImporter`); `Animator.stateMachine`, `Animator.rootMotion`;
 the JSON's `"Parameters"` (`"Name"`, `"Type"`: `"Float"`/`"Bool"`/`"Trigger"`,
 `"Default"`), `"States"` (`"Name"`, `"Clip"` or `"Blend"` with
 `"Parameters"` and `"Clips"` of `"Clip"` and `"At"`, `"Speed"`, `"Loop"`),
@@ -704,19 +704,19 @@ with `"Events"` (`"Name"`, `"Time"`) and `"Windows"` (`"Name"`, `"Start"`,
 `maxAngle`, `weight`, `fadeSeconds`), `clearIk`, `maxIkSlots`, C#
 `Animator.SetTwoBoneIk`, `SetLookAt`, `ClearIk`; ADR 0081 "State machines,
 events, root motion, and IK", `docs/learning/state-machines-and-events.md`,
-`docs/learning/root-motion-and-ik.md`; `StateMachineTests`,
+`docs/learning/root-motion-and-ik.md`; `AnimationStateMachineTests`,
 `BlendSpaceTests`, `AnimationEventTests`, `RootMotionTests`, `IkTests`,
-`StateMachineImporterTests`; `Walker.crstates`. Names added while building
+`AnimationStateMachineImporterTests`; `Walker.cranimstates`. Names added while building
 (marked *) settled as drafted too (after the owner tried step 4 by hand):
 
 | Name | What it is |
 |---|---|
 | C# `AnimationEvent.NameOf`* | The hash of a name; `AnimationEvent.Name`, as drafted, clashes with the struct's `Name` field |
 | C# `Animator.LastRootMotion`*, `Animator.Events`*, `Animator.OpenWindows`* | The C# side of `rootMotion` (`RootMotion` is the Animator's field), `events`, and `openWindows` |
-| crucible/StateMachineFile.h*: `stateMachineFileKind`*, `stateMachineFileVersion`*, `maxBlendDimensions`*, `StateMachineInfo`* (`start`, `parameterCount`, `stateCount`, `transitionCount`), `ParameterType`* (`Float`, `Bool`, `Trigger`), `StateParameter`* (`defaultValue`), `StateEntry`* (`firstMotion`, `motionCount`, `dimensions`, `blendParameters`, `speed`, `loop`), `StateMotion`* (`clip`, `position`), `StateTransition`* (`from`, `to`, `blendSeconds`, `exitTime`, `firstCondition`, `conditionCount`), `ConditionOp`* (`Greater`, `Less`, `Equal`, `NotEqual`, `Set`), `TransitionCondition`* (`parameter`, `op`, `value`); the sections `INFO`, `PARM`, `STAT`, `MOTN`, `TRAN`, `COND`, `NAME`* | The state machine file |
+| crucible/AnimationStateMachineFile.h*: `animationStateMachineFileKind`*, `animationStateMachineFileVersion`*, `maxBlendDimensions`*, `AnimationStateMachineInfo`* (`start`, `parameterCount`, `stateCount`, `transitionCount`), `ParameterType`* (`Float`, `Bool`, `Trigger`), `StateParameter`* (`defaultValue`), `StateEntry`* (`firstMotion`, `motionCount`, `dimensions`, `blendParameters`, `speed`, `loop`), `StateMotion`* (`clip`, `position`), `StateTransition`* (`from`, `to`, `blendSeconds`, `exitTime`, `firstCondition`, `conditionCount`), `ConditionOp`* (`Greater`, `Less`, `Equal`, `NotEqual`, `Set`), `TransitionCondition`* (`parameter`, `op`, `value`); the sections `INFO`, `PARM`, `STAT`, `MOTN`, `TRAN`, `COND`, `NAME`* | The state machine file |
 | `ClipEvent`* (`time`, `name`), `ClipWindow`* (`start`, `end`, `name`) | Events and windows in a clip file |
 | C# `MeshImportSettings.Clips`*, `ClipImportSettings`* (`Events`, `Windows`), `ClipEventSettings`*, `ClipWindowSettings`*, `MeshImporter.ClipEventSection`*, `ClipWindowSection`*, `ClipInfoSection`* | Clip events in the import settings |
-| C# `StateMachineImportSettings`*, `StateMachineImporter.Build`* | The importer's settings (none) and its JSON-to-sections step |
+| C# `AnimationStateMachineImportSettings`*, `AnimationStateMachineImporter.Build`* | The importer's settings (none) and its JSON-to-sections step |
 | `AnimationEventKind`* | Whether an event is an event or a window opening or closing |
 | `loop::SystemContext::frameStartNs`* | The frame's start on the input clock, for native systems |
 | `advancePoses`' `frameStartNs`*; the parameters `setting`* (`setFloat`, `setBool`) | Arguments (`value` is reserved by the binding generator) |
@@ -1142,7 +1142,7 @@ owner tried step 8 by hand):
 
 | Name | What it is |
 |---|---|
-| Assets/Models/Level.crstates*, its parameter `Arrived`*, its states `Idle`*, `Swing`*, `Walk`* | The scene's state machine |
+| Assets/Models/Level.cranimstates*, its parameter `Arrived`*, its states `Idle`*, `Swing`*, `Walk`* | The scene's state machine |
 | "Strike Hitbox"* | The scene's hitbox entity, under "Foot Attachment" |
 | `make_walker.py`'s `swing`*, `KICK`*; Level.bin* | The generators |
 | Route.cs's `Progress`*, `Length`*; the reports "Walker.Route: …"* and Kicks' "… ms into its window"* | The game code |
@@ -2593,7 +2593,7 @@ settled.
 | `render2d::previewSpriteClip`*, `advanceSpritePreview`*, `setSpritePreviewTime`*, `spritePreviewTime`*, `spritePreviewLength`*, `endSpritePreview`* (added while building) | Native, behind the above | The sprite animator's side |
 | `PreviewClock`* (`IsRunning`, `Speed`, `Time`, `Tick`) | Editor | The shared clock |
 | `AnimationPreviewStrip`* (`ClipNames`, `PlayOrPause`, `Choose`, `Scrub`, `TimeText`*); `ComponentSection.Preview`* (added while building) | Editor | The Inspector's strip |
-| UI: "Preview"*, "Its own"*, "Speed"*, "Play the preview"*, "Pause, to scrub"; after the owner's try: "Clip"*, the state's name before the time ("Not played: the state machine chooses" removed by ADR 0162) | Labels | |
+| UI: "Preview"*, "Its own"* (now "Inherit from", ADR 0163), "Speed"*, "Play the preview"*, "Pause, to scrub"; after the owner's try: "Clip"*, the state's name before the time ("Not played: the state machine chooses" removed by ADR 0162) | Labels | |
 | `Shell.PreviewedEntity`*; `StartScenePreview`*, `EndScenePreview`*, `PreviewClip`*, `SetPreviewTime`*, `PreviewTime`*, `PreviewLength`*, `ScenePreviewClock`*, `PreviewedClip`*, `IsPreviewing`* (added while building, internal; `PreviewFieldClip` removed by ADR 0162) | Editor | The shell's preview |
 | `AnimationPreviewChecks`*, launcher.jit.animation-preview* | Checks | |
 
@@ -2606,12 +2606,28 @@ settled.
 |---|---|---|
 | ADR 0162 "An animator's pose and its source"*; a "One job per component"* section in `docs/learning/choosing-components.md` | Decision record, learning note | |
 | `Animator` (kept): Skeleton, Speed, Root Motion | 3D component | The pose |
-| `ClipPlayer`*: Clip, Loop | 3D component, requires Animator | Plays one clip on the base |
-| `StateMachinePlayer`*: State Machine | 3D component, requires Animator | A state machine plays the base |
+| `ClipAnimationSource`*: Clip, Loop | 3D component, requires Animator | Plays one clip on the base |
+| `StateMachineAnimationSource`*: State Machine | 3D component, requires Animator | A state machine plays the base |
 | `SpriteAnimator` (kept): Speed | 2D component | The sprite's "pose" |
-| `ClipPlayer2D`*: Clip | 2D component, requires SpriteAnimator | |
-| `StateMachinePlayer2D`*: State Machine | 2D component, requires SpriteAnimator | |
-| "Has a ClipPlayer and a StateMachinePlayer; the state machine plays"* (and the 2D one) | Inspector warning | Both sources on one entity |
-| `Animator.Play` (kept) | C# | Sets the ClipPlayer's Clip; fails without one |
-| `AnimatorSplitTests`* (`APlayerAddsItsAnimator`*, `AnAnimatorWithBothSourcesIsWarned`*); native "Without a ClipPlayer play() is refused and the Animator holds its pose"* (added while building) | Tests | |
+| `ClipAnimationSource2D`*: Clip | 2D component, requires SpriteAnimator | |
+| `StateMachineAnimationSource2D`*: State Machine | 2D component, requires SpriteAnimator | |
+| "Has a ClipAnimationSource and a StateMachineAnimationSource; the state machine plays"* (and the 2D one) | Inspector warning | Both sources on one entity |
+| `Animator.Play` (kept) | C# | Sets the ClipAnimationSource's Clip; fails without one |
+| `AnimatorSplitTests`* (`ASourceAddsItsAnimator`*, `AnAnimatorWithBothSourcesIsWarned`*); native "Without a ClipAnimationSource play() is refused and the Animator holds its pose"* (added while building) | Tests | |
 | `Shell.BothSources`*, `Both`* (added while building, internal) | Editor | The warning |
+
+## Animation state machines and sources (2026-12-11, ADR 0163)
+
+Approved before building by the owner (2026-12-11); marked `*` until
+settled. The ADR 0162 rows above carry the sources' new names.
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0163 "Animation state machines and animation sources"*; a "Names that can't be read two ways"* section in `docs/learning/choosing-components.md` | Decision record, learning note | |
+| `ClipAnimationSource`*, `StateMachineAnimationSource`*, `ClipAnimationSource2D`*, `StateMachineAnimationSource2D`* (were `ClipPlayer`, `StateMachinePlayer`, and the 2D ones) | Components | What plays an animator |
+| Asset kind `AnimationStateMachine`* (was `StateMachine`) | Editor | Its tile, `workflow` icon |
+| `.cranimstates`*, `.cranimmachine`* (were `.crstates`, `.crstatemachine`); the samples' `Walker.cranimstates`, `Level.cranimstates` | Files | Authored and imported |
+| Importer "AnimationStateMachine"*, `AnimationStateMachineImporter`*, `AnimationStateMachineImportSettings`* (version 3) | C# | |
+| `AnimationStateMachineFile.h`*, `animationStateMachineFileKind`*, `animationStateMachineFileVersion`*, `AnimationStateMachineInfo`* | Native, the file | Tag `STAT`, other structs kept |
+| "Inherit from State Machine Animation Source"*, "Inherit from Clip Animation Source"* (and 2D), "Inherit (no source)"* | Preview strip | The first clip choice |
+| `AnimationStateMachineImporterTests`* (`AnAnimationStateMachineImportsLaidOutForTheRuntime`*), `AnimationStateMachineTests.cpp`*; `AnimationPreviewStrip.Inherited`* (internal) | Tests, editor | Added while building |

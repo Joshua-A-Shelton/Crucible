@@ -5,6 +5,11 @@ the owner (the Walker's state machine taking turns between Idle and a walk
 that moves it by root motion). Names, including those added while
 building, settled by the owner as drafted (docs/naming.md).
 
+**Renamed (2026-12-11, ADR 0163):** state machines are animation state
+machines: `.cranimstates` imported into `.cranimmachine` by the
+AnimationStateMachine importer, named so throughout this record. They
+are played by an animation source beside the Animator (ADR 0162).
+
 **Renamed (2026-11-16, ADR 0096):** the skeleton's joints are bones
 throughout, in code, file tags, and this record; physics joints keep
 their name.
@@ -22,9 +27,9 @@ look-at IK.
 
 Decided by the owner (2026-11-10):
 
-1. **State machines are JSON, imported.** A hand-edited `.crstates` (its
-   GUID inside, like materials) is imported into a binary `.crstatemachine`
-   (StateMachineFile.h); a graph editor (ADR 0026, the action RPG) will
+1. **State machines are JSON, imported.** A hand-edited `.cranimstates` (its
+   GUID inside, like materials) is imported into a binary `.cranimmachine`
+   (AnimationStateMachineFile.h); a graph editor (ADR 0026, the action RPG) will
    write the same JSON.
 2. **Events and windows live in the model's sidecar,** per clip, and are
    baked into the `.crclip` (EVNT, WNDW). They belong to the clip's
@@ -134,20 +139,20 @@ Decided by the owner (2026-11-10):
 
 ## As built
 
-- crucible/StateMachineFile.h, src/native/core/StateMachine.h* and .cpp*
+- crucible/AnimationStateMachineFile.h, src/native/core/StateMachine.h* and .cpp*
   (reading, blend space weights, choosing transitions); Animation.cpp (the
   rest); crucible/ClipFile.h (`ClipEvent`, `ClipWindow`);
   `loop::SystemContext::frameStartNs`*.
-- C#: `StateMachineImporter` (Crucible.Assets), `MeshImportSettings.Clips`
+- C#: `AnimationStateMachineImporter` (Crucible.Assets), `MeshImportSettings.Clips`
   with `ClipImportSettings`*, `ClipEventSettings`*, `ClipWindowSettings`*;
-  the Animator's new calls; the editor imports `.crstates`.
+  the Animator's new calls; the editor imports `.cranimstates`.
 - The Walker: "WalkForward", footsteps on Walk and WalkForward at 0 and
-  0.5 s, and `Walker.crstates`: Idle and Walk (a blend space by Speed from
+  0.5 s, and `Walker.cranimstates`: Idle and Walk (a blend space by Speed from
   Walk in place to WalkForward, Speed 1.7 by default) taking turns by exit
   time, so it shows itself off without code.
-- Tests: `StateMachineTests`, `BlendSpaceTests`, `AnimationEventTests`,
+- Tests: `AnimationStateMachineTests`, `BlendSpaceTests`, `AnimationEventTests`,
   `RootMotionTests`, `IkTests` (native, against the scalar reference where
-  poses are compared); `StateMachineImporterTests` and the Walker's import in
+  poses are compared); `AnimationStateMachineImporterTests` and the Walker's import in
   `SubAssetTests` (managed).
 - Not covered by a test: root motion from a clip that turns (the Walker
   walks straight).

@@ -37,7 +37,7 @@ Decided by the owner (2026-11-10):
 ## The demonstration
 
 - **The scene:** a sky, a sun, a camera that is also the listener, and the
-  Walker (a prefab instance of its model) with its Animator (Walker.crstates,
+  Walker (a prefab instance of its model) with its Animator (Walker.cranimstates,
   root motion on), `Footsteps`* (the sound, a volume), and `Circle`* (a
   radius, 3 m).
 - **`FootstepSystem`** (LateUpdate, after "Animation.Update"):

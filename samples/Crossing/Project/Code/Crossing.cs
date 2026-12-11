@@ -213,9 +213,9 @@ public sealed class HeroSystem : GameSystem
             (_, > 0, false) => hero.IdleUp,
             _ => hero.IdleDown,
         };
-        if (world.Has(entity, Components.Of<ClipPlayer2D>()) && world.Read<ClipPlayer2D>(entity).Clip != clip)
+        if (world.Has(entity, Components.Of<ClipAnimationSource2D>()) && world.Read<ClipAnimationSource2D>(entity).Clip != clip)
         {
-            world.Get<ClipPlayer2D>(entity).Clip = clip;
+            world.Get<ClipAnimationSource2D>(entity).Clip = clip;
         }
     }
 

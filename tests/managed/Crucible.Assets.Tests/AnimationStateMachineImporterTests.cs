@@ -5,9 +5,9 @@ using Crucible.Binary;
 
 namespace Crucible.Tests;
 
-// The StateMachine importer (ADR 0081): a .crstates (JSON, its GUID inside)
-// checked and laid out as StateMachineFile.h has it, in a .crstatemachine.
-public class StateMachineImporterTests
+// The AnimationStateMachine importer (ADRs 0081, 0163): a .cranimstates (JSON, its GUID inside)
+// checked and laid out as AnimationStateMachineFile.h has it, in a .cranimmachine.
+public class AnimationStateMachineImporterTests
 {
     private const string Idle = "5b2d9abd-9735-4e60-a088-9e28ed3d37ea";
     private const string Walk = "10880ff6-b22a-451e-a23a-d6729d1f813d";
@@ -20,8 +20,8 @@ public class StateMachineImporterTests
 
         public ImportResult Import(string text)
         {
-            File.WriteAllText(Path.Combine(Project.AssetsFolder, "Walker.crstates"), text);
-            return AssetDatabase.Open(Project, [new StateMachineImporter()]).ImportAll().Single();
+            File.WriteAllText(Path.Combine(Project.AssetsFolder, "Walker.cranimstates"), text);
+            return AssetDatabase.Open(Project, [new AnimationStateMachineImporter()]).ImportAll().Single();
         }
 
         public void Dispose() => Directory.Delete(Project.Root, recursive: true);
@@ -31,7 +31,7 @@ public class StateMachineImporterTests
         MemoryMarshal.Cast<byte, T>(file.Read(file.Find(Tag.Of(tag)))).ToArray();
 
     [Test]
-    public async Task AStateMachineImportsLaidOutForTheRuntime()
+    public async Task AnAnimationStateMachineImportsLaidOutForTheRuntime()
     {
         using Scratch scratch = new();
         ImportResult result = scratch.Import($$"""
@@ -59,10 +59,10 @@ public class StateMachineImporterTests
             }
             """);
         await Assert.That(result.Error).IsNull();
-        await Assert.That(result.OutputPath!).EndsWith(".crstatemachine");
-        using ImportedFile file = ImportedFile.Open(result.OutputPath!, StateMachineImporter.Kind,
-            StateMachineImporter.KindVersion);
-        StateMachineInfo info = Table<StateMachineInfo>(file, "INFO").Single();
+        await Assert.That(result.OutputPath!).EndsWith(".cranimmachine");
+        using ImportedFile file = ImportedFile.Open(result.OutputPath!, AnimationStateMachineImporter.Kind,
+            AnimationStateMachineImporter.KindVersion);
+        AnimationStateMachineInfo info = Table<AnimationStateMachineInfo>(file, "INFO").Single();
         await Assert.That(info.Start).IsEqualTo(1u);
         await Assert.That(info.ParameterCount).IsEqualTo(3u);
         StateParameter[] parameters = Table<StateParameter>(file, "PARM");

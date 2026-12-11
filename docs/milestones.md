@@ -547,7 +547,7 @@ instance with a pose into the frame's skinned vertices, which every pass
 (shadows included) draws like a static mesh; posed bounds from each bone's
 reach; a draw per skinned instance.
 Tried by hand by the owner on KWin. Step 3 is done. Step 4 built (ADR
-0081): state machines as imported JSON (.crstates) with Float, Bool and
+0081): state machines as imported JSON (.cranimstates) with Float, Bool and
 Trigger parameters, exit times, and 1D blend spaces kept in phase; events
 and windows from the model's sidecar, timestamped where the clip passed
 them; root motion through moveCharacter; two-bone and look-at IK slots.
@@ -723,7 +723,7 @@ decision made at its start):
      Then the owner tries it by hand.
 
    Step 8 built (ADR 0097): the level (154 triangles, one Mesh Collider),
-   the Swing clip and Strike window, Level.crstates, Code/Route.cs, and
+   the Swing clip and Strike window, Level.cranimstates, Code/Route.cs, and
    Level.crscene; KickSystem reports a hit's time into its window. At 30
    fps the hit lands 0.14 ms earlier than at 60 to 240 fps (which agree
    within 10 µs): the sweep's screw between frames isn't the kick's curve
@@ -1199,7 +1199,7 @@ Step 3 designed (2026-11-19, names settled before building):
 - **`SpriteAnimator`** (`clip`, `speed`, `stateMachine`; C++
   `crucible::render2d`, C# `Crucible.Render2D`), the 2D counterpart of
   `Animator`: plays a clip on its entity's Sprite (setting its region),
-  or lets a `.crstatemachine` choose (the owner's choice: in step 3, a
+  or lets a `.cranimmachine` choose (the owner's choice: in step 3, a
   frame-based path through the state machine runtime; parameters,
   transitions, and exit times as for 3D, blend times meaningless for
   frames).
@@ -1802,11 +1802,18 @@ step with design questions first.
   ends with the selection or Play. Built (2026-12-11).
 - **An animator's pose and its source** (ADR 0162, after the owner's try
   of 0161): the Animator keeps the pose (skeleton, speed, root motion);
-  a `ClipPlayer` or a `StateMachinePlayer` beside it says what plays, and
-  2D has `ClipPlayer2D` and `StateMachinePlayer2D` beside SpriteAnimator.
+  a `ClipAnimationSource` or a `StateMachineAnimationSource` beside it says what plays, and
+  2D has `ClipAnimationSource2D` and `StateMachineAnimationSource2D` beside SpriteAnimator.
   Both is warned about. The samples' scenes rewritten once, no upgrader
   (the owner's rule: test scenes don't shape the engine). Built
   (2026-12-11). Next: re-save the samples and delete the old upgraders.
+- **Animation state machines and sources** (ADR 0163, after the owner's
+  try of 0162): the players are animation sources
+  (`ClipAnimationSource`, `StateMachineAnimationSource`, and their 2D
+  ones), state machines are animation state machines (`.cranimstates`,
+  `.cranimmachine`), and the preview strip puts the clip choice
+  above Play, the state and time before the slider, and "Inherit from"
+  its source first. Built (2026-12-11).
 
 ## After the review: the first game
 

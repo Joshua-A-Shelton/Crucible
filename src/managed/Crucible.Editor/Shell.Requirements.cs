@@ -140,13 +140,13 @@ internal sealed partial class Shell
         return warnings;
     }
 
-    // A clip player and a state machine player on one animator (ADR 0162):
+    // A clip source and a state machine source on one animator (ADR 0162):
     // the state machine plays; said on the Animator's (or SpriteAnimator's) card.
     private string? BothSources(Entity entity, Type component) =>
         component == typeof(Crucible.Animation.Animator)
-            ? Both<Crucible.Animation.ClipPlayer, Crucible.Animation.StateMachinePlayer>(entity)
+            ? Both<Crucible.Animation.ClipAnimationSource, Crucible.Animation.StateMachineAnimationSource>(entity)
             : component == typeof(Crucible.Render2D.SpriteAnimator)
-                ? Both<Crucible.Render2D.ClipPlayer2D, Crucible.Render2D.StateMachinePlayer2D>(entity)
+                ? Both<Crucible.Render2D.ClipAnimationSource2D, Crucible.Render2D.StateMachineAnimationSource2D>(entity)
                 : null;
 
     private string? Both<TClip, TMachine>(Entity entity) where TClip : unmanaged where TMachine : unmanaged =>

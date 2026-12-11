@@ -47,13 +47,13 @@ public partial struct PixelCamera
 /// <summary>
 /// Frame animation (ADR 0107, 0162): its entity's <see cref="Sprite"/>
 /// animated, at a speed. What plays sits beside it: a
-/// <see cref="ClipPlayer2D"/> or a <see cref="StateMachinePlayer2D"/>.
+/// <see cref="ClipAnimationSource2D"/> or a <see cref="StateMachineAnimationSource2D"/>.
 /// Declared in C++ (crucible/Sprite.h); this half adds saving and the speed
 /// it starts with. Its machine's parameters are set, and its events read,
 /// with the calls 3D characters use (<see cref="Animation.Animator.SetFloat"/>,
 /// <see cref="Animation.Animator.Events"/>, ...).
 /// </summary>
-[System.ComponentModel.Category("2D"), System.ComponentModel.Description("Animates the entity's Sprite; a ClipPlayer2D or StateMachinePlayer2D plays it.")]
+[System.ComponentModel.Category("2D"), System.ComponentModel.Description("Animates the entity's Sprite; a ClipAnimationSource2D or StateMachineAnimationSource2D plays it.")]
 [Serialized]
 [Crucible.Scenes.ComponentIcon("film")]
 public partial struct SpriteAnimator
@@ -68,7 +68,7 @@ public partial struct SpriteAnimator
 [System.ComponentModel.Category("2D"), System.ComponentModel.Description("Plays one sprite clip on the entity's SpriteAnimator.")]
 [Serialized]
 [Crucible.Scenes.ComponentIcon("clapperboard")]
-public partial struct ClipPlayer2D
+public partial struct ClipAnimationSource2D
 {
 }
 
@@ -76,6 +76,6 @@ public partial struct ClipPlayer2D
 [System.ComponentModel.Category("2D"), System.ComponentModel.Description("A state machine chooses the sprite clips of the entity's SpriteAnimator.")]
 [Serialized]
 [Crucible.Scenes.ComponentIcon("workflow")]
-public partial struct StateMachinePlayer2D
+public partial struct StateMachineAnimationSource2D
 {
 }

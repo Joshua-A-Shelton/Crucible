@@ -651,7 +651,7 @@ public sealed class AssetTile : UIElement
 
     /// <summary>
     /// Its kind, as its picture shows it: Folder, Model, Prefab, Texture,
-    /// Scene, Shader, Font, Style, Material, Sound, StateMachine, Chain, a
+    /// Scene, Shader, Font, Style, Material, Sound, AnimationStateMachine, Chain, a
     /// plugin importer's name (Tilemap, Tileset), or File.
     /// </summary>
     public string Kind =>
@@ -661,7 +661,7 @@ public sealed class AssetTile : UIElement
         : Asset?.Importer switch
         {
             "Mesh" or "Fbx" => "Model",
-            "Texture" or "Shader" or "Font" or "Style" or "Material" or "Sound" or "StateMachine" or "Chain" => Asset.Importer,
+            "Texture" or "Shader" or "Font" or "Style" or "Material" or "Sound" or "AnimationStateMachine" or "Chain" => Asset.Importer,
             // A plugin's importer with an icon (ADR 0138): Tilemap, Tileset.
             { } importer when ImporterIcons.ContainsKey(importer) => importer,
             _ => "File",
@@ -952,7 +952,7 @@ public sealed class AssetTile : UIElement
         "Font" => "type",
         "Style" => "palette",
         "Sound" => "audio-lines",
-        "StateMachine" => "workflow",
+        "AnimationStateMachine" => "workflow",
         "Chain" => "spline",
         _ => ImporterIcons.GetValueOrDefault(kind, "file"),
     };

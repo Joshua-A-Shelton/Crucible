@@ -81,13 +81,13 @@ struct Hero
         *ecs::get<render2d::SpriteAnimator>(*world, entity) = {1.0f};
         if (clip != 0)
         {
-            ecs::addComponent(*world, entity, ecs::componentIdOf<render2d::ClipPlayer2D>);
-            ecs::get<render2d::ClipPlayer2D>(*world, entity)->clip = idOf(clip);
+            ecs::addComponent(*world, entity, ecs::componentIdOf<render2d::ClipAnimationSource2D>);
+            ecs::get<render2d::ClipAnimationSource2D>(*world, entity)->clip = idOf(clip);
         }
         if (machine != 0)
         {
-            ecs::addComponent(*world, entity, ecs::componentIdOf<render2d::StateMachinePlayer2D>);
-            ecs::get<render2d::StateMachinePlayer2D>(*world, entity)->stateMachine = idOf(machine);
+            ecs::addComponent(*world, entity, ecs::componentIdOf<render2d::StateMachineAnimationSource2D>);
+            ecs::get<render2d::StateMachineAnimationSource2D>(*world, entity)->stateMachine = idOf(machine);
         }
     }
 

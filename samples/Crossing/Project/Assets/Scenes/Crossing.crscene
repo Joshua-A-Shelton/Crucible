@@ -1010,7 +1010,7 @@
         "Crucible.Render2D.SpriteAnimator": {
           "Speed": 1
         },
-        "Crucible.Render2D.ClipPlayer2D": {
+        "Crucible.Render2D.ClipAnimationSource2D": {
           "Clip": "acd03f95-78ec-5f64-b6f6-a30b5085c6f2"
         },
         "Crucible.Physics2D.RigidBody2D": {

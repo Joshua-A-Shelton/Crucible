@@ -386,7 +386,7 @@ internal sealed partial class Shell
     internal static Importer[] BuiltInImporters() =>
     [
         new TextureImporter(), new MeshImporter(), new ShaderImporter(), new MaterialImporter(), new FontImporter(), new StyleImporter(),
-        new StateMachineImporter(), new SoundImporter(), new InputImporter(),
+        new AnimationStateMachineImporter(), new SoundImporter(), new InputImporter(),
     ];
 
     // Everything changed since the last import, imported now; the renderer

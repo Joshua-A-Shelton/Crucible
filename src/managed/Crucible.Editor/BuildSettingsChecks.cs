@@ -170,15 +170,15 @@ internal sealed class BuildSettingsChecks : GameSystem
         V.Click(root, V.Center(panel.IncludeAdder));
         yield return 2;
         string[] choices = [.. panel.IncludeAdder.Options];
-        Check(choices.Length > 0 && choices[0].EndsWith('/') && !choices.Contains("Sounds/") && choices.Contains("Models/Level.crstates"),
+        Check(choices.Length > 0 && choices[0].EndsWith('/') && !choices.Contains("Sounds/") && choices.Contains("Models/Level.cranimstates"),
             "the include drop-down offers folders, then assets", string.Join(",", choices));
-        panel.IncludeAdder.SelectedIndex = Array.IndexOf(choices, "Models/Level.crstates");
+        panel.IncludeAdder.SelectedIndex = Array.IndexOf(choices, "Models/Level.cranimstates");
         panel.IncludeAdder.Popup.Close();
         yield return 2;
-        Check(Rows(panel.IncludeRows) == "Sounds/ folder, 1 asset|Level.crstates Models/", "picking one includes it",
+        Check(Rows(panel.IncludeRows) == "Sounds/ folder, 1 asset|Level.cranimstates Models/", "picking one includes it",
             Rows(panel.IncludeRows));
         BuildSettings saved = Project.Open(projectFile).Build;
-        Check(string.Join(",", saved.Include) == "Sounds,Models/Level.crstates" && saved.Scenes.Count == 1,
+        Check(string.Join(",", saved.Include) == "Sounds,Models/Level.cranimstates" && saved.Scenes.Count == 1,
             "every change is saved", string.Join(",", saved.Include));
 
         // ReadyToRun, on by default, turned off and on, saved each time.

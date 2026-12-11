@@ -12,11 +12,11 @@ namespace Crucible.Animation;
 /// <summary>
 /// A character's pose (ADR 0079, 0162): the skeleton it has (a model asset),
 /// how fast it plays, and root motion. What plays its base sits beside it:
-/// a <see cref="ClipPlayer"/> or a <see cref="StateMachinePlayer"/>; with
+/// a <see cref="ClipAnimationSource"/> or a <see cref="StateMachineAnimationSource"/>; with
 /// neither, it holds the bind pose. Skinned meshes on it or below it use
 /// its pose.
 /// </summary>
-[System.ComponentModel.Category("Animation"), System.ComponentModel.Description("Poses a skeleton's model; a ClipPlayer or StateMachinePlayer plays it.")]
+[System.ComponentModel.Category("Animation"), System.ComponentModel.Description("Poses a skeleton's model; a ClipAnimationSource or StateMachineAnimationSource plays it.")]
 [Serialized]
 [Crucible.Scenes.ComponentIcon("person-standing")]
 public partial struct Animator
@@ -29,8 +29,8 @@ public partial struct Animator
     /// <summary>
     /// Plays a clip on the base, fading from the one playing over
     /// <paramref name="fadeSeconds"/> (0 cuts); sets the entity's
-    /// <see cref="ClipPlayer.Clip"/>. Throws if the entity has no Animator or
-    /// the clip can't be read, and without a ClipPlayer or while a state
+    /// <see cref="ClipAnimationSource.Clip"/>. Throws if the entity has no Animator or
+    /// the clip can't be read, and without a ClipAnimationSource or while a state
     /// machine plays the base.
     /// </summary>
     public static void Play(World world, Entity entity, AssetId clip, float fadeSeconds = 0) =>
@@ -122,9 +122,9 @@ public partial struct Animator
 [System.ComponentModel.Category("Animation"), System.ComponentModel.Description("Plays one clip on the entity's Animator.")]
 [Serialized]
 [Crucible.Scenes.ComponentIcon("clapperboard")]
-public partial struct ClipPlayer
+public partial struct ClipAnimationSource
 {
-    public ClipPlayer()
+    public ClipAnimationSource()
     {
         Loop = true;
     }
@@ -134,7 +134,7 @@ public partial struct ClipPlayer
 [System.ComponentModel.Category("Animation"), System.ComponentModel.Description("A state machine chooses the clips of the entity's Animator.")]
 [Serialized]
 [Crucible.Scenes.ComponentIcon("workflow")]
-public partial struct StateMachinePlayer
+public partial struct StateMachineAnimationSource
 {
 }
 

@@ -29,7 +29,7 @@ public class LayeredArchiveTests
     }
 
     internal static AssetDatabase Open(Project project) => AssetDatabase.Open(Project.Open(project.ProjectFilePath),
-        [new TextureImporter(), new MeshImporter(), new StateMachineImporter(), new SoundImporter(), new ChainImporter()]);
+        [new TextureImporter(), new MeshImporter(), new AnimationStateMachineImporter(), new SoundImporter(), new ChainImporter()]);
 
     private static AssetId Id(AssetDatabase database, string path) =>
         database.Find(path)?.Id ?? throw new InvalidOperationException($"no {path}");

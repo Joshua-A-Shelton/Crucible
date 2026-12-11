@@ -1,13 +1,13 @@
 #pragma once
 
-// State machines (ADR 0081) as the pose runtime holds them: a
-// .crstatemachine read and checked, and the two choices made from it each
+// Animation state machines (ADRs 0081, 0163) as the pose runtime holds them: a
+// .cranimmachine read and checked, and the two choices made from it each
 // frame: which clips a state plays at its parameters (a blend space's
 // weights), and which transition to take. Playing the clips is the pose
 // runtime's (Animation.cpp).
 
+#include <crucible/AnimationStateMachineFile.h>
 #include <crucible/BinaryFile.h>
-#include <crucible/StateMachineFile.h>
 #include <crucible/Vector.h>
 
 #include <cstdint>
@@ -44,7 +44,7 @@ bool readTable(const binary::File& file, const char (&name)[5], Vector<T>& out)
 
 struct StateMachine
 {
-    assets::StateMachineInfo info{};
+    assets::AnimationStateMachineInfo info{};
     Vector<assets::StateParameter> parameters{MemoryTag::Animation};
     Vector<assets::StateEntry> states{MemoryTag::Animation};
     Vector<assets::StateMotion> motions{MemoryTag::Animation};

@@ -124,7 +124,7 @@ doctest_discover_tests(crucible_native_tests ADD_LABELS 1
 # The importers (ADR 0042), editor-only: their own executable, so the core's
 # tests never link them.
 add_executable(crucible_importers_tests Main.cpp FbxImportTests.cpp MeshImportTests.cpp ShaderCompilerTests.cpp
-    SkinImportTests.cpp ClipImportTests.cpp PoseTests.cpp LayerTests.cpp StateMachineTests.cpp BlendSpaceTests.cpp
+    SkinImportTests.cpp ClipImportTests.cpp PoseTests.cpp LayerTests.cpp AnimationStateMachineTests.cpp BlendSpaceTests.cpp
     SpriteAnimationTests.cpp AnimationEventTests.cpp RootMotionTests.cpp IkTests.cpp TextureImportTests.cpp SoundImportTests.cpp AdpcmTests.cpp
     VorbisStreamingTests.cpp CollisionCookingTests.cpp BoneAttachmentTests.cpp HitboxTests.cpp AsyncLoadTests.cpp)
 crucible_set_compile_options(crucible_importers_tests)

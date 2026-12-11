@@ -30,13 +30,13 @@ public class SpriteComponentTests
 
     // Frame animation (ADR 0107).
     [Test]
-    public async Task ANewSpriteAnimatorPlaysAtSpeedOneAndItsPlayersPickSpriteClipsAndStateMachines()
+    public async Task ANewSpriteAnimatorPlaysAtSpeedOneAndItsSourcesPickSpriteClipsAndStateMachines()
     {
         await Assert.That(new SpriteAnimator().Speed).IsEqualTo(1f);
-        SerializedField? clip = ClipPlayer2D.SerializedFields.FirstOrDefault(field => field.Name == "Clip");
+        SerializedField? clip = ClipAnimationSource2D.SerializedFields.FirstOrDefault(field => field.Name == "Clip");
         await Assert.That(clip?.AssetKinds.SequenceEqual([".crspriteclip"])).IsTrue();
-        SerializedField? machine = StateMachinePlayer2D.SerializedFields.FirstOrDefault(field => field.Name == "StateMachine");
-        await Assert.That(machine?.AssetKinds.SequenceEqual([".crstatemachine"])).IsTrue();
+        SerializedField? machine = StateMachineAnimationSource2D.SerializedFields.FirstOrDefault(field => field.Name == "StateMachine");
+        await Assert.That(machine?.AssetKinds.SequenceEqual([".cranimmachine"])).IsTrue();
     }
 
     [Test]
@@ -46,7 +46,7 @@ public class SpriteComponentTests
         foreach (string name in new[]
                  {
                      "Crucible.Render2D.Sprite", "Crucible.Render2D.PixelCamera", "Crucible.Render2D.SpriteAnimator",
-                     "Crucible.Render2D.ClipPlayer2D", "Crucible.Render2D.StateMachinePlayer2D",
+                     "Crucible.Render2D.ClipAnimationSource2D", "Crucible.Render2D.StateMachineAnimationSource2D",
                  })
         {
             await Assert.That(SavedComponents.Find(name)).IsNotNull().Because(name);

@@ -1,11 +1,12 @@
 #pragma once
 
-// The imported state machine, .crstatemachine (ADR 0081): written by the
-// StateMachine importer from an authored .crstates (JSON), read by the pose
-// runtime, which plays it on a character's base.
+// The imported animation state machine, .cranimmachine (ADRs 0081,
+// 0163): written by the AnimationStateMachine importer from an authored
+// .cranimstates (JSON), read by the pose runtime, which plays it on a
+// character's base.
 //
 // A STAT file (kind tag("STAT"), version 1):
-//   INFO  StateMachineInfo
+//   INFO  AnimationStateMachineInfo
 //   PARM  StateParameter, one per parameter
 //   STAT  StateEntry, one per state
 //   MOTN  StateMotion: the clips the states play, each state's in a run
@@ -27,13 +28,13 @@
 
 namespace crucible::assets {
 
-inline constexpr uint32_t stateMachineFileKind = binary::tag("STAT");
-inline constexpr uint32_t stateMachineFileVersion = 1;
+inline constexpr uint32_t animationStateMachineFileKind = binary::tag("STAT");
+inline constexpr uint32_t animationStateMachineFileVersion = 1;
 
 // Parameters a blend space can blend by, at most.
 inline constexpr uint32_t maxBlendDimensions = 2;
 
-struct CRUCIBLE_EXPOSE StateMachineInfo
+struct CRUCIBLE_EXPOSE AnimationStateMachineInfo
 {
     uint32_t start; // the state a character starts in
     uint32_t parameterCount;

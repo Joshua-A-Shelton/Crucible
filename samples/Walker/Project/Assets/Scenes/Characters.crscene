@@ -437,7 +437,7 @@
               "Speed": 1,
               "RootMotion": true
             },
-            "Crucible.Animation.StateMachinePlayer": {
+            "Crucible.Animation.StateMachineAnimationSource": {
               "StateMachine": "154c11ed-0836-4df7-ab30-572bcd3a4db1"
             },
             "Walker.Footsteps": {
@@ -498,7 +498,7 @@
               "Speed": 1,
               "RootMotion": true
             },
-            "Crucible.Animation.StateMachinePlayer": {
+            "Crucible.Animation.StateMachineAnimationSource": {
               "StateMachine": "154c11ed-0836-4df7-ab30-572bcd3a4db1"
             },
             "Walker.Footsteps": {

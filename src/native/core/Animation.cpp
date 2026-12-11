@@ -564,7 +564,7 @@ float clipDuration(const AssetId& id)
 }
 
 // What plays an Animator's base (ADR 0162), from the components beside it:
-// a ClipPlayer's clip, or a StateMachinePlayer's machine (which wins when
+// a ClipAnimationSource's clip, or a StateMachineAnimationSource's machine (which wins when
 // both are there; the editor warns).
 struct Source
 {
@@ -576,14 +576,14 @@ struct Source
 Source sourceOf(const ecs::World& world, ecs::Entity entity)
 {
     Source source;
-    if (const ClipPlayer* player = ecs::read<ClipPlayer>(world, entity))
+    if (const ClipAnimationSource* clips = ecs::read<ClipAnimationSource>(world, entity))
     {
-        source.clip = player->clip;
-        source.loop = player->loop;
+        source.clip = clips->clip;
+        source.loop = clips->loop;
     }
-    if (const StateMachinePlayer* player = ecs::read<StateMachinePlayer>(world, entity))
+    if (const StateMachineAnimationSource* machine = ecs::read<StateMachineAnimationSource>(world, entity))
     {
-        source.machine = player->stateMachine;
+        source.machine = machine->stateMachine;
     }
     return source;
 }
@@ -2318,12 +2318,12 @@ Result<void> play(ecs::World& world, ecs::Entity entity, AssetId clip, float fad
     {
         return Status::NotFound;
     }
-    if (playsMachine(*pose) || !ecs::hasComponent(world, entity, ecs::componentIdOf<ClipPlayer>))
+    if (playsMachine(*pose) || !ecs::hasComponent(world, entity, ecs::componentIdOf<ClipAnimationSource>))
     {
         return Status::Unsupported;
     }
     pose->base.start(clip, std::max(fadeSeconds, 0.0f));
-    ecs::get<ClipPlayer>(world, entity)->clip = clip;
+    ecs::get<ClipAnimationSource>(world, entity)->clip = clip;
     return {};
 }
 
@@ -2922,8 +2922,8 @@ void registerAnimation()
 {
     assets::registerLoadStarter(startAnimatorLoads);
     ecs::registerComponent<Animator>("Crucible.Animation.Animator");
-    ecs::registerComponent<ClipPlayer>("Crucible.Animation.ClipPlayer");
-    ecs::registerComponent<StateMachinePlayer>("Crucible.Animation.StateMachinePlayer");
+    ecs::registerComponent<ClipAnimationSource>("Crucible.Animation.ClipAnimationSource");
+    ecs::registerComponent<StateMachineAnimationSource>("Crucible.Animation.StateMachineAnimationSource");
     ecs::registerComponent<PoseHandle>("Crucible.Animation.PoseHandle");
     loop::registerDefaultSystem(
         {.name = updateSystemName, .phase = "Animation", .function = updateSystem, .gameplay = true});

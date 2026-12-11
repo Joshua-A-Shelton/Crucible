@@ -90,8 +90,8 @@ internal sealed class AnimationPreviewChecks : GameSystem
         shell.Selection.Set([walker]);
         yield return 3;
         AnimationPreviewStrip? strip = Strip(shell, "Crucible.Animation.Animator");
-        Check(strip is not null && strip.ClipNames.Count > 1 && strip.ClipNames[0] == "Its own",
-            "the Animator's section has a preview strip, its own first, then its model's clips",
+        Check(strip is not null && strip.ClipNames.Count > 1 && strip.ClipNames[0] == "Inherit from State Machine Animation Source",
+            "the Animator's section has a preview strip, inheriting from its state machine source first, then its model's clips",
             strip is null ? "no strip" : string.Join(", ", strip.ClipNames));
         if (strip is null)
         {
@@ -154,8 +154,8 @@ internal sealed class AnimationPreviewChecks : GameSystem
         }
         Check(shell.PreviewedClip != AssetId.None && Animator.CurrentState(world, walker) == -1 && shell.PreviewTime > 0.1f,
             $"a chosen clip ({strip.ClipNames[1]}) plays in place of the state machine", $"state {Animator.CurrentState(world, walker)}");
-        Check(!world.Has(walker, Components.Of<ClipPlayer>()) && !world.Read<StateMachinePlayer>(walker).StateMachine.IsNone,
-            "and its StateMachinePlayer is left as it is, no ClipPlayer added");
+        Check(!world.Has(walker, Components.Of<ClipAnimationSource>()) && !world.Read<StateMachineAnimationSource>(walker).StateMachine.IsNone,
+            "and its StateMachineAnimationSource is left as it is, no ClipAnimationSource added");
 
         // Paused, then scrubbed.
         strip.PlayOrPause();
@@ -213,7 +213,8 @@ internal sealed class AnimationPreviewChecks : GameSystem
         shell.Selection.Set([hero]);
         yield return 3;
         strip = Strip(shell, "Crucible.Render2D.SpriteAnimator");
-        Check(strip is not null && strip.ClipNames.Count > 1, "the SpriteAnimator's section has one, with its sheet's clips",
+        Check(strip is not null && strip.ClipNames.Count > 1 && strip.ClipNames[0] == "Inherit from Clip Animation Source 2D",
+            "the SpriteAnimator's section has one, inheriting from its clip source, then its sheet's clips",
             strip is null ? "no strip" : string.Join(", ", strip.ClipNames));
         if (strip is null)
         {

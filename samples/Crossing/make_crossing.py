@@ -608,7 +608,7 @@ def make_scene():
             **t2(*start),
             **sprite(guid("Hero.png"), (0, 0, 16, 16), (0.5, 0.0625), LOW),
             "Crucible.Render2D.SpriteAnimator": {"Speed": 1},
-            "Crucible.Render2D.ClipPlayer2D": {"Clip": clip("IdleDown")},
+            "Crucible.Render2D.ClipAnimationSource2D": {"Clip": clip("IdleDown")},
             **body("Dynamic", GROUND_BIT, GROUND_BIT),
             **collider("Circle", (0.3, 0), (0, 0.25), friction=0),
             "Crossing.Hero": {"Speed": 4.0, "WalkDown": clip("WalkDown"), "WalkLeft": clip("WalkLeft"),

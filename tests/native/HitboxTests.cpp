@@ -279,8 +279,8 @@ TEST_CASE("A window turns a hitbox on and off and each opening is an activation"
                                                ecs::componentIdOf<scenes::WorldTransform>};
         const ecs::Entity walker = ecs::createEntity(*scene.world, components);
         *ecs::get<Animator>(*scene.world, walker) = {idOf(1), 1.0f, false};
-        ecs::addComponent(*scene.world, walker, ecs::componentIdOf<ClipPlayer>);
-        *ecs::get<ClipPlayer>(*scene.world, walker) = {idOf(2), true};
+        ecs::addComponent(*scene.world, walker, ecs::componentIdOf<ClipAnimationSource>);
+        *ecs::get<ClipAnimationSource>(*scene.world, walker) = {idOf(2), true};
         *ecs::get<scenes::LocalTransform>(*scene.world, walker) = {{0, 0, 0}, Quaternion::identity(), {1, 1, 1}};
         const ecs::Entity target = scene.add(box({1, 1, 1}), {0, 0, 5});
         scene.step();

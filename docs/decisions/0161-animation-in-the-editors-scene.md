@@ -4,6 +4,10 @@
 in the editor's scene" (order 3, the editor for building levels). Names
 marked `*` in docs/naming.md until the owner settles them.
 
+**Laid out again (2026-12-11, ADR 0163):** the strip shows the clip
+choice above Play, the state's name and the time between Play and the
+slider, and "Its own" is "Inherit from" its animation source.
+
 ## Context
 
 While editing, a character holds its first pose: the engine's posing runs
@@ -119,8 +123,8 @@ the state, the note shows, the field is followed and then let go, and a
 clip clicked in the list plays when Play is clicked (27 in all).
 
 The owner then asked why an Animator has a field a state machine makes
-useless. ADR 0162 split it: a ClipPlayer or a StateMachinePlayer beside
+useless. ADR 0162 split it: a ClipAnimationSource or a StateMachineAnimationSource beside
 the Animator says what plays. The Clip field's following and its note
-went with it (a ClipPlayer's Clip simply is what plays); the "Clip"
+went with it (a ClipAnimationSource's Clip simply is what plays); the "Clip"
 label and the state's name stay. The checks now number 24.
 

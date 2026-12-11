@@ -90,7 +90,7 @@ asset under it, with their sub-assets) and visits each asset once:
   scenes) are all collected, and with any, nothing is written.
 
 The Walker's build settings name its Level scene: a cook packs 8 assets
-(about 60 KB): the scene, the level and Walker models, Level.crstates, the
+(about 60 KB): the scene, the level and Walker models, Level.cranimstates, the
 Idle, Swing, and WalkForward clips, and the footstep sound; not the other
 scenes or the Walk clip.
 

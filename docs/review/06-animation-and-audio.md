@@ -49,7 +49,7 @@ scheduled to the sample.
 - **Wide math:** poses are structure-of-arrays blocks sampled and blended
   several bones at a time; tests compare every bone against a plain
   scalar version.
-- **State machines** are hand-edited JSON (`.crstates`) imported to binary,
+- **State machines** are hand-edited JSON (`.cranimstates`) imported to binary,
   driven from C# by parameters and triggers; **1D blend spaces** now, with
   room for 2D.
 - **Events and windows** are set per clip in the model's import settings

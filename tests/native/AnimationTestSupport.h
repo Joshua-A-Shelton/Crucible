@@ -8,10 +8,10 @@
 #include "MeshTestSupport.h"
 
 #include <crucible/Animation.h>
+#include <crucible/AnimationStateMachineFile.h>
 #include <crucible/AssetSource.h>
 #include <crucible/ClipFile.h>
 #include <crucible/Ecs.h>
-#include <crucible/StateMachineFile.h>
 #include <crucible/Transform.h>
 
 namespace crucible::animation::testing {
@@ -185,16 +185,17 @@ struct MachineBuilder
 
     std::vector<uint8_t> build() const
     {
-        const assets::StateMachineInfo info{start, static_cast<uint32_t>(parameters.size()),
-                                            static_cast<uint32_t>(states.size()),
-                                            static_cast<uint32_t>(transitions.size())};
-        const std::vector<std::vector<uint8_t>> sections = {bytesOf(std::vector<assets::StateMachineInfo>{info}),
-                                                            bytesOf(parameters),
-                                                            bytesOf(states),
-                                                            bytesOf(motions),
-                                                            bytesOf(transitions),
-                                                            bytesOf(conditions),
-                                                            bytesOf(names)};
+        const assets::AnimationStateMachineInfo info{start, static_cast<uint32_t>(parameters.size()),
+                                                     static_cast<uint32_t>(states.size()),
+                                                     static_cast<uint32_t>(transitions.size())};
+        const std::vector<std::vector<uint8_t>> sections = {
+            bytesOf(std::vector<assets::AnimationStateMachineInfo>{info}),
+            bytesOf(parameters),
+            bytesOf(states),
+            bytesOf(motions),
+            bytesOf(transitions),
+            bytesOf(conditions),
+            bytesOf(names)};
         const uint32_t tags[] = {binary::tag("INFO"), binary::tag("PARM"), binary::tag("STAT"), binary::tag("MOTN"),
                                  binary::tag("TRAN"), binary::tag("COND"), binary::tag("NAME")};
         std::vector<MeshSectionInfo> infos;
@@ -202,7 +203,8 @@ struct MachineBuilder
         {
             infos.push_back({tags[i], 1, static_cast<uint64_t>(sections[i].size())});
         }
-        return WalkerAssets::file(assets::stateMachineFileKind, assets::stateMachineFileVersion, infos, sections);
+        return WalkerAssets::file(assets::animationStateMachineFileKind, assets::animationStateMachineFileVersion,
+                                  infos, sections);
     }
 
     // Installs it as asset `id` (read again if it was read before).
@@ -226,20 +228,20 @@ struct Character
         scenes::registerTransforms();
         registerAnimation();
         world = ecs::createWorld();
-        const ecs::ComponentId components[] = {ecs::componentIdOf<Animator>, ecs::componentIdOf<ClipPlayer>,
+        const ecs::ComponentId components[] = {ecs::componentIdOf<Animator>, ecs::componentIdOf<ClipAnimationSource>,
                                                ecs::componentIdOf<scenes::LocalTransform>,
                                                ecs::componentIdOf<scenes::WorldTransform>};
         entity = ecs::createEntity(*world, components);
         *ecs::get<Animator>(*world, entity) = {idOf(1), 1.0f, false};
-        *ecs::get<ClipPlayer>(*world, entity) = {clip == 0 ? assets::AssetId{} : idOf(clip), loop};
+        *ecs::get<ClipAnimationSource>(*world, entity) = {clip == 0 ? assets::AssetId{} : idOf(clip), loop};
         *ecs::get<scenes::LocalTransform>(*world, entity) = {{0, 0, 0}, Quaternion::identity(), {1, 1, 1}};
     }
 
-    // A StateMachinePlayer playing machine `id` (it wins over the ClipPlayer).
+    // A StateMachineAnimationSource playing machine `id` (it wins over the ClipAnimationSource).
     void useMachine(uint8_t id) const
     {
-        ecs::addComponent(*world, entity, ecs::componentIdOf<StateMachinePlayer>);
-        ecs::get<StateMachinePlayer>(*world, entity)->stateMachine = idOf(id);
+        ecs::addComponent(*world, entity, ecs::componentIdOf<StateMachineAnimationSource>);
+        ecs::get<StateMachineAnimationSource>(*world, entity)->stateMachine = idOf(id);
     }
 
     ~Character()

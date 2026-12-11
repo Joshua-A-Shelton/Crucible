@@ -6,10 +6,10 @@
 // reach an entity with a SpriteAnimator when it has no pose.
 
 #include <crucible/Animation.h>
+#include <crucible/AnimationStateMachineFile.h>
 #include <crucible/AssetSource.h>
 #include <crucible/Ecs.h>
 #include <crucible/Result.h>
-#include <crucible/StateMachineFile.h>
 #include <crucible/Vector.h>
 
 #include <cstdint>

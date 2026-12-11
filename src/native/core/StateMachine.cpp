@@ -127,14 +127,14 @@ int32_t StateMachine::findState(std::string_view wanted) const
 StateMachine* parseStateMachine(std::span<const uint8_t> bytes)
 {
     Result<binary::File*> opened =
-        binary::parseFile(bytes, assets::stateMachineFileKind, assets::stateMachineFileVersion);
+        binary::parseFile(bytes, assets::animationStateMachineFileKind, assets::animationStateMachineFileVersion);
     if (!opened)
     {
         return nullptr;
     }
     binary::File* file = opened.value();
     StateMachine* machine = create<StateMachine>(MemoryTag::Animation);
-    Vector<assets::StateMachineInfo> info(MemoryTag::Animation);
+    Vector<assets::AnimationStateMachineInfo> info(MemoryTag::Animation);
     const bool read = readTable(*file, "INFO", info) && readTable(*file, "PARM", machine->parameters) &&
                       readTable(*file, "STAT", machine->states) && readTable(*file, "MOTN", machine->motions) &&
                       readTable(*file, "TRAN", machine->transitions) && readTable(*file, "COND", machine->conditions) &&

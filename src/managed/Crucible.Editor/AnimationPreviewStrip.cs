@@ -9,10 +9,10 @@ namespace Crucible.Editor;
 /// <summary>
 /// The Inspector's preview of a character's animation in the scene (ADR
 /// 0161), under its Animator or SpriteAnimator: Play/Pause, the time and a
-/// slider to scrub it, its speed, and the clip it plays: its own (its
-/// ClipPlayer's or StateMachinePlayer's, ADR 0162), or one of its model's or
-/// sprite sheet's clips. Nothing it
-/// does changes the scene (<see cref="Shell.StartScenePreview"/>).
+/// slider to scrub it, its speed, and the clip it plays: inherited from its
+/// source (its ClipAnimationSource or StateMachineAnimationSource, ADRs 0162
+/// and 0163), or one of its model's or sprite sheet's clips. Nothing it does
+/// changes the scene (<see cref="Shell.StartScenePreview"/>).
 /// </summary>
 public sealed class AnimationPreviewStrip : UIElement
 {
@@ -61,19 +61,8 @@ public sealed class AnimationPreviewStrip : UIElement
                 _shell.ScenePreviewClock.Speed = (float)field.Value;
             }
         };
-        // The time on the heading's line, so a long state name never
-        // crowds the slider.
-        DockPanel top = new();
-        DockPanel.SetDock(heading, Dock.Left);
-        _time.HorizontalAlignment = HorizontalAlignment.End;
-        _time.Classes.Add("placeholder");
-        top.Add(heading);
-        top.Add(_time);
-        DockPanel times = new();
-        DockPanel.SetDock(_play, Dock.Left);
-        _scrub.Margin = new Thickness(6, 0, 0, 0);
-        times.Add(_play);
-        times.Add(_scrub);
+        // The clip it plays first, then the player: the button, what it
+        // plays and when (the state's name and the time), and the slider.
         DockPanel choices = new();
         Label clip = new("Clip") { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
         Label speed = new("Speed") { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 4, 0) };
@@ -84,10 +73,19 @@ public sealed class AnimationPreviewStrip : UIElement
         choices.Add(_speed);
         choices.Add(speed);
         choices.Add(_clip);
+        DockPanel times = new();
+        DockPanel.SetDock(_play, Dock.Left);
+        DockPanel.SetDock(_time, Dock.Left);
+        _time.Margin = new Thickness(6, 0, 0, 0);
+        _time.Classes.Add("placeholder");
+        _scrub.Margin = new Thickness(6, 0, 0, 0);
+        times.Add(_play);
+        times.Add(_time);
+        times.Add(_scrub);
         StackPanel body = new() { Spacing = 4, Margin = new Thickness(0, 4, 0, 0) };
-        body.Add(top);
-        body.Add(times);
+        body.Add(heading);
         body.Add(choices);
+        body.Add(times);
         AddChild(body);
         Update();
     }
@@ -99,7 +97,7 @@ public sealed class AnimationPreviewStrip : UIElement
     /// <summary>What it shows of the time: the state's name while a state machine plays, then "time / length s".</summary>
     public string TimeText => _time.Text;
 
-    /// <summary>The clips offered: "Its own" first, then the model's or sprite sheet's, by name.</summary>
+    /// <summary>The clips offered: "Inherit from" its source first, then the model's or sprite sheet's, by name.</summary>
     public IReadOnlyList<string> ClipNames => _clip.Options;
 
     /// <summary>Plays or pauses it, starting the preview if it isn't running (the checks, and the button).</summary>
@@ -113,7 +111,7 @@ public sealed class AnimationPreviewStrip : UIElement
         _shell.ScenePreviewClock.IsRunning = !_shell.ScenePreviewClock.IsRunning;
     }
 
-    /// <summary>Chooses a clip by its place in <see cref="ClipNames"/> (0: its own).</summary>
+    /// <summary>Chooses a clip by its place in <see cref="ClipNames"/> (0: inherited from its source).</summary>
     public void Choose(int index) => _clip.SelectedIndex = index;
 
     /// <summary>Pauses it at a share of what it plays (0 to 1), starting the preview if need be.</summary>
@@ -155,7 +153,7 @@ public sealed class AnimationPreviewStrip : UIElement
     {
         World world = _shell.World;
         return !world.IsAlive(_entity) ? AssetId.None
-            : world.Has(_entity, Components.Of<ClipPlayer2D>()) ? world.Read<ClipPlayer2D>(_entity).Clip
+            : world.Has(_entity, Components.Of<ClipAnimationSource2D>()) ? world.Read<ClipAnimationSource2D>(_entity).Clip
             : AssetId.None;
     }
 
@@ -168,8 +166,8 @@ public sealed class AnimationPreviewStrip : UIElement
         {
             return "";
         }
-        AssetId machine = world.Has(_entity, Components.Of<StateMachinePlayer>()) ? world.Read<StateMachinePlayer>(_entity).StateMachine
-            : world.Has(_entity, Components.Of<StateMachinePlayer2D>()) ? world.Read<StateMachinePlayer2D>(_entity).StateMachine
+        AssetId machine = world.Has(_entity, Components.Of<StateMachineAnimationSource>()) ? world.Read<StateMachineAnimationSource>(_entity).StateMachine
+            : world.Has(_entity, Components.Of<StateMachineAnimationSource2D>()) ? world.Read<StateMachineAnimationSource2D>(_entity).StateMachine
             : AssetId.None;
         int state = Animator.CurrentState(world, _entity);
         if (machine.IsNone || state < 0)
@@ -194,6 +192,20 @@ public sealed class AnimationPreviewStrip : UIElement
             }
         }
         return state < _states.Length ? _states[state] : "";
+    }
+
+    // The first choice, naming what plays it in the game: its state machine
+    // source when it has one (that wins), else its clip source.
+    private string Inherited()
+    {
+        World world = _shell.World;
+        string? source = !world.IsAlive(_entity) ? null
+            : world.Has(_entity, Components.Of<StateMachineAnimationSource>()) ? nameof(StateMachineAnimationSource)
+            : world.Has(_entity, Components.Of<ClipAnimationSource>()) ? nameof(ClipAnimationSource)
+            : world.Has(_entity, Components.Of<StateMachineAnimationSource2D>()) ? nameof(StateMachineAnimationSource2D)
+            : world.Has(_entity, Components.Of<ClipAnimationSource2D>()) ? nameof(ClipAnimationSource2D)
+            : null;
+        return source is null ? "Inherit (no source)" : $"Inherit from {InspectorPanel.Pretty(source)}";
     }
 
     private void Start(bool running)
@@ -240,7 +252,7 @@ public sealed class AnimationPreviewStrip : UIElement
         AssetId chosen = _clip.SelectedIndex > 0 ? _clips[_clip.SelectedIndex] : AssetId.None;
         _clips.Clear();
         _clips.Add(AssetId.None);
-        List<string> names = ["Its own"];
+        List<string> names = [Inherited()];
         foreach (AssetEntry clip in owner.IsNone ? [] : database.SubAssetsOf(owner))
         {
             if (database.KindOf(clip.Id) == kind)

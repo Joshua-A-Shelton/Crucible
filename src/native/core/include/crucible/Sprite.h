@@ -68,8 +68,8 @@ struct CRUCIBLE_EXPOSE PixelCamera
 
 // Frame animation (ADR 0107, 0162), the 2D counterpart of
 // animation::Animator: its entity's Sprite animated, at a speed. What plays
-// is a component of its own beside it: a ClipPlayer2D (a .crspriteclip) or
-// a StateMachinePlayer2D (a .crstatemachine choosing the clips), setting
+// is a component of its own beside it: a ClipAnimationSource2D (a .crspriteclip) or
+// a StateMachineAnimationSource2D (a .cranimmachine choosing the clips), setting
 // the Sprite's texture and region each frame (with both, the state machine
 // plays, and the editor warns). The machine's parameters are set, and its
 // events read, with the calls 3D characters use (animation::setFloat,
@@ -82,16 +82,16 @@ struct CRUCIBLE_EXPOSE SpriteAnimator
 
 // Plays one sprite clip on its entity's SpriteAnimator (ADR 0162). Aligned
 // to 4 as C# aligns an AssetId (a Guid).
-struct CRUCIBLE_EXPOSE CRUCIBLE_HINT_REQUIRES(SpriteAnimator) alignas(4) ClipPlayer2D
+struct CRUCIBLE_EXPOSE CRUCIBLE_HINT_REQUIRES(SpriteAnimator) alignas(4) ClipAnimationSource2D
 {
     CRUCIBLE_HINT_ASSET(".crspriteclip") assets::AssetId clip;
 };
 
 // A state machine plays its entity's SpriteAnimator (ADR 0162). Aligned to 4,
-// as ClipPlayer2D.
-struct CRUCIBLE_EXPOSE CRUCIBLE_HINT_REQUIRES(SpriteAnimator) alignas(4) StateMachinePlayer2D
+// as ClipAnimationSource2D.
+struct CRUCIBLE_EXPOSE CRUCIBLE_HINT_REQUIRES(SpriteAnimator) alignas(4) StateMachineAnimationSource2D
 {
-    CRUCIBLE_HINT_ASSET(".crstatemachine") assets::AssetId stateMachine;
+    CRUCIBLE_HINT_ASSET(".cranimmachine") assets::AssetId stateMachine;
 };
 
 // Registers Sprite, PixelCamera, and SpriteAnimator. Registering again is

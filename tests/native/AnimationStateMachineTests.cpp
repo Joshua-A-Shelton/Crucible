@@ -1,4 +1,4 @@
-// State machines (ADR 0081): states playing clips, transitions on
+// Animation state machines (ADRs 0081, 0163): states playing clips, transitions on
 // parameters and exit times with crossfades, Triggers used up, and what
 // happens when a machine is missing or read again.
 
@@ -11,7 +11,6 @@ using namespace crucible::animation::testing;
 namespace {
 
 constexpr uint8_t machineId = 10;
-
 
 assets::TransitionCondition test(uint32_t parameter, assets::ConditionOp op, float value = 0)
 {

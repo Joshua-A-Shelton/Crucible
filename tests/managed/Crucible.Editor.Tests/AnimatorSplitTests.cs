@@ -5,8 +5,8 @@ using Crucible.Render2D;
 
 namespace Crucible.Editor.Tests;
 
-// An animator's pose and what plays it (ADR 0162): a ClipPlayer or a
-// StateMachinePlayer beside it, each requiring it; both is warned about.
+// An animator's pose and what plays it (ADR 0162): a ClipAnimationSource or a
+// StateMachineAnimationSource beside it, each requiring it; both is warned about.
 [NotInParallel("text")]
 public class AnimatorSplitTests
 {
@@ -31,14 +31,14 @@ public class AnimatorSplitTests
     }
 
     [Test]
-    public async Task APlayerAddsItsAnimator()
+    public async Task ASourceAddsItsAnimator()
     {
         using Rig rig = new();
         Entity hero = rig.Shell.CreateEmpty(Entity.Null);
-        rig.Shell.AddComponent(hero, typeof(ClipPlayer2D).FullName!);
+        rig.Shell.AddComponent(hero, typeof(ClipAnimationSource2D).FullName!);
         await Assert.That(rig.World.Has(hero, Components.Of<SpriteAnimator>())).IsTrue();
         Entity walker = rig.Shell.CreateEmpty(Entity.Null);
-        rig.Shell.AddComponent(walker, typeof(StateMachinePlayer).FullName!);
+        rig.Shell.AddComponent(walker, typeof(StateMachineAnimationSource).FullName!);
         await Assert.That(rig.World.Has(walker, Components.Of<Animator>())).IsTrue();
         await Assert.That(rig.World.Read<Animator>(walker).Speed).IsEqualTo(1f);
         await Assert.That(rig.Shell.WarningsOf(walker, typeof(Animator)).Count).IsEqualTo(0);
@@ -49,14 +49,14 @@ public class AnimatorSplitTests
     {
         using Rig rig = new();
         Entity walker = rig.Shell.CreateEmpty(Entity.Null);
-        rig.Shell.AddComponent(walker, typeof(ClipPlayer).FullName!);
-        rig.Shell.AddComponent(walker, typeof(StateMachinePlayer).FullName!);
+        rig.Shell.AddComponent(walker, typeof(ClipAnimationSource).FullName!);
+        rig.Shell.AddComponent(walker, typeof(StateMachineAnimationSource).FullName!);
         await Assert.That(string.Join(",", rig.Shell.WarningsOf(walker, typeof(Animator))))
-            .IsEqualTo("Has a ClipPlayer and a StateMachinePlayer; the state machine plays");
+            .IsEqualTo("Has a ClipAnimationSource and a StateMachineAnimationSource; the state machine plays");
         Entity hero = rig.Shell.CreateEmpty(Entity.Null);
-        rig.Shell.AddComponent(hero, typeof(ClipPlayer2D).FullName!);
-        rig.Shell.AddComponent(hero, typeof(StateMachinePlayer2D).FullName!);
+        rig.Shell.AddComponent(hero, typeof(ClipAnimationSource2D).FullName!);
+        rig.Shell.AddComponent(hero, typeof(StateMachineAnimationSource2D).FullName!);
         await Assert.That(string.Join(",", rig.Shell.WarningsOf(hero, typeof(SpriteAnimator))))
-            .IsEqualTo("Has a ClipPlayer2D and a StateMachinePlayer2D; the state machine plays");
+            .IsEqualTo("Has a ClipAnimationSource2D and a StateMachineAnimationSource2D; the state machine plays");
     }
 }

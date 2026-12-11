@@ -4,6 +4,10 @@
 marked `*` in docs/naming.md until the owner settles them. Amends ADRs
 0079, 0081, and 0107 (what an Animator and a SpriteAnimator hold).
 
+**Renamed (2026-12-11, ADR 0163):** the components drafted as
+`ClipPlayer` and `StateMachinePlayer` (and their 2D ones) are animation
+sources, named so throughout this record.
+
 ## Context
 
 An Animator held its skeleton, speed, and root motion, and also two ways
@@ -29,13 +33,13 @@ ones.
 - **The pose, and one of two sources.** `Animator` keeps the pose:
   Skeleton, Speed, Root Motion. What plays its base is a component of its
   own beside it, requiring it (ADR 0157):
-  - `ClipPlayer`*: Clip and Loop; `Animator.Play` sets its Clip.
-  - `StateMachinePlayer`*: State Machine.
+  - `ClipAnimationSource`*: Clip and Loop; `Animator.Play` sets its Clip.
+  - `StateMachineAnimationSource`*: State Machine.
   With neither, the Animator holds the bind pose. With both, the state
-  machine plays, and the Animator's card warns: "Has a ClipPlayer and a
-  StateMachinePlayer; the state machine plays"*.
-- **2D has its own.** `SpriteAnimator` keeps Speed; `ClipPlayer2D`* (Clip;
-  a sprite clip carries its own looping) and `StateMachinePlayer2D`*
+  machine plays, and the Animator's card warns: "Has a ClipAnimationSource and a
+  StateMachineAnimationSource; the state machine plays"*.
+- **2D has its own.** `SpriteAnimator` keeps Speed; `ClipAnimationSource2D`* (Clip;
+  a sprite clip carries its own looping) and `StateMachineAnimationSource2D`*
   (State Machine) beside it, as Collider2D sits beside Collider. Each
   Clip field takes one kind of clip.
 - **Speed stays on the animator**, one speed for the character whichever
@@ -44,33 +48,33 @@ ones.
   re-saved once, then the scene upgraders of ADRs 0138, 0156, 0157, and
   0159 and their tests deleted.
 
-`Animator.Play` without a ClipPlayer now fails (`Unsupported`) rather than
+`Animator.Play` without a ClipAnimationSource now fails (`Unsupported`) rather than
 finding a Clip field to set: a state-machine character has no clip to
 change. Both sources are read where the pose is synced each frame, so
-changing a ClipPlayer's Clip while editing or previewing plays it at
+changing a ClipAnimationSource's Clip while editing or previewing plays it at
 once; ADR 0161's following of the Clip field and its note under it are
 gone, no longer needed.
 
 ## Consequences
 
 - Each component does one job, and the Inspector shows only fields that
-  matter. The Walker shows an Animator and a StateMachinePlayer; the
-  Crossing's hero a SpriteAnimator and a ClipPlayer2D.
+  matter. The Walker shows an Animator and a StateMachineAnimationSource; the
+  Crossing's hero a SpriteAnimator and a ClipAnimationSource2D.
 - The four new components are aligned to 4 in C++ (`alignas(4)`, as
   `MaterialOverride`): C# lays an `AssetId` (a `Guid`) out on 4, and the
   two sides register the same layout.
 - Scenes saved before this lose their animators' clips and machines (their
   Animator keeps its skeleton, speed, and root motion). Only the samples
   had any, rewritten here.
-- Game code reading `Animator.Clip` or `.StateMachine` reads the player
-  components instead (the Crossing's hero sets its ClipPlayer2D's Clip).
+- Game code reading `Animator.Clip` or `.StateMachine` reads the source
+  components instead (the Crossing's hero sets its ClipAnimationSource2D's Clip).
 
 ## Names
 
-- C++: `animation::ClipPlayer`*, `animation::StateMachinePlayer`*,
-  `render2d::ClipPlayer2D`*, `render2d::StateMachinePlayer2D`*.
+- C++: `animation::ClipAnimationSource`*, `animation::StateMachineAnimationSource`*,
+  `render2d::ClipAnimationSource2D`*, `render2d::StateMachineAnimationSource2D`*.
 - C#: the same, in `Crucible.Animation` and `Crucible.Render2D`.
 - Editor: the warning above; `Shell.BothSources` (internal).
-- Tests: `AnimatorSplitTests`* ("a player adds its animator", "an animator
-  with both sources is warned"*); the native "Without a ClipPlayer play()
+- Tests: `AnimatorSplitTests`* ("a source adds its animator", "an animator
+  with both sources is warned"*); the native "Without a ClipAnimationSource play()
   is refused and the Animator holds its pose".

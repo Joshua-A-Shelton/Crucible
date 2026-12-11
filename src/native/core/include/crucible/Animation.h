@@ -6,8 +6,8 @@
 //   - Animator, saved in scenes: the skeleton (a model asset), speed, and
 //     root motion. It sits on the character's root; skinned meshes use the
 //     pose on themselves or their nearest ancestor (ADR 0080). Beside it,
-//     what plays its base (ADR 0162): a ClipPlayer (one clip) or a
-//     StateMachinePlayer (a state machine choosing its clips).
+//     what plays its base (ADR 0162): a ClipAnimationSource (one clip) or a
+//     StateMachineAnimationSource (a state machine choosing its clips).
 //   - PoseHandle, the runtime's: which pose in the native pool is the
 //     entity's. Never saved, like LoadedMesh.
 //   - Two systems: "Animation.Update" advances clips and fades while the
@@ -46,7 +46,7 @@ inline constexpr uint32_t maxIkSlots = 4;
 
 // A character's pose (ADR 0079, 0162): its skeleton, how fast it plays, and
 // whether the base's root motion moves the entity. What plays its base is a
-// component of its own beside it: a ClipPlayer or a StateMachinePlayer
+// component of its own beside it: a ClipAnimationSource or a StateMachineAnimationSource
 // (with neither, it holds the bind pose; with both, the state machine
 // plays, and the editor warns).
 struct CRUCIBLE_EXPOSE Animator
@@ -60,17 +60,17 @@ struct CRUCIBLE_EXPOSE Animator
 
 // Plays one clip on its entity's Animator's base (ADR 0162); play() sets it.
 // Aligned to 4 like MaterialOverride: C# lays an AssetId (a Guid) out on 4.
-struct CRUCIBLE_EXPOSE CRUCIBLE_HINT_REQUIRES(Animator) alignas(4) ClipPlayer
+struct CRUCIBLE_EXPOSE CRUCIBLE_HINT_REQUIRES(Animator) alignas(4) ClipAnimationSource
 {
     CRUCIBLE_HINT_ASSET(".crclip") assets::AssetId clip; // none: the bind pose
     bool loop;
 };
 
 // A state machine plays its entity's Animator's base (ADR 0081, 0162).
-// Aligned to 4, as ClipPlayer.
-struct CRUCIBLE_EXPOSE CRUCIBLE_HINT_REQUIRES(Animator) alignas(4) StateMachinePlayer
+// Aligned to 4, as ClipAnimationSource.
+struct CRUCIBLE_EXPOSE CRUCIBLE_HINT_REQUIRES(Animator) alignas(4) StateMachineAnimationSource
 {
-    CRUCIBLE_HINT_ASSET(".crstatemachine") assets::AssetId stateMachine;
+    CRUCIBLE_HINT_ASSET(".cranimmachine") assets::AssetId stateMachine;
 };
 
 // The entity's pose in the pool, set by "Animation.Pose" (index + 1; 0 is
@@ -117,10 +117,10 @@ struct CRUCIBLE_EXPOSE MaskEntry
 };
 
 // Plays a clip on the entity's base, fading from the one playing over
-// fadeSeconds (0 cuts), from its start; sets its ClipPlayer's clip to it.
-// The entity needs an Animator and a ClipPlayer. NotFound without an
+// fadeSeconds (0 cuts), from its start; sets its ClipAnimationSource's clip to it.
+// The entity needs an Animator and a ClipAnimationSource. NotFound without an
 // Animator, or if the skeleton or clip can't be read; Unsupported without a
-// ClipPlayer, or while a state machine plays the base.
+// ClipAnimationSource, or while a state machine plays the base.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE Result<void> play(ecs::World& world, ecs::Entity entity, assets::AssetId clip,
                                                   float fadeSeconds);
 

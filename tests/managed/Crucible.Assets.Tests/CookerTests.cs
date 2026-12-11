@@ -31,7 +31,7 @@ public class CookerTests
     }
 
     private static AssetDatabase Open(Project project) => AssetDatabase.Open(project,
-        [new TextureImporter(), new MeshImporter(), new StateMachineImporter(), new SoundImporter(), new ChainImporter()]);
+        [new TextureImporter(), new MeshImporter(), new AnimationStateMachineImporter(), new SoundImporter(), new ChainImporter()]);
 
     private static AssetId Id(AssetDatabase database, string path) =>
         database.Find(path)?.Id ?? throw new InvalidOperationException($"no {path}");
@@ -60,7 +60,7 @@ public class CookerTests
             AssetId[] expected =
             [
                 level, Id(database, "Models/Level.gltf"), Id(database, "Models/Walker.gltf"),
-                Id(database, "Models/Level.crstates"), Sub(database, "Models/Walker.gltf", "Idle"),
+                Id(database, "Models/Level.cranimstates"), Sub(database, "Models/Walker.gltf", "Idle"),
                 Sub(database, "Models/Walker.gltf", "Swing"), Sub(database, "Models/Walker.gltf", "WalkForward"),
                 Id(database, "Sounds/Footstep.wav"),
             ];
@@ -113,7 +113,7 @@ public class CookerTests
         try
         {
             AssetDatabase database = Open(project);
-            AssetId machine = Id(database, "Models/Level.crstates");
+            AssetId machine = Id(database, "Models/Level.cranimstates");
             database.Import(machine);
             await Assert.That(Sorted(database.ReferencesOf(machine))).IsEqualTo(Sorted(
             [
@@ -142,7 +142,7 @@ public class CookerTests
             await Assert.That(packed.Contains(Id(database, "Chains/Hills.crchain"))).IsTrue();
             // The Walk scene, and what it needs: its own state machine and the Walk clip.
             await Assert.That(packed.Contains(Id(database, "Scenes/Walk.crscene"))).IsTrue();
-            await Assert.That(packed.Contains(Id(database, "Models/Walker.crstates"))).IsTrue();
+            await Assert.That(packed.Contains(Id(database, "Models/Walker.cranimstates"))).IsTrue();
             await Assert.That(packed.Contains(Sub(database, "Models/Walker.gltf", "Walk"))).IsTrue();
             await Assert.That(packed.Contains(Id(database, "Scenes/Hitboxes.crscene"))).IsFalse();
         }
@@ -255,8 +255,8 @@ public class CookerTests
             HashSet<AssetId> walk = [.. archive.SceneAssets(Id(database, "Scenes/Walk.crscene"))];
             // Both use the Walker; each its own state machine and clips.
             await Assert.That(level.Contains(Id(database, "Models/Walker.gltf")) && walk.Contains(Id(database, "Models/Walker.gltf"))).IsTrue();
-            await Assert.That(level.Contains(Id(database, "Models/Level.crstates"))).IsTrue();
-            await Assert.That(walk.Contains(Id(database, "Models/Level.crstates"))).IsFalse();
+            await Assert.That(level.Contains(Id(database, "Models/Level.cranimstates"))).IsTrue();
+            await Assert.That(walk.Contains(Id(database, "Models/Level.cranimstates"))).IsFalse();
             await Assert.That(walk.Contains(Sub(database, "Models/Walker.gltf", "Walk"))).IsTrue();
             await Assert.That(level.Contains(Sub(database, "Models/Walker.gltf", "Walk"))).IsFalse();
             await Assert.That(level.Contains(Id(database, "Scenes/Walk.crscene")) || walk.Contains(Id(database, "Scenes/Level.crscene"))).IsFalse();

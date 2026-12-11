@@ -34,11 +34,12 @@ them only while playing.
 
 ## What it plays
 
-"Its own" is whatever plays the character in the game: its ClipPlayer's
-clip, or its StateMachinePlayer's machine (ADR 0162). Changing that clip
+The first choice, "Inherit from" its animation source, is whatever plays
+the character in the game: its ClipAnimationSource's clip, or its
+StateMachineAnimationSource's machine (ADRs 0162, 0163). Changing that clip
 while previewing plays the new one at once, since the preview reads it
-as the game would. While a state machine plays, the preview's time names
-the state, so a character idling before it walks doesn't look stuck.
+as the game would. While a state machine plays, the text
+beside the slider names the state, so a character idling before it walks doesn't look stuck.
 
 ## Ending
 

@@ -6,15 +6,15 @@ using Crucible.Serialization;
 
 namespace Crucible.Assets.Importers;
 
-/// <summary>A state machine has no import settings: everything is in the file.</summary>
+/// <summary>An animation state machine has no import settings: everything is in the file.</summary>
 [Serialized]
-public partial class StateMachineImportSettings;
+public partial class AnimationStateMachineImportSettings;
 
 /// <summary>
-/// Imports state machines (ADR 0081): an authored <c>.crstates</c> (JSON with
+/// Imports animation state machines (ADRs 0081, 0163): an authored <c>.cranimstates</c> (JSON with
 /// its GUID inside, like materials), checked so a mistake fails the import
-/// saying where, into a <c>.crstatemachine</c>: a STAT file
-/// (StateMachineFile.h) the pose runtime plays on a character's base.
+/// saying where, into a <c>.cranimmachine</c>: a STAT file
+/// (AnimationStateMachineFile.h) the pose runtime plays on a character's base.
 /// </summary>
 /// <remarks>
 /// <code>
@@ -40,24 +40,25 @@ public partial class StateMachineImportSettings;
 /// <c>!=</c> against true or false. Transitions are checked in order; the
 /// first whose conditions hold (and whose exit time was passed) is taken.
 /// </remarks>
-public sealed class StateMachineImporter : Importer<StateMachineImportSettings>
+public sealed class AnimationStateMachineImporter : Importer<AnimationStateMachineImportSettings>
 {
     public static readonly uint Kind = Tag.Of("STAT");
-    public const uint KindVersion = 1; // as stateMachineFileVersion
-    public const string FileExtension = ".crstates";
+    public const uint KindVersion = 1; // as animationStateMachineFileVersion
+    public const string FileExtension = ".cranimstates";
 
-    public override string Name => "StateMachine";
+    public override string Name => "AnimationStateMachine";
 
     public override bool IsText => true;
 
-    // 2: its clips recorded as references for cooking (ADR 0098).
-    public override int Version => 2;
+    // 2: its clips recorded as references for cooking (ADR 0098); 3: renamed
+    // from the StateMachine importer, its files .cranimstates (ADR 0163).
+    public override int Version => 3;
 
     public override IReadOnlyList<string> Extensions => [FileExtension];
 
-    public override string OutputExtension => ".crstatemachine";
+    public override string OutputExtension => ".cranimmachine";
 
-    public override void Import(ImportContext context, StateMachineImportSettings settings)
+    public override void Import(ImportContext context, AnimationStateMachineImportSettings settings)
     {
         using JsonDocument document = JsonDocument.Parse(context.ReadSource());
         ImportedFileWriter output = context.CreateOutput(Kind, KindVersion);
@@ -191,14 +192,14 @@ public sealed class StateMachineImporter : Importer<StateMachineImportSettings>
             transitions.Add(entry);
         }
 
-        StateMachineInfo info = new()
+        AnimationStateMachineInfo info = new()
         {
             Start = start,
             ParameterCount = (uint)parameters.Count,
             StateCount = (uint)states.Count,
             TransitionCount = (uint)transitions.Count,
         };
-        yield return ("INFO", MemoryMarshal.AsBytes(new Span<StateMachineInfo>(ref info)).ToArray());
+        yield return ("INFO", MemoryMarshal.AsBytes(new Span<AnimationStateMachineInfo>(ref info)).ToArray());
         yield return ("PARM", Bytes(parameters));
         yield return ("STAT", Bytes(states));
         yield return ("MOTN", Bytes(motions));

@@ -6,6 +6,11 @@ later (open items). The design's names were settled before building;
 those added while building were settled by the owner as drafted
 (docs/naming.md).
 
+**Renamed (2026-12-11, ADRs 0162, 0163):** a SpriteAnimator's clip and
+state machine moved to animation sources beside it, and state machines
+are animation state machines (`.cranimmachine`), named so
+throughout this record.
+
 ## Context
 
 Steps 1 and 2 (ADR 0104, 0106) draw a sprite as one rectangle of a
@@ -21,7 +26,7 @@ the same of.
 one by one; or both.
 
 **Where clips are authored:** in the sheet's import settings; or as files of
-their own (an .crspriteclip authored like .crstates).
+their own (an .crspriteclip authored like .cranimstates).
 
 **Playing:** a component that plays one clip, with game code switching
 clips; or state machines now, as 3D has them.
@@ -46,7 +51,7 @@ Decided by the owner (2026-11-19):
    components name them by asset ID.
 3. **`SpriteAnimator`** (`clip`, `speed`, `stateMachine`; C++
    `crucible::render2d`, C# `Crucible.Render2D`) plays a clip on its
-   entity's Sprite, or lets a `.crstatemachine` choose: state machines now,
+   entity's Sprite, or lets a `.cranimmachine` choose: state machines now,
    the same runtime as 3D, with parameters, transitions, and exit times.
 4. **Frame events** go through the AnimationEvent system 3D clips use.
 
