@@ -8,7 +8,9 @@ namespace Crucible.Tests;
 // A project run as a game (ADR 0073): AssetCache reads what the editor's
 // asset database left in Cache (imported files by key, prefab files by
 // sidecar, scenes by the ID inside them), and ProjectStartup loads the scene
-// from the game arguments.
+// from the game arguments. Opening a project installs its runtime settings,
+// which SpriteComponentTests checks too.
+[NotInParallel("runtime-settings")]
 public class ProjectStartupTests
 {
     private static readonly AssetId _texture = AssetId.Parse("1a2b3c4d-0000-4000-8000-000000000001");
