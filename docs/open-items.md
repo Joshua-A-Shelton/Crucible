@@ -225,6 +225,11 @@ plugin should cost what it cost in the core. The editor may pay a little
 ## Revisit once there is a prototype to test against
 
 
+- **What the scene's animation preview leaves out** (ADR 0161): root
+  motion (a walk plays in place), events (no footsteps heard), layers and
+  IK set by game code, and state machine parameters other than their
+  defaults. Revisit when building a level shows which of these people
+  miss; parameters set from the strip would be the likely first. → 0161
 - **`launcher.jit.particles` failed twice on Windows** (debug, in full
   parallel runs, 2026-11-03: during M6 steps 3 and 8), each time with its
   output lost, and passed in every rerun since (dozens alone and in full
@@ -235,6 +240,12 @@ plugin should cost what it cost in the core. The editor may pay a little
   0141's step), the same line missing; it passed 3 times alone. Run
   Windows suites with `--output-on-failure` and keep the log; investigate
   from the first one caught. → 0037
+- **`Crucible.Engine.Tests.aot` failed once on Linux** (release, full
+  parallel run, 2026-12-11, ADR 0161's step): its
+  `SettingsComeFromAProjectFileAndTellTheRendererWhichLayersYSort` read
+  `YSortLayers()` as 0, not 0b1010; it passed 3 times alone. Likely the
+  review's per-process state finding (registries shared by tests running
+  at once). → findings, Core
 - **`samples.walker` footstep timing failed twice on Windows** (release,
   in full parallel runs, 2026-11-23): at 144 fps one of four steps was
   heard 437 frames late. Passed three times alone after the first, and in

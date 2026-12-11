@@ -2580,3 +2580,20 @@ as built, after trying it (2026-12-11).
 | `Shell.LeaveInputToGame` (internal) | Editor | Both properties on every window |
 | `GateGameInput(events, mark)` (internal) | Editor | The gate over given events, for the checks |
 | "and the keyboard"; "Ctrl+A reaches the game's input actions, not the editor's Select All"; "and the gamepad and keyboard back to the editor" | Checks | In `PlayChecks` |
+
+## Animation in the editor's scene (2026-12-11, ADR 0161)
+
+Approved before building by the owner (2026-12-11); marked `*` until
+settled.
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0161 "Animation in the editor's scene"*; `docs/learning/previewing-animation.md`* "Previewing animation in a scene" | Decision record, learning note | |
+| `animation::previewClip`*, `advancePreview`*, `setPreviewTime`*, `previewTime`*, `previewLength`*, `endPreview`* | Internal native calls | One entity's preview, either animator |
+| `render2d::previewSpriteClip`*, `advanceSpritePreview`*, `setSpritePreviewTime`*, `spritePreviewTime`*, `spritePreviewLength`*, `endSpritePreview`* (added while building) | Native, behind the above | The sprite animator's side |
+| `PreviewClock`* (`IsRunning`, `Speed`, `Time`, `Tick`) | Editor | The shared clock |
+| `AnimationPreviewStrip`* (`ClipNames`, `PlayOrPause`, `Choose`, `Scrub`); `ComponentSection.Preview`* (added while building) | Editor | The Inspector's strip |
+| UI: "Preview"*, "Its own"*, "Speed"*, "Play the preview"*, "Pause, to scrub" | Labels | |
+| `Shell.PreviewedEntity`*; `StartScenePreview`*, `EndScenePreview`*, `PreviewClip`*, `SetPreviewTime`*, `PreviewTime`*, `PreviewLength`*, `ScenePreviewClock`*, `PreviewedClip`*, `IsPreviewing`* (added while building, internal) | Editor | The shell's preview |
+| `AnimationPreviewChecks`*, launcher.jit.animation-preview* | Checks | |
+

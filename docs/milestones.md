@@ -1793,6 +1793,13 @@ step with design questions first.
     otherwise (decided with the owner, 2026-12-10). Built (2026-12-10);
     benchmarked before and after (ADR 0159); tried by hand by the owner,
     names settled (2026-12-11).
+- **Animation in the editor's scene** (ADR 0161, the review's order 3):
+  the Inspector's preview strip under an Animator or SpriteAnimator plays
+  the selected character in its level (its state machine, or one of its
+  model's or sheet's clips in its place), paused and scrubbed, on a clock
+  shared with the asset previews; nothing it does reaches the scene (no
+  root motion, a sprite's frame shown only as the views draw), and it
+  ends with the selection or Play. Built (2026-12-11).
 
 ## After the review: the first game
 

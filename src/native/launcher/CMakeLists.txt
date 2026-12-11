@@ -994,6 +994,20 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "CharacterEditorChecks: all [0-9]+ checks passed")
 
+    # Animation in the editor's scene checking itself (ADR 0161): the
+    # Inspector's preview strip on a copy of the Walker's (a state machine, a
+    # clip in its place, paused, scrubbed, ended) and Crossing's hero (a
+    # sprite), the scene never changed.
+    add_test(NAME launcher.jit.animation-preview
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${walkerWarm}/Walker.crproject"
+            --game-arg "crossing-project=${PROJECT_SOURCE_DIR}/samples/Crossing/Project/Crossing.crproject"
+            --game-arg "check-animation-preview=${CMAKE_CURRENT_BINARY_DIR}"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/animation-preview-settings.json")
+    set_tests_properties(launcher.jit.animation-preview PROPERTIES LABELS "integration;gpu" TIMEOUT 600
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "AnimationPreviewChecks: all [0-9]+ checks passed")
+
     # Custom inspectors checking themselves (ADR 0126): on a copy of the
     # Walker's project, a component's, a field type's, and a marked field's
     # drawers, their values set as undo steps, and a reload.
@@ -1190,6 +1204,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.previews
         launcher.jit.drawers
         launcher.jit.character-editor
+        launcher.jit.animation-preview
         launcher.jit.lights-2d-gizmos
         launcher.jit.releases
         launcher.jit.mods

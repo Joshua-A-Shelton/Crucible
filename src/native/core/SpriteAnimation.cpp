@@ -177,6 +177,10 @@ struct Player
     float time = 0;  // seconds into the clip, without a machine
     float phase = 0; // 0 to 1 through the state, with one
     bool fresh = true;
+    // The editor's preview (ADR 0161): a clip played in place of the
+    // animator's own.
+    bool overridden = false;
+    AssetId preview{};
 };
 
 struct PlayerKey
@@ -222,16 +226,18 @@ Player* sync(ecs::World& world, ecs::Entity entity, const SpriteAnimator& animat
         player->entity = entity;
         players.insertOrAssign({&world, entity.value}, player);
     }
-    if (!(animator.clip == player->clipId))
+    const AssetId clip = player->overridden ? player->preview : animator.clip;
+    const AssetId machineId = player->overridden ? AssetId{} : animator.stateMachine;
+    if (!(clip == player->clipId))
     {
-        player->clipId = animator.clip;
+        player->clipId = clip;
         player->time = 0;
         player->fresh = true;
     }
-    const StateMachine* machine = machineOf(animator.stateMachine);
-    if (!(animator.stateMachine == player->machineId) || machine != player->machine)
+    const StateMachine* machine = machineOf(machineId);
+    if (!(machineId == player->machineId) || machine != player->machine)
     {
-        player->machineId = animator.stateMachine;
+        player->machineId = machineId;
         player->machine = machine;
         player->parameters.clear();
         player->state = -1;
@@ -525,6 +531,39 @@ uint32_t startSpriteAnimatorLoads(ecs::World& world)
     return count;
 }
 
+// One animator's update: its state machine's, or its clip's, shown on its
+// Sprite.
+void advanceOne(ecs::World& world, ecs::Entity entity, float delta, uint64_t frameStart,
+                Vector<animation::AnimationEvent>& events)
+{
+    const SpriteAnimator animator = *ecs::read<SpriteAnimator>(world, entity);
+    Player& player = *sync(world, entity, animator);
+    if (waiting(player))
+    {
+        return;
+    }
+    if (player.machine != nullptr && player.state >= 0)
+    {
+        float time = 0;
+        if (const SpriteClip* clip = advanceMachine(player, delta, animator.speed, frameStart, events, time))
+        {
+            show(world, entity, *clip, time);
+        }
+        return;
+    }
+    const SpriteClip* clip = clipOf(player.clipId);
+    if (clip == nullptr)
+    {
+        return;
+    }
+    const bool loop = clip->info.loop != 0;
+    const Stretch stretch{player.time, delta * animator.speed, clip->info.duration, loop, player.fresh};
+    passEvents(player, *clip, stretch, {frameStart, delta, 0, delta}, events);
+    player.time = advanceTime(player.time, stretch.amount, clip->info.duration, loop);
+    player.fresh = false;
+    show(world, entity, *clip, player.time);
+}
+
 } // namespace
 
 void advanceSpriteAnimators(ecs::World& world, float delta, uint64_t frameStart,
@@ -539,33 +578,121 @@ void advanceSpriteAnimators(ecs::World& world, float delta, uint64_t frameStart,
     gather(world, entities);
     for (const ecs::Entity entity : entities)
     {
-        const SpriteAnimator animator = *ecs::read<SpriteAnimator>(world, entity);
-        Player& player = *sync(world, entity, animator);
-        if (waiting(player))
-        {
-            continue;
-        }
-        if (player.machine != nullptr && player.state >= 0)
-        {
-            float time = 0;
-            if (const SpriteClip* clip = advanceMachine(player, delta, animator.speed, frameStart, events, time))
-            {
-                show(world, entity, *clip, time);
-            }
-            continue;
-        }
-        const SpriteClip* clip = clipOf(player.clipId);
-        if (clip == nullptr)
-        {
-            continue;
-        }
-        const bool loop = clip->info.loop != 0;
-        const Stretch stretch{player.time, delta * animator.speed, clip->info.duration, loop, player.fresh};
-        passEvents(player, *clip, stretch, {frameStart, delta, 0, delta}, events);
-        player.time = advanceTime(player.time, stretch.amount, clip->info.duration, loop);
-        player.fresh = false;
-        show(world, entity, *clip, player.time);
+        advanceOne(world, entity, delta, frameStart, events);
     }
+}
+
+// --- The editor's preview (ADR 0161) -----------------------------------------
+
+namespace {
+
+// The entity's player for a preview; null without a SpriteAnimator and a
+// Sprite.
+Player* previewPlayer(ecs::World& world, ecs::Entity entity)
+{
+    if (ecs::componentIdOf<SpriteAnimator> == ecs::invalidComponent ||
+        ecs::componentIdOf<Sprite> == ecs::invalidComponent)
+    {
+        return nullptr;
+    }
+    const SpriteAnimator* animator = ecs::read<SpriteAnimator>(world, entity);
+    if (animator == nullptr || !ecs::hasComponent(world, entity, ecs::componentIdOf<Sprite>))
+    {
+        return nullptr;
+    }
+    return sync(world, entity, *animator);
+}
+
+// The clip the player shows now, and where on it.
+const SpriteClip* shownClip(const Player& player, float& time)
+{
+    if (player.machine != nullptr && player.state >= 0)
+    {
+        const SpriteClip* clip = stateClip(player);
+        time = clip != nullptr ? player.phase * clip->info.duration : 0;
+        return clip;
+    }
+    time = player.time;
+    return clipOf(player.clipId);
+}
+
+} // namespace
+
+bool previewSpriteClip(ecs::World& world, ecs::Entity entity, const assets::AssetId& clip)
+{
+    Player* player = previewPlayer(world, entity);
+    if (player == nullptr)
+    {
+        return false;
+    }
+    player->overridden = !isNone(clip);
+    player->preview = clip;
+    (void)sync(world, entity, *ecs::read<SpriteAnimator>(world, entity));
+    return true;
+}
+
+bool advanceSpritePreview(ecs::World& world, ecs::Entity entity, float delta, uint64_t frameStart)
+{
+    if (previewPlayer(world, entity) == nullptr)
+    {
+        return false;
+    }
+    Vector<animation::AnimationEvent> dropped(tag);
+    advanceOne(world, entity, delta, frameStart, dropped);
+    return true;
+}
+
+bool setSpritePreviewTime(ecs::World& world, ecs::Entity entity, float seconds)
+{
+    Player* player = previewPlayer(world, entity);
+    if (player == nullptr || waiting(*player))
+    {
+        return false;
+    }
+    float time = 0;
+    const SpriteClip* clip = shownClip(*player, time);
+    if (clip == nullptr)
+    {
+        return false;
+    }
+    const float duration = clip->info.duration;
+    const float at = std::clamp(seconds, 0.0f, std::max(duration, 0.0f));
+    if (player->machine != nullptr && player->state >= 0)
+    {
+        player->phase = duration > 0 ? at / duration : 0;
+    }
+    else
+    {
+        player->time = at;
+    }
+    player->fresh = false;
+    return true;
+}
+
+float spritePreviewTime(ecs::World& world, ecs::Entity entity)
+{
+    const Player* player = findPlayer(world, entity);
+    float time = 0;
+    return player != nullptr && shownClip(*player, time) != nullptr ? time : 0.0f;
+}
+
+float spritePreviewLength(ecs::World& world, ecs::Entity entity)
+{
+    const Player* player = findPlayer(world, entity);
+    float time = 0;
+    const SpriteClip* clip = player != nullptr ? shownClip(*player, time) : nullptr;
+    return clip != nullptr ? clip->info.duration : 0.0f;
+}
+
+bool endSpritePreview(ecs::World& world, ecs::Entity entity)
+{
+    Player* player = findPlayer(world, entity);
+    if (player == nullptr)
+    {
+        return false;
+    }
+    freePlayer(player);
+    return true;
 }
 
 Result<void> setSpriteParameter(ecs::World& world, ecs::Entity entity, std::string_view name,

@@ -287,6 +287,29 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void evaluatePoses(ecs::World& world);
 // bone as posed.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void placeBoneAttachments(ecs::World& world);
 
+// The editor's preview of one character (ADR 0161), an Animator or a
+// render2d::SpriteAnimator, in its scene without changing it:
+// - previewClip plays a clip in place of the entity's own clip and state
+//   machine, its component left as it is; none plays its own again.
+// - advancePreview moves only that entity on, its root motion not applied
+//   (the entity stays where it is) and its events dropped.
+// - setPreviewTime, previewTime, and previewLength: where the base is in
+//   seconds (its clip, or the state machine's current state) and how long
+//   that is; a sprite shows the moment at its next advance.
+// - endPreview forgets it: its pose made again from the start (its first
+//   pose) when it's next posed. A sprite's frame is written to its Sprite
+//   as it advances; the editor puts back the authored one itself.
+// NotFound, or 0, without either animator (or a clip playing, to scrub).
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL Result<void> previewClip(ecs::World& world, ecs::Entity entity,
+                                                                  assets::AssetId clip);
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL Result<void> advancePreview(ecs::World& world, ecs::Entity entity,
+                                                                     float deltaSeconds, uint64_t frameStartNs);
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL Result<void> setPreviewTime(ecs::World& world, ecs::Entity entity,
+                                                                     float seconds);
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL float previewTime(ecs::World& world, ecs::Entity entity);
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL float previewLength(ecs::World& world, ecs::Entity entity);
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void endPreview(ecs::World& world, ecs::Entity entity);
+
 // Registers the components and the three systems. The engine calls it at start-up.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void registerAnimation();
 

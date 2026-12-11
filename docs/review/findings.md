@@ -63,7 +63,7 @@ Hierarchy's menu, official plugins, icons) before these.
 | UI | Composition bugs found late (a menu in a scroll view, a list in a dialog); tests cover controls alone, not combined. | Revisit before v1 (owner, 2026-11-25) | Noted |
 | Animation and audio | Every sound is 50 ms late (the fixed schedule delay): a shorter delay for sounds triggered by input, or a measured, adaptive one. | Address, a high priority (owner, 2026-11-25) | Built (ADR 0147) |
 | Animation and audio | State machines are hand-edited JSON; the graph editor (planned for the action RPG) as a workspace: every game will need it. | Address soon (owner, 2026-11-25) | Noted |
-| Animation and audio | No animation in the editor's scene: characters hold their first pose while editing; preview a clip on a scene's character with a preview's clock. | Address (owner, 2026-11-25) | Noted |
+| Animation and audio | No animation in the editor's scene: characters hold their first pose while editing; preview a clip on a scene's character with a preview's clock. | Address (owner, 2026-11-25); decided (2026-12-11): the selected entity, from the Inspector, skeletons and sprites, its state machine or a chosen clip, on a clock shared with the asset previews (the core finding left open) | Built (ADR 0161) |
 | Animation and audio | Music is loaded whole into memory; stream it from disk. | Address before the first game (owner, 2026-11-25) | Noted |
 | Physics | No physics while editing (the world isn't stepped, queries find nothing): a simulate mode, physics only, for level building. | Address at some point (owner, 2026-11-25) | Noted |
 | Physics | Joints have no motors, springs, or breaking (both libraries support them). | Address sooner rather than later (owner, 2026-11-25) | Noted |

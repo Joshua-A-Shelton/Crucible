@@ -716,6 +716,10 @@ struct Pose
     RootMotion moved{{0, 0, 0}, Quaternion::identity()};
     Vector<WindowState> windows{tag};
     bool posed = false;
+    // The editor's preview (ADR 0161): a clip played in place of the
+    // Animator's own clip and state machine, the component left as it is.
+    bool overridden = false;
+    AssetId preview{};
 
     void fit(const Skeleton* next)
     {
@@ -856,18 +860,20 @@ Pose* ensurePose(ecs::World& world, ecs::Entity entity)
 // the same), a new state machine starts in its start state.
 void sync(Pose& pose, const Animator& animator)
 {
-    if (!(animator.clip == pose.base.clip))
+    const AssetId clip = pose.overridden ? pose.preview : animator.clip;
+    const AssetId machineId = pose.overridden ? AssetId{} : animator.stateMachine;
+    if (!(clip == pose.base.clip))
     {
-        pose.base.start(animator.clip, 0);
+        pose.base.start(clip, 0);
     }
     pose.speed = animator.speed;
     pose.loop = animator.loop;
     pose.rootMotion = animator.rootMotion;
     MachinePlay& play = pose.machine;
-    const StateMachine* machine = machineOf(animator.stateMachine);
-    if (!(animator.stateMachine == play.id) || machine != play.machine)
+    const StateMachine* machine = machineOf(machineId);
+    if (!(machineId == play.id) || machine != play.machine)
     {
-        play.id = animator.stateMachine;
+        play.id = machineId;
         play.machine = machine;
         play.parameters.clear();
         play.current = StatePlay{};
@@ -1984,11 +1990,68 @@ bool poseWaiting(const Pose& pose)
     return false;
 }
 
+// One pose's update: its events, root motion (unless the editor's preview
+// holds the entity still), base, layers, and IK fades.
+void advancePose(ecs::World& world, Pose& pose, float delta, uint64_t frameStart, bool moveRoot)
+{
+    const FrameClock clock{frameStart, delta};
+    resolveAll(pose);
+    // Where every clip was and how far it plays: events, windows, and
+    // root motion come from these, before anything moves.
+    Contribution base[maxContributions];
+    const uint32_t baseCount = baseContributions(pose, delta, base);
+    passEvents(world, pose, 0, base, baseCount, clock);
+    for (uint32_t l = 0; l < maxLayers; ++l)
+    {
+        const Layer& layer = pose.layers[l];
+        Contribution played[2];
+        const uint32_t count =
+            layer.active && layer.weight > 0
+                ? playerContributions(layer.player, delta, layer.desc.speed, layer.desc.loop, layer.weight, played)
+                : 0;
+        passEvents(world, pose, 1 + l, played, count, clock);
+    }
+    pose.moved = {{0, 0, 0}, Quaternion::identity()};
+    if (pose.rootMotion && moveRoot)
+    {
+        applyRootMotion(world, pose, base, baseCount, delta);
+    }
+
+    if (const float leftover = advanceBase(pose, delta); leftover > 0)
+    {
+        catchUp(world, pose, leftover, frameStart);
+    }
+    for (Layer& layer : pose.layers)
+    {
+        if (!layer.active)
+        {
+            continue;
+        }
+        advancePlayer(layer.player, delta, layer.desc.speed, layer.desc.loop);
+        layer.weight = fadeToward(layer.weight, layer.clearing ? 0.0f : layer.desc.weight, layer.fadeRate, delta);
+        if (layer.clearing && layer.weight <= 0)
+        {
+            layer = Layer{};
+        }
+    }
+    for (IkSlot& slot : pose.ik)
+    {
+        if (slot.kind == IkKind::None)
+        {
+            continue;
+        }
+        slot.weight = fadeToward(slot.weight, slot.clearing ? 0.0f : slot.goal, slot.fadeRate, delta);
+        if (slot.clearing && slot.weight <= 0)
+        {
+            slot = IkSlot{};
+        }
+    }
+}
+
 void advance(ecs::World& world, float delta, uint64_t frameStart)
 {
     forgetEvents(world);
     const size_t firstEvent = recorded.size();
-    const FrameClock clock{frameStart, delta};
     Vector<Pose*> poses(tag);
     gather(world, poses);
     for (Pose* pose : poses)
@@ -1997,57 +2060,7 @@ void advance(ecs::World& world, float delta, uint64_t frameStart)
         {
             continue;
         }
-        resolveAll(*pose);
-        // Where every clip was and how far it plays: events, windows, and
-        // root motion come from these, before anything moves.
-        Contribution base[maxContributions];
-        const uint32_t baseCount = baseContributions(*pose, delta, base);
-        passEvents(world, *pose, 0, base, baseCount, clock);
-        for (uint32_t l = 0; l < maxLayers; ++l)
-        {
-            const Layer& layer = pose->layers[l];
-            Contribution played[2];
-            const uint32_t count =
-                layer.active && layer.weight > 0
-                    ? playerContributions(layer.player, delta, layer.desc.speed, layer.desc.loop, layer.weight, played)
-                    : 0;
-            passEvents(world, *pose, 1 + l, played, count, clock);
-        }
-        pose->moved = {{0, 0, 0}, Quaternion::identity()};
-        if (pose->rootMotion)
-        {
-            applyRootMotion(world, *pose, base, baseCount, delta);
-        }
-
-        if (const float leftover = advanceBase(*pose, delta); leftover > 0)
-        {
-            catchUp(world, *pose, leftover, frameStart);
-        }
-        for (Layer& layer : pose->layers)
-        {
-            if (!layer.active)
-            {
-                continue;
-            }
-            advancePlayer(layer.player, delta, layer.desc.speed, layer.desc.loop);
-            layer.weight = fadeToward(layer.weight, layer.clearing ? 0.0f : layer.desc.weight, layer.fadeRate, delta);
-            if (layer.clearing && layer.weight <= 0)
-            {
-                layer = Layer{};
-            }
-        }
-        for (IkSlot& slot : pose->ik)
-        {
-            if (slot.kind == IkKind::None)
-            {
-                continue;
-            }
-            slot.weight = fadeToward(slot.weight, slot.clearing ? 0.0f : slot.goal, slot.fadeRate, delta);
-            if (slot.clearing && slot.weight <= 0)
-            {
-                slot = IkSlot{};
-            }
-        }
+        advancePose(world, *pose, delta, frameStart, true);
     }
     // Sprite animators move on in the same update (ADR 0107), their frame
     // events among these.
@@ -2735,6 +2748,89 @@ void releasePoses(const ecs::World& world)
 uint32_t poseCount()
 {
     return static_cast<uint32_t>(pool.size() - freeSlots.size());
+}
+
+Result<void> previewClip(ecs::World& world, ecs::Entity entity, AssetId clip)
+{
+    if (ecs::isAlive(world, entity) && ecs::hasComponent(world, entity, ecs::componentIdOf<Animator>))
+    {
+        Pose* pose = ensurePose(world, entity);
+        pose->overridden = !isNone(clip);
+        pose->preview = clip;
+        sync(*pose, *ecs::read<Animator>(world, entity));
+        return {};
+    }
+    return render2d::previewSpriteClip(world, entity, clip) ? Result<void>{} : Result<void>{Status::NotFound};
+}
+
+Result<void> advancePreview(ecs::World& world, ecs::Entity entity, float deltaSeconds, uint64_t frameStartNs)
+{
+    if (ecs::isAlive(world, entity) && ecs::hasComponent(world, entity, ecs::componentIdOf<Animator>))
+    {
+        Pose* pose = currentPose(world, entity);
+        if (pose->skeleton != nullptr && !poseWaiting(*pose))
+        {
+            advancePose(world, *pose, deltaSeconds, frameStartNs, false);
+        }
+        forgetEvents(world); // no game reads them in the editor's scene
+        return {};
+    }
+    return render2d::advanceSpritePreview(world, entity, deltaSeconds, frameStartNs) ? Result<void>{}
+                                                                                     : Result<void>{Status::NotFound};
+}
+
+Result<void> setPreviewTime(ecs::World& world, ecs::Entity entity, float seconds)
+{
+    if (!std::isfinite(seconds))
+    {
+        return Status::NotFound;
+    }
+    if (ecs::isAlive(world, entity) && ecs::hasComponent(world, entity, ecs::componentIdOf<Animator>))
+    {
+        return setTime(world, entity, -1, seconds);
+    }
+    return render2d::setSpritePreviewTime(world, entity, seconds) ? Result<void>{} : Result<void>{Status::NotFound};
+}
+
+float previewTime(ecs::World& world, ecs::Entity entity)
+{
+    if (!ecs::isAlive(world, entity))
+    {
+        return 0;
+    }
+    if (ecs::hasComponent(world, entity, ecs::componentIdOf<Animator>))
+    {
+        return timeOf(world, entity, -1);
+    }
+    return render2d::spritePreviewTime(world, entity);
+}
+
+float previewLength(ecs::World& world, ecs::Entity entity)
+{
+    if (!ecs::isAlive(world, entity))
+    {
+        return 0;
+    }
+    if (ecs::hasComponent(world, entity, ecs::componentIdOf<Animator>))
+    {
+        Pose* pose = currentPose(world, entity);
+        if (playsMachine(*pose))
+        {
+            resolveAll(*pose); // the state's duration, from its clips at the parameters
+            return pose->machine.current.duration;
+        }
+        return clipDuration(pose->base.clip);
+    }
+    return render2d::spritePreviewLength(world, entity);
+}
+
+void endPreview(ecs::World& world, ecs::Entity entity)
+{
+    if (Pose* pose = findPose(world, entity))
+    {
+        freePose(indexOf(pose)); // made again, from the start, when it's next posed
+    }
+    (void)render2d::endSpritePreview(world, entity);
 }
 
 void advancePoses(ecs::World& world, float deltaSeconds, uint64_t frameStartNs)

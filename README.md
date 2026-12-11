@@ -349,6 +349,9 @@ Longer explanations of decisions, written to be reread:
   (ADR 0156): why 3D physics and the character controller became
   plugins, the hooks the core gained, keeping names so files keep
   working, and one plugin calling another's native code.
+- [Previewing animation in a scene](docs/learning/previewing-animation.md)
+  (ADR 0161): one character on a clock of its own, showing a frame
+  without saving it, and what a preview leaves out.
 - [Required components and colliders per shape](docs/learning/required-components-and-colliders.md)
   (ADR 0157): components that need each other, fields shown only when
   they apply, and why each collider shape is its own component.

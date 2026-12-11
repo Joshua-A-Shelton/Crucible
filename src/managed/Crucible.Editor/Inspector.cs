@@ -391,6 +391,12 @@ public sealed class ComponentSection : UIElement, IFieldOwner
         _notices.Add(_requiredBy);
         body.Add(_notices);
         body.Add(_fields);
+        // A character's animation, previewed in the scene (ADR 0161): one entity's.
+        if (inspector.Entities.Count <= 1 && saved.Name is "Crucible.Animation.Animator" or "Crucible.Render2D.SpriteAnimator")
+        {
+            Preview = new AnimationPreviewStrip(inspector.Shell, inspector.Entity);
+            body.Add(Preview);
+        }
         AddChild(body);
         // A custom inspector draws one entity's: with several, the fields are shown as generated.
         if (inspector.Entities.Count <= 1 && inspector.Shell.ComponentDrawer(saved.Type) is { } registration)
@@ -443,6 +449,9 @@ public sealed class ComponentSection : UIElement, IFieldOwner
     /// <summary>The component's name (its type's full name).</summary>
     public string Component => _saved.Name;
 
+    /// <summary>The animation preview under an Animator or SpriteAnimator (ADR 0161); null under others.</summary>
+    public AnimationPreviewStrip? Preview { get; }
+
     /// <summary>Its fields' generated editors: its own, or those its drawer placed.</summary>
     public IReadOnlyList<FieldEditor> Editors => _host?.Defaults ?? _editors;
 
@@ -477,6 +486,7 @@ public sealed class ComponentSection : UIElement, IFieldOwner
 
     internal void Update()
     {
+        Preview?.Update();
         _value = SceneIds.Read(Shell.World, Entity, Component);
         _values = _inspector.Entities.Count > 1
             ? [.. _inspector.Entities.Select(entity => Shell.World.IsAlive(entity) ? SceneIds.Read(Shell.World, entity, Component) : null)]

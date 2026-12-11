@@ -561,6 +561,9 @@ internal sealed partial class Shell
         DrawOverlays(world);
         // Workspaces (ADR 0119) close when what they work on goes, shown or not.
         TickWorkspaces();
+        // The Inspector's animation preview (ADR 0161), its frame shown
+        // only while the views draw.
+        TickScenePreview(_context.DeltaSeconds);
         RenderWorkspaces(world, edited, outlined);
         foreach (EditorPanel panel in _open.Values)
         {
@@ -578,6 +581,7 @@ internal sealed partial class Shell
                 build.Refresh(); // another project opened
             }
         }
+        PutBackPreviewSprite();
         // Every open panel's own frame (ADR 0123), extensions' guarded.
         foreach (EditorPanel panel in _open.Values.ToArray())
         {

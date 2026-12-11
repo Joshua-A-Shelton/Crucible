@@ -34,6 +34,19 @@ bool reloadSpriteAnimationAsset(const assets::AssetId& asset);
 // Drops the world's players, as its world goes.
 void releaseSpriteAnimators(const ecs::World& world);
 
+// The editor's preview of one SpriteAnimator (ADR 0161), behind
+// animation::previewClip and the rest: a clip in place of its own (none:
+// its own again), advanced alone with its events dropped (and so its
+// frame shown), scrubbed, and ended, its player freed; the editor puts the
+// Sprite back as authored itself. False without a SpriteAnimator and a
+// Sprite (or, ending, without a player).
+bool previewSpriteClip(ecs::World& world, ecs::Entity entity, const assets::AssetId& clip);
+bool advanceSpritePreview(ecs::World& world, ecs::Entity entity, float delta, uint64_t frameStart);
+bool setSpritePreviewTime(ecs::World& world, ecs::Entity entity, float seconds);
+float spritePreviewTime(ecs::World& world, ecs::Entity entity);
+float spritePreviewLength(ecs::World& world, ecs::Entity entity);
+bool endSpritePreview(ecs::World& world, ecs::Entity entity);
+
 // Registers SpriteAnimator and its load starter (registerSprite calls it).
 void registerSpriteAnimator();
 

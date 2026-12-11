@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Crucible.Assets;
@@ -100,14 +99,16 @@ public sealed class PreviewView : UIElement, IDisposable
     /// <summary>In 2D, how many world units the view shows top to bottom.</summary>
     public float ViewHeight { get; set; } = 6;
 
+    private readonly PreviewClock _clock = new();
+
     /// <summary>The clock: on, animators advance each frame; off, they hold where they are (scrub them with Animator.SetTime).</summary>
-    public bool IsRunning { get; set; } = true;
+    public bool IsRunning { get => _clock.IsRunning; set => _clock.IsRunning = value; }
 
     /// <summary>The clock's speed: 1 is real time.</summary>
-    public float Speed { get; set; } = 1;
+    public float Speed { get => _clock.Speed; set => _clock.Speed = value; }
 
     /// <summary>Seconds the clock has run (at its speed) since it was made.</summary>
-    public double Time { get; private set; }
+    public double Time => _clock.Time;
 
     /// <summary>The default rig's key light: a directional light from above and to the side. Change or destroy it.</summary>
     public Entity KeyLight { get; private set; }
@@ -254,11 +255,9 @@ public sealed class PreviewView : UIElement, IDisposable
         {
             return;
         }
+        float step = _clock.Tick(deltaSeconds, out ulong now);
         if (IsRunning)
         {
-            float step = (float)(deltaSeconds * Speed);
-            Time += step;
-            ulong now = (ulong)(Stopwatch.GetTimestamp() * (1e9 / Stopwatch.Frequency));
             Crucible.Animation.Api.AdvancePoses(world.Live, step, now);
         }
         Crucible.Animation.Api.EvaluatePoses(world.Live);
