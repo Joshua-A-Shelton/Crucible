@@ -1791,7 +1791,8 @@ step with design questions first.
     a Kinematic `RigidBody2D` and a `CapsuleCollider2D`. 2D characters
     now block each other as 3D's do, unless their layers and masks say
     otherwise (decided with the owner, 2026-12-10). Built (2026-12-10);
-    benchmarked before and after (ADR 0159).
+    benchmarked before and after (ADR 0159); tried by hand by the owner,
+    names settled (2026-12-11).
 
 ## After the review: the first game
 

@@ -4,7 +4,9 @@
 official plugin (milestones, after ADR 0158). Built 2026-12-10, in three
 commits: the Physics2D plugin; the colliders per shape, Tilemaps'
 `TilemapCollider2D`, and the old-scene upgrade; the CharacterController2D
-plugin. Names marked `*` in docs/naming.md until the owner settles them.
+plugin; then bodies made in entity order (after the benchmark). Tried
+by hand by the owner. Names settled as built (2026-12-11;
+docs/naming.md).
 
 ## Context
 
@@ -146,7 +148,7 @@ approved as drafted; those added while building are listed below.
   (`AProjectFromBeforeGetsThe2DPhysicsPlugins`,
   `AProjectListingChainsGetsPhysics2D`) are in `Crucible.Assets.Tests`
   beside 3D's, not in `Physics2D.Tests` as drafted.
-- **Added while building** (names marked `*` in docs/naming.md):
+- **Added while building** (settled with the rest, 2026-12-11):
   - `Hitboxes2D.cpp` and `Physics2D.cpp` (the module's start and stop);
     `registerPhysics2D`, `unregisterPhysics2D`, `registerHitboxes2D`,
     `releasePhysics2D`, `forgetHitboxHits2D`.

@@ -2537,12 +2537,12 @@ changed while building (2026-12-10).
 ## 2D physics as a plugin (2026-12-10, ADR 0159)
 
 Names proposed before building and approved to build as drafted
-(2026-12-10); those added or changed while building are marked `*` until
-the owner settles them.
+(2026-12-10); settled by the owner as built, including those added or
+changed while building (2026-12-11).
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0159 "2D physics as a plugin"; a "2D, the second time" section in `docs/learning/moving-into-a-plugin.md`* | Decision record, learning note | This step |
+| ADR 0159 "2D physics as a plugin"; a "2D, the second time" section in `docs/learning/moving-into-a-plugin.md` | Decision record, learning note | This step |
 | `plugins/Physics2D`, "Physics2D" ("2D physics on Box2D: bodies, colliders, chains, joints, queries, hitboxes.") | Official plugin | Box2D, the components, queries, 2D hitboxes, chains, the 2D overlay |
 | `plugins/CharacterController2D`, "CharacterController2D" (Uses Physics2D; "A capsule character that walks, steps, and slides, on the Physics2D plugin's bodies.") | Official plugin | The 2D controller and its upgrade |
 | `Physics2D`, `Physics2D.Editor`, `CharacterController2D`, `CharacterController2D.Editor`; `Physics2D.Native`, `CharacterController2D.Native`; `CRUCIBLE_PHYSICS2D_API` | Assemblies, modules, macro | Where the kept type names now live |
@@ -2558,12 +2558,12 @@ the owner settles them.
 | `CharacterController2D.Move`, `Launch`, `CharacterMove2D` (kept); `physics2d::controller::moveCharacter`, `launchCharacter`; `CharacterController2DExtension` | API | Moving a character |
 | `physics2d::castMover(world, capsule, from, displacement, filter)` → `MoverHit2D` (`hit`, `fraction`); `moverPlanes` → `MoverPlane2D` (`normal`, `offset`, `point`, `entity`); `MoverCapsule2D` (`bottom`, `top`, `radius`); `solveMover2D`, `stoppingImpulse2D`, `simulates2D` | Public API | What any 2D controller needs |
 | `physics2d::applyImpulse`; C# `Physics2D.ApplyImpulse` | Public API | Pushing a dynamic body |
-| `"Official"` gains `"Physics2D"` and `"CharacterController2D"` once; a listed `"Chains"` becomes `"Physics2D"`; `"Plugins": 3`; `Project.FoldedPlugins`* | Project format | Old projects keep working |
+| `"Official"` gains `"Physics2D"` and `"CharacterController2D"` once; a listed `"Chains"` becomes `"Physics2D"`; `"Plugins": 3`; `Project.FoldedPlugins` | Project format | Old projects keep working |
 | `Physics2DChecks` (`check-physics2d`, `launcher.jit.physics2d`), `CharacterController2DChecks` (`check-character-controller-2d`, `launcher.jit.character-controller-2d`); the chain-handles check moved in | Plugin checks | Each plugin checking itself |
-| `Physics2D.Tests`; `AnOldCollider2DBecomesItsShapesComponent`, `ATilemapColliderBecomesATilemapCollider2D`, `AnOldCharacterController2DIsUpgraded`, `AProjectListingChainsGetsPhysics2D`, `AProjectFromBeforeGetsThe2DPhysicsPlugins` (the last two in `Crucible.Assets.Tests`*, not `Physics2D.Tests`) | Tests | The upgrades and the project files |
-| `Hitboxes2D.cpp`*, `Physics2D.cpp`*; `registerPhysics2D`*, `unregisterPhysics2D`*, `registerHitboxes2D`*, `releasePhysics2D`*, `forgetHitboxHits2D`* | Plugin internals | The 2D sweep; the module's start and stop |
-| C# `Physics2D.CollidersOf`*, `Physics2D.AddCollider<T>()`*, `Physics2D.DrawColliders`* (was `Collider2D.DrawColliders`); a new `PolygonCollider2D` a 1 m square* | C# API | Which colliders an entity has; a plugin's collider counted with them |
-| Icons square*, circle*, pill*, hexagon*, spline* (the five colliders), grid-2x2-check* (`TilemapCollider2D`) | Component icons | |
-| `CharacterController2D.Capsule(radius, height)`*, `Body(layers, mask)`* | C# API | A character's body for game code, as 3D's |
-| "CharacterController2D: its RigidBody2D is Dynamic; a character's body must be Kinematic"*; "CharacterController2D: entity *n* has no CapsuleCollider2D and RigidBody2D; it moves without colliding"* | Warnings | Once per character |
-| `Collider2DUpgradeTests`*; "2D characters block each other unless their layers say otherwise"*; `character2D`'s `layers`*, `mask`*; make_bench.py's `RUNNERS`* (layer 2, the runners') | Tests, sample | Characters meeting characters |
+| `Physics2D.Tests`; `AnOldCollider2DBecomesItsShapesComponent`, `ATilemapColliderBecomesATilemapCollider2D`, `AnOldCharacterController2DIsUpgraded`, `AProjectListingChainsGetsPhysics2D`, `AProjectFromBeforeGetsThe2DPhysicsPlugins` (the last two in `Crucible.Assets.Tests`, not `Physics2D.Tests`) | Tests | The upgrades and the project files |
+| `Hitboxes2D.cpp`, `Physics2D.cpp`; `registerPhysics2D`, `unregisterPhysics2D`, `registerHitboxes2D`, `releasePhysics2D`, `forgetHitboxHits2D` | Plugin internals | The 2D sweep; the module's start and stop |
+| C# `Physics2D.CollidersOf`, `Physics2D.AddCollider<T>()`, `Physics2D.DrawColliders` (was `Collider2D.DrawColliders`); a new `PolygonCollider2D` a 1 m square | C# API | Which colliders an entity has; a plugin's collider counted with them |
+| Icons square, circle, pill, hexagon, spline (the five colliders), grid-2x2-check (`TilemapCollider2D`) | Component icons | |
+| `CharacterController2D.Capsule(radius, height)`, `Body(layers, mask)` | C# API | A character's body for game code, as 3D's |
+| "CharacterController2D: its RigidBody2D is Dynamic; a character's body must be Kinematic"; "CharacterController2D: entity *n* has no CapsuleCollider2D and RigidBody2D; it moves without colliding" | Warnings | Once per character |
+| `Collider2DUpgradeTests`; "2D characters block each other unless their layers say otherwise"; `character2D`'s `layers`, `mask`; make_bench.py's `RUNNERS` (layer 2, the runners') | Tests, sample | Characters meeting characters |

@@ -97,8 +97,8 @@ plugin should cost what it cost in the core. The editor may pay a little
   could edit them in the scene view too. The owner chose "not now"
   (2026-12-10). → 0095, 0159
 - **What 2D's move still costs** (ADR 0159): Physics2D.Sync is 4–12 µs
-  higher than before (gathering kind by kind over five queries, where one
-  found every Collider2D); and under the JIT on Linux, the same scene's
+  higher than before (under Revisit, for an optimization pass); and
+  under the JIT on Linux, the same scene's
   Step was about 20 µs higher in most runs, though NativeAOT and Windows
   were level and turning tiered compilation off didn't change it. Totals
   are level, or faster with the runners. → 0158, 0159
@@ -119,6 +119,15 @@ plugin should cost what it cost in the core. The editor may pay a little
   and what else it records. → 0117 [before the editor API's first change]
 
 ## Revisit (owner's notes)
+
+- Physics2D.Sync, in an optimization pass (owner, 2026-12-11): since the
+  move it's 4–12 µs higher than before (2–3%; Linux 0.151 → 0.156 ms,
+  Windows 0.344 → 0.348, NativeAOT, the same scene). It gathers colliders
+  kind by kind over five queries and a plugin's loop colliders, where one
+  query found every Collider2D, and looks each body up to sort out the
+  new ones. Ideas: one pass over the chunks that hold any collider; or
+  keep the gathered list until the world's structure changes. 3D's
+  Physics.Sync gathers the same way (ADR 0157). → 0157, 0159
 
 - Physics steps slower on Linux than its hardware suggests (owner,
   2026-12-10): the benchmark's Physics2D.Step is 0.72 ms on the Linux
