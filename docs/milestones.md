@@ -1762,6 +1762,24 @@ step with design questions first.
     2D colliders split when 2D moves; the controller stays three
     components; benchmark rerun before and after. Tried by hand by the
     owner; ADRs 0156's and 0157's names settled (2026-12-10).
+- **2D physics as an official plugin** (after 3D's, findings "More of
+  the core could be official plugins"). Decided with the owner
+  (2026-12-10): as 3D's, two plugins, 2D physics and its character
+  controller (requiring a Kinematic body and a capsule collider); Box2D,
+  the components, queries, 2D hitboxes, the chain importer, and the
+  editor's 2D drawing move; old scenes upgraded as they're read;
+  `Collider2D` split per shape, a chain's collider naming its asset, and
+  a plugin able to add a collider of its own made of loops: Tilemaps
+  uses 2D physics and owns a `TilemapCollider2D`, requiring its
+  `Tilemap`; Chains' editing (Edit Points, Create > Chain) folds into the
+  2D physics plugin. Steps:
+  - **A. A 2D benchmark** (ADR 0158): a second scene in
+    samples/PhysicsBench, `Arena2D`: a tilemap layer's collision and a
+    chain under bodies of every 2D shape, hinged chains, characters
+    swinging hitboxes, and queries; the same sizes, report, and tests as
+    3D's (`samples.physics-bench-2d-jit`, `-aot`, `-match`). Built
+    (2026-12-10).
+  - **B. The move**, designed after A, its numbers set beside A's.
 
 ## After the review: the first game
 

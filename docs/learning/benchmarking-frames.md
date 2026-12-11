@@ -1,7 +1,7 @@
 # Benchmarking frames
 
 How the physics benchmark measures a game's frame, and why it's built the
-way it is (ADR 0155).
+way it is (ADR 0155), and how its 2D half measures 2D physics (ADR 0158).
 
 ## Measure what a player runs
 
@@ -57,6 +57,24 @@ whenever the machine was busy, so the test never checks times: it checks
 that the benchmark ran, that nothing fell out of the arena, and that the
 checksums match. The numbers are read by people, in the ADRs.
 
+## 2D in the same project
+
+The 2D benchmark is a second scene in the same project, `Arena2D`, with
+its own prefabs and systems, beside the 3D ones. A packaged game already
+takes `scene=<asset ID>` to start in another of its scenes, so nothing new
+picks it: the 2D tests pass Arena2D's ID. Each side's systems look for
+their own scene's component (`BenchPrefabs` or `BenchPrefabs2D`) and do
+nothing without it, so the 2D run pays only for the 3D systems sitting
+idle. That's the same before and after the move, so it cancels out.
+
+The 2D arena exercises what a 2D game would use: a tilemap layer's
+collision (the Tilemaps plugin), a chain collider, bodies of every 2D
+shape, hinged chains, characters, queries, and hitboxes, which the 3D
+benchmark doesn't time. Each character swings a hitbox round itself, and
+the hits go into the checksum with what the queries found. Box2D is
+deterministic like Box3D, so the same checksum means the same work here
+too.
+
 ## Try it
 
 Run the test, then read its table:
@@ -71,6 +89,9 @@ For the full sizes, run the packaged game yourself from the test's folder
 ```bash
 ./PhysicsBench --headless --fixed-clock --frame-rate 60 --frames 100000 --game-arg report=bench.json
 ```
+
+Add `--game-arg scene=b3e4c000-0158-4000-8000-000000000010` for the 2D
+benchmark (its test's folder is `samples.physics-bench-2d-jit`).
 
 A Shipping game prints nothing of its own, so the times are in
 `bench.json`, in whole microseconds.

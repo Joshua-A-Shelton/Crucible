@@ -1,0 +1,86 @@
+{
+  "$guid": "b3e4c000-0158-4000-8000-000000000024",
+  "Entities": [
+    {
+      "Id": "0000000000000001",
+      "Components": {
+        "Crucible.Scenes.EntityName": {
+          "Value": "Gem2D"
+        },
+        "Crucible.Scenes.Transform2D": {
+          "Position": [
+            0,
+            0
+          ],
+          "Angle": 0.0,
+          "Scale": [
+            1,
+            1
+          ],
+          "Depth": 0
+        },
+        "Crucible.Physics2D.Collider2D": {
+          "Shape": "Polygon",
+          "Size": [
+            1,
+            1
+          ],
+          "Offset": [
+            0,
+            0
+          ],
+          "Friction": 0.5,
+          "Restitution": 0,
+          "IsTrigger": false,
+          "Points": [
+            [
+              0.3,
+              0.0
+            ],
+            [
+              0.15,
+              0.2598
+            ],
+            [
+              -0.15,
+              0.2598
+            ],
+            [
+              -0.3,
+              0.0
+            ],
+            [
+              -0.15,
+              -0.2598
+            ],
+            [
+              0.15,
+              -0.2598
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "PointCount": 6
+        },
+        "Crucible.Physics2D.RigidBody2D": {
+          "Kind": "Dynamic",
+          "Mass": 2,
+          "LinearVelocity": [
+            0,
+            0
+          ],
+          "AngularVelocity": 0,
+          "GravityScale": 1,
+          "Layers": 1,
+          "Mask": 4294967295
+        }
+      }
+    }
+  ]
+}

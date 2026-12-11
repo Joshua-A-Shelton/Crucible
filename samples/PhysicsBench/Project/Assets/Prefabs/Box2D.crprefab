@@ -1,0 +1,86 @@
+{
+  "$guid": "b3e4c000-0158-4000-8000-000000000021",
+  "Entities": [
+    {
+      "Id": "0000000000000001",
+      "Components": {
+        "Crucible.Scenes.EntityName": {
+          "Value": "Box2D"
+        },
+        "Crucible.Scenes.Transform2D": {
+          "Position": [
+            0,
+            0
+          ],
+          "Angle": 0.0,
+          "Scale": [
+            1,
+            1
+          ],
+          "Depth": 0
+        },
+        "Crucible.Physics2D.Collider2D": {
+          "Shape": "Box",
+          "Size": [
+            0.5,
+            0.5
+          ],
+          "Offset": [
+            0,
+            0
+          ],
+          "Friction": 0.5,
+          "Restitution": 0,
+          "IsTrigger": false,
+          "Points": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "PointCount": 0
+        },
+        "Crucible.Physics2D.RigidBody2D": {
+          "Kind": "Dynamic",
+          "Mass": 1,
+          "LinearVelocity": [
+            0,
+            0
+          ],
+          "AngularVelocity": 0,
+          "GravityScale": 1,
+          "Layers": 1,
+          "Mask": 4294967295
+        }
+      }
+    }
+  ]
+}

@@ -75,8 +75,8 @@ plugin should cost what it cost in the core. The editor may pay a little
   are per frame and per body built, which is why they cost nothing.
 - **The physics benchmark** (ADR 0155): a packaged game timing each
   physics system per step, JIT and NativeAOT, to compare before and after
-  3D physics moves out (step C). The Tilemaps plugin isn't measured yet.
-  → 0138, 0155
+  3D physics moves out (step C); its 2D half (ADR 0158) for 2D's move,
+  the Tilemaps plugin's collision included. → 0138, 0155, 0158
 - **3D physics and the character controller moved** (ADR 0156): measured
   before and after at the same sizes on the same machines; the numbers
   are in ADR 0156. Their C# tests now run under the JIT only

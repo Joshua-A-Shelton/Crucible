@@ -1,0 +1,198 @@
+{
+  "$guid": "b3e4c000-0158-4000-8000-000000000010",
+  "Entities": [
+    {
+      "Id": "be0c200000000001",
+      "Components": {
+        "Crucible.Scenes.EntityName": {
+          "Value": "Ground"
+        },
+        "Crucible.Scenes.Transform2D": {
+          "Position": [
+            0,
+            0
+          ],
+          "Angle": 0.0,
+          "Scale": [
+            1,
+            1
+          ],
+          "Depth": 0
+        },
+        "Crucible.Render2D.TilemapLayers": {
+          "Map": "b3e4c000-0158-4000-8000-000000000003"
+        }
+      },
+      "Children": [
+        {
+          "Id": "be0c200000000002",
+          "Components": {
+            "Crucible.Scenes.EntityName": {
+              "Value": "Ground Layer"
+            },
+            "Crucible.Scenes.Transform2D": {
+              "Position": [
+                0,
+                0
+              ],
+              "Angle": 0.0,
+              "Scale": [
+                1,
+                1
+              ],
+              "Depth": 0
+            },
+            "Crucible.Render2D.Tilemap": {
+              "Map": "b3e4c000-0158-4000-8000-000000000003",
+              "Tint": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "SortingLayer": 0,
+              "OrderInLayer": 0,
+              "Layer": 0,
+              "Unlit": false
+            },
+            "Crucible.Physics2D.Collider2D": {
+              "Shape": "Outlines",
+              "Size": [
+                1,
+                1
+              ],
+              "Offset": [
+                0,
+                0
+              ],
+              "Friction": 0.5,
+              "Restitution": 0,
+              "IsTrigger": false,
+              "Points": [
+                [
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0
+                ]
+              ],
+              "PointCount": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Id": "be0c200000000003",
+      "Components": {
+        "Crucible.Scenes.EntityName": {
+          "Value": "Hills"
+        },
+        "Crucible.Scenes.Transform2D": {
+          "Position": [
+            0,
+            0
+          ],
+          "Angle": 0.0,
+          "Scale": [
+            1,
+            1
+          ],
+          "Depth": 0
+        },
+        "Crucible.Physics2D.Collider2D": {
+          "Shape": "Chain",
+          "Size": [
+            1,
+            1
+          ],
+          "Offset": [
+            0,
+            0
+          ],
+          "Friction": 0.6,
+          "Restitution": 0,
+          "IsTrigger": false,
+          "Points": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "PointCount": 0,
+          "Chain": "b3e4c000-0158-4000-8000-000000000004"
+        }
+      }
+    },
+    {
+      "Id": "be0c200000000004",
+      "Components": {
+        "Crucible.Scenes.EntityName": {
+          "Value": "Bench"
+        },
+        "PhysicsBench.BenchPrefabs2D": {
+          "Box": "b3e4c000-0158-4000-8000-000000000021",
+          "Ball": "b3e4c000-0158-4000-8000-000000000022",
+          "Pill": "b3e4c000-0158-4000-8000-000000000023",
+          "Gem": "b3e4c000-0158-4000-8000-000000000024",
+          "Chain": "b3e4c000-0158-4000-8000-000000000025",
+          "Runner": "b3e4c000-0158-4000-8000-000000000026"
+        }
+      }
+    }
+  ]
+}

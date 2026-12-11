@@ -1,0 +1,12 @@
+{
+  "Guid": "b3e4c000-0158-4000-8000-000000000001",
+  "Importer": "Texture",
+  "Settings": {
+    "Usage": "Sprite",
+    "Mipmaps": false,
+    "PixelsPerUnit": 16,
+    "Slicing": "Grid",
+    "CellWidth": 16,
+    "CellHeight": 16
+  }
+}

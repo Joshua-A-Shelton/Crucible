@@ -580,12 +580,23 @@ if(CRUCIBLE_BUILD_TESTS)
     crucible_add_warm_test(samples.physics-bench-warm "${PROJECT_SOURCE_DIR}/samples/PhysicsBench/Project/PhysicsBench.crproject"
         PhysicsBench "${benchWarm}" physics-bench-warm)
     set(benchGame "${PROJECT_SOURCE_DIR}/tests/packaging/bench_game.cmake")
+    # The 2D benchmark (ADR 0158) is the same project's Arena2D, named as the
+    # scene to start in, its report physics-bench-2d.json.
+    set(bench2DScene "b3e4c000-0158-4000-8000-000000000010")
     function(crucible_add_bench_test name runtime fixture)
+        cmake_parse_arguments(PARSE_ARGV 3 bench "" "SCENE;REPORT_NAME" "")
+        set(arguments "bodies=300,characters=10,queries=200,steps=120,warmup=10")
+        if(bench_SCENE)
+            string(APPEND arguments ",scene=${bench_SCENE}")
+        endif()
+        if(NOT bench_REPORT_NAME)
+            set(bench_REPORT_NAME physics-bench.json)
+        endif()
         add_test(NAME ${name}
             COMMAND "${CMAKE_COMMAND}" "-DEDITOR=$<TARGET_FILE:crucible_editor>" "-DENGINE=${engineDirectory}"
                 "-DPROJECT=${benchWarm}/PhysicsBench.crproject" -DRUNTIME=${runtime} -DCONFIGURATION=Shipping
                 "-DSHIPPING_TOOLKIT=${crucibleShippingDir}/src/native/launcher/CrucibleModule.json"
-                "-DARGS=bodies=300,characters=10,queries=200,steps=120,warmup=10"
+                "-DARGS=${arguments}" "-DREPORT_NAME=${bench_REPORT_NAME}"
                 "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/${name}" -P "${benchGame}")
         set(labels "integration;gpu")
         if(runtime STREQUAL "NativeAot")
@@ -596,15 +607,22 @@ if(CRUCIBLE_BUILD_TESTS)
             PASS_REGULAR_EXPRESSION "bench_game: PhysicsBench \\(${runtime}, Shipping\\) ran 120 steps")
     endfunction()
     crucible_add_bench_test(samples.physics-bench-jit Jit physics-bench-jit)
+    crucible_add_bench_test(samples.physics-bench-2d-jit Jit physics-bench-2d-jit
+        SCENE ${bench2DScene} REPORT_NAME physics-bench-2d.json)
     if(CRUCIBLE_BUILD_AOT)
         crucible_add_bench_test(samples.physics-bench-aot NativeAot physics-bench-aot)
-        add_test(NAME samples.physics-bench-match
-            COMMAND "${CMAKE_COMMAND}"
-                "-DREPORTS=${CMAKE_CURRENT_BINARY_DIR}/samples.physics-bench-jit/physics-bench.json,${CMAKE_CURRENT_BINARY_DIR}/samples.physics-bench-aot/physics-bench.json"
-                -P "${benchGame}")
-        set_tests_properties(samples.physics-bench-match PROPERTIES LABELS "integration;gpu;aot" SKIP_RETURN_CODE 77
-            FIXTURES_REQUIRED "physics-bench-jit;physics-bench-aot"
-            PASS_REGULAR_EXPRESSION "bench_game: the checksums match")
+        crucible_add_bench_test(samples.physics-bench-2d-aot NativeAot physics-bench-2d-aot
+            SCENE ${bench2DScene} REPORT_NAME physics-bench-2d.json)
+        foreach(kind "" "-2d")
+            set(report "physics-bench${kind}.json")
+            add_test(NAME samples.physics-bench${kind}-match
+                COMMAND "${CMAKE_COMMAND}"
+                    "-DREPORTS=${CMAKE_CURRENT_BINARY_DIR}/samples.physics-bench${kind}-jit/${report},${CMAKE_CURRENT_BINARY_DIR}/samples.physics-bench${kind}-aot/${report}"
+                    -P "${benchGame}")
+            set_tests_properties(samples.physics-bench${kind}-match PROPERTIES LABELS "integration;gpu;aot"
+                SKIP_RETURN_CODE 77 FIXTURES_REQUIRED "physics-bench${kind}-jit;physics-bench${kind}-aot"
+                PASS_REGULAR_EXPRESSION "bench_game: the checksums match")
+        endforeach()
     endif()
 
     # The Build Settings window checking itself (ADR 0098, 0100): on a copy

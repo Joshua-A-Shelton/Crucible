@@ -2513,3 +2513,23 @@ changed while building (2026-12-10).
 | "This entity has more than one collider; physics uses the BoxCollider"; "A RigidBody needs a collider on its entity" | Warnings | On the cards |
 | Joint's `other` filtered by `RigidBody` (was `Collider`; drafted as no filter) | Hint | What the picker lists |
 | `RequiredComponentsTests` (`RequiredComponentsAreAddedAndCantBeRemoved`, `AHeldFieldStaysAtItsValue`), `AnOldColliderBecomesItsShapesComponent`, `ACapsulesHeightNowIncludesItsEnds`; checks in `launcher.jit.character-controller` (drafted as `launcher.jit.required-components`, `RequiredComponentsChecks`) | Tests | The rule, the upgrade, the inspector |
+
+## A 2D physics benchmark (2026-12-10, ADR 0158)
+
+Names proposed before building and approved to build as drafted
+(2026-12-10). Placeholders until settled; those added or changed while
+building are marked *.
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0158 "A 2D physics benchmark"; a "2D in the same project" section in `docs/learning/benchmarking-frames.md` | Decision record, learning note | This step |
+| `Arena2D.crscene`; its entities "Ground"*, "Ground Layer"*, "Hills"*, "Bench"* | Scene | The 2D arena |
+| `Ground.crtileset`, `Ground.png`*, `Ground.crtilemap` (layer "Ground"*); folders `Art/`*, `Maps/`*, `Chains/`* | Tileset, texture, map | The arena's floor, walls, and four platforms, colliding through Tilemaps |
+| `Hills.crchn` (from `Hills.crchain`) | Chain | Low hills along the floor |
+| `Box2D`, `Ball2D`, `Pill2D`, `Gem2D`, `Chain2D`, `Runner2D` (child "Swing"* with its `Hitbox2D`) | Prefabs | What's spawned |
+| `BenchPrefabs2D` (`Box`, `Ball`, `Pill`, `Gem`, `Chain`, `Runner`) | Component | The 2D scene naming its prefabs |
+| `BenchSpawner2D` (`Runners`, `Swings`*, `Spawned`), `BenchRunners2D` (`Hits`*), `BenchQueries2D` (`Found`) | Systems | The 2D work |
+| `scene=<Arena2D's ID>`* (the packaged game's existing start-scene argument; drafted as a new `scene` of `3d` or `2d`, which would have met it) | Game argument | Which benchmark runs |
+| `physics-bench-2d.json`; bench_game.cmake's `REPORT_NAME`*; `crucible_add_bench_test`'s `SCENE`* and `REPORT_NAME`* | Report, CMake | The 2D times, where they go |
+| `samples.physics-bench-2d-jit`, `-2d-aot`, `-2d-match` | Tests | In every suite |
+| PhysicsBench's `"Official"` gains `"Tilemaps"`; its `Build.Scenes` gains Arena2D* | Project | Maps on, both scenes packed |

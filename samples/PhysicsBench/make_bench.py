@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Makes the physics benchmark's project (ADR 0155): its two models, its
-prefabs, and its one scene, in samples/PhysicsBench/Project/Assets.
+prefabs, and its 3D scene, in samples/PhysicsBench/Project/Assets; and its
+2D scene (ADR 0158): a tileset, a map, a chain, the 2D prefabs, Arena2D.
 
   Arena     a static mesh (Arena.gltf, cooked as Mesh): a 40 m floor inside
             walls 2 m high, two ramps, and four blocks to pile against.
@@ -12,6 +13,12 @@ prefabs, and its one scene, in samples/PhysicsBench/Project/Assets.
             loads with the scene), and BenchPrefabs naming the prefabs; the
             game code spawns them (Project/Code).
 
+  Arena2D.crscene  the 2D benchmark: Ground.crtilemap's colliding layer (a
+            100 m floor inside walls 40 m high, four platforms), Hills.crchn
+            along the floor, and BenchPrefabs2D naming Box2D, Ball2D,
+            Pill2D, Gem2D (a polygon), Chain2D (ten capsules, hinged),
+            Runner2D (a character swinging a hitbox).
+
 glTF's convention: right-handed, Y up, counter-clockwise front faces.
 Crucible mirrors X on import, which the arena's symmetry doesn't notice.
 
@@ -22,6 +29,7 @@ import json
 import math
 import pathlib
 import struct
+import zlib
 
 HERE = pathlib.Path(__file__).resolve().parent
 ASSETS = HERE / "Project" / "Assets"
@@ -40,6 +48,24 @@ PREFABS = {
     "Chain": "b3e4c000-0155-4000-8000-000000000025",
     "Runner": "b3e4c000-0155-4000-8000-000000000026",
 }
+
+# The 2D benchmark's (ADR 0158).
+TILES_TEXTURE = "b3e4c000-0158-4000-8000-000000000001"
+TILESET = "b3e4c000-0158-4000-8000-000000000002"
+TILEMAP = "b3e4c000-0158-4000-8000-000000000003"
+HILLS = "b3e4c000-0158-4000-8000-000000000004"
+SCENE_2D = "b3e4c000-0158-4000-8000-000000000010"
+PREFABS_2D = {
+    "Box2D": "b3e4c000-0158-4000-8000-000000000021",
+    "Ball2D": "b3e4c000-0158-4000-8000-000000000022",
+    "Pill2D": "b3e4c000-0158-4000-8000-000000000023",
+    "Gem2D": "b3e4c000-0158-4000-8000-000000000024",
+    "Chain2D": "b3e4c000-0158-4000-8000-000000000025",
+    "Runner2D": "b3e4c000-0158-4000-8000-000000000026",
+}
+# The 2D arena, in tiles of 1 m: the floor's top at y 0, from x -50 to 50.
+HALF_WIDTH = 50
+WALL_HEIGHT = 40
 
 FLOOR = (0.42, 0.45, 0.5)
 STONE = (0.62, 0.6, 0.56)
@@ -302,12 +328,153 @@ def scene():
     write_json(ASSETS / "Scenes" / "Arena.crscene", {"$guid": SCENE, "Entities": entities})
 
 
+# --- 2D (ADR 0158) ---------------------------------------------------------
+
+
+def write_png(path, width, height, pixel):
+    """An 8-bit RGBA PNG, pixel(x, y) giving each (r, g, b, a)."""
+    rows = b"".join(b"\0" + b"".join(bytes(pixel(x, y)) for x in range(width)) for y in range(height))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows, 9)) +
+                     chunk(b"IEND", b""))
+
+
+def transform2d(position, angle=0.0):
+    return {"Position": list(position), "Angle": angle, "Scale": [1, 1], "Depth": 0}
+
+
+def collider2d(shape, size=(1, 1), points=(), chain=None, friction=0.5):
+    """Today's Collider2D (ADR 0093), every field saved, as the editor writes it."""
+    padded = [list(p) for p in points] + [[0, 0]] * (8 - len(points))
+    value = {"Shape": shape, "Size": list(size), "Offset": [0, 0], "Friction": friction, "Restitution": 0,
+             "IsTrigger": False, "Points": padded, "PointCount": len(points)}
+    if chain is not None:
+        value["Chain"] = chain
+    return {"Crucible.Physics2D.Collider2D": value}
+
+
+def body2d(mass=1):
+    return {"Crucible.Physics2D.RigidBody2D": {"Kind": "Dynamic", "Mass": mass, "LinearVelocity": [0, 0],
+                                               "AngularVelocity": 0, "GravityScale": 1, "Layers": 1,
+                                               "Mask": 4294967295}}
+
+
+def tiles():
+    """A one-tile tileset (a solid square), its texture, and the map: the
+    floor two tiles deep, the walls, and four platforms, all one layer."""
+    art = ASSETS / "Art"
+    art.mkdir(parents=True, exist_ok=True)
+    write_png(art / "Ground.png", 16, 16, lambda x, y: (96, 104, 120, 255) if 0 < x < 15 and 0 < y < 15
+              else (60, 64, 76, 255))
+    write_json(art / "Ground.png.crmeta", {"Guid": TILES_TEXTURE, "Importer": "Texture", "Settings": {
+        "Usage": "Sprite", "Mipmaps": False, "PixelsPerUnit": 16, "Slicing": "Grid", "CellWidth": 16,
+        "CellHeight": 16}})
+    square = [[0, 0], [16, 0], [16, 16], [0, 16]]
+    write_json(art / "Ground.crtileset", {"$guid": TILESET, "Texture": TILES_TEXTURE, "TileWidth": 16,
+                                        "TileHeight": 16, "Margin": 0, "Spacing": 0,
+                                        "Tiles": [{"Tile": 0, "Shapes": [square]}]})
+    cells = set()
+    for x in range(-HALF_WIDTH - 1, HALF_WIDTH + 1):
+        cells.update({(x, -1), (x, -2)})
+    for y in range(0, WALL_HEIGHT):
+        cells.update({(-HALF_WIDTH - 1, y), (HALF_WIDTH, y)})
+    for left, y in ((-40, 10), (24, 10), (-14, 18), (8, 18)):
+        cells.update((x, y) for x in range(left, left + 8))
+    rows = sorted(cells, key=lambda c: (-c[1], c[0]))
+    write_json(ASSETS / "Maps" / "Ground.crtilemap", {"$guid": TILEMAP, "Tilesets": [TILESET], "Layers": [
+        {"Id": 0, "Name": "Ground", "Cells": [[x, y, 0, 0, 0] for x, y in rows]}]})
+    return len(rows)
+
+
+def hills():
+    """Low hills along the floor, a point a meter, running right to left (solid below)."""
+    points = [[x, round(0.6 * max(0.0, math.sin(x * 0.45)) * (1 if x % 3 else 0.7), 3)]
+              for x in range(HALF_WIDTH - 1, -HALF_WIDTH, -1)]
+    write_json(ASSETS / "Chains" / "Hills.crchain", {"$guid": HILLS, "Points": points, "Loop": False})
+    return len(points)
+
+
+def prefab2d(name, root):
+    write_json(ASSETS / "Prefabs" / f"{name}.crprefab", {"$guid": PREFABS_2D[name], "Entities": [root]})
+
+
+def prefabs2d():
+    def loose(name, components, mass=1):
+        prefab2d(name, entity("0000000000000001", name, {
+            "Crucible.Scenes.Transform2D": transform2d((0, 0)), **components, **body2d(mass)}))
+
+    loose("Box2D", collider2d("Box", (0.5, 0.5)))
+    loose("Ball2D", collider2d("Circle", (0.25, 0)))
+    loose("Pill2D", collider2d("Capsule", (0.2, 0.4)))
+    gem = [[round(0.3 * math.cos(math.tau * i / 6), 4), round(0.3 * math.sin(math.tau * i / 6), 4)]
+           for i in range(6)]
+    loose("Gem2D", collider2d("Polygon", points=gem), mass=2)
+
+    # Ten links hanging from the root's point: the first hinged to the world
+    # above it, each other to the one above.
+    links = []
+    for i in range(10):
+        joint = {"Kind": "Hinge", "Other": None if i == 0 else f"{i + 1:016x}", "Anchor": [0, 0.25],
+                 "OtherAnchor": [0, -0.25] if i else [0, 0], "Axis": [0, 0], "LowerLimit": 0, "UpperLimit": 0}
+        links.append(entity(f"{i + 2:016x}", f"Link {i + 1}", {
+            "Crucible.Scenes.Transform2D": transform2d((0, -0.25 - 0.5 * i)),
+            **collider2d("Capsule", (0.08, 0.34)),
+            **body2d(0.5),
+            "Crucible.Physics2D.Joint2D": joint,
+        }))
+    prefab2d("Chain2D", entity("0000000000000001", "Chain", {
+        "Crucible.Scenes.Transform2D": transform2d((0, 0))}, links))
+
+    # A character whose child swings a hitbox round it (BenchRunners2D turns it).
+    prefab2d("Runner2D", entity("0000000000000001", "Runner", {
+        "Crucible.Scenes.Transform2D": transform2d((0, 0)),
+        "Crucible.Physics2D.CharacterController2D": {"Radius": 0.3, "Height": 0.8, "StepHeight": 0.3,
+                                                     "SlopeLimit": 0.785, "Layers": 1, "Mask": 4294967295,
+                                                     "GravityScale": 1, "StepSmoothing": 0.1},
+    }, [entity("0000000000000002", "Swing", {
+        "Crucible.Scenes.Transform2D": transform2d((0.7, 0.7)),
+        "Crucible.Physics2D.Hitbox2D": {"Shape": "Circle", "Size": [0.3, 0], "Mask": 4294967295,
+                                        "Enabled": True},
+    })]))
+
+
+def scene2d():
+    entities = [
+        entity("be0c200000000001", "Ground", {
+            "Crucible.Scenes.Transform2D": transform2d((0, 0)),
+            "Crucible.Render2D.TilemapLayers": {"Map": TILEMAP},
+        }, [entity("be0c200000000002", "Ground Layer", {
+            "Crucible.Scenes.Transform2D": transform2d((0, 0)),
+            "Crucible.Render2D.Tilemap": {"Map": TILEMAP, "Tint": [1, 1, 1, 1], "SortingLayer": 0,
+                                          "OrderInLayer": 0, "Layer": 0, "Unlit": False},
+            **collider2d("Outlines"),
+        })]),
+        entity("be0c200000000003", "Hills", {
+            "Crucible.Scenes.Transform2D": transform2d((0, 0)),
+            **collider2d("Chain", chain=HILLS, friction=0.6),
+        }),
+        entity("be0c200000000004", "Bench", {
+            "PhysicsBench.BenchPrefabs2D": {name.removesuffix("2D"): PREFABS_2D[name] for name in PREFABS_2D},
+        }),
+    ]
+    write_json(ASSETS / "Scenes" / "Arena2D.crscene", {"$guid": SCENE_2D, "Entities": entities})
+
+
 def main():
     write_model("Arena", arena(), ARENA_MODEL, ARENA_BUFFER, "Mesh")
     write_model("Rock", rock(), ROCK_MODEL, ROCK_BUFFER, "Convex")
     prefabs()
     scene()
     print(f"{len(PREFABS)} prefabs, Arena.crscene")
+    cells = tiles()
+    points = hills()
+    prefabs2d()
+    scene2d()
+    print(f"Ground.crtilemap: {cells} cells; Hills.crchain: {points} points; {len(PREFABS_2D)} prefabs, Arena2D.crscene")
 
 
 if __name__ == "__main__":

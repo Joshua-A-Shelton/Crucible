@@ -1,0 +1,66 @@
+{
+  "$guid": "b3e4c000-0158-4000-8000-000000000026",
+  "Entities": [
+    {
+      "Id": "0000000000000001",
+      "Components": {
+        "Crucible.Scenes.EntityName": {
+          "Value": "Runner"
+        },
+        "Crucible.Scenes.Transform2D": {
+          "Position": [
+            0,
+            0
+          ],
+          "Angle": 0.0,
+          "Scale": [
+            1,
+            1
+          ],
+          "Depth": 0
+        },
+        "Crucible.Physics2D.CharacterController2D": {
+          "Radius": 0.3,
+          "Height": 0.8,
+          "StepHeight": 0.3,
+          "SlopeLimit": 0.785,
+          "Layers": 1,
+          "Mask": 4294967295,
+          "GravityScale": 1,
+          "StepSmoothing": 0.1
+        }
+      },
+      "Children": [
+        {
+          "Id": "0000000000000002",
+          "Components": {
+            "Crucible.Scenes.EntityName": {
+              "Value": "Swing"
+            },
+            "Crucible.Scenes.Transform2D": {
+              "Position": [
+                0.7,
+                0.7
+              ],
+              "Angle": 0.0,
+              "Scale": [
+                1,
+                1
+              ],
+              "Depth": 0
+            },
+            "Crucible.Physics2D.Hitbox2D": {
+              "Shape": "Circle",
+              "Size": [
+                0.3,
+                0
+              ],
+              "Mask": 4294967295,
+              "Enabled": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

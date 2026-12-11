@@ -341,9 +341,10 @@ Longer explanations of decisions, written to be reread:
 - [Components nothing registers](docs/learning/unregistered-components.md)
   (ADR 0154): why the editor keeps data whose code isn't there, and how
   it's written back.
-- [Benchmarking frames](docs/learning/benchmarking-frames.md) (ADR
-  0155): timing systems in a packaged game, why the median and not the
-  mean, a fixed clock, and a checksum proving two runs did the same work.
+- [Benchmarking frames](docs/learning/benchmarking-frames.md) (ADRs
+  0155, 0158): timing systems in a packaged game, why the median and not
+  the mean, a fixed clock, a checksum proving two runs did the same work,
+  and the 2D benchmark beside the 3D one.
 - [Moving a part of the engine into a plugin](docs/learning/moving-into-a-plugin.md)
   (ADR 0156): why 3D physics and the character controller became
   plugins, the hooks the core gained, keeping names so files keep

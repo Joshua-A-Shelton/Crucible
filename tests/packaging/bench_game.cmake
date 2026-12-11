@@ -1,14 +1,15 @@
 # The physics benchmark (ADR 0155): a copy of samples/PhysicsBench's warm
 # project packaged as a player gets it (the runtime and configuration given),
 # then run headless on a fixed clock, one physics step a frame, with the
-# benchmark's game arguments. Its report is printed and kept as physics-bench.json
-# in OUT. Without the shipping preset's build, a Shipping run is skipped
+# benchmark's game arguments. Its report is printed and kept in OUT as
+# physics-bench.json, or the REPORT_NAME given (the 2D benchmark's,
+# physics-bench-2d.json, ADR 0158; its ARGS name Arena2D as the scene). Without the shipping preset's build, a Shipping run is skipped
 # (exit code 77).
 #
 #   cmake -DEDITOR=<CrucibleEditor> -DENGINE=<engine assemblies>
 #         -DPROJECT=<PhysicsBench.crproject> -DRUNTIME=Jit|NativeAot
 #         -DCONFIGURATION=Development|Shipping [-DSHIPPING_TOOLKIT=<CrucibleModule.json>]
-#         [-DARGS=<key=value,...>] -DOUT=<folder> -P bench_game.cmake
+#         [-DARGS=<key=value,...>] [-DREPORT_NAME=<file>] -DOUT=<folder> -P bench_game.cmake
 #
 # Or, to check two runs did the same work (their checksums match):
 #
@@ -83,7 +84,10 @@ set(gameArgs "")
 foreach(argument ${ARGS})
     list(APPEND gameArgs --game-arg "${argument}")
 endforeach()
-set(report "${OUT}/physics-bench.json")
+if(NOT REPORT_NAME)
+    set(REPORT_NAME "physics-bench.json")
+endif()
+set(report "${OUT}/${REPORT_NAME}")
 # The player's data folder (for a log file) in the test's folder.
 if(WIN32)
     set(dataVariable "LOCALAPPDATA=${OUT}/player data")
