@@ -48,7 +48,7 @@ TEST_CASE("A mask limits a layer to bone subtrees")
     const MaskEntry mask[] = {{spine, 1.0f}};
     // Walk on the layer, over Idle at the base: the spine and above walk,
     // the legs idle (Idle moves only the spine, so they rest).
-    ecs::get<Animator>(*walker.world, walker.entity)->clip = idOf(3);
+    ecs::get<ClipPlayer>(*walker.world, walker.entity)->clip = idOf(3);
     REQUIRE(setLayer(*walker.world, walker.entity, 0, layer(2, 1.0f), mask));
     walker.step(0.3f);
     const LocalPose base = reference.sample(idle, 0.3f), over = reference.sample(walk, 0.3f);

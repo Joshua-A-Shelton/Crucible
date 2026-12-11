@@ -78,8 +78,17 @@ struct Hero
         const ecs::ComponentId components[] = {ecs::componentIdOf<render2d::Sprite>,
                                                ecs::componentIdOf<render2d::SpriteAnimator>};
         entity = ecs::createEntity(*world, components);
-        *ecs::get<render2d::SpriteAnimator>(*world, entity) = {clip == 0 ? assets::AssetId{} : idOf(clip), 1.0f,
-                                                               machine == 0 ? assets::AssetId{} : idOf(machine)};
+        *ecs::get<render2d::SpriteAnimator>(*world, entity) = {1.0f};
+        if (clip != 0)
+        {
+            ecs::addComponent(*world, entity, ecs::componentIdOf<render2d::ClipPlayer2D>);
+            ecs::get<render2d::ClipPlayer2D>(*world, entity)->clip = idOf(clip);
+        }
+        if (machine != 0)
+        {
+            ecs::addComponent(*world, entity, ecs::componentIdOf<render2d::StateMachinePlayer2D>);
+            ecs::get<render2d::StateMachinePlayer2D>(*world, entity)->stateMachine = idOf(machine);
+        }
     }
 
     ~Hero()

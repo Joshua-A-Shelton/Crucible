@@ -159,11 +159,11 @@
             },
             "Crucible.Animation.Animator": {
               "Skeleton": "56dc8cab-d989-4bc0-87bf-f2754d45a10a",
-              "Clip": null,
               "Speed": 1,
-              "Loop": true,
-              "StateMachine": "197b41d9-e174-4682-aa02-c494bc9bf108",
               "RootMotion": true
+            },
+            "Crucible.Animation.StateMachinePlayer": {
+              "StateMachine": "197b41d9-e174-4682-aa02-c494bc9bf108"
             },
             "Walker.Footsteps": {
               "Sound": "8776bb2a-42d9-4d40-963d-84801fc48c39",

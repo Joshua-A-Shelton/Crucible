@@ -32,14 +32,13 @@ dropped: nothing in the editor's scene listens for them. A state machine
 runs from its start with its parameters' defaults, since game code sets
 them only while playing.
 
-## When a state machine chooses
+## What it plays
 
-An Animator with a state machine ignores its own Clip field: the machine
-picks the clips from its states, in the game as in the editor. The
-Inspector says so under the field, and the preview's time names the
-state playing, so a character idling before it walks doesn't look stuck.
-Changing that field while previewing does play the clip, though: it's
-the control people reach for, so the preview follows it.
+"Its own" is whatever plays the character in the game: its ClipPlayer's
+clip, or its StateMachinePlayer's machine (ADR 0162). Changing that clip
+while previewing plays the new one at once, since the preview reads it
+as the game would. While a state machine plays, the preview's time names
+the state, so a character idling before it walks doesn't look stuck.
 
 ## Ending
 

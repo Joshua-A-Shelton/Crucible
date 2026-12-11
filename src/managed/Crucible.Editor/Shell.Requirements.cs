@@ -120,6 +120,10 @@ internal sealed partial class Shell
                 warnings.Add($"Needs a {required.Name}, which it requires");
             }
         }
+        if (BothSources(entity, component) is { } both)
+        {
+            warnings.Add(both);
+        }
         foreach ((Type type, Func<World, Entity, string?> check, EditorContext owner) in _warnings.ToArray())
         {
             if (type != component)
@@ -135,6 +139,20 @@ internal sealed partial class Shell
         }
         return warnings;
     }
+
+    // A clip player and a state machine player on one animator (ADR 0162):
+    // the state machine plays; said on the Animator's (or SpriteAnimator's) card.
+    private string? BothSources(Entity entity, Type component) =>
+        component == typeof(Crucible.Animation.Animator)
+            ? Both<Crucible.Animation.ClipPlayer, Crucible.Animation.StateMachinePlayer>(entity)
+            : component == typeof(Crucible.Render2D.SpriteAnimator)
+                ? Both<Crucible.Render2D.ClipPlayer2D, Crucible.Render2D.StateMachinePlayer2D>(entity)
+                : null;
+
+    private string? Both<TClip, TMachine>(Entity entity) where TClip : unmanaged where TMachine : unmanaged =>
+        World.Has(entity, Components.Of<TClip>()) && World.Has(entity, Components.Of<TMachine>())
+            ? $"Has a {typeof(TClip).Name} and a {typeof(TMachine).Name}; the state machine plays"
+            : null;
 
     // What a component just added requires, in the step adding it: its
     // extensions' set-up first (adding them with their starting values), then

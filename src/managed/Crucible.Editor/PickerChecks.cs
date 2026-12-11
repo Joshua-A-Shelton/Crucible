@@ -122,9 +122,12 @@ internal sealed class PickerChecks : GameSystem
         Check(Box(inspector, "Crucible.Physics.ConvexCollider", "MeshIndex")?.SelectedOption == "Mesh 3 (missing)",
             "an index past the model's meshes shows as missing", Box(inspector, "Crucible.Physics.ConvexCollider", "MeshIndex")?.SelectedOption ?? "");
 
-        // An animator: Skeleton lists skinned models, Clip clips, State Machine state machines.
+        // An animator: Skeleton lists skinned models; its ClipPlayer's Clip
+        // clips, and its StateMachinePlayer's State Machine state machines.
         Entity actor = Make(shell, "Actor");
         shell.SetComponent(actor, typeof(Animator).FullName!, new JsonObject(), "Add Component");
+        shell.SetComponent(actor, typeof(ClipPlayer).FullName!, new JsonObject(), "Add Component");
+        shell.SetComponent(actor, typeof(StateMachinePlayer).FullName!, new JsonObject(), "Add Component");
         shell.Selection.Selected = actor;
         yield return 2;
         string[] skeletons = [], clips = [], machines = [];
@@ -132,11 +135,11 @@ internal sealed class PickerChecks : GameSystem
         {
             yield return wait;
         }
-        foreach (int wait in Open(inspector, typeof(Animator).FullName!, "Clip", options => clips = options))
+        foreach (int wait in Open(inspector, typeof(ClipPlayer).FullName!, "Clip", options => clips = options))
         {
             yield return wait;
         }
-        foreach (int wait in Open(inspector, typeof(Animator).FullName!, "StateMachine", options => machines = options))
+        foreach (int wait in Open(inspector, typeof(StateMachinePlayer).FullName!, "StateMachine", options => machines = options))
         {
             yield return wait;
         }

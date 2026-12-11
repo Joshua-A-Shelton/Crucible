@@ -170,7 +170,9 @@ TEST_CASE("An Animator holds still until its skeleton and clip have loaded")
                                                ecs::componentIdOf<scenes::LocalTransform>,
                                                ecs::componentIdOf<scenes::WorldTransform>};
         const ecs::Entity entity = ecs::createEntity(world, components);
-        *ecs::get<animation::Animator>(world, entity) = {idOf(4), idOf(5), 1.0f, true};
+        *ecs::get<animation::Animator>(world, entity) = {idOf(4), 1.0f, false};
+        ecs::addComponent(world, entity, ecs::componentIdOf<animation::ClipPlayer>);
+        *ecs::get<animation::ClipPlayer>(world, entity) = {idOf(5), true};
         *ecs::get<scenes::LocalTransform>(world, entity) = {{0, 0, 0}, Quaternion::identity(), {1, 1, 1}};
         return entity;
     };

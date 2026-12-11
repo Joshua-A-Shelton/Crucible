@@ -28,7 +28,7 @@ TEST_CASE("A 1D blend space blends the two clips either side of the parameter")
     const Reference reference;
     const Clip walk = reference.clip(0), forward = reference.clip(2);
     Character walker;
-    ecs::get<Animator>(*walker.world, walker.entity)->stateMachine = idOf(machineId);
+    walker.useMachine(machineId);
 
     // Between Idle (at 1) and WalkForward (at 2).
     REQUIRE(setFloat(*walker.world, walker.entity, "Speed", 1.5f));
@@ -55,7 +55,7 @@ TEST_CASE("A blend space's weights follow the parameter between two clips")
     const Reference reference;
     const Clip walk = reference.clip(0), forward = reference.clip(2);
     Character walker;
-    ecs::get<Animator>(*walker.world, walker.entity)->stateMachine = idOf(machineId);
+    walker.useMachine(machineId);
     for (const float speed : {0.0f, 0.425f, 0.85f, 1.7f})
     {
         CAPTURE(speed);

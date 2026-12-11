@@ -30,12 +30,12 @@ public class SpriteComponentTests
 
     // Frame animation (ADR 0107).
     [Test]
-    public async Task ANewSpriteAnimatorPlaysAtSpeedOneAndPicksSpriteClipsAndStateMachines()
+    public async Task ANewSpriteAnimatorPlaysAtSpeedOneAndItsPlayersPickSpriteClipsAndStateMachines()
     {
         await Assert.That(new SpriteAnimator().Speed).IsEqualTo(1f);
-        SerializedField? clip = SpriteAnimator.SerializedFields.FirstOrDefault(field => field.Name == "Clip");
+        SerializedField? clip = ClipPlayer2D.SerializedFields.FirstOrDefault(field => field.Name == "Clip");
         await Assert.That(clip?.AssetKinds.SequenceEqual([".crspriteclip"])).IsTrue();
-        SerializedField? machine = SpriteAnimator.SerializedFields.FirstOrDefault(field => field.Name == "StateMachine");
+        SerializedField? machine = StateMachinePlayer2D.SerializedFields.FirstOrDefault(field => field.Name == "StateMachine");
         await Assert.That(machine?.AssetKinds.SequenceEqual([".crstatemachine"])).IsTrue();
     }
 
@@ -46,6 +46,7 @@ public class SpriteComponentTests
         foreach (string name in new[]
                  {
                      "Crucible.Render2D.Sprite", "Crucible.Render2D.PixelCamera", "Crucible.Render2D.SpriteAnimator",
+                     "Crucible.Render2D.ClipPlayer2D", "Crucible.Render2D.StateMachinePlayer2D",
                  })
         {
             await Assert.That(SavedComponents.Find(name)).IsNotNull().Because(name);

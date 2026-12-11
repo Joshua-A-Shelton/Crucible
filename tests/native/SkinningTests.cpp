@@ -49,7 +49,7 @@ Entity character(test::Scene& scene, const assets::AssetId& model, Vector3 at, f
                                    componentIdOf<animation::Animator>};
     const Entity root = createEntity(*scene.world, rootSet);
     *get<LocalTransform>(*scene.world, root) = {at, {0, 0, 0, 1}, {1, 1, 1}};
-    *get<animation::Animator>(*scene.world, root) = {model, {}, 1, true};
+    *get<animation::Animator>(*scene.world, root) = {model, 1, false};
     const ComponentId meshSet[] = {componentIdOf<MeshInstance>, componentIdOf<LocalTransform>,
                                    componentIdOf<WorldTransform>};
     const Entity mesh = createEntity(*scene.world, meshSet);

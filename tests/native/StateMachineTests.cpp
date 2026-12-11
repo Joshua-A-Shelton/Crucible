@@ -12,10 +12,6 @@ namespace {
 
 constexpr uint8_t machineId = 10;
 
-void useMachine(Character& walker, uint8_t id)
-{
-    ecs::get<Animator>(*walker.world, walker.entity)->stateMachine = idOf(id);
-}
 
 assets::TransitionCondition test(uint32_t parameter, assets::ConditionOp op, float value = 0)
 {
@@ -32,7 +28,7 @@ TEST_CASE("A state machine starts in its start state and plays its clip")
     machine.install(machineId);
     const Reference reference;
     Character walker;
-    useMachine(walker, machineId);
+    walker.useMachine(machineId);
     walker.step(0.3f);
     CHECK(currentState(*walker.world, walker.entity) == 1);
     CHECK(findState(*walker.world, walker.entity, "Walk") == 0);
@@ -54,7 +50,7 @@ TEST_CASE("A condition on a parameter takes a transition and crossfades")
     const Reference reference;
     const Clip walkClip = reference.clip(0), idleClip = reference.clip(1);
     Character walker;
-    useMachine(walker, machineId);
+    walker.useMachine(machineId);
 
     walker.step(0.2f);
     CHECK(currentState(*walker.world, walker.entity) == static_cast<int32_t>(idle));
@@ -87,7 +83,7 @@ TEST_CASE("A Trigger is used up by the transition that tests it")
     machine.transition(static_cast<int32_t>(waving), idle, 0, 1.0f);
     machine.install(machineId);
     Character walker;
-    useMachine(walker, machineId);
+    walker.useMachine(machineId);
 
     walker.step(0.1f);
     CHECK(currentState(*walker.world, walker.entity) == static_cast<int32_t>(idle));
@@ -123,7 +119,7 @@ TEST_CASE("An exit time is passed once a loop")
     machine.transition(static_cast<int32_t>(idle), walk, 0, 0.5f, {test(ready, assets::ConditionOp::Equal, 1)});
     machine.install(machineId);
     Character walker;
-    useMachine(walker, machineId);
+    walker.useMachine(machineId);
 
     walker.step(1.1f); // to 0.55: past the exit time, but not ready
     REQUIRE(setBool(*walker.world, walker.entity, "Ready", true));
@@ -144,7 +140,7 @@ TEST_CASE("Parameters of the wrong name or type are NotFound")
     Character walker;
     CHECK(setBool(*walker.world, walker.entity, "Ready", true).status() == Status::NotFound); // no machine yet
     CHECK(currentState(*walker.world, walker.entity) == -1);
-    useMachine(walker, machineId);
+    walker.useMachine(machineId);
     CHECK(setBool(*walker.world, walker.entity, "Ready", true));
     CHECK(setFloat(*walker.world, walker.entity, "Ready", 1).status() == Status::NotFound);
     CHECK(trigger(*walker.world, walker.entity, "Ready").status() == Status::NotFound);
@@ -161,7 +157,7 @@ TEST_CASE("A state machine read again starts over and one that can't be read lea
     machine.install(machineId);
     const Reference reference;
     Character walker;
-    useMachine(walker, machineId);
+    walker.useMachine(machineId);
     REQUIRE(trigger(*walker.world, walker.entity, "Go"));
     walker.step(0.1f);
     CHECK(currentState(*walker.world, walker.entity) == static_cast<int32_t>(walk));
@@ -170,7 +166,7 @@ TEST_CASE("A state machine read again starts over and one that can't be read lea
     CHECK(currentState(*walker.world, walker.entity) == static_cast<int32_t>(idle));
 
     // An Animator naming a missing machine plays its clip (Walk).
-    useMachine(walker, 99);
+    walker.useMachine(99);
     walker.step(0.2f);
     CHECK(currentState(*walker.world, walker.entity) == -1);
     CHECK(worstBone(walker, reference, reference.sample(reference.clip(0), 0.2f)) < 1e-4f);
@@ -190,7 +186,7 @@ TEST_CASE("A transition at an exit time carries the frame's time past it")
     {
         CAPTURE(step);
         Character walker;
-        useMachine(walker, machineId);
+        walker.useMachine(machineId);
         const int frames = static_cast<int>(std::lround(2.4f / step));
         for (int i = 0; i < frames; ++i)
         {

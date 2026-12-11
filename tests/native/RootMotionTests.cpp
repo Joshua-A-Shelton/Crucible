@@ -97,7 +97,7 @@ TEST_CASE("A blend space's root motion is its clips' weighted")
     machine.install(12);
     Character walker;
     moveByRoot(walker);
-    ecs::get<Animator>(*walker.world, walker.entity)->stateMachine = idOf(12);
+    walker.useMachine(12);
     walker.step(1.0f);
     CHECK(placed(walker).position.z == doctest::Approx(0.5f * strideSpeed).epsilon(1e-3));
 }

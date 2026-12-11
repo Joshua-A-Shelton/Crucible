@@ -56,7 +56,7 @@ TEST_SUITE("gpu")
                                                componentIdOf<animation::Animator>};
                 const Entity root = createEntity(*scene.world, rootSet);
                 *get<LocalTransform>(*scene.world, root) = {{0, 0, 0}, {0, 0, 0, 1}, {1, 1, 1}};
-                *get<animation::Animator>(*scene.world, root) = {test::idOf(1), {}, 1, true};
+                *get<animation::Animator>(*scene.world, root) = {test::idOf(1), 1, false};
                 const ComponentId meshSet[] = {componentIdOf<MeshInstance>, componentIdOf<LocalTransform>,
                                                componentIdOf<WorldTransform>};
                 const Entity mesh = createEntity(*scene.world, meshSet);

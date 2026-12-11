@@ -226,8 +226,11 @@ Player* sync(ecs::World& world, ecs::Entity entity, const SpriteAnimator& animat
         player->entity = entity;
         players.insertOrAssign({&world, entity.value}, player);
     }
-    const AssetId clip = player->overridden ? player->preview : animator.clip;
-    const AssetId machineId = player->overridden ? AssetId{} : animator.stateMachine;
+    (void)animator; // its speed is read as it advances
+    const ClipPlayer2D* clipPlayer = ecs::read<ClipPlayer2D>(world, entity);
+    const StateMachinePlayer2D* machinePlayer = ecs::read<StateMachinePlayer2D>(world, entity);
+    const AssetId clip = player->overridden ? player->preview : clipPlayer != nullptr ? clipPlayer->clip : AssetId{};
+    const AssetId machineId = player->overridden || machinePlayer == nullptr ? AssetId{} : machinePlayer->stateMachine;
     if (!(clip == player->clipId))
     {
         player->clipId = clip;
@@ -507,15 +510,26 @@ uint32_t startSpriteAnimatorLoads(ecs::World& world)
     }
     const ecs::ComponentId required[] = {ecs::componentIdOf<SpriteAnimator>};
     ecs::Query* query = ecs::createQuery(world, {.required = required});
-    uint32_t count = 0;
+    struct Counting
+    {
+        const ecs::World* world;
+        uint32_t count;
+    };
+    Counting counting{&world, 0};
     ecs::forEachChunk(
         *query,
         [](const ecs::ChunkView& view, void* data) {
-            for (const SpriteAnimator& animator : ecs::readColumn<SpriteAnimator>(view))
+            Counting& counting = *static_cast<Counting*>(data);
+            const ecs::Entity* entities = ecs::entitiesOf(view);
+            for (uint32_t i = 0; i < ecs::entityCountOf(view); ++i)
             {
-                (void)clipOf(animator.clip);
-                const StateMachine* machine = machineOf(animator.stateMachine);
-                bool loads = isLoading(animator.clip) || isLoading(animator.stateMachine);
+                const ClipPlayer2D* clipPlayer = ecs::read<ClipPlayer2D>(*counting.world, entities[i]);
+                const StateMachinePlayer2D* machinePlayer = ecs::read<StateMachinePlayer2D>(*counting.world, entities[i]);
+                const AssetId clip = clipPlayer != nullptr ? clipPlayer->clip : AssetId{};
+                const AssetId machineId = machinePlayer != nullptr ? machinePlayer->stateMachine : AssetId{};
+                (void)clipOf(clip);
+                const StateMachine* machine = machineOf(machineId);
+                bool loads = isLoading(clip) || isLoading(machineId);
                 if (machine != nullptr)
                 {
                     for (const assets::StateMotion& motion : machine->motions)
@@ -523,12 +537,12 @@ uint32_t startSpriteAnimatorLoads(ecs::World& world)
                         loads = loads || isLoading(motion.clip);
                     }
                 }
-                *static_cast<uint32_t*>(data) += loads ? 1 : 0;
+                counting.count += loads ? 1 : 0;
             }
         },
-        &count);
+        &counting);
     ecs::destroyQuery(query);
-    return count;
+    return counting.count;
 }
 
 // One animator's update: its state machine's, or its clip's, shown on its
@@ -784,6 +798,8 @@ void releaseSpriteAnimators(const ecs::World& world)
 void registerSpriteAnimator()
 {
     ecs::registerComponent<SpriteAnimator>("Crucible.Render2D.SpriteAnimator");
+    ecs::registerComponent<ClipPlayer2D>("Crucible.Render2D.ClipPlayer2D");
+    ecs::registerComponent<StateMachinePlayer2D>("Crucible.Render2D.StateMachinePlayer2D");
     static const bool starter = [] {
         assets::registerLoadStarter(startSpriteAnimatorLoads);
         return true;

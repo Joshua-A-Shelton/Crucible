@@ -9,8 +9,9 @@ namespace Crucible.Editor;
 /// <summary>
 /// The Inspector's preview of a character's animation in the scene (ADR
 /// 0161), under its Animator or SpriteAnimator: Play/Pause, the time and a
-/// slider to scrub it, its speed, and the clip it plays: its own clip or
-/// state machine, or one of its model's or sprite sheet's clips. Nothing it
+/// slider to scrub it, its speed, and the clip it plays: its own (its
+/// ClipPlayer's or StateMachinePlayer's, ADR 0162), or one of its model's or
+/// sprite sheet's clips. Nothing it
 /// does changes the scene (<see cref="Shell.StartScenePreview"/>).
 /// </summary>
 public sealed class AnimationPreviewStrip : UIElement
@@ -140,7 +141,6 @@ public sealed class AnimationPreviewStrip : UIElement
             Follow(0);
             return;
         }
-        FollowClipField();
         float time = _shell.PreviewTime;
         float length = _shell.PreviewLength;
         string state = _clip.SelectedIndex <= 0 ? StateName() : "";
@@ -151,45 +151,11 @@ public sealed class AnimationPreviewStrip : UIElement
         }
     }
 
-    // The animator's own Clip field changed while previewing (the owner's
-    // try: it's what one reaches for): the preview plays it, even with a
-    // state machine set, which the game would let choose instead; none goes
-    // back to its own.
-    private void FollowClipField()
-    {
-        AssetId field = OwnClip();
-        if (field == _shell.PreviewFieldClip)
-        {
-            return;
-        }
-        _shell.PreviewFieldClip = field;
-        if (field.IsNone)
-        {
-            Choose(0);
-            return;
-        }
-        int at = _clips.IndexOf(field);
-        if (at < 0)
-        {
-            FillClips();
-            at = _clips.IndexOf(field);
-        }
-        if (at > 0)
-        {
-            Choose(at);
-        }
-        else
-        {
-            _shell.PreviewClip(field);
-        }
-    }
-
     private AssetId OwnClip()
     {
         World world = _shell.World;
         return !world.IsAlive(_entity) ? AssetId.None
-            : world.Has(_entity, Components.Of<Animator>()) ? world.Read<Animator>(_entity).Clip
-            : world.Has(_entity, Components.Of<SpriteAnimator>()) ? world.Read<SpriteAnimator>(_entity).Clip
+            : world.Has(_entity, Components.Of<ClipPlayer2D>()) ? world.Read<ClipPlayer2D>(_entity).Clip
             : AssetId.None;
     }
 
@@ -202,8 +168,8 @@ public sealed class AnimationPreviewStrip : UIElement
         {
             return "";
         }
-        AssetId machine = world.Has(_entity, Components.Of<Animator>()) ? world.Read<Animator>(_entity).StateMachine
-            : world.Has(_entity, Components.Of<SpriteAnimator>()) ? world.Read<SpriteAnimator>(_entity).StateMachine
+        AssetId machine = world.Has(_entity, Components.Of<StateMachinePlayer>()) ? world.Read<StateMachinePlayer>(_entity).StateMachine
+            : world.Has(_entity, Components.Of<StateMachinePlayer2D>()) ? world.Read<StateMachinePlayer2D>(_entity).StateMachine
             : AssetId.None;
         int state = Animator.CurrentState(world, _entity);
         if (machine.IsNone || state < 0)
@@ -265,7 +231,7 @@ public sealed class AnimationPreviewStrip : UIElement
         }
         else if (world.Has(_entity, Components.Of<SpriteAnimator>()))
         {
-            AssetId own = world.Read<SpriteAnimator>(_entity).Clip;
+            AssetId own = OwnClip();
             owner = !own.IsNone && database.Find(own) is { Parent.IsNone: false } entry ? entry.Parent
                 : world.Has(_entity, Components.Of<Sprite>()) ? world.Read<Sprite>(_entity).Texture
                 : AssetId.None;

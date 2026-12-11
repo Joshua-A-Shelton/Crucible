@@ -118,3 +118,9 @@ the strip has the fields' margins. The checks gained five: the time names
 the state, the note shows, the field is followed and then let go, and a
 clip clicked in the list plays when Play is clicked (27 in all).
 
+The owner then asked why an Animator has a field a state machine makes
+useless. ADR 0162 split it: a ClipPlayer or a StateMachinePlayer beside
+the Animator says what plays. The Clip field's following and its note
+went with it (a ClipPlayer's Clip simply is what plays); the "Clip"
+label and the state's name stay. The checks now number 24.
+

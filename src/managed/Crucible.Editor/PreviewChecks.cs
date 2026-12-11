@@ -114,11 +114,12 @@ internal sealed class PreviewChecks : GameSystem
         Check(scene.EntityCount == sceneEntities, "and not into the scene");
         preview.Frame();
         Check(preview.Camera.Distance is > 0.5f and < 50, "Frame fits the model", $"{preview.Camera.Distance}");
-        // An Animator on it, its skeleton the model's, as the Walk scene has it.
+        // An Animator and a ClipPlayer on it, its skeleton the model's, as the Walk scene has it.
         Entity animated = root;
         if (walker is not null && world.IsAlive(root))
         {
             world.Set(root, new Animator { Skeleton = walker.Id });
+            world.Set(root, new ClipPlayer());
         }
         long started = Environment.TickCount64;
         while (Environment.TickCount64 - started < 10000 && !Played(world, animated))

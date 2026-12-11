@@ -563,6 +563,31 @@ float clipDuration(const AssetId& id)
     return clip != nullptr ? clip->info.duration : 0.0f;
 }
 
+// What plays an Animator's base (ADR 0162), from the components beside it:
+// a ClipPlayer's clip, or a StateMachinePlayer's machine (which wins when
+// both are there; the editor warns).
+struct Source
+{
+    AssetId clip{};
+    bool loop = true;
+    AssetId machine{};
+};
+
+Source sourceOf(const ecs::World& world, ecs::Entity entity)
+{
+    Source source;
+    if (const ClipPlayer* player = ecs::read<ClipPlayer>(world, entity))
+    {
+        source.clip = player->clip;
+        source.loop = player->loop;
+    }
+    if (const StateMachinePlayer* player = ecs::read<StateMachinePlayer>(world, entity))
+    {
+        source.machine = player->stateMachine;
+    }
+    return source;
+}
+
 // One clip playing, with the one it's fading from.
 struct Player
 {
@@ -845,7 +870,7 @@ Pose* ensurePose(ecs::World& world, ecs::Entity entity)
             pool.pushBack(pose);
         }
         poseOf.insertOrAssign({&world, entity.value}, index);
-        pose->base.clip = animator->clip;
+        pose->base.clip = sourceOf(world, entity).clip;
     }
     const Skeleton* skeleton = skeletonOf(animator->skeleton);
     if (!(pose->skeletonId == animator->skeleton) || pose->skeleton != skeleton)
@@ -858,16 +883,16 @@ Pose* ensurePose(ecs::World& world, ecs::Entity entity)
 
 // The pose follows its Animator: a new clip cuts to it (play() keeps the two
 // the same), a new state machine starts in its start state.
-void sync(Pose& pose, const Animator& animator)
+void sync(Pose& pose, const Animator& animator, const Source& source)
 {
-    const AssetId clip = pose.overridden ? pose.preview : animator.clip;
-    const AssetId machineId = pose.overridden ? AssetId{} : animator.stateMachine;
+    const AssetId clip = pose.overridden ? pose.preview : source.clip;
+    const AssetId machineId = pose.overridden ? AssetId{} : source.machine;
     if (!(clip == pose.base.clip))
     {
         pose.base.start(clip, 0);
     }
     pose.speed = animator.speed;
-    pose.loop = animator.loop;
+    pose.loop = pose.overridden || source.loop;
     pose.rootMotion = animator.rootMotion;
     MachinePlay& play = pose.machine;
     const StateMachine* machine = machineOf(machineId);
@@ -1834,7 +1859,7 @@ void gather(ecs::World& world, Vector<Pose*>& out)
     {
         if (Pose* pose = ensurePose(world, entity))
         {
-            sync(*pose, *ecs::read<Animator>(world, entity));
+            sync(*pose, *ecs::read<Animator>(world, entity), sourceOf(world, entity));
             out.pushBack(pose);
         }
     }
@@ -2208,7 +2233,7 @@ Pose* currentPose(ecs::World& world, ecs::Entity entity)
     Pose* pose = ensurePose(world, entity);
     if (pose != nullptr)
     {
-        sync(*pose, *ecs::read<Animator>(world, entity));
+        sync(*pose, *ecs::read<Animator>(world, entity), sourceOf(world, entity));
     }
     return pose;
 }
@@ -2293,12 +2318,12 @@ Result<void> play(ecs::World& world, ecs::Entity entity, AssetId clip, float fad
     {
         return Status::NotFound;
     }
-    if (playsMachine(*pose))
+    if (playsMachine(*pose) || !ecs::hasComponent(world, entity, ecs::componentIdOf<ClipPlayer>))
     {
         return Status::Unsupported;
     }
     pose->base.start(clip, std::max(fadeSeconds, 0.0f));
-    ecs::get<Animator>(world, entity)->clip = clip;
+    ecs::get<ClipPlayer>(world, entity)->clip = clip;
     return {};
 }
 
@@ -2757,7 +2782,7 @@ Result<void> previewClip(ecs::World& world, ecs::Entity entity, AssetId clip)
         Pose* pose = ensurePose(world, entity);
         pose->overridden = !isNone(clip);
         pose->preview = clip;
-        sync(*pose, *ecs::read<Animator>(world, entity));
+        sync(*pose, *ecs::read<Animator>(world, entity), sourceOf(world, entity));
         return {};
     }
     return render2d::previewSpriteClip(world, entity, clip) ? Result<void>{} : Result<void>{Status::NotFound};
@@ -2857,17 +2882,25 @@ uint32_t startAnimatorLoads(ecs::World& world)
 {
     const ecs::ComponentId animators[] = {ecs::componentIdOf<Animator>};
     ecs::Query* query = ecs::createQuery(world, {.required = animators});
-    uint32_t waiting = 0;
+    struct Counting
+    {
+        const ecs::World* world;
+        uint32_t waiting;
+    };
+    Counting counting{&world, 0};
     ecs::forEachChunk(
         *query,
         [](const ecs::ChunkView& view, void* data) {
-            for (const Animator& animator : ecs::readColumn<Animator>(view))
+            Counting& counting = *static_cast<Counting*>(data);
+            const std::span<const Animator> column = ecs::readColumn<Animator>(view);
+            const ecs::Entity* entities = ecs::entitiesOf(view);
+            for (size_t i = 0; i < column.size(); ++i)
             {
-                (void)skeletonOf(animator.skeleton);
-                const StateMachine* machine = machineOf(animator.stateMachine);
-                (void)clipOf(animator.clip);
-                bool loads =
-                    isLoading(animator.skeleton) || isLoading(animator.stateMachine) || isLoading(animator.clip);
+                const Source source = sourceOf(*counting.world, entities[i]);
+                (void)skeletonOf(column[i].skeleton);
+                const StateMachine* machine = machineOf(source.machine);
+                (void)clipOf(source.clip);
+                bool loads = isLoading(column[i].skeleton) || isLoading(source.machine) || isLoading(source.clip);
                 if (machine != nullptr)
                 {
                     for (const assets::StateMotion& motion : machine->motions)
@@ -2875,12 +2908,12 @@ uint32_t startAnimatorLoads(ecs::World& world)
                         loads = loads || isLoading(motion.clip);
                     }
                 }
-                *static_cast<uint32_t*>(data) += loads ? 1 : 0;
+                counting.waiting += loads ? 1 : 0;
             }
         },
-        &waiting);
+        &counting);
     ecs::destroyQuery(query);
-    return waiting;
+    return counting.waiting;
 }
 
 } // namespace
@@ -2889,6 +2922,8 @@ void registerAnimation()
 {
     assets::registerLoadStarter(startAnimatorLoads);
     ecs::registerComponent<Animator>("Crucible.Animation.Animator");
+    ecs::registerComponent<ClipPlayer>("Crucible.Animation.ClipPlayer");
+    ecs::registerComponent<StateMachinePlayer>("Crucible.Animation.StateMachinePlayer");
     ecs::registerComponent<PoseHandle>("Crucible.Animation.PoseHandle");
     loop::registerDefaultSystem(
         {.name = updateSystemName, .phase = "Animation", .function = updateSystem, .gameplay = true});

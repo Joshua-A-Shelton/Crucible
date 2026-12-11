@@ -2593,7 +2593,25 @@ settled.
 | `render2d::previewSpriteClip`*, `advanceSpritePreview`*, `setSpritePreviewTime`*, `spritePreviewTime`*, `spritePreviewLength`*, `endSpritePreview`* (added while building) | Native, behind the above | The sprite animator's side |
 | `PreviewClock`* (`IsRunning`, `Speed`, `Time`, `Tick`) | Editor | The shared clock |
 | `AnimationPreviewStrip`* (`ClipNames`, `PlayOrPause`, `Choose`, `Scrub`, `TimeText`*); `ComponentSection.Preview`* (added while building) | Editor | The Inspector's strip |
-| UI: "Preview"*, "Its own"*, "Speed"*, "Play the preview"*, "Pause, to scrub"; after the owner's try: "Clip"*, the state's name before the time, "Not played: the state machine chooses"* | Labels | |
-| `Shell.PreviewedEntity`*; `StartScenePreview`*, `EndScenePreview`*, `PreviewClip`*, `SetPreviewTime`*, `PreviewTime`*, `PreviewLength`*, `ScenePreviewClock`*, `PreviewedClip`*, `IsPreviewing`*, `PreviewFieldClip`* (added while building, internal) | Editor | The shell's preview |
+| UI: "Preview"*, "Its own"*, "Speed"*, "Play the preview"*, "Pause, to scrub"; after the owner's try: "Clip"*, the state's name before the time ("Not played: the state machine chooses" removed by ADR 0162) | Labels | |
+| `Shell.PreviewedEntity`*; `StartScenePreview`*, `EndScenePreview`*, `PreviewClip`*, `SetPreviewTime`*, `PreviewTime`*, `PreviewLength`*, `ScenePreviewClock`*, `PreviewedClip`*, `IsPreviewing`* (added while building, internal; `PreviewFieldClip` removed by ADR 0162) | Editor | The shell's preview |
 | `AnimationPreviewChecks`*, launcher.jit.animation-preview* | Checks | |
 
+## An animator's pose and its source (2026-12-11, ADR 0162)
+
+Approved before building by the owner (2026-12-11); marked `*` until
+settled.
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0162 "An animator's pose and its source"*; a "One job per component"* section in `docs/learning/choosing-components.md` | Decision record, learning note | |
+| `Animator` (kept): Skeleton, Speed, Root Motion | 3D component | The pose |
+| `ClipPlayer`*: Clip, Loop | 3D component, requires Animator | Plays one clip on the base |
+| `StateMachinePlayer`*: State Machine | 3D component, requires Animator | A state machine plays the base |
+| `SpriteAnimator` (kept): Speed | 2D component | The sprite's "pose" |
+| `ClipPlayer2D`*: Clip | 2D component, requires SpriteAnimator | |
+| `StateMachinePlayer2D`*: State Machine | 2D component, requires SpriteAnimator | |
+| "Has a ClipPlayer and a StateMachinePlayer; the state machine plays"* (and the 2D one) | Inspector warning | Both sources on one entity |
+| `Animator.Play` (kept) | C# | Sets the ClipPlayer's Clip; fails without one |
+| `AnimatorSplitTests`* (`APlayerAddsItsAnimator`*, `AnAnimatorWithBothSourcesIsWarned`*); native "Without a ClipPlayer play() is refused and the Animator holds its pose"* (added while building) | Tests | |
+| `Shell.BothSources`*, `Both`* (added while building, internal) | Editor | The warning |

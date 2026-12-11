@@ -1800,6 +1800,13 @@ step with design questions first.
   shared with the asset previews; nothing it does reaches the scene (no
   root motion, a sprite's frame shown only as the views draw), and it
   ends with the selection or Play. Built (2026-12-11).
+- **An animator's pose and its source** (ADR 0162, after the owner's try
+  of 0161): the Animator keeps the pose (skeleton, speed, root motion);
+  a `ClipPlayer` or a `StateMachinePlayer` beside it says what plays, and
+  2D has `ClipPlayer2D` and `StateMachinePlayer2D` beside SpriteAnimator.
+  Both is warned about. The samples' scenes rewritten once, no upgrader
+  (the owner's rule: test scenes don't shape the engine). Built
+  (2026-12-11). Next: re-save the samples and delete the old upgraders.
 
 ## After the review: the first game
 

@@ -45,14 +45,15 @@ public partial struct PixelCamera
 }
 
 /// <summary>
-/// Frame animation (ADR 0107): plays a sprite clip on its entity's
-/// <see cref="Sprite"/>, or lets a state machine choose. Declared in C++
-/// (crucible/Sprite.h); this half adds saving and the speed it starts with.
-/// Its machine's parameters are set, and its events read, with the calls
-/// 3D characters use (<see cref="Animation.Animator.SetFloat"/>,
+/// Frame animation (ADR 0107, 0162): its entity's <see cref="Sprite"/>
+/// animated, at a speed. What plays sits beside it: a
+/// <see cref="ClipPlayer2D"/> or a <see cref="StateMachinePlayer2D"/>.
+/// Declared in C++ (crucible/Sprite.h); this half adds saving and the speed
+/// it starts with. Its machine's parameters are set, and its events read,
+/// with the calls 3D characters use (<see cref="Animation.Animator.SetFloat"/>,
 /// <see cref="Animation.Animator.Events"/>, ...).
 /// </summary>
-[System.ComponentModel.Category("2D"), System.ComponentModel.Description("Plays a sprite sheet's animation clips.")]
+[System.ComponentModel.Category("2D"), System.ComponentModel.Description("Animates the entity's Sprite; a ClipPlayer2D or StateMachinePlayer2D plays it.")]
 [Serialized]
 [Crucible.Scenes.ComponentIcon("film")]
 public partial struct SpriteAnimator
@@ -61,4 +62,20 @@ public partial struct SpriteAnimator
     {
         Speed = 1;
     }
+}
+
+/// <summary>Plays one sprite clip on its entity's <see cref="SpriteAnimator"/> (ADR 0162).</summary>
+[System.ComponentModel.Category("2D"), System.ComponentModel.Description("Plays one sprite clip on the entity's SpriteAnimator.")]
+[Serialized]
+[Crucible.Scenes.ComponentIcon("clapperboard")]
+public partial struct ClipPlayer2D
+{
+}
+
+/// <summary>A state machine choosing the sprite clips of its entity's <see cref="SpriteAnimator"/> (ADR 0162).</summary>
+[System.ComponentModel.Category("2D"), System.ComponentModel.Description("A state machine chooses the sprite clips of the entity's SpriteAnimator.")]
+[Serialized]
+[Crucible.Scenes.ComponentIcon("workflow")]
+public partial struct StateMachinePlayer2D
+{
 }

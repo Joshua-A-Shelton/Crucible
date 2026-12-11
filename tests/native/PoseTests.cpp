@@ -62,7 +62,7 @@ TEST_CASE("Crossfades blend the clip faded from into the new one")
     Character walker;
     walker.step(0.25f);
     REQUIRE(play(*walker.world, walker.entity, idOf(3), 0.5f));
-    CHECK(ecs::read<Animator>(*walker.world, walker.entity)->clip == idOf(3));
+    CHECK(ecs::read<ClipPlayer>(*walker.world, walker.entity)->clip == idOf(3));
     walker.step(0.25f);
     // Halfway: Walk at 0.5 s, Idle at 0.25 s, half each.
     const LocalPose from = reference.sample(walk, 0.5f), to = reference.sample(idle, 0.25f);
@@ -79,12 +79,12 @@ TEST_CASE("Crossfades blend the clip faded from into the new one")
     CHECK(worstBone(walker, reference, reference.sample(idle, 0.75f)) < 1e-4f);
 }
 
-TEST_CASE("Changing the Animator's clip cuts to it")
+TEST_CASE("Changing the ClipPlayer's clip cuts to it")
 {
     const Reference reference;
     Character walker;
     walker.step(0.3f);
-    ecs::get<Animator>(*walker.world, walker.entity)->clip = idOf(3);
+    ecs::get<ClipPlayer>(*walker.world, walker.entity)->clip = idOf(3);
     walker.step(0.0f);
     CHECK(worstBone(walker, reference, reference.sample(reference.clip(1), 0)) < 1e-5f);
 }
@@ -161,4 +161,14 @@ TEST_CASE("Reloading a clip reads it again")
     CHECK(reloadAnimationAsset(idOf(1)));
     walker.step(0.1f);
     CHECK(worstBone(walker, reference, reference.sample(reference.clip(0), 0.4f)) < 1e-4f);
+}
+
+TEST_CASE("Without a ClipPlayer play() is refused and the Animator holds its pose")
+{
+    const Reference reference;
+    Character walker;
+    ecs::removeComponent(*walker.world, walker.entity, ecs::componentIdOf<ClipPlayer>);
+    CHECK(play(*walker.world, walker.entity, idOf(2), 0).status() == Status::Unsupported);
+    walker.step(0.3f);
+    CHECK(timeOf(*walker.world, walker.entity, -1) == 0.0f);
 }

@@ -49,7 +49,8 @@ public sealed class CharacterWorkspace : Workspace
                 _model = Preview.Load(model);
                 if (!_model.IsNull)
                 {
-                    Preview.World.Set(_model, new Animator { Skeleton = model, Speed = 1, Loop = true });
+                    Preview.World.Set(_model, new Animator { Skeleton = model, Speed = 1 });
+                    Preview.World.Set(_model, new ClipPlayer { Loop = true });
                     Preview.Frame();
                 }
                 foreach (AssetEntry clip in editor.Assets.Database?.SubAssetsOf(model) ?? [])

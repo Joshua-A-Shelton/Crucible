@@ -143,22 +143,6 @@ internal sealed class AnimationPreviewChecks : GameSystem
         V.Save(shell.Main.Surface, Path.Combine(_folder, "animation-preview.png"));
         Check(strip.TimeText.StartsWith("Idle ", StringComparison.Ordinal) || strip.TimeText.StartsWith("Walk ", StringComparison.Ordinal),
             "the time names the state playing", strip.TimeText);
-        ComponentSection? section = Section(shell, "Crucible.Animation.Animator");
-        Check(section is not null && H.Descendants(section).OfType<Crucible.UI.Label>().Any(label =>
-                label.Text == "Not played: the state machine chooses" && label.Visibility == Crucible.UI.Visibility.Visible),
-            "the Animator's Clip field is noted as not played while a state machine is set");
-
-        // The Animator's own Clip field, changed while previewing: the preview plays it.
-        Animator own = world.Read<Animator>(walker);
-        AssetId swing = shell.Database?.SubAssetsOf(own.Skeleton).FirstOrDefault(clip => clip.SubAssetName == "Swing")?.Id ?? AssetId.None;
-        world.Set(walker, own with { Clip = swing });
-        yield return 3;
-        Check(!swing.IsNone && shell.PreviewedClip == swing && Animator.CurrentState(world, walker) == -1 && strip.ClipChoice.SelectedOption == "Swing",
-            "changing the Animator's Clip field plays that clip in the preview", $"swing {swing}, previewing {shell.IsPreviewing(walker)}, {shell.PreviewedClip} {strip.ClipChoice.SelectedOption}, field {world.Read<Animator>(walker).Clip}");
-        world.Set(walker, own);
-        yield return 3;
-        Check(shell.PreviewedClip.IsNone && Animator.CurrentState(world, walker) >= 0 && strip.ClipChoice.SelectedIndex == 0,
-            "and setting it back to None plays its own again");
 
         // A clip in place of its state machine.
         strip.Choose(1);
@@ -170,8 +154,8 @@ internal sealed class AnimationPreviewChecks : GameSystem
         }
         Check(shell.PreviewedClip != AssetId.None && Animator.CurrentState(world, walker) == -1 && shell.PreviewTime > 0.1f,
             $"a chosen clip ({strip.ClipNames[1]}) plays in place of the state machine", $"state {Animator.CurrentState(world, walker)}");
-        Check(world.Read<Animator>(walker).Clip.IsNone && !world.Read<Animator>(walker).StateMachine.IsNone,
-            "and the Animator is left as it is");
+        Check(!world.Has(walker, Components.Of<ClipPlayer>()) && !world.Read<StateMachinePlayer>(walker).StateMachine.IsNone,
+            "and its StateMachinePlayer is left as it is, no ClipPlayer added");
 
         // Paused, then scrubbed.
         strip.PlayOrPause();

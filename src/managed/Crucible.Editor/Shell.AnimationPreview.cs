@@ -27,9 +27,6 @@ internal sealed partial class Shell
     /// <summary>The clip played in place of its own; none plays its own.</summary>
     internal AssetId PreviewedClip { get; private set; }
 
-    /// <summary>The animator's own Clip field as the preview last saw it, to follow a change to it.</summary>
-    internal AssetId PreviewFieldClip { get; set; }
-
     internal bool IsPreviewing(Entity entity) => !PreviewedEntity.IsNull && PreviewedEntity.Value == entity.Value && _previewWorld == World;
 
     /// <summary>
@@ -51,9 +48,6 @@ internal sealed partial class Shell
         _previewWorld = World;
         PreviewedEntity = entity;
         PreviewedClip = AssetId.None;
-        PreviewFieldClip = World.Has(entity, Components.Of<Crucible.Animation.Animator>()) ? World.Read<Crucible.Animation.Animator>(entity).Clip
-            : World.Has(entity, Components.Of<SpriteAnimator>()) ? World.Read<SpriteAnimator>(entity).Clip
-            : AssetId.None;
         ScenePreviewClock = new PreviewClock { IsRunning = running };
     }
 

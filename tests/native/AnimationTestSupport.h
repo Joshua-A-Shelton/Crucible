@@ -226,11 +226,20 @@ struct Character
         scenes::registerTransforms();
         registerAnimation();
         world = ecs::createWorld();
-        const ecs::ComponentId components[] = {ecs::componentIdOf<Animator>, ecs::componentIdOf<scenes::LocalTransform>,
+        const ecs::ComponentId components[] = {ecs::componentIdOf<Animator>, ecs::componentIdOf<ClipPlayer>,
+                                               ecs::componentIdOf<scenes::LocalTransform>,
                                                ecs::componentIdOf<scenes::WorldTransform>};
         entity = ecs::createEntity(*world, components);
-        *ecs::get<Animator>(*world, entity) = {idOf(1), clip == 0 ? assets::AssetId{} : idOf(clip), 1.0f, loop};
+        *ecs::get<Animator>(*world, entity) = {idOf(1), 1.0f, false};
+        *ecs::get<ClipPlayer>(*world, entity) = {clip == 0 ? assets::AssetId{} : idOf(clip), loop};
         *ecs::get<scenes::LocalTransform>(*world, entity) = {{0, 0, 0}, Quaternion::identity(), {1, 1, 1}};
+    }
+
+    // A StateMachinePlayer playing machine `id` (it wins over the ClipPlayer).
+    void useMachine(uint8_t id) const
+    {
+        ecs::addComponent(*world, entity, ecs::componentIdOf<StateMachinePlayer>);
+        ecs::get<StateMachinePlayer>(*world, entity)->stateMachine = idOf(id);
     }
 
     ~Character()

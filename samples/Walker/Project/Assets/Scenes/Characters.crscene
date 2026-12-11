@@ -434,11 +434,11 @@
             },
             "Crucible.Animation.Animator": {
               "Skeleton": "56dc8cab-d989-4bc0-87bf-f2754d45a10a",
-              "Clip": null,
               "Speed": 1,
-              "Loop": true,
-              "StateMachine": "154c11ed-0836-4df7-ab30-572bcd3a4db1",
               "RootMotion": true
+            },
+            "Crucible.Animation.StateMachinePlayer": {
+              "StateMachine": "154c11ed-0836-4df7-ab30-572bcd3a4db1"
             },
             "Walker.Footsteps": {
               "Sound": "8776bb2a-42d9-4d40-963d-84801fc48c39",
@@ -495,11 +495,11 @@
             },
             "Crucible.Animation.Animator": {
               "Skeleton": "56dc8cab-d989-4bc0-87bf-f2754d45a10a",
-              "Clip": null,
               "Speed": 1,
-              "Loop": true,
-              "StateMachine": "154c11ed-0836-4df7-ab30-572bcd3a4db1",
               "RootMotion": true
+            },
+            "Crucible.Animation.StateMachinePlayer": {
+              "StateMachine": "154c11ed-0836-4df7-ab30-572bcd3a4db1"
             },
             "Walker.Footsteps": {
               "Sound": "8776bb2a-42d9-4d40-963d-84801fc48c39",
