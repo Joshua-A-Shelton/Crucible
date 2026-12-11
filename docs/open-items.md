@@ -82,14 +82,31 @@ plugin should cost what it cost in the core. The editor may pay a little
   are in ADR 0156. Their C# tests now run under the JIT only
   (`Physics.Tests`; they also ran NativeAOT in `Crucible.Engine.Tests`):
   the NativeAOT packages of the Walker and the benchmark still run the
-  plugins' code AOT. Rerun the benchmark when 2D physics moves.
-  → 0155, 0156
+  plugins' code AOT. 2D physics moved too (ADR 0159), measured the same
+  way; the numbers are in ADR 0159.
+  → 0155, 0156, 0159
 - **Compound bodies** (ADR 0157): an entity has one collider; a body
   made of several shapes will come from child entities with colliders,
   the body the parent's. → 0157
-- **2D colliders per shape** (ADR 0157): `Collider2D` keeps its Shape
-  until 2D physics moves into its plugin, then splits as 3D's did.
-  → 0157
+- **2D physics moved** (ADR 0159): its C# tests now run under the JIT
+  only (`Physics2D.Tests`; they also ran NativeAOT in
+  `Crucible.Engine.Tests`); the NativeAOT packages of the Walker and the
+  benchmark still run the plugins' code AOT. → 0159
+- **Edit Points for polygons** (ADR 0159): a `PolygonCollider2D`'s points
+  are edited as numbers in the inspector; the chain's Edit Points handles
+  could edit them in the scene view too. The owner chose "not now"
+  (2026-12-10). → 0095, 0159
+- **What 2D's move still costs** (ADR 0159): Physics2D.Sync is 4–12 µs
+  higher than before (gathering kind by kind over five queries, where one
+  found every Collider2D); and under the JIT on Linux, the same scene's
+  Step was about 20 µs higher in most runs, though NativeAOT and Windows
+  were level and turning tiered compilation off didn't change it. Totals
+  are level, or faster with the runners. → 0158, 0159
+- **Does 3D's pile sleep?** (found 2026-12-11, ADR 0159): after a 600-step
+  warm-up 2D's settled scene costs Step 0.11 ms, but 3D's (no runners)
+  still 0.44 against 0.55. Making 3D's bodies in entity order, as 2D's
+  now are, barely changed it (0.41), so it isn't the order: find what
+  keeps part of it awake, and whether it did before ADR 0157. → 0155, 0157
 
 ## Needs a decision from the project owner
 
@@ -112,6 +129,12 @@ plugin should cost what it cost in the core. The editor may pay a little
   out why: the workers (try fewer), how Box2D's and Box3D's tasks are
   handed to the job system, the compiler and its flags (GCC against
   MSVC), or the processor's two dies. → 0155, 0158
+- Flaky `samples.walker` (Windows debug, 2026-12-10 and 11): in full
+  parallel runs its footstep check failed twice at 30 fps, one of four
+  steps 19 frames late ("every step starts within a frame of its time",
+  "no step starts late"); alone it passes, and at 144 fps every step was
+  on time. Likely a hitch under load on the 7-worker machine; find what
+  stalls the frame, or make the check tell a hitch from a late step.
 - Flaky Crucible.Engine.Tests (Linux debug, 2026-11-25): in full parallel
   runs, `SettingsComeFromAProjectFileAndTellTheRendererWhichLayersYSort`
   and `ADefaultIsInstalledWhenNothingElseIs` each failed once and passed

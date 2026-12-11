@@ -2062,7 +2062,7 @@ Names proposed before building, settled as drafted by the owner (2026-11-30):
 |---|---|---|
 | ADR 0139 "Editor tools as official plugins" | Decision record | The owner's additions, item 4, step C |
 | `plugins/SpriteSheets`, `SpriteSheets.Editor.dll`, `Crucible.SpriteSheets.Editor` | Official plugin | The Sprite Sheet Editor |
-| `plugins/Chains`, `Chains.Editor.dll`, `Crucible.Chains.Editor` | Official plugin | Edit Points, its handles, the Inspector button, Create > Chain |
+| `plugins/Chains`, `Chains.Editor.dll`, `Crucible.Chains.Editor` | Official plugin | Edit Points, its handles, the Inspector button, Create > Chain (folded into Physics2D, ADR 0159) |
 | `plugins/Lights2D`, `Lights2D.Editor.dll`, `Crucible.Lights2D.Editor` | Official plugin | The 2D lights' range and cone gizmos |
 | `<Name>.Editor.Checks.dll`; `Lights2DChecks`, `launcher.jit.lights-2d-gizmos` | Checks, CTest | Each plugin's checks |
 | `editor.Scene.AddGizmo<T>` | Extension API | `draw(Entity, ToolView, ToolCanvas)` while the selected entity has `T` |
@@ -2533,3 +2533,37 @@ changed while building (2026-12-10).
 | `physics-bench-2d.json`; bench_game.cmake's `REPORT_NAME`; `crucible_add_bench_test`'s `SCENE` and `REPORT_NAME` | Report, CMake | The 2D times, where they go |
 | `samples.physics-bench-2d-jit`, `-2d-aot`, `-2d-match` | Tests | In every suite |
 | PhysicsBench's `"Official"` gains `"Tilemaps"`; its `Build.Scenes` gains Arena2D | Project | Maps on, both scenes packed |
+
+## 2D physics as a plugin (2026-12-10, ADR 0159)
+
+Names proposed before building and approved to build as drafted
+(2026-12-10); those added or changed while building are marked `*` until
+the owner settles them.
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0159 "2D physics as a plugin"; a "2D, the second time" section in `docs/learning/moving-into-a-plugin.md`* | Decision record, learning note | This step |
+| `plugins/Physics2D`, "Physics2D" ("2D physics on Box2D: bodies, colliders, chains, joints, queries, hitboxes.") | Official plugin | Box2D, the components, queries, 2D hitboxes, chains, the 2D overlay |
+| `plugins/CharacterController2D`, "CharacterController2D" (Uses Physics2D; "A capsule character that walks, steps, and slides, on the Physics2D plugin's bodies.") | Official plugin | The 2D controller and its upgrade |
+| `Physics2D`, `Physics2D.Editor`, `CharacterController2D`, `CharacterController2D.Editor`; `Physics2D.Native`, `CharacterController2D.Native`; `CRUCIBLE_PHYSICS2D_API` | Assemblies, modules, macro | Where the kept type names now live |
+| `Physics2DExtension`, `ChainImporter` (moved in), `ChainColliderDrawer` | Editor part | The overlay, Edit Points, the chain's drawer |
+| `BoxCollider2D` (`size`, `offset`), `CircleCollider2D` (`radius`, `offset`), `CapsuleCollider2D` (`radius`, `height` end to end, `offset`), `PolygonCollider2D` (`points`, `pointCount`); each `friction`, `restitution`, `isTrigger`; `ChainCollider2D` (`chain`, `offset`, `friction`, `restitution`) | Components | A 2D collider per shape; `Collider2D` removed |
+| `ShapeKind2D` without `Outlines` | Enum | A hitbox's or a query's shape |
+| `Crucible.Tilemaps.TilemapCollider2D` (`friction`, `restitution`; requires `Tilemap`) | Component | A tilemap layer's collision, Tilemaps' |
+| `physics2d::LoopCollider` (`component`, `resolve`, `read`), `addLoopCollider`, `removeLoopCollider` | Native API | A plugin's collider made of loops |
+| `Collider2DUpgrade`, `CharacterController2DUpgrade` | Scene upgrades | Old components read in the new shapes |
+| "This entity has more than one 2D collider; physics uses the BoxCollider2D"; "A RigidBody2D needs a 2D collider on its entity" | Warnings | On the cards |
+| RigidBody2D's `mass`, `gravityScale` shown when Dynamic; Joint2D's `other` filtered by `RigidBody2D` | Hints | As 3D's |
+| `CharacterController2D`: `stepHeight`, `slopeLimit`, `gravityScale`, `stepSmoothing`; requires `RigidBody2D`, `CapsuleCollider2D`, holds Kind at Kinematic; a new one's capsule 0.3 m by 1.4 m | Component | Size and layers come from the body beside it |
+| `CharacterController2D.Move`, `Launch`, `CharacterMove2D` (kept); `physics2d::controller::moveCharacter`, `launchCharacter`; `CharacterController2DExtension` | API | Moving a character |
+| `physics2d::castMover(world, capsule, from, displacement, filter)` → `MoverHit2D` (`hit`, `fraction`); `moverPlanes` → `MoverPlane2D` (`normal`, `offset`, `point`, `entity`); `MoverCapsule2D` (`bottom`, `top`, `radius`); `solveMover2D`, `stoppingImpulse2D`, `simulates2D` | Public API | What any 2D controller needs |
+| `physics2d::applyImpulse`; C# `Physics2D.ApplyImpulse` | Public API | Pushing a dynamic body |
+| `"Official"` gains `"Physics2D"` and `"CharacterController2D"` once; a listed `"Chains"` becomes `"Physics2D"`; `"Plugins": 3`; `Project.FoldedPlugins`* | Project format | Old projects keep working |
+| `Physics2DChecks` (`check-physics2d`, `launcher.jit.physics2d`), `CharacterController2DChecks` (`check-character-controller-2d`, `launcher.jit.character-controller-2d`); the chain-handles check moved in | Plugin checks | Each plugin checking itself |
+| `Physics2D.Tests`; `AnOldCollider2DBecomesItsShapesComponent`, `ATilemapColliderBecomesATilemapCollider2D`, `AnOldCharacterController2DIsUpgraded`, `AProjectListingChainsGetsPhysics2D`, `AProjectFromBeforeGetsThe2DPhysicsPlugins` (the last two in `Crucible.Assets.Tests`*, not `Physics2D.Tests`) | Tests | The upgrades and the project files |
+| `Hitboxes2D.cpp`*, `Physics2D.cpp`*; `registerPhysics2D`*, `unregisterPhysics2D`*, `registerHitboxes2D`*, `releasePhysics2D`*, `forgetHitboxHits2D`* | Plugin internals | The 2D sweep; the module's start and stop |
+| C# `Physics2D.CollidersOf`*, `Physics2D.AddCollider<T>()`*, `Physics2D.DrawColliders`* (was `Collider2D.DrawColliders`); a new `PolygonCollider2D` a 1 m square* | C# API | Which colliders an entity has; a plugin's collider counted with them |
+| Icons square*, circle*, pill*, hexagon*, spline* (the five colliders), grid-2x2-check* (`TilemapCollider2D`) | Component icons | |
+| `CharacterController2D.Capsule(radius, height)`*, `Body(layers, mask)`* | C# API | A character's body for game code, as 3D's |
+| "CharacterController2D: its RigidBody2D is Dynamic; a character's body must be Kinematic"*; "CharacterController2D: entity *n* has no CapsuleCollider2D and RigidBody2D; it moves without colliding"* | Warnings | Once per character |
+| `Collider2DUpgradeTests`*; "2D characters block each other unless their layers say otherwise"*; `character2D`'s `layers`*, `mask`*; make_bench.py's `RUNNERS`* (layer 2, the runners') | Tests, sample | Characters meeting characters |

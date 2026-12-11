@@ -1780,7 +1780,18 @@ step with design questions first.
     3D's (`samples.physics-bench-2d-jit`, `-aot`, `-match`). Built
     (2026-12-10); tried by hand by the owner, names settled
     (2026-12-10).
-  - **B. The move**, designed after A, its numbers set beside A's.
+  - **B. The move** (ADR 0159), designed after A (2026-12-10): one ADR,
+    three commits. The Physics2D plugin (Box2D, the components, queries,
+    2D hitboxes, the chain importer, Edit Points, the editor's 2D
+    drawing); `Collider2D` split into `BoxCollider2D`,
+    `CircleCollider2D`, `CapsuleCollider2D`, `PolygonCollider2D`,
+    `ChainCollider2D`, old ones upgraded on read, and Tilemaps'
+    `TilemapCollider2D` registered with Physics2D as a loop collider;
+    the CharacterController2D plugin on Physics2D's mover calls, its body
+    a Kinematic `RigidBody2D` and a `CapsuleCollider2D`. 2D characters
+    now block each other as 3D's do, unless their layers and masks say
+    otherwise (decided with the owner, 2026-12-10). Built (2026-12-10);
+    benchmarked before and after (ADR 0159).
 
 ## After the review: the first game
 
