@@ -439,6 +439,17 @@ bool sdlDrivesDrags()
     return driver != nullptr && (std::strcmp(driver, "windows") == 0 || std::strcmp(driver, "x11") == 0);
 }
 
+// Whether system dialogs may open: not with SDL's offscreen video driver
+// (the editor's --headless runs and their checks). The dialog is another
+// process's window (on Linux the desktop portal's), so it would show on
+// whoever's desktop the run is on; the checks answer in its place
+// (Shell.AnswerChooseFile and the like).
+bool dialogsShow()
+{
+    const char* driver = SDL_GetCurrentVideoDriver();
+    return dialogEventType != 0 && (driver == nullptr || std::strcmp(driver, "offscreen") != 0);
+}
+
 // The dialog's answer, on whatever thread SDL calls it from.
 void SDLCALL dialogAnswered(void*, const char* const* files, int)
 {
@@ -876,7 +887,7 @@ void showWindowMenu(WindowHandle window, Vector2 position)
 
 void showOpenFileDialog(WindowHandle window, std::string_view filterName, std::string_view pattern)
 {
-    if (dialogEventType == 0)
+    if (!dialogsShow())
     {
         return;
     }
@@ -889,7 +900,7 @@ void showOpenFileDialog(WindowHandle window, std::string_view filterName, std::s
 void showSaveFileDialog(WindowHandle window, std::string_view filterName, std::string_view pattern,
                         std::string_view defaultLocation)
 {
-    if (dialogEventType == 0)
+    if (!dialogsShow())
     {
         return;
     }
@@ -900,7 +911,7 @@ void showSaveFileDialog(WindowHandle window, std::string_view filterName, std::s
 
 void showOpenFolderDialog(WindowHandle window, std::string_view defaultLocation)
 {
-    if (dialogEventType == 0)
+    if (!dialogsShow())
     {
         return;
     }
