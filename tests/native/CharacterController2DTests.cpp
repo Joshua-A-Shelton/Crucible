@@ -13,8 +13,7 @@ namespace {
 
 ecs::Entity polygon(Scene2D& scene, std::initializer_list<Vector2> points)
 {
-    Collider2D collider{};
-    collider.shape = ShapeKind2D::Polygon;
+    PolygonCollider2D collider{};
     for (const Vector2 point : points)
     {
         collider.points[collider.pointCount++] = point;
@@ -145,7 +144,7 @@ TEST_CASE("A 2D character pushes a ball and walks through a trigger")
 {
     Scene2D scene;
     ground2D(scene);
-    Collider2D zone = box2D({1, 2});
+    BoxCollider2D zone = box2D({1, 2});
     zone.isTrigger = true;
     scene.add(zone, {1, 1});
     const RigidBody2D body = dynamic2D();

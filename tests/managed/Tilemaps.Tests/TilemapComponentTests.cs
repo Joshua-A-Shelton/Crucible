@@ -18,7 +18,8 @@ public class TilemapComponentTests
     }
 
     // A scene saved before the move (ADR 0138): the engine's names for the
-    // components, and the collider's shape as Tilemap.
+    // components, and the collider's shape as Tilemap (now a
+    // TilemapCollider2D, ADR 0159).
     private const string OldScene = """
         {
           "$guid": "3efc437e-d62b-40bd-9267-ef0a8e51776b",
@@ -51,9 +52,12 @@ public class TilemapComponentTests
         SavedComponents.Add<Tilemap>();
         Components.Register<TilemapLayers>();
         SavedComponents.Add<TilemapLayers>();
-        // Its collider is the Physics2D plugin's (ADR 0159), which Tilemaps uses.
-        Components.Register<Crucible.Physics2D.Collider2D>();
-        SavedComponents.Add<Crucible.Physics2D.Collider2D>();
+        Components.Register<TilemapCollider2D>();
+        SavedComponents.Add<TilemapCollider2D>();
+        // The collider's upgrade is the Physics2D plugin's, which Tilemaps
+        // uses (ADR 0159): its assembly's start adds it.
+        System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(
+            typeof(Crucible.Physics2D.RigidBody2D).Module.ModuleHandle);
         using World world = new();
         SceneLoad load = Scene.Load(world, System.Text.Encoding.UTF8.GetBytes(OldScene));
         await Assert.That(load.SkippedComponents).IsEmpty();
@@ -63,11 +67,12 @@ public class TilemapComponentTests
         Entity layer = children[0];
         await Assert.That(world.Has(map, Components.Of<TilemapLayers>())).IsTrue();
         await Assert.That(world.Read<Tilemap>(layer).Layer).IsEqualTo(2u);
-        await Assert.That(world.Read<Crucible.Physics2D.Collider2D>(layer).Shape).IsEqualTo(Crucible.Physics2D.ShapeKind2D.Outlines);
+        await Assert.That(world.Read<TilemapCollider2D>(layer).Friction).IsEqualTo(0.5f);
         // Saved again, under the new names.
         string saved = System.Text.Encoding.UTF8.GetString(Scene.Save(world, load.Id));
         await Assert.That(saved).Contains("Crucible.Tilemaps.Tilemap");
         await Assert.That(saved).DoesNotContain("Crucible.Render2D.Tilemap");
-        await Assert.That(saved).Contains("\"Outlines\"");
+        await Assert.That(saved).Contains("Crucible.Tilemaps.TilemapCollider2D");
+        await Assert.That(saved).DoesNotContain("Crucible.Physics2D.Collider2D");
     }
 }

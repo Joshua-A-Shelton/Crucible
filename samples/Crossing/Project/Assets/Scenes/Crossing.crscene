@@ -241,55 +241,9 @@
               "Layer": 0,
               "Unlit": false
             },
-            "Crucible.Physics2D.Collider2D": {
-              "Shape": "Tilemap",
-              "Size": [
-                1,
-                1
-              ],
-              "Offset": [
-                0,
-                0
-              ],
+            "Crucible.Tilemaps.TilemapCollider2D": {
               "Friction": 0.5,
-              "Restitution": 0,
-              "IsTrigger": false,
-              "Points": [
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ]
-              ],
-              "PointCount": 0,
-              "Chain": null
+              "Restitution": 0
             },
             "Crucible.Physics2D.RigidBody2D": {
               "Kind": "Static",
@@ -369,55 +323,9 @@
               "Layer": 2,
               "Unlit": false
             },
-            "Crucible.Physics2D.Collider2D": {
-              "Shape": "Tilemap",
-              "Size": [
-                1,
-                1
-              ],
-              "Offset": [
-                0,
-                0
-              ],
+            "Crucible.Tilemaps.TilemapCollider2D": {
               "Friction": 0.5,
-              "Restitution": 0,
-              "IsTrigger": false,
-              "Points": [
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ]
-              ],
-              "PointCount": 0,
-              "Chain": null
+              "Restitution": 0
             },
             "Crucible.Physics2D.RigidBody2D": {
               "Kind": "Static",
@@ -1116,55 +1024,15 @@
           "Layers": 1,
           "Mask": 1
         },
-        "Crucible.Physics2D.Collider2D": {
-          "Shape": "Circle",
-          "Size": [
-            0.3,
-            0
-          ],
+        "Crucible.Physics2D.CircleCollider2D": {
+          "Radius": 0.3,
           "Offset": [
             0,
             0.25
           ],
           "Friction": 0,
           "Restitution": 0,
-          "IsTrigger": false,
-          "Points": [
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ]
-          ],
-          "PointCount": 0,
-          "Chain": null
+          "IsTrigger": false
         },
         "Crossing.Hero": {
           "Speed": 4.0,

@@ -3,8 +3,8 @@
 // Tilemaps (ADR 0108, 0112), the official Tilemaps plugin's (ADR 0138):
 // one layer of tiles from a .crtilemap, drawn at an entity's Transform2D as
 // runs the Sprites step sorts with the sprites (the whole layer as one, or
-// row by row in a layer that y-sorts). A Collider2D of shape Outlines on
-// the same entity collides with that layer's tiles' shapes. In the editor,
+// row by row in a layer that y-sorts). A TilemapCollider2D on the same
+// entity collides with that layer's tiles' shapes. In the editor,
 // a map is an entity with a child per layer (ADR 0112). Shared with C# as
 // Crucible.Tilemaps.Tilemap.
 
@@ -27,6 +27,14 @@ struct CRUCIBLE_EXPOSE Tilemap
     bool unlit;           // left as drawn by 2D lights (ADR 0113)
 };
 
+// Collides with the layer's tiles' shapes (ADR 0108, 0159): a collider on
+// the Physics2D plugin, for static and kinematic bodies.
+struct CRUCIBLE_EXPOSE CRUCIBLE_HINT_REQUIRES(Tilemap) TilemapCollider2D
+{
+    CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+};
+
 // A map whose layers are the entity's children (ADR 0112): each child's
 // Tilemap draws one layer of the same map. The editor's map mode edits them
 // as one; nothing at run time reads it. Aligned as C# aligns an AssetId
@@ -42,7 +50,7 @@ CRUCIBLE_EXPOSE bool reloadTilemap(assets::AssetId map);
 
 // The plugin's parts, registered by its module's start and removed by its
 // stop: the components, the sprite run source and its loads, and the
-// outline source (TilemapDrawing.cpp, TilemapCollision.cpp).
+// loop collider (TilemapDrawing.cpp, TilemapCollision.cpp).
 void startDrawing();
 void stopDrawing();
 void startCollision();

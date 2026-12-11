@@ -946,10 +946,10 @@ internal sealed class MapEditor
         }
     }
 
-    /// <summary>The layers that collide: those whose entity has a Collider2D.</summary>
+    /// <summary>The layers that collide: those whose entity has a TilemapCollider2D.</summary>
     internal IEnumerable<TileLayer> CollidingLayers() =>
         Data.Layers.Where(layer => _maps.LayerEntity(Root, layer.Id) is { } entity &&
-                                   _maps.MapWorld.Has(entity, Components.Of<Crucible.Physics2D.Collider2D>()));
+                                   _maps.MapWorld.Has(entity, Components.Of<TilemapCollider2D>()));
 
     // The colliding layers' outlines, as their maps' import merges them.
     private void DrawCollision(Canvas canvas, EditorCamera camera, Vector2 size, Matrix4x4 world)

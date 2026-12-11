@@ -36,11 +36,10 @@ TEST_CASE("Every 2D collider shape collides")
     Scene2D scene;
     ground2D(scene);
     const RigidBody2D body = dynamic2D();
-    Collider2D capsule{};
-    capsule.shape = ShapeKind2D::Capsule;
-    capsule.size = {0.25f, 1};
-    Collider2D triangle{};
-    triangle.shape = ShapeKind2D::Polygon;
+    CapsuleCollider2D capsule{};
+    capsule.radius = 0.25f;
+    capsule.height = 1.5f; // 1 between its caps' centers
+    PolygonCollider2D triangle{};
     triangle.points[0] = {-0.5f, 0};
     triangle.points[1] = {0.5f, 0};
     triangle.points[2] = {0, 1};
@@ -48,8 +47,7 @@ TEST_CASE("Every 2D collider shape collides")
     const ecs::Entity ball = scene.add(circle2D(0.3f), {-3, 4}, &body);
     const ecs::Entity pill = scene.add(capsule, {0, 4}, &body);
     const ecs::Entity wedge = scene.add(triangle, {3, 4}, &body);
-    Collider2D line{};
-    line.shape = ShapeKind2D::Polygon;
+    PolygonCollider2D line{};
     line.pointCount = 2; // fewer than 3: no shape
     const ecs::Entity nothing = scene.add(line, {6, 4}, &body);
     scene.seconds(2);
@@ -113,8 +111,7 @@ TEST_CASE("A mirrored 2D collider is mirrored and not turned")
 {
     Scene2D scene;
     // A wedge high on its left; mirrored by a negative X scale, high on its right.
-    Collider2D wedge{};
-    wedge.shape = ShapeKind2D::Polygon;
+    PolygonCollider2D wedge{};
     wedge.points[0] = {-1, 0};
     wedge.points[1] = {1, 0};
     wedge.points[2] = {-1, 2};

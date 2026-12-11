@@ -520,9 +520,13 @@ def sprite(texture, region, pivot, layer, unlit=False):
 
 
 def collider(shape, size, offset=(0, 0), friction=0.5, trigger=False):
-    return {"Crucible.Physics2D.Collider2D": {
-        "Shape": shape, "Size": list(size), "Offset": list(offset), "Friction": friction, "Restitution": 0,
-        "IsTrigger": trigger, "Points": [[0, 0]] * 8, "PointCount": 0, "Chain": None}}
+    """A 2D collider of the shape's kind (ADR 0159): a circle's size is its
+    radius; a tilemap's is its layer's tiles' shapes (TilemapCollider2D)."""
+    if shape == "Tilemap":
+        return {"Crucible.Tilemaps.TilemapCollider2D": {"Friction": friction, "Restitution": 0}}
+    value = {"Radius": size[0]} if shape == "Circle" else {"Size": list(size)}
+    value.update({"Offset": list(offset), "Friction": friction, "Restitution": 0, "IsTrigger": trigger})
+    return {f"Crucible.Physics2D.{shape}Collider2D": value}
 
 
 def body(kind, layers, mask):

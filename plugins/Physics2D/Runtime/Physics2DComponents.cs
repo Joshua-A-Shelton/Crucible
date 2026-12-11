@@ -10,7 +10,7 @@ namespace Crucible.Physics2D;
 // starts with when it's added, as the Physics plugin's do. Were the
 // engine's, under the same names.
 
-/// <summary>An entity simulated by 2D physics; it needs a <see cref="Collider2D"/> (and a Transform2D) too.</summary>
+/// <summary>An entity simulated by 2D physics; it needs a 2D collider (<see cref="BoxCollider2D"/> and the rest) and a Transform2D too.</summary>
 [System.ComponentModel.Category("Physics/2D"), System.ComponentModel.Description("Moves the entity by 2D physics: dynamic, kinematic, or static.")]
 [Component, Serialized]
 [Crucible.Scenes.ComponentIcon("weight")]
@@ -29,21 +29,75 @@ public partial struct RigidBody2D
     }
 }
 
-/// <summary>The shape 2D physics sees, in the entity's space.</summary>
-[System.ComponentModel.Category("Physics/2D"), System.ComponentModel.Description("A 2D shape for physics and queries: a box, circle, capsule, polygon, chain, or tilemap.")]
-[Component, Serialized]
-[Crucible.Scenes.ComponentIcon("shapes")]
-public partial struct Collider2D
-{
-    /// <summary>Debug lines along every 2D collider's outline, this frame (while editing too).</summary>
-    public static void DrawColliders(World world, Vector4 color) => Api.DrawColliders2D(world.Live(), color);
+// The colliders (ADR 0159, as 3D's, ADR 0157): one per entity, of one
+// kind. Old scenes' and prefabs' Collider2D (one component with a Shape)
+// is upgraded as it's read (Collider2DUpgrade).
 
-    public Collider2D()
+/// <summary>A box 2D physics sees, in the entity's space.</summary>
+[System.ComponentModel.Category("Physics/2D"), System.ComponentModel.Description("A 2D box for physics and queries.")]
+[Component, Serialized]
+[Crucible.Scenes.ComponentIcon("square")]
+public partial struct BoxCollider2D
+{
+    public BoxCollider2D()
     {
-        Shape = ShapeKind2D.Box;
         Size = Vector2.One;
         Friction = 0.5f;
     }
+}
+
+/// <summary>A circle 2D physics sees, in the entity's space.</summary>
+[System.ComponentModel.Category("Physics/2D"), System.ComponentModel.Description("A 2D circle for physics and queries.")]
+[Component, Serialized]
+[Crucible.Scenes.ComponentIcon("circle")]
+public partial struct CircleCollider2D
+{
+    public CircleCollider2D()
+    {
+        Radius = 0.5f;
+        Friction = 0.5f;
+    }
+}
+
+/// <summary>An upright capsule 2D physics sees, in the entity's space; its height includes its rounded ends.</summary>
+[System.ComponentModel.Category("Physics/2D"), System.ComponentModel.Description("A 2D capsule for physics and queries: characters, limbs.")]
+[Component, Serialized]
+[Crucible.Scenes.ComponentIcon("pill")]
+public partial struct CapsuleCollider2D
+{
+    public CapsuleCollider2D()
+    {
+        Radius = 0.5f;
+        Height = 2;
+        Friction = 0.5f;
+    }
+}
+
+/// <summary>The convex hull of 3 to 8 points, in the entity's space.</summary>
+[System.ComponentModel.Category("Physics/2D"), System.ComponentModel.Description("A 2D convex shape of up to eight points, for physics and queries.")]
+[Component, Serialized]
+[Crucible.Scenes.ComponentIcon("hexagon")]
+public partial struct PolygonCollider2D
+{
+    /// <summary>Starts as a 1 m square.</summary>
+    public PolygonCollider2D()
+    {
+        Points[0] = new Vector2(-0.5f, -0.5f);
+        Points[1] = new Vector2(0.5f, -0.5f);
+        Points[2] = new Vector2(0.5f, 0.5f);
+        Points[3] = new Vector2(-0.5f, 0.5f);
+        PointCount = 4;
+        Friction = 0.5f;
+    }
+}
+
+/// <summary>An imported chain's segments (ADR 0095), solid on the right of its points' direction: for static and kinematic bodies.</summary>
+[System.ComponentModel.Category("Physics/2D"), System.ComponentModel.Description("Ground and walls along a chain of points, for static and kinematic bodies.")]
+[Component, Serialized]
+[Crucible.Scenes.ComponentIcon("spline")]
+public partial struct ChainCollider2D
+{
+    public ChainCollider2D() => Friction = 0.5f;
 }
 
 /// <summary>Joins its entity's body to another's, or (Other none) to the world (ADR 0094).</summary>
@@ -106,6 +160,57 @@ public static class Physics2D
     // The world's handle, or an error once it's disposed.
     internal static WorldHandle Live(this World world) =>
         world.Handle.IsNull ? throw new ObjectDisposedException(nameof(World)) : world.Handle;
+
+    // Each collider's type and its ID, asked for when it's needed (a plugin
+    // using this one may add its collider before these are registered).
+    private static readonly List<(Type Type, Func<ComponentId> Id)> ColliderTypes =
+    [
+        (typeof(BoxCollider2D), Components.Of<BoxCollider2D>),
+        (typeof(CircleCollider2D), Components.Of<CircleCollider2D>),
+        (typeof(CapsuleCollider2D), Components.Of<CapsuleCollider2D>),
+        (typeof(PolygonCollider2D), Components.Of<PolygonCollider2D>),
+        (typeof(ChainCollider2D), Components.Of<ChainCollider2D>),
+    ];
+
+    /// <summary>
+    /// The entity's 2D colliders' types (ADR 0159), in the order physics
+    /// picks one: it uses the first. More than one is a mistake the editor
+    /// warns about. Plugins' colliders (<see cref="AddCollider{T}"/>) come last.
+    /// </summary>
+    public static IReadOnlyList<Type> CollidersOf(World world, Entity entity)
+    {
+        List<Type> found = [];
+        lock (ColliderTypes)
+        {
+            foreach ((Type type, Func<ComponentId> id) in ColliderTypes)
+            {
+                if (world.Has(entity, id()))
+                {
+                    found.Add(type);
+                }
+            }
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// Counts a plugin's collider component as a 2D collider, after the
+    /// others, for <see cref="CollidersOf"/> (its native half registers it
+    /// with the physics; Tilemaps' TilemapCollider2D, say).
+    /// </summary>
+    public static void AddCollider<T>() where T : unmanaged
+    {
+        lock (ColliderTypes)
+        {
+            if (!ColliderTypes.Any(entry => entry.Type == typeof(T)))
+            {
+                ColliderTypes.Add((typeof(T), Components.Of<T>));
+            }
+        }
+    }
+
+    /// <summary>Debug lines along every 2D collider's outline, this frame (while editing too).</summary>
+    public static void DrawColliders(World world, Vector4 color) => Api.DrawColliders2D(world.Live(), color);
 
     /// <summary>The first hit along a ray (<paramref name="direction"/> normalized here), or one whose <c>Hit</c> is false.</summary>
     public static RayHit2D Raycast(World world, Vector2 from, Vector2 direction, float distance, QueryFilter? filter = null) =>

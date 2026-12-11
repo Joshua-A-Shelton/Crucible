@@ -28,16 +28,16 @@ public class Physics2DCharacterTests
     public async Task ACharacterWalksAndJumpsAndAJointHolds()
     {
         using World world = new();
-        Entity floor = world.CreateEntity(Components.Of<Collider2D>(), Components.Of<Transform2D>(), Components.Of<WorldTransform>());
-        world.Set(floor, new Collider2D { Size = new Vector2(20, 1) });
+        Entity floor = world.CreateEntity(Components.Of<BoxCollider2D>(), Components.Of<Transform2D>(), Components.Of<WorldTransform>());
+        world.Set(floor, new BoxCollider2D { Size = new Vector2(20, 1) });
         world.Set(floor, new Transform2D { Position = new Vector2(0, -0.5f) });
         Entity walker = world.CreateEntity(Components.Of<CharacterController2D>(), Components.Of<Transform2D>(),
             Components.Of<WorldTransform>());
         world.Set(walker, new CharacterController2D());
         world.Set(walker, new Transform2D());
-        Entity held = world.CreateEntity(Components.Of<Collider2D>(), Components.Of<RigidBody2D>(), Components.Of<Transform2D>(),
+        Entity held = world.CreateEntity(Components.Of<BoxCollider2D>(), Components.Of<RigidBody2D>(), Components.Of<Transform2D>(),
             Components.Of<WorldTransform>());
-        world.Set(held, new Collider2D());
+        world.Set(held, new BoxCollider2D());
         world.Set(held, new RigidBody2D());
         world.Set(held, new Transform2D { Position = new Vector2(5, 4) });
         world.Set(held, new Joint2D { Kind = JointKind2D.Fixed });

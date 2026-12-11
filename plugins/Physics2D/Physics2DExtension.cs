@@ -11,9 +11,10 @@ namespace Crucible.Physics2D.Editor;
 
 /// <summary>
 /// The official plugin Physics2D's editor part (ADR 0159): View > Colliders'
-/// and View > Queries' 2D overlay, a chain's points read again once it's
+/// and View > Queries' 2D overlay, warnings on bodies without a 2D collider
+/// and entities with more than one, a chain's points read again once it's
 /// reimported, and what was the plugin Chains (ADR 0139): Edit Points (P)
-/// on a Chain collider's points (ADR 0095, 0121), its button in the
+/// on a ChainCollider2D's points (ADR 0095, 0121), its button in the
 /// collider's Inspector, and Assets' Create > Chain. The chain importer is
 /// <see cref="ChainImporter"/>. Only the editor's public API.
 /// </summary>
@@ -37,7 +38,7 @@ public sealed class Physics2DExtension : EditorExtension
         {
             if (editor.Scene.ShowsColliders)
             {
-                Collider2D.DrawColliders(world, editor.Scene.ColliderColor);
+                Physics2D.DrawColliders(world, editor.Scene.ColliderColor);
             }
             // Box2D keeps the frame's queries only while they're shown.
             Api.RecordQueries2D(editor.Scene.ShowsQueries);
@@ -54,9 +55,22 @@ public sealed class Physics2DExtension : EditorExtension
         EditPointsTool tool = new(editor, chains);
         chains.Stopped += tool.Stopped;
         editor.Tools.Add(tool, new Shortcut(KeyModifiers.None, Keycode.P));
-        editor.Inspector.AddComponentDrawer(() => new Collider2DDrawer(editor, chains));
+        editor.Inspector.AddComponentDrawer(() => new ChainColliderDrawer(editor, chains));
+        // A body needs a collider; an entity has one (ADR 0157, 0159).
+        editor.Inspector.AddWarning<RigidBody2D>((world, entity) =>
+            Physics2D.CollidersOf(world, entity).Count == 0 ? "A RigidBody2D needs a 2D collider on its entity" : null);
+        editor.Inspector.AddWarning<BoxCollider2D>(MoreThanOne);
+        editor.Inspector.AddWarning<CircleCollider2D>(MoreThanOne);
+        editor.Inspector.AddWarning<CapsuleCollider2D>(MoreThanOne);
+        editor.Inspector.AddWarning<PolygonCollider2D>(MoreThanOne);
+        editor.Inspector.AddWarning<ChainCollider2D>(MoreThanOne);
         editor.Assets.AddCreate("Chain", (folder, _) => CreateChain(folder));
     }
+
+    private static string? MoreThanOne(Ecs.World world, Ecs.Entity entity) =>
+        Physics2D.CollidersOf(world, entity) is { Count: > 1 } colliders
+            ? $"This entity has more than one 2D collider; physics uses the {colliders[0].Name}"
+            : null;
 
     public override void Stop()
     {
@@ -99,15 +113,15 @@ public sealed class Physics2DExtension : EditorExtension
     }
 }
 
-/// <summary>A Chain collider's Edit Points button, under its Chain field (ADR 0095, 0139).</summary>
-internal sealed class Collider2DDrawer(EditorContext editor, ChainHandles chains) : Drawer<Collider2D>
+/// <summary>A ChainCollider2D's Edit Points button, under its Chain field (ADR 0095, 0139, 0159).</summary>
+internal sealed class ChainColliderDrawer(EditorContext editor, ChainHandles chains) : Drawer<ChainCollider2D>
 {
     private readonly Button _editPoints = new("Edit Points") { HorizontalAlignment = HorizontalAlignment.Start };
 
-    public override UIElement Build(DrawerContext<Collider2D> context)
+    public override UIElement Build(DrawerContext<ChainCollider2D> context)
     {
         StackPanel fields = new() { Spacing = 3 };
-        foreach (SerializedField field in Collider2D.SerializedFields)
+        foreach (SerializedField field in ChainCollider2D.SerializedFields)
         {
             if (context.Default(field.Name) is { } editorOfField)
             {
@@ -122,7 +136,7 @@ internal sealed class Collider2DDrawer(EditorContext editor, ChainHandles chains
         return fields;
     }
 
-    public override void Update(DrawerContext<Collider2D> context)
+    public override void Update(DrawerContext<ChainCollider2D> context)
     {
         _editPoints.Visibility = chains.CanEdit(context.Entity) ? Visibility.Visible : Visibility.Collapsed;
         _editPoints.Classes.Set("on", chains.IsEditing && chains.Entity.Value == context.Entity.Value);

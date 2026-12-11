@@ -131,8 +131,7 @@
           ],
           "Depth": 0
         },
-        "Crucible.Physics2D.Collider2D": {
-          "Shape": "Box",
+        "Crucible.Physics2D.BoxCollider2D": {
           "Size": [
             24,
             1
@@ -143,42 +142,7 @@
           ],
           "Friction": 0.5,
           "Restitution": 0,
-          "IsTrigger": false,
-          "Points": [
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ]
-          ],
-          "PointCount": 0
+          "IsTrigger": false
         }
       }
     },
@@ -200,19 +164,7 @@
           ],
           "Depth": 0
         },
-        "Crucible.Physics2D.Collider2D": {
-          "Shape": "Polygon",
-          "Size": [
-            1,
-            1
-          ],
-          "Offset": [
-            0,
-            0
-          ],
-          "Friction": 0.5,
-          "Restitution": 0,
-          "IsTrigger": false,
+        "Crucible.Physics2D.PolygonCollider2D": {
           "Points": [
             [
               -3,
@@ -247,7 +199,10 @@
               0
             ]
           ],
-          "PointCount": 3
+          "PointCount": 3,
+          "Friction": 0.5,
+          "Restitution": 0,
+          "IsTrigger": false
         }
       }
     },
@@ -269,8 +224,7 @@
           ],
           "Depth": 0
         },
-        "Crucible.Physics2D.Collider2D": {
-          "Shape": "Box",
+        "Crucible.Physics2D.BoxCollider2D": {
           "Size": [
             1,
             4
@@ -281,42 +235,7 @@
           ],
           "Friction": 0.5,
           "Restitution": 0,
-          "IsTrigger": false,
-          "Points": [
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ]
-          ],
-          "PointCount": 0
+          "IsTrigger": false
         }
       }
     },
@@ -338,8 +257,7 @@
           ],
           "Depth": 0
         },
-        "Crucible.Physics2D.Collider2D": {
-          "Shape": "Box",
+        "Crucible.Physics2D.BoxCollider2D": {
           "Size": [
             1,
             1
@@ -350,42 +268,7 @@
           ],
           "Friction": 0.5,
           "Restitution": 0,
-          "IsTrigger": false,
-          "Points": [
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ]
-          ],
-          "PointCount": 0
+          "IsTrigger": false
         },
         "Crucible.Physics2D.RigidBody2D": {
           "Kind": "Dynamic",
@@ -419,8 +302,7 @@
           ],
           "Depth": 0
         },
-        "Crucible.Physics2D.Collider2D": {
-          "Shape": "Box",
+        "Crucible.Physics2D.BoxCollider2D": {
           "Size": [
             1,
             1
@@ -431,42 +313,7 @@
           ],
           "Friction": 0.5,
           "Restitution": 0,
-          "IsTrigger": false,
-          "Points": [
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ]
-          ],
-          "PointCount": 0
+          "IsTrigger": false
         },
         "Crucible.Physics2D.RigidBody2D": {
           "Kind": "Dynamic",
@@ -500,8 +347,7 @@
           ],
           "Depth": 0
         },
-        "Crucible.Physics2D.Collider2D": {
-          "Shape": "Box",
+        "Crucible.Physics2D.BoxCollider2D": {
           "Size": [
             1,
             1
@@ -512,42 +358,7 @@
           ],
           "Friction": 0.5,
           "Restitution": 0,
-          "IsTrigger": false,
-          "Points": [
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ]
-          ],
-          "PointCount": 0
+          "IsTrigger": false
         },
         "Crucible.Physics2D.RigidBody2D": {
           "Kind": "Dynamic",
@@ -581,8 +392,7 @@
           ],
           "Depth": 0
         },
-        "Crucible.Physics2D.Collider2D": {
-          "Shape": "Box",
+        "Crucible.Physics2D.BoxCollider2D": {
           "Size": [
             1,
             1
@@ -593,42 +403,7 @@
           ],
           "Friction": 0.5,
           "Restitution": 0,
-          "IsTrigger": false,
-          "Points": [
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ]
-          ],
-          "PointCount": 0
+          "IsTrigger": false
         },
         "Crucible.Physics2D.RigidBody2D": {
           "Kind": "Dynamic",
@@ -662,54 +437,15 @@
           ],
           "Depth": 0
         },
-        "Crucible.Physics2D.Collider2D": {
-          "Shape": "Circle",
-          "Size": [
-            0.4,
-            0
-          ],
+        "Crucible.Physics2D.CircleCollider2D": {
+          "Radius": 0.4,
           "Offset": [
             0,
             0
           ],
           "Friction": 0.5,
           "Restitution": 0.5,
-          "IsTrigger": false,
-          "Points": [
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ]
-          ],
-          "PointCount": 0
+          "IsTrigger": false
         },
         "Crucible.Physics2D.RigidBody2D": {
           "Kind": "Dynamic",
@@ -743,54 +479,16 @@
           ],
           "Depth": 0
         },
-        "Crucible.Physics2D.Collider2D": {
-          "Shape": "Capsule",
-          "Size": [
-            0.3,
-            1.0
-          ],
+        "Crucible.Physics2D.CapsuleCollider2D": {
+          "Radius": 0.3,
+          "Height": 1.6,
           "Offset": [
             0,
             0
           ],
           "Friction": 0.5,
           "Restitution": 0,
-          "IsTrigger": false,
-          "Points": [
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ]
-          ],
-          "PointCount": 0
+          "IsTrigger": false
         },
         "Crucible.Physics2D.RigidBody2D": {
           "Kind": "Dynamic",
@@ -824,19 +522,7 @@
           ],
           "Depth": 0
         },
-        "Crucible.Physics2D.Collider2D": {
-          "Shape": "Polygon",
-          "Size": [
-            1,
-            1
-          ],
-          "Offset": [
-            0,
-            0
-          ],
-          "Friction": 0.5,
-          "Restitution": 0,
-          "IsTrigger": false,
+        "Crucible.Physics2D.PolygonCollider2D": {
           "Points": [
             [
               -0.6,
@@ -871,7 +557,10 @@
               0
             ]
           ],
-          "PointCount": 3
+          "PointCount": 3,
+          "Friction": 0.5,
+          "Restitution": 0,
+          "IsTrigger": false
         },
         "Crucible.Physics2D.RigidBody2D": {
           "Kind": "Dynamic",
@@ -905,54 +594,15 @@
           ],
           "Depth": 0
         },
-        "Crucible.Physics2D.Collider2D": {
-          "Shape": "Circle",
-          "Size": [
-            0.5,
-            0
-          ],
+        "Crucible.Physics2D.CircleCollider2D": {
+          "Radius": 0.5,
           "Offset": [
             0,
             0
           ],
           "Friction": 0.5,
           "Restitution": 0.9,
-          "IsTrigger": false,
-          "Points": [
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ]
-          ],
-          "PointCount": 0
+          "IsTrigger": false
         },
         "Crucible.Physics2D.RigidBody2D": {
           "Kind": "Dynamic",
@@ -986,8 +636,7 @@
           ],
           "Depth": 0
         },
-        "Crucible.Physics2D.Collider2D": {
-          "Shape": "Box",
+        "Crucible.Physics2D.BoxCollider2D": {
           "Size": [
             2,
             2
@@ -998,42 +647,7 @@
           ],
           "Friction": 0.5,
           "Restitution": 0,
-          "IsTrigger": true,
-          "Points": [
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ]
-          ],
-          "PointCount": 0
+          "IsTrigger": true
         }
       }
     },
@@ -1055,8 +669,7 @@
           ],
           "Depth": 0
         },
-        "Crucible.Physics2D.Collider2D": {
-          "Shape": "Box",
+        "Crucible.Physics2D.BoxCollider2D": {
           "Size": [
             1,
             4
@@ -1067,42 +680,7 @@
           ],
           "Friction": 0.5,
           "Restitution": 0,
-          "IsTrigger": false,
-          "Points": [
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ]
-          ],
-          "PointCount": 0
+          "IsTrigger": false
         }
       }
     }

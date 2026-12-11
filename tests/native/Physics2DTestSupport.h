@@ -38,16 +38,17 @@ struct Scene2D
     Scene2D(const Scene2D&) = delete;
     Scene2D& operator=(const Scene2D&) = delete;
 
-    // A collider (static, alone) or a body, at a place.
-    ecs::Entity add(Collider2D collider, Vector2 at, const RigidBody2D* body = nullptr, float angle = 0)
+    // A collider of any kind (static, alone) or a body, at a place.
+    template <class Collider>
+    ecs::Entity add(const Collider& collider, Vector2 at, const RigidBody2D* body = nullptr, float angle = 0)
     {
-        const ecs::ComponentId plain[] = {ecs::componentIdOf<Collider2D>, ecs::componentIdOf<scenes::Transform2D>,
+        const ecs::ComponentId plain[] = {ecs::componentIdOf<Collider>, ecs::componentIdOf<scenes::Transform2D>,
                                           ecs::componentIdOf<scenes::WorldTransform>};
-        const ecs::ComponentId bodied[] = {ecs::componentIdOf<Collider2D>, ecs::componentIdOf<scenes::Transform2D>,
+        const ecs::ComponentId bodied[] = {ecs::componentIdOf<Collider>, ecs::componentIdOf<scenes::Transform2D>,
                                            ecs::componentIdOf<scenes::WorldTransform>, ecs::componentIdOf<RigidBody2D>};
         const ecs::Entity entity =
             body != nullptr ? ecs::createEntity(*world, bodied) : ecs::createEntity(*world, plain);
-        *ecs::get<Collider2D>(*world, entity) = collider;
+        *ecs::get<Collider>(*world, entity) = collider;
         *ecs::get<scenes::Transform2D>(*world, entity) = {at, angle, {1, 1}, 0};
         if (body != nullptr)
         {
@@ -104,20 +105,18 @@ struct Scene2D
     }
 };
 
-inline Collider2D box2D(Vector2 size)
+inline BoxCollider2D box2D(Vector2 size)
 {
-    Collider2D collider{};
-    collider.shape = ShapeKind2D::Box;
+    BoxCollider2D collider{};
     collider.size = size;
     collider.friction = 0.6f;
     return collider;
 }
 
-inline Collider2D circle2D(float radius)
+inline CircleCollider2D circle2D(float radius)
 {
-    Collider2D collider{};
-    collider.shape = ShapeKind2D::Circle;
-    collider.size = {radius, 0};
+    CircleCollider2D collider{};
+    collider.radius = radius;
     collider.friction = 0.6f;
     return collider;
 }

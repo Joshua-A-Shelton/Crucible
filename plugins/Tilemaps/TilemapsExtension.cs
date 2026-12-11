@@ -49,6 +49,14 @@ public sealed class TilemapsExtension : EditorExtension
         editor.Assets.AddCreate("Tileset…", (folder, asset) =>
             maps.OpenTilesetDialog(asset is { Importer: "Texture" } texture ? texture.Id : AssetId.None, folder: folder));
 
+        // A TilemapCollider2D is one of the entity's 2D colliders (ADR 0159):
+        // counted by the Physics2D plugin's warnings, and warned of itself.
+        Crucible.Physics2D.Physics2D.AddCollider<TilemapCollider2D>();
+        editor.Inspector.AddWarning<TilemapCollider2D>((world, entity) =>
+            Crucible.Physics2D.Physics2D.CollidersOf(world, entity) is { Count: > 1 } colliders
+                ? $"This entity has more than one 2D collider; physics uses the {colliders[0].Name}"
+                : null);
+
         // Map files kept with their entities through the editor's own edits.
         editor.Scene.Duplicated += copies =>
         {

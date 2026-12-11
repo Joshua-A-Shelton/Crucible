@@ -7,7 +7,6 @@ using Crucible.Binary;
 using Crucible.Ecs;
 using Crucible.Editor;
 using Crucible.Loop;
-using Crucible.Physics2D;
 using Crucible.Platform;
 using Crucible.Render2D;
 using Crucible.Scenes;
@@ -135,8 +134,8 @@ internal sealed class TilemapChecks : OfficialPluginChecks
         Check(!map.IsNone && world.Has(root, Components.Of<Transform2D>()) && !world.Has(root, Components.Of<Tilemap>()),
             "Create > 2D > Tilemap makes a map entity naming its map");
         Check(!layer1.IsNull && world.Read<Tilemap>(layer1) is { Layer: 0 } first && first.Map == map &&
-              world.Read<Collider2D>(layer1).Shape == ShapeKind2D.Outlines && maps.LabelOf(layer1) == "Layer 1",
-            "with one layer, Layer 1: a Tilemap of layer 0 and a Tilemap collider");
+              world.Has(layer1, Components.Of<TilemapCollider2D>()) && maps.LabelOf(layer1) == "Layer 1",
+            "with one layer, Layer 1: a Tilemap of layer 0 and a TilemapCollider2D");
         string folder = maps.TilemapFolder();
         // Numbered if the sample has one by that name already.
         Check(database.Find(map)?.Path is { } made && made.StartsWith($"{folder}/Tilemap", StringComparison.Ordinal) &&
@@ -382,7 +381,7 @@ internal sealed class TilemapChecks : OfficialPluginChecks
         yield return 2;
         Entity layer2 = maps.LayerEntity(root, added) ?? Entity.Null;
         Check(added == 1 && editor.ActiveLayer == 1 && !layer2.IsNull && maps.LabelOf(layer2) == "Layer 2" &&
-              !world.Has(layer2, Components.Of<Collider2D>()) && world.Read<Tilemap>(layer2).OrderInLayer > world.Read<Tilemap>(layer1).OrderInLayer,
+              !world.Has(layer2, Components.Of<TilemapCollider2D>()) && world.Read<Tilemap>(layer2).OrderInLayer > world.Read<Tilemap>(layer1).OrderInLayer,
             "Add Layer makes Layer 2 above, its entity drawn over the first, not colliding, painted on now");
         editor.SetBrush(1, 0, 0, 0, 0);
         maps.SetMapTool(MapTool.Stamp);
@@ -406,7 +405,7 @@ internal sealed class TilemapChecks : OfficialPluginChecks
         Check(world.Read<Tilemap>(layer2).Tint.W == 0 && !maps.IsLayerVisible(1), "Visible off hides the layer");
         maps.SetLayerCollides(1, true);
         yield return 3;
-        Check(world.Read<Collider2D>(layer2).Shape == ShapeKind2D.Outlines && maps.LayerCollides(1), "Collides gives its entity a collider");
+        Check(world.Has(layer2, Components.Of<TilemapCollider2D>()) && maps.LayerCollides(1), "Collides gives its entity a collider");
         editor.ShowCollision = true;
         Check(editor.CollidingLayers().Count() == 2, "both layers collide now, shown with Show Collision");
 
@@ -465,10 +464,10 @@ internal sealed class TilemapChecks : OfficialPluginChecks
         world.Set(old, Transform2D.Identity);
         world.Set(old, new SceneEntityId { Value = SceneIds.NewId() });
         world.Set(old, new Tilemap { Map = oldMap });
-        world.Set(old, new Collider2D { Shape = ShapeKind2D.Outlines });
+        world.Set(old, new TilemapCollider2D());
         Check(maps.EnterMapMode(old) && world.Has(old, Components.Of<TilemapLayers>()) && !world.Has(old, Components.Of<Tilemap>()) &&
               SceneIds.ChildrenOf(world, old).FirstOrDefault() is { IsNull: false } moved && world.Read<Tilemap>(moved).Map == oldMap &&
-              world.Has(moved, Components.Of<Collider2D>()),
+              world.Has(moved, Components.Of<TilemapCollider2D>()),
             "Edit Map on a map from before layers moves its Tilemap and collider to a child, its layer");
         maps.ExitMapMode();
         shell.Undo();

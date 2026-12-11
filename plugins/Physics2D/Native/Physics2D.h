@@ -3,7 +3,7 @@
 // The official plugin Physics2D (ADR 0159; was the core's 2D physics
 // contract, ADR 0093): 2D physics on Box2D, the same shape as the Physics
 // plugin's 3D (Physics3D.h, ADR 0156) for entities with a Transform2D:
-//   - Components, the data: RigidBody2D, Collider2D, Joint2D,
+//   - Components, the data: RigidBody2D, the colliders (one per shape, ADR 0159), Joint2D,
 //     CharacterController2D (ADR 0094).
 //   - Systems, by name: "Physics2D.Sync" (PrePhysics) makes, changes, and
 //     removes bodies to match; "Physics2D.Step" (Physics) advances it;
@@ -59,44 +59,84 @@ inline constexpr Vector2 gravity{0, -9.81f};
 // The most points a polygon collider has (Box2D's limit).
 inline constexpr int32_t maxPolygonPoints = 8;
 
+// A hitbox's or a query's shape.
 enum class CRUCIBLE_EXPOSE ShapeKind2D : uint32_t
 {
     Box,     // size: the full extents
     Circle,  // size.x: the radius
     Capsule, // size.x: the radius; size.y: the length between the end caps' centers, along Y
-    Polygon, // points[0..pointCount): their convex hull (3 to 8 points)
-    Chain,   // chain: its imported .crchain's segments (ADR 0095); not on dynamic bodies, never a trigger
-    // Loops of points from a component on the same entity, given by the
-    // plugin that registered an OutlineSource for it (ADR 0138): a
-    // Tilemap's tiles' shapes, say. As Chain, not on dynamic bodies, never
-    // a trigger.
-    Outlines CRUCIBLE_HINT_FORMERLY("Tilemap"),
+    Polygon, // not a query shape
+    Chain,   // not a query shape
 };
 
-// An entity simulated by 2D physics; it needs a Collider2D too (on itself).
+// An entity simulated by 2D physics; it needs a 2D collider too (on itself).
 struct CRUCIBLE_EXPOSE RigidBody2D
 {
     physics::BodyKind kind;
-    CRUCIBLE_HINT_RANGE(0, 10000) float mass; // kilograms; dynamic bodies only
-    Vector2 linearVelocity;                   // meters per second
-    float angularVelocity;                    // radians per second, +X toward +Y
-    CRUCIBLE_HINT_RANGE(-2, 2) float gravityScale;
+    CRUCIBLE_HINT_SHOWN_WHEN(kind, Dynamic) CRUCIBLE_HINT_RANGE(0, 10000) float mass; // kilograms
+    Vector2 linearVelocity;                                                           // meters per second
+    float angularVelocity; // radians per second, +X toward +Y
+    CRUCIBLE_HINT_SHOWN_WHEN(kind, Dynamic) CRUCIBLE_HINT_RANGE(-2, 2) float gravityScale;
     CRUCIBLE_HINT_LAYERS uint32_t layers; // the layers it's on
     CRUCIBLE_HINT_LAYERS uint32_t mask;   // the layers it collides with
 };
 
-// The shape 2D physics sees, in the entity's space.
-struct CRUCIBLE_EXPOSE Collider2D
+// The shape 2D physics sees, in the entity's space: one collider per
+// entity, of one of these kinds (ADR 0159, as 3D's, ADR 0157), or one a
+// plugin adds (addLoopCollider); with more, physics uses the first in this
+// order, then the plugins'. A collider alone is a static body. Each is
+// scaled with the entity: a box and a polygon by each axis, a circle's and a
+// capsule's radius by the larger.
+
+// A box.
+struct CRUCIBLE_EXPOSE BoxCollider2D
 {
-    ShapeKind2D shape;
-    Vector2 size;   // see ShapeKind2D
+    Vector2 size;   // its full extents
     Vector2 offset; // from the entity's origin
     CRUCIBLE_HINT_RANGE(0, 2) float friction;
     CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
     bool isTrigger;                              // reports contacts but doesn't collide
-    Vector2 points[maxPolygonPoints];            // Polygon: its points, in the entity's space
+};
+
+// A circle.
+struct CRUCIBLE_EXPOSE CircleCollider2D
+{
+    float radius;
+    Vector2 offset; // from the entity's origin
+    CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+    bool isTrigger;                              // reports contacts but doesn't collide
+};
+
+// A capsule, upright along Y.
+struct CRUCIBLE_EXPOSE CapsuleCollider2D
+{
+    float radius;
+    float height;   // from end to end, its rounded ends included (at least twice its radius)
+    Vector2 offset; // from the entity's origin to its middle
+    CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+    bool isTrigger;                              // reports contacts but doesn't collide
+};
+
+// The convex hull of its points (3 to 8), in the entity's space.
+struct CRUCIBLE_EXPOSE PolygonCollider2D
+{
+    Vector2 points[maxPolygonPoints];
     CRUCIBLE_HINT_RANGE(0, 8) int32_t pointCount;
-    CRUCIBLE_HINT_ASSET(".crchn") assets::AssetId chain; // Chain: the chain's asset
+    CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+    bool isTrigger;                              // reports contacts but doesn't collide
+};
+
+// An imported .crchain's segments (ADR 0095), solid on the right of the
+// points' direction: not on dynamic bodies, never a trigger.
+struct CRUCIBLE_EXPOSE ChainCollider2D
+{
+    CRUCIBLE_HINT_ASSET(".crchn") assets::AssetId chain;
+    Vector2 offset; // from the entity's origin
+    CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
 };
 
 enum class CRUCIBLE_EXPOSE JointKind2D : uint32_t
@@ -114,10 +154,10 @@ enum class CRUCIBLE_EXPOSE JointKind2D : uint32_t
 struct CRUCIBLE_EXPOSE Joint2D
 {
     JointKind2D kind;
-    CRUCIBLE_HINT_ENTITY_WITH(Collider2D) ecs::Entity other; // the body it's joined to
-    Vector2 anchor;                                          // in this entity's space
-    Vector2 otherAnchor;                                     // in the other's
-    Vector2 axis;                                            // Slider: in this entity's space
+    CRUCIBLE_HINT_ENTITY_WITH(RigidBody2D) ecs::Entity other; // the body it's joined to
+    Vector2 anchor;                                           // in this entity's space
+    Vector2 otherAnchor;                                      // in the other's
+    Vector2 axis;                                             // Slider: in this entity's space
     float lowerLimit;
     float upperLimit;
 };
@@ -151,7 +191,7 @@ struct CRUCIBLE_EXPOSE CharacterMove2D
     float fallSpeed; // its speed up (positive) or down after the move, meters per second
 };
 
-// A shape for casts and overlaps: Box, Circle, or Capsule, sized as a Collider2D.
+// A shape for casts and overlaps: Box, Circle, or Capsule, sized as the collider of that shape.
 struct CRUCIBLE_EXPOSE QueryShape2D
 {
     ShapeKind2D kind;
@@ -185,7 +225,7 @@ struct CRUCIBLE_EXPOSE ContactEvent2D
 struct CRUCIBLE_EXPOSE Hitbox2D
 {
     ShapeKind2D shape;                    // Box, Circle, or Capsule
-    Vector2 size;                         // as a Collider2D's, scaled the same way
+    Vector2 size;                         // as its collider's, scaled the same way
     CRUCIBLE_HINT_LAYERS uint32_t mask;   // the layers it hits
     CRUCIBLE_HINT_WINDOW uint32_t window; // the animation window it's active in; none: whenever enabled
     bool enabled;
@@ -271,26 +311,29 @@ CRUCIBLE_EXPOSE void drawColliders2D(const ecs::World& world, Vector4 color);
 CRUCIBLE_EXPOSE_INTERNAL void recordQueries2D(bool on);
 CRUCIBLE_EXPOSE_INTERNAL void drawQueries2D(Vector4 missed, Vector4 hit);
 
-// Where an Outlines collider's loops come from (ADR 0138): a component on
-// its entity naming an asset, whose bytes the source reads. The physics
-// loads the asset off the main thread, waits for it as for a chain, reads
-// it again when it's reloaded (reloadChainAsset), and draws its outlines.
-struct OutlineSource
+// A collider another plugin adds (ADR 0138, 0159): its component, whose
+// entity's shape is loops of points read from an asset the component names
+// (a TilemapCollider2D's, its tilemap's tiles' shapes). As a chain, not on
+// dynamic bodies, never a trigger. The physics loads the asset off the main
+// thread, waits for it as for a chain, reads it again when it's reloaded
+// (reloadChainAsset), and draws its loops.
+struct LoopCollider
 {
     ecs::ComponentId component;
-    // Which asset the entity's component names, and which part of it (a
-    // tilemap's layer, say); false for none. Main thread.
-    bool (*resolve)(const ecs::World& world, ecs::Entity entity, assets::AssetId& asset, uint32_t& key);
+    // Which asset the entity's component names, which part of it (a
+    // tilemap's layer, say), and its friction and restitution; false for
+    // none. Main thread.
+    bool (*resolve)(const ecs::World& world, ecs::Entity entity, assets::AssetId& asset, uint32_t& key, float& friction,
+                    float& restitution);
     // The part's loops from the asset's bytes: their points one loop after
     // another, and each loop's count (at least 3; each loop is closed).
     // False if the bytes are wrong. Any thread.
     bool (*read)(std::span<const uint8_t> bytes, uint32_t key, Vector<Vector2>& points, Vector<uint32_t>& loopCounts);
 };
 
-// Adds a source for its component (replacing one for the same component),
-// or removes the component's. The first source whose component an entity
-// has gives its Outlines collider's loops.
-CRUCIBLE_PHYSICS2D_API void addOutlineSource(const OutlineSource& source);
-CRUCIBLE_PHYSICS2D_API void removeOutlineSource(ecs::ComponentId component);
+// Adds a collider (replacing one for the same component), after the
+// others in the order physics picks one, or removes the component's.
+CRUCIBLE_PHYSICS2D_API void addLoopCollider(const LoopCollider& collider);
+CRUCIBLE_PHYSICS2D_API void removeLoopCollider(ecs::ComponentId component);
 
 } // namespace crucible::physics2d

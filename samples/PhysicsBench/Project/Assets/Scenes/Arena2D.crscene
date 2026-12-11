@@ -55,54 +55,9 @@
               "Layer": 0,
               "Unlit": false
             },
-            "Crucible.Physics2D.Collider2D": {
-              "Shape": "Outlines",
-              "Size": [
-                1,
-                1
-              ],
-              "Offset": [
-                0,
-                0
-              ],
+            "Crucible.Tilemaps.TilemapCollider2D": {
               "Friction": 0.5,
-              "Restitution": 0,
-              "IsTrigger": false,
-              "Points": [
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ],
-                [
-                  0,
-                  0
-                ]
-              ],
-              "PointCount": 0
+              "Restitution": 0
             }
           }
         }
@@ -126,55 +81,14 @@
           ],
           "Depth": 0
         },
-        "Crucible.Physics2D.Collider2D": {
-          "Shape": "Chain",
-          "Size": [
-            1,
-            1
-          ],
+        "Crucible.Physics2D.ChainCollider2D": {
+          "Chain": "b3e4c000-0158-4000-8000-000000000004",
           "Offset": [
             0,
             0
           ],
           "Friction": 0.6,
-          "Restitution": 0,
-          "IsTrigger": false,
-          "Points": [
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ],
-            [
-              0,
-              0
-            ]
-          ],
-          "PointCount": 0,
-          "Chain": "b3e4c000-0158-4000-8000-000000000004"
+          "Restitution": 0
         }
       }
     },

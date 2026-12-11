@@ -113,8 +113,8 @@ internal sealed class ChainHandleChecks : OfficialPluginChecks
         shell.SetComponent(ground, typeof(Transform2D).FullName!, new JsonObject { ["Scale"] = new JsonArray(1, 1) },
             "Add Component");
         shell.RemoveComponent(ground, typeof(LocalTransform).FullName!);
-        shell.SetComponent(ground, typeof(Collider2D).FullName!,
-            new JsonObject { ["Shape"] = "Chain", ["Chain"] = chain.ToString() }, "Add Component");
+        shell.SetComponent(ground, typeof(ChainCollider2D).FullName!,
+            new JsonObject { ["Chain"] = chain.ToString() }, "Add Component");
         shell.Selection.Selected = ground;
         view.Camera.Pivot = Vector3.Zero;
         view.Camera.Yaw = 0;

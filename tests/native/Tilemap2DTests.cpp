@@ -1,7 +1,7 @@
-// Tilemap colliders (ADR 0108, 0112, 0138): a Collider2D of shape Outlines
-// on a Tilemap's entity collides
-// with the outlines baked into its entity's map layer (a TMAP file), read
-// through the asset source like a chain's points and read again on a reload.
+// Tilemap colliders (ADR 0108, 0112, 0138, 0159): a TilemapCollider2D on a
+// Tilemap's entity collides with the outlines baked into its entity's map
+// layer (a TMAP file), read through the asset source like a chain's points
+// and read again on a reload.
 
 #include "Physics2DTestSupport.h"
 
@@ -100,14 +100,13 @@ struct MapAssets
     }
 };
 
-// A static tilemap entity at the origin: its map, and a Tilemap collider.
+// A static tilemap entity at the origin: its map, and a TilemapCollider2D.
 ecs::Entity addTilemap(Scene2D& scene, assets::AssetId map, uint32_t layer = 0)
 {
     render2d::registerSprite();
     tilemaps::startDrawing(); // the plugin's module, as its start does (ADR 0138)
     tilemaps::startCollision();
-    Collider2D collider{};
-    collider.shape = ShapeKind2D::Outlines;
+    tilemaps::TilemapCollider2D collider{};
     collider.friction = 0.6f;
     const ecs::Entity entity = scene.add(collider, {0, 0});
     ecs::addComponent(*scene.world, entity, ecs::componentIdOf<tilemaps::Tilemap>);
@@ -138,7 +137,7 @@ TEST_CASE("A box slides along a tilemap's floor without catching and stops at a 
 {
     Scene2D scene;
     addTilemap(scene, MapAssets::add(2, {floorWithBlock}));
-    Collider2D slippery = box2D({0.5f, 0.5f});
+    BoxCollider2D slippery = box2D({0.5f, 0.5f});
     slippery.friction = 0;
     RigidBody2D body = dynamic2D();
     body.linearVelocity = {4, 0};

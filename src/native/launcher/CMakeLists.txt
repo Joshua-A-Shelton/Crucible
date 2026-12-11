@@ -1069,6 +1069,20 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "SceneLoadingChecks: all [0-9]+ checks passed")
 
+    # The Physics2D plugin checking itself (ADR 0159): a copy of the Walker's
+    # project (in the test's folder), a scene with the old Collider2D opened
+    # as the colliders of their shapes, the collider warnings on the cards, a
+    # Static body's Mass hidden, and the Physics2D scene's bodies falling in
+    # play (Physics2DChecks, beside the plugin).
+    add_test(NAME launcher.jit.physics2d
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${walkerWarm}/Walker.crproject"
+            --game-arg "check-physics2d=${CMAKE_CURRENT_BINARY_DIR}"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/physics2d-settings.json")
+    set_tests_properties(launcher.jit.physics2d PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "Physics2DChecks: all [0-9]+ checks passed")
+
     # A chain's point handles checking themselves (ADR 0095; the Physics2D
     # plugin's, ADR 0159): a copy of the Walker's project (in the test's
     # folder), a chain made, its points inserted, moved, and deleted by drags
@@ -1148,6 +1162,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.play-toolbar
         launcher.jit.scene-loading
         launcher.jit.chain-handles
+        launcher.jit.physics2d
         launcher.jit.pickers
         launcher.jit.lights-2d
         launcher.jit.drops

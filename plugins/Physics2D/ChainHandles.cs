@@ -146,16 +146,17 @@ internal sealed class ChainHandles
         }
     }
 
-    // The chain asset of an entity's Chain collider, if it's one the database imports as a chain.
+    // The chain asset of an entity's ChainCollider2D, if it's one the database imports as a chain.
     private AssetId? ChainOf(Entity entity)
     {
         World? world = _editor.Scene.World;
-        if (world is null || entity.Value == 0 || !world.IsAlive(entity) || !world.Has(entity, Components.Of<Collider2D>()))
+        if (world is null || entity.Value == 0 || !world.IsAlive(entity) ||
+            !world.Has(entity, Components.Of<ChainCollider2D>()))
         {
             return null;
         }
-        Collider2D collider = world.Read<Collider2D>(entity);
-        return collider.Shape == ShapeKind2D.Chain && !collider.Chain.IsNone &&
+        ChainCollider2D collider = world.Read<ChainCollider2D>(entity);
+        return !collider.Chain.IsNone &&
                _editor.Assets.Database?.Find(collider.Chain) is { Importer: "Chain" }
             ? collider.Chain
             : null;
@@ -206,7 +207,7 @@ internal sealed class ChainHandles
             return false;
         }
         world = scene.ComputeWorldTransform(_entity);
-        offset = scene.Read<Collider2D>(_entity).Offset;
+        offset = scene.Read<ChainCollider2D>(_entity).Offset;
         return true;
     }
 

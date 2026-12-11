@@ -8,7 +8,7 @@ namespace Crucible.Tilemaps.Editor;
 /// Layers (ADR 0112): map mode's list of the map's layers, the top one
 /// first, as a map editor shows them. Clicking a layer makes it the one the
 /// tools paint on; Visible shows or hides it (in the game too), Collides
-/// gives its entity a Collider2D of shape Tilemap or takes it away, and
+/// gives its entity a TilemapCollider2D or takes it away, and
 /// double-clicking its name renames it. Add Layer puts one above the layer
 /// being edited; Up and Down move it; Delete deletes it. A layer whose
 /// entity was deleted or moved away outside map mode is offered back:

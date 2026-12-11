@@ -13,7 +13,7 @@ namespace Crucible.Tilemaps.Editor;
 
 // Tilemaps (ADR 0108, 0112): a map is an entity (TilemapLayers naming its
 // .crtilemap) with a child per layer, each child's Tilemap drawing one layer
-// and, if it collides, its Collider2D of shape Tilemap. Map mode edits them
+// and, if it collides, its TilemapCollider2D. Map mode edits them
 // as one, in a workspace tab of its own (ADR 0119). The map file is kept with
 // its entity: Create > 2D > Tilemap makes both, duplicating the entity copies
 // the file, renaming it renames the file (unless another entity uses it),
@@ -79,7 +79,7 @@ internal sealed class MapMode
     /// <summary>
     /// Create > 2D > Tilemap: a map entity under <paramref name="parent"/>
     /// (a Transform2D and TilemapLayers) with one layer, "Layer 1" (a
-    /// Transform2D, a Tilemap, and a static Collider2D of shape Tilemap), and
+    /// Transform2D, a Tilemap, and a TilemapCollider2D), and
     /// a new map file for it in <see cref="TilemapFolder"/>, named after it;
     /// map mode opens on it.
     /// </summary>
@@ -121,7 +121,7 @@ internal sealed class MapMode
         Editor.Scene.Add(entity, new Tilemap { Map = map, Layer = (uint)layer.Id, SortingLayer = sortingLayer, OrderInLayer = order }, title);
         if (collides)
         {
-            Editor.Scene.Add(entity, new Collider2D { Shape = ShapeKind2D.Outlines }, title);
+            Editor.Scene.Add(entity, new TilemapCollider2D(), title);
         }
         return entity;
     }
@@ -178,7 +178,7 @@ internal sealed class MapMode
 
     /// <summary>
     /// A map from before layers (ADR 0108), one entity with its Tilemap,
-    /// made a map entity: its Tilemap (and Collider2D and RigidBody2D) moved
+    /// made a map entity: its Tilemap (and TilemapCollider2D and RigidBody2D) moved
     /// to a child for its one layer, as one undo step.
     /// </summary>
     private Entity ConvertToLayers(Entity entity)
@@ -192,10 +192,10 @@ internal sealed class MapMode
         Editor.Scene.SetParent(child, entity, 0);
         Editor.Scene.Add(child, Transform2D.Identity, title);
         Editor.Scene.Add(child, tilemap with { Layer = (uint)layer.Id }, title);
-        if (World.Has(entity, Components.Of<Collider2D>()))
+        if (World.Has(entity, Components.Of<TilemapCollider2D>()))
         {
-            Editor.Scene.Add(child, World.Read<Collider2D>(entity), title);
-            Editor.Scene.Remove<Collider2D>(entity, title);
+            Editor.Scene.Add(child, World.Read<TilemapCollider2D>(entity), title);
+            Editor.Scene.Remove<TilemapCollider2D>(entity, title);
         }
         if (World.Has(entity, Components.Of<RigidBody2D>()))
         {
@@ -560,11 +560,11 @@ internal sealed class MapMode
         LayersChanged?.Invoke();
     }
 
-    /// <summary>Whether a layer collides: its entity has a Collider2D.</summary>
+    /// <summary>Whether a layer collides: its entity has a TilemapCollider2D.</summary>
     internal bool LayerCollides(int id) =>
-        LayerEntity(Map.Root, id) is { } entity && MapWorld.Has(entity, Components.Of<Collider2D>());
+        LayerEntity(Map.Root, id) is { } entity && MapWorld.Has(entity, Components.Of<TilemapCollider2D>());
 
-    /// <summary>A layer made to collide (a static Collider2D of shape Tilemap on its entity) or not (its Collider2D removed).</summary>
+    /// <summary>A layer made to collide (a TilemapCollider2D on its entity) or not (its TilemapCollider2D removed).</summary>
     public void SetLayerCollides(int id, bool collides)
     {
         if (!Map.IsOpen || IsOnItsOwn || LayerEntity(Map.Root, id) is not { } entity || LayerCollides(id) == collides)
@@ -573,11 +573,11 @@ internal sealed class MapMode
         }
         if (collides)
         {
-            Editor.Scene.Add(entity, new Collider2D { Shape = ShapeKind2D.Outlines }, "Layer Collides");
+            Editor.Scene.Add(entity, new TilemapCollider2D(), "Layer Collides");
         }
         else
         {
-            Editor.Scene.Remove<Collider2D>(entity, "Layer Doesn't Collide");
+            Editor.Scene.Remove<TilemapCollider2D>(entity, "Layer Doesn't Collide");
         }
         Map.CollisionChanged();
         LayersChanged?.Invoke();

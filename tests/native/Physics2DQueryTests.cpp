@@ -56,7 +56,7 @@ TEST_CASE("2D queries follow their filter")
 {
     Scene2D scene;
     const ecs::Entity floor = ground2D(scene);
-    Collider2D zone = box2D({1, 1});
+    BoxCollider2D zone = box2D({1, 1});
     zone.isTrigger = true;
     const ecs::Entity trigger = scene.add(zone, {0, 2});
     const ecs::Entity block = scene.add(box2D({1, 1}), {3, 2});

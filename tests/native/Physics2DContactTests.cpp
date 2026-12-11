@@ -36,7 +36,7 @@ TEST_CASE("A 2D ball landing begins a contact with the ground")
 TEST_CASE("A 2D body passing through a trigger begins and ends a trigger contact")
 {
     Scene2D scene;
-    Collider2D zone = box2D({2, 1});
+    BoxCollider2D zone = box2D({2, 1});
     zone.isTrigger = true;
     const ecs::Entity trigger = scene.add(zone, {0, 0});
     const RigidBody2D body = dynamic2D();

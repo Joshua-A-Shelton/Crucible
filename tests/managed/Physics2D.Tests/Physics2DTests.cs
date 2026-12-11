@@ -24,23 +24,26 @@ public class Physics2DTests
         RigidBody2D body = new();
         await Assert.That(body.Kind).IsEqualTo(Crucible.Physics.BodyKind.Dynamic);
         await Assert.That(body.Mask).IsEqualTo(uint.MaxValue);
-        await Assert.That(new Collider2D().Size).IsEqualTo(Vector2.One);
+        await Assert.That(new BoxCollider2D().Size).IsEqualTo(Vector2.One);
+        await Assert.That(new CapsuleCollider2D().Height).IsEqualTo(2f);
+        await Assert.That(new PolygonCollider2D().PointCount).IsEqualTo(4);
+        await Assert.That(new ChainCollider2D().Friction).IsEqualTo(0.5f);
     }
 
     [Test]
     public async Task APolygonsPointsSaveAsAFixedArray()
     {
-        Collider2D triangle = new() { Shape = ShapeKind2D.Polygon, PointCount = 3 };
+        PolygonCollider2D triangle = new() { PointCount = 3 };
         triangle.Points[0] = new Vector2(-1, 0);
         triangle.Points[1] = new Vector2(1, 0);
         triangle.Points[2] = new Vector2(0, 2);
         string json = Json.SerializeToString(triangle);
-        Collider2D read = Json.Deserialize<Collider2D>(json);
+        PolygonCollider2D read = Json.Deserialize<PolygonCollider2D>(json);
         await Assert.That(read.Points[2]).IsEqualTo(new Vector2(0, 2));
         await Assert.That(read.PointCount).IsEqualTo(3);
         // All eight, always; a longer list is cut to them.
         await Assert.That(System.Text.Json.Nodes.JsonNode.Parse(json)!["Points"]!.AsArray().Count).IsEqualTo(8);
-        SerializedField points = Collider2D.SerializedFields.Single(field => field.Name == "Points");
+        SerializedField points = PolygonCollider2D.SerializedFields.Single(field => field.Name == "Points");
         await Assert.That(points.Kind).IsEqualTo(FieldKind.FixedArray);
         await Assert.That(points.FixedLength).IsEqualTo(8);
     }
@@ -51,9 +54,9 @@ public class Physics2DTests
         using World world = new();
         Entity Make(Vector2 at, Vector2 size, bool moves)
         {
-            Entity entity = world.CreateEntity(Components.Of<Collider2D>(), Components.Of<Transform2D>(),
+            Entity entity = world.CreateEntity(Components.Of<BoxCollider2D>(), Components.Of<Transform2D>(),
                 Components.Of<WorldTransform>());
-            world.Set(entity, new Collider2D { Size = size });
+            world.Set(entity, new BoxCollider2D { Size = size });
             world.Set(entity, new Transform2D { Position = at });
             if (moves)
             {

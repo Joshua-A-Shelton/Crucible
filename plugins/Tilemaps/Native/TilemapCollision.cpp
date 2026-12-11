@@ -1,7 +1,8 @@
-// Tilemap collision (ADR 0108, 0112), as an outline source (ADR 0138): a
-// Collider2D of shape Outlines on an entity with a Tilemap collides with
-// the outlines baked into that layer of its map (the TMAP file's LOOP and
-// PNTS), which the physics loads, waits for, and reloads as a chain's.
+// Tilemap collision (ADR 0108, 0112), as the Physics2D plugin's loop
+// collider (ADR 0138, 0159): a TilemapCollider2D on an entity with a
+// Tilemap collides with the outlines baked into that layer of its map (the
+// TMAP file's LOOP and PNTS), which the physics loads, waits for, and
+// reloads as a chain's.
 
 #include "Physics2D.h"
 #include "Tilemap.h"
@@ -18,16 +19,20 @@ namespace {
 
 constexpr MemoryTag tag = MemoryTag::Physics;
 
-// The entity's map and layer.
-bool resolveTilemap(const ecs::World& world, ecs::Entity entity, assets::AssetId& asset, uint32_t& key)
+// The entity's map and layer, and its collider's friction and restitution.
+bool resolveTilemap(const ecs::World& world, ecs::Entity entity, assets::AssetId& asset, uint32_t& key, float& friction,
+                    float& restitution)
 {
     const Tilemap* tilemap = ecs::read<Tilemap>(world, entity);
-    if (tilemap == nullptr)
+    const TilemapCollider2D* collider = ecs::read<TilemapCollider2D>(world, entity);
+    if (tilemap == nullptr || collider == nullptr)
     {
         return false;
     }
     asset = tilemap->map;
     key = tilemap->layer;
+    friction = collider->friction;
+    restitution = collider->restitution;
     return true;
 }
 
@@ -88,13 +93,14 @@ bool readOutlines(std::span<const uint8_t> bytes, uint32_t layer, Vector<Vector2
 
 void startCollision()
 {
-    physics2d::addOutlineSource(
-        {.component = ecs::componentIdOf<Tilemap>, .resolve = resolveTilemap, .read = readOutlines});
+    ecs::registerComponent<TilemapCollider2D>("Crucible.Tilemaps.TilemapCollider2D");
+    physics2d::addLoopCollider(
+        {.component = ecs::componentIdOf<TilemapCollider2D>, .resolve = resolveTilemap, .read = readOutlines});
 }
 
 void stopCollision()
 {
-    physics2d::removeOutlineSource(ecs::componentIdOf<Tilemap>);
+    physics2d::removeLoopCollider(ecs::componentIdOf<TilemapCollider2D>);
 }
 
 } // namespace crucible::tilemaps

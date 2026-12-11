@@ -348,13 +348,28 @@ def transform2d(position, angle=0.0):
 
 
 def collider2d(shape, size=(1, 1), points=(), chain=None, friction=0.5):
-    """Today's Collider2D (ADR 0093), every field saved, as the editor writes it."""
-    padded = [list(p) for p in points] + [[0, 0]] * (8 - len(points))
-    value = {"Shape": shape, "Size": list(size), "Offset": [0, 0], "Friction": friction, "Restitution": 0,
-             "IsTrigger": False, "Points": padded, "PointCount": len(points)}
-    if chain is not None:
-        value["Chain"] = chain
-    return {"Crucible.Physics2D.Collider2D": value}
+    """A 2D collider of the shape's kind (ADR 0159), every field saved, as the
+    editor writes it; size as the old Collider2D's: a circle's radius, a
+    capsule's radius and length between its caps' centers."""
+    if shape == "Circle":
+        value = {"Radius": size[0], "Offset": [0, 0]}
+    elif shape == "Capsule":
+        height = size[1] + 2 * size[0]
+        value = {"Radius": size[0], "Height": int(height) if float(height).is_integer() else height,
+                 "Offset": [0, 0]}
+    elif shape == "Polygon":
+        value = {"Points": [list(p) for p in points] + [[0, 0]] * (8 - len(points)), "PointCount": len(points)}
+    elif shape == "Chain":
+        value = {"Chain": chain, "Offset": [0, 0]}
+    elif shape == "Outlines":
+        return {"Crucible.Tilemaps.TilemapCollider2D": {"Friction": friction, "Restitution": 0}}
+    else:
+        value = {"Size": list(size), "Offset": [0, 0]}
+    value["Friction"] = friction
+    value["Restitution"] = 0
+    if shape != "Chain":
+        value["IsTrigger"] = False
+    return {f"Crucible.Physics2D.{shape}Collider2D": value}
 
 
 def body2d(mass=1):

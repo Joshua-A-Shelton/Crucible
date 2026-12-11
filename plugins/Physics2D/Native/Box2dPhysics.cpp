@@ -1,7 +1,7 @@
 // The Physics2D plugin's Box2D (ADR 0093, 0159), built as the Physics
 // plugin's Box3D is (ADR 0085, its Box3dPhysics.cpp):
 //   "Physics2D.Sync" (PrePhysics)        bodies made, changed, and removed to match
-//                                        RigidBody2D, Collider2D, and Transform2D
+//                                        RigidBody2D, the 2D colliders, and Transform2D
 //   "Physics2D.Step" (Physics)           one Box2D step; its contact events kept
 //   "Physics2D.WriteBack" (PostPhysics)  dynamic bodies' poses and velocities back
 //   "Physics2D.Interpolate" (Update)     dynamic Transform2Ds between the last two ticks
@@ -162,11 +162,38 @@ bool same(const scenes::Transform2D& a, const scenes::Transform2D& b)
     return same(a.position, b.position) && a.angle == b.angle;
 }
 
-bool same(const Collider2D& a, const Collider2D& b)
+// An entity's collider, whichever kind (ADR 0159, as 3D's, ADR 0157), as
+// one description: the kind, its size as a QueryShape2D's (a capsule's
+// length between its caps' centers, as Box2D takes it), and the rest. A
+// plugin's loop collider is a chain: its asset in chain, which loop collider
+// in loopCollider (else -1), its part of the asset in loopKey.
+struct ColliderShape2D
+{
+    ShapeKind2D shape = ShapeKind2D::Box;
+    Vector2 size{};
+    Vector2 offset{};
+    float friction = 0;
+    float restitution = 0;
+    bool isTrigger = false;
+    Vector2 points[maxPolygonPoints]{};
+    int32_t pointCount = 0;
+    assets::AssetId chain{};
+    int32_t loopCollider = -1;
+    uint32_t loopKey = 0;
+};
+
+// An entity with a collider and its collider as found.
+struct FoundCollider
+{
+    ecs::Entity entity;
+    ColliderShape2D collider;
+};
+
+bool same(const ColliderShape2D& a, const ColliderShape2D& b)
 {
     if (a.shape != b.shape || !same(a.size, b.size) || !same(a.offset, b.offset) || a.friction != b.friction ||
         a.restitution != b.restitution || a.isTrigger != b.isTrigger || a.pointCount != b.pointCount ||
-        !(a.chain == b.chain))
+        !(a.chain == b.chain) || a.loopCollider != b.loopCollider || a.loopKey != b.loopKey)
     {
         return false;
     }
@@ -186,10 +213,10 @@ struct Body
 {
     b2BodyId body = b2_nullBodyId;
     b2ShapeId shape = b2_nullShapeId;
-    Vector<b2ChainId> chains{tag};    // a Chain or Outlines collider's, instead of a shape
+    Vector<b2ChainId> chains{tag};    // a chain or loop collider's, instead of a shape
     uint32_t chainVersion = 0;        // of the chain's points it was made from
-    BodyKind kind = BodyKind::Static; // a Collider2D alone is static
-    Collider2D collider{};
+    BodyKind kind = BodyKind::Static; // a collider alone is static
+    ColliderShape2D collider{};
     Vector2 scale{1, 1};
     uint32_t layers = 1;
     uint32_t mask = physics::allLayers;
@@ -247,6 +274,13 @@ struct PhysicsWorld
     uint32_t mark = 0;
     Task tasks[maxTasks];
     uint32_t taskCount = 0;
+    // Each collider kind's query (ADR 0157, 0159), kept: making them each
+    // tick showed in Physics.Sync's time in 3D. Made again when a plugin's
+    // loop collider comes or goes (collidersVersion).
+    Vector<ecs::Query*> colliders{tag};
+    uint32_t collidersVersion = 0;
+    // What Sync gathers, kept between ticks: no allocation once warm.
+    Vector<FoundCollider> found{tag};
 };
 
 Vector<PhysicsWorld*> worlds{tag};
@@ -322,17 +356,17 @@ PhysicsWorld& worldOf(const ecs::World& world)
 // uses them and kept for every world. A reload reads them again under a new
 // version, so the bodies made from the old points rebuild at their next sync.
 
-// An outline source's reader (ADR 0138); null for a chain asset.
+// A loop collider's reader (ADR 0138, 0159); null for a chain asset.
 using OutlineRead = bool (*)(std::span<const uint8_t>, uint32_t, Vector<Vector2>&, Vector<uint32_t>&);
 
 struct ChainData
 {
     assets::AssetId id{};
-    OutlineRead read = nullptr;  // an Outlines collider's source's, or null for a chain
-    uint32_t key = 0;            // the source's part of the asset (a tilemap's layer); 0 for a chain
+    OutlineRead read = nullptr;  // a loop collider's, or null for a chain
+    uint32_t key = 0;            // the loop collider's part of the asset (a tilemap's layer); 0 for a chain
     Vector<Vector2> points{tag}; // empty: unreadable (said once)
     bool loop = false;
-    // Outlines' loops (ADR 0138): each one's point count, in turn; empty
+    // A loop collider's loops (ADR 0138): each one's point count, in turn; empty
     // for a chain, whose points are one chain.
     Vector<uint32_t> loops{tag};
     uint32_t version = 0;
@@ -342,9 +376,11 @@ struct ChainData
 Vector<ChainData*> chainData{tag};
 uint32_t chainVersions = 0;
 
-// The registered outline sources (ADR 0138), never moved: an Outlines
-// collider names its source by index. A removed one's component is invalid.
-Vector<OutlineSource> outlineSources{tag};
+// The plugins' loop colliders (ADR 0138, 0159), never moved: a collider
+// names its loop collider by index. A removed one's component is invalid.
+// Each change counts up loopCollidersVersion, so kept queries are made again.
+Vector<LoopCollider> loopColliders{tag};
+uint32_t loopCollidersVersion = 1;
 
 bool isNone(const assets::AssetId& id)
 {
@@ -488,7 +524,7 @@ const ChainData* chainOf(const assets::AssetId& id, OutlineRead read, uint32_t k
                         {
                             entry->points.clear();
                             entry->loops.clear();
-                            log::warning("a Chain or Outlines collider's points can't be read (reimport it)");
+                            log::warning("a chain or loop collider's points can't be read (reimport it)");
                         }
                     }
                 }
@@ -498,64 +534,212 @@ const ChainData* chainOf(const assets::AssetId& id, OutlineRead read, uint32_t k
     return data;
 }
 
-// The collider as the physics builds it: an Outlines one's chain is the
-// asset its source names (ADR 0138), whose part (the key) rides in
-// pointCount and whose source rides in size.x, both of no use to it, so a
-// changed part or source is a changed collider.
-Collider2D resolvedCollider(const ecs::World& world, ecs::Entity entity, const Collider2D& collider)
+// The colliders' components (ADR 0159) in the order one is chosen when an
+// entity has several: the five shapes, then the plugins' loop colliders.
+constexpr size_t shapeKinds = 5;
+
+size_t colliderKinds()
 {
-    Collider2D resolved = collider;
-    if (collider.shape == ShapeKind2D::Outlines)
-    {
-        resolved.chain = {};
-        resolved.pointCount = 0;
-        resolved.size = {-1, 0};
-        for (size_t i = 0; i < outlineSources.size(); ++i)
-        {
-            const OutlineSource& source = outlineSources[i];
-            if (source.component == ecs::invalidComponent || !ecs::hasComponent(world, entity, source.component))
-            {
-                continue;
-            }
-            assets::AssetId asset{};
-            uint32_t key = 0;
-            if (source.resolve(world, entity, asset, key))
-            {
-                resolved.chain = asset;
-                resolved.pointCount = static_cast<int32_t>(key);
-                resolved.size = {static_cast<float>(i), 0};
-            }
-            break;
-        }
-    }
-    return resolved;
+    return shapeKinds + loopColliders.size();
 }
 
-// A resolved Chain or Outlines collider's points.
-const ChainData* chainOf(const Collider2D& resolved)
+// A removed loop collider's kind is invalidComponent.
+ecs::ComponentId colliderId(size_t kind)
 {
-    if (resolved.shape != ShapeKind2D::Outlines)
+    static const ecs::ComponentId ids[] = {ecs::componentIdOf<BoxCollider2D>, ecs::componentIdOf<CircleCollider2D>,
+                                           ecs::componentIdOf<CapsuleCollider2D>, ecs::componentIdOf<PolygonCollider2D>,
+                                           ecs::componentIdOf<ChainCollider2D>};
+    return kind < shapeKinds ? ids[kind] : loopColliders[kind - shapeKinds].component;
+}
+
+size_t colliderSize(size_t kind)
+{
+    static const size_t sizes[] = {sizeof(BoxCollider2D), sizeof(CircleCollider2D), sizeof(CapsuleCollider2D),
+                                   sizeof(PolygonCollider2D), sizeof(ChainCollider2D)};
+    return kind < shapeKinds ? sizes[kind] : 0;
+}
+
+// The entity's collider component of the kind at `kind` (colliderId's
+// order) as the one description; a loop collider's asked of its plugin.
+ColliderShape2D shapeOf(const ecs::World& world, ecs::Entity entity, size_t kind, const void* component)
+{
+    ColliderShape2D shape{};
+    switch (kind)
     {
-        return chainOf(resolved.chain, nullptr, 0);
+    case 0:
+    {
+        const auto& box = *static_cast<const BoxCollider2D*>(component);
+        shape = {ShapeKind2D::Box, box.size, box.offset, box.friction, box.restitution, box.isTrigger};
+        break;
     }
-    const auto source = static_cast<int64_t>(resolved.size.x);
-    if (source < 0 || static_cast<size_t>(source) >= outlineSources.size() ||
-        outlineSources[static_cast<size_t>(source)].component == ecs::invalidComponent)
+    case 1:
+    {
+        const auto& circle = *static_cast<const CircleCollider2D*>(component);
+        shape = {ShapeKind2D::Circle, {circle.radius, 0}, circle.offset,
+                 circle.friction,     circle.restitution, circle.isTrigger};
+        break;
+    }
+    case 2:
+    {
+        const auto& capsule = *static_cast<const CapsuleCollider2D*>(component);
+        const float between = std::max(capsule.height - 2 * capsule.radius, 0.0f);
+        shape = {ShapeKind2D::Capsule, {capsule.radius, between}, capsule.offset,
+                 capsule.friction,     capsule.restitution,       capsule.isTrigger};
+        break;
+    }
+    case 3:
+    {
+        const auto& polygon = *static_cast<const PolygonCollider2D*>(component);
+        shape.shape = ShapeKind2D::Polygon;
+        shape.friction = polygon.friction;
+        shape.restitution = polygon.restitution;
+        shape.isTrigger = polygon.isTrigger;
+        shape.pointCount = polygon.pointCount;
+        std::copy_n(polygon.points, maxPolygonPoints, shape.points);
+        break;
+    }
+    case 4:
+    {
+        const auto& chain = *static_cast<const ChainCollider2D*>(component);
+        shape.shape = ShapeKind2D::Chain;
+        shape.chain = chain.chain;
+        shape.offset = chain.offset;
+        shape.friction = chain.friction;
+        shape.restitution = chain.restitution;
+        break;
+    }
+    default:
+    {
+        // A loop collider: none (no points) until its plugin names an asset.
+        shape.shape = ShapeKind2D::Chain;
+        const LoopCollider& loops = loopColliders[kind - shapeKinds];
+        assets::AssetId asset{};
+        uint32_t key = 0;
+        float friction = 0, restitution = 0;
+        if (loops.resolve(world, entity, asset, key, friction, restitution))
+        {
+            shape.chain = asset;
+            shape.loopCollider = static_cast<int32_t>(kind - shapeKinds);
+            shape.loopKey = key;
+            shape.friction = friction;
+            shape.restitution = restitution;
+        }
+        break;
+    }
+    }
+    return shape;
+}
+
+// The query for one kind's entities (with a Transform2D): those with an
+// earlier kind are gathered with it, so each entity is found once. None for
+// a removed loop collider.
+ecs::Query* colliderQuery(const ecs::World& world, size_t kind)
+{
+    const ecs::ComponentId id = colliderId(kind);
+    if (id == ecs::invalidComponent)
     {
         return nullptr;
     }
-    return chainOf(resolved.chain, outlineSources[static_cast<size_t>(source)].read,
-                   static_cast<uint32_t>(resolved.pointCount));
+    Vector<ecs::ComponentId> earlier(tag);
+    for (size_t before = 0; before < kind; ++before)
+    {
+        if (colliderId(before) != ecs::invalidComponent)
+        {
+            earlier.pushBack(colliderId(before));
+        }
+    }
+    const ecs::ComponentId required[] = {id, ecs::componentIdOf<scenes::Transform2D>};
+    return ecs::createQuery(const_cast<ecs::World&>(world), {.required = required, .excluded = earlier.span()});
 }
 
-bool chainShaped(const Collider2D& collider)
+// Every entity with a collider and a Transform2D, each once, its collider
+// read from its chunk. With `kept`, each kind's colliderQuery, kept by the
+// caller; without, they're made for this call.
+void entitiesWithColliders(const ecs::World& world, Vector<FoundCollider>& into, std::span<ecs::Query* const> kept = {})
 {
-    return collider.shape == ShapeKind2D::Chain || collider.shape == ShapeKind2D::Outlines;
+    struct Gather
+    {
+        const ecs::World* world;
+        Vector<FoundCollider>* into;
+        size_t kind;
+        ecs::ComponentId id;
+    };
+    for (size_t kind = 0; kind < colliderKinds(); ++kind)
+    {
+        ecs::Query* query = kind < kept.size() ? kept[kind] : colliderQuery(world, kind);
+        if (query == nullptr)
+        {
+            continue;
+        }
+        Gather gather{&world, &into, kind, colliderId(kind)};
+        ecs::forEachChunk(
+            *query,
+            [](const ecs::ChunkView& view, void* data) {
+                const Gather& gather = *static_cast<const Gather*>(data);
+                const ecs::Entity* chunk = ecs::entitiesOf(view);
+                const size_t stride = colliderSize(gather.kind);
+                const auto* column =
+                    stride > 0 ? static_cast<const std::byte*>(ecs::readColumn(view, gather.id)) : nullptr;
+                for (uint32_t i = 0; i < ecs::entityCountOf(view); ++i)
+                {
+                    gather.into->pushBack({chunk[i], shapeOf(*gather.world, chunk[i], gather.kind,
+                                                             column != nullptr ? column + i * stride : nullptr)});
+                }
+            },
+            &gather);
+        if (kind >= kept.size())
+        {
+            ecs::destroyQuery(query);
+        }
+    }
 }
 
-// Whether a Chain or Outlines collider's points are still to come (a load
+// The world's collider queries, made the first time and again once the
+// loop colliders change.
+std::span<ecs::Query* const> colliderQueries(PhysicsWorld& physics, ecs::World& world)
+{
+    if (physics.collidersVersion != loopCollidersVersion)
+    {
+        for (ecs::Query* query : physics.colliders)
+        {
+            if (query != nullptr)
+            {
+                ecs::destroyQuery(query);
+            }
+        }
+        physics.colliders.clear();
+        for (size_t kind = 0; kind < colliderKinds(); ++kind)
+        {
+            physics.colliders.pushBack(colliderQuery(world, kind));
+        }
+        physics.collidersVersion = loopCollidersVersion;
+    }
+    return physics.colliders.span();
+}
+
+// A chain or loop collider's points.
+const ChainData* chainOf(const ColliderShape2D& collider)
+{
+    if (collider.loopCollider < 0)
+    {
+        return chainOf(collider.chain, nullptr, 0);
+    }
+    const LoopCollider& loops = loopColliders[static_cast<size_t>(collider.loopCollider)];
+    if (loops.component == ecs::invalidComponent)
+    {
+        return nullptr;
+    }
+    return chainOf(collider.chain, loops.read, collider.loopKey);
+}
+
+bool chainShaped(const ColliderShape2D& collider)
+{
+    return collider.shape == ShapeKind2D::Chain;
+}
+
+// Whether a chain or loop collider's points are still to come (a load
 // started now if need be). Bodies wait for them.
-bool chainLoading(const Collider2D& collider)
+bool chainLoading(const ColliderShape2D& collider)
 {
     if (!chainShaped(collider))
     {
@@ -620,10 +804,10 @@ void makeChain(Body& body, const b2ShapeDef& def, std::span<const Vector2> sourc
     body.chains.pushBack(b2CreateChain(body.body, &chain));
 }
 
-// The shape, from the Collider2D at the entity's world scale (Box2D shapes
+// The shape, from the collider at the entity's world scale (Box2D shapes
 // have none): boxes and polygons by each axis, circles and capsules by the
 // larger one.
-void buildShape(Body& body, ecs::Entity entity, const Collider2D& collider, Vector2 scale, uint32_t layers,
+void buildShape(Body& body, ecs::Entity entity, const ColliderShape2D& collider, Vector2 scale, uint32_t layers,
                 uint32_t mask)
 {
     if (B2_IS_NON_NULL(body.shape))
@@ -693,7 +877,6 @@ void buildShape(Body& body, ecs::Entity entity, const Collider2D& collider, Vect
         break;
     }
     case ShapeKind2D::Chain:
-    case ShapeKind2D::Outlines:
     {
         const ChainData* data = chainOf(collider);
         body.chainVersion = data != nullptr ? data->version : 0;
@@ -704,8 +887,7 @@ void buildShape(Body& body, ecs::Entity entity, const Collider2D& collider, Vect
         // Box2D's chains have no mass, and can't be sensors.
         if (body.kind == BodyKind::Dynamic || collider.isTrigger)
         {
-            log::warning(
-                "a Chain or Outlines collider is only for static and kinematic bodies, and can't be a trigger");
+            log::warning("a chain or loop collider is only for static and kinematic bodies, and can't be a trigger");
             break;
         }
         // A chain is one run of points; outlines are several loops.
@@ -741,9 +923,8 @@ void applyMass(Body& body, float mass)
     }
 }
 
-void syncBody(ecs::World& world, PhysicsWorld& physics, ecs::Entity entity, float step)
+void syncBody(ecs::World& world, PhysicsWorld& physics, ecs::Entity entity, const ColliderShape2D& collider, float step)
 {
-    const Collider2D collider = resolvedCollider(world, entity, *ecs::read<Collider2D>(world, entity));
     const RigidBody2D* rigid = ecs::read<RigidBody2D>(world, entity);
     const BodyKind kind = rigid != nullptr ? rigid->kind : BodyKind::Static;
     const uint32_t layers = rigid != nullptr ? rigid->layers : 1u;
@@ -1111,27 +1292,15 @@ void sync(const loop::SystemContext& context, void*)
         physics.eventsFrame = context.frameNumber;
     }
     ++physics.mark;
-    Vector<ecs::Entity> entities(tag);
-    const ecs::ComponentId required[] = {ecs::componentIdOf<Collider2D>, ecs::componentIdOf<scenes::Transform2D>};
-    ecs::Query* query = ecs::createQuery(world, {.required = required});
-    ecs::forEachChunk(
-        *query,
-        [](const ecs::ChunkView& view, void* data) {
-            const ecs::Entity* chunk = ecs::entitiesOf(view);
-            const size_t count = ecs::readColumn<Collider2D>(view).size();
-            for (size_t i = 0; i < count; ++i)
-            {
-                static_cast<Vector<ecs::Entity>*>(data)->pushBack(chunk[i]);
-            }
-        },
-        &entities);
-    ecs::destroyQuery(query);
+    Vector<FoundCollider>& found = physics.found;
+    found.clear();
+    entitiesWithColliders(world, found, colliderQueries(physics, world));
     const float step = stepOf(context);
-    for (const ecs::Entity entity : entities)
+    for (const FoundCollider& each : found)
     {
-        syncBody(world, physics, entity, step);
+        syncBody(world, physics, each.entity, each.collider, step);
     }
-    // Bodies whose entity, or Collider2D, is gone.
+    // Bodies whose entity, or collider, is gone.
     Vector<uint64_t> gone(tag);
     for (const auto& entry : physics.bodies)
     {
@@ -1782,7 +1951,7 @@ void launchCharacterBox2D(ecs::World& world, ecs::Entity entity, float upwardSpe
     }
 }
 
-// --- Outlines ------------------------------------------------------------------
+// --- Collider outlines (drawn) ------------------------------------------------
 
 Vector3 at(const Matrix4x4& toWorld, Vector2 point)
 {
@@ -1809,7 +1978,7 @@ void arc(Vector2 center, float radius, float from, float to, const Matrix4x4& to
     polyline(points, false, toWorld, color);
 }
 
-void outline(const Collider2D& collider, const Matrix4x4& toWorld, Vector4 color)
+void outline(const ColliderShape2D& collider, const Matrix4x4& toWorld, Vector4 color)
 {
     const Vector2 o = collider.offset;
     switch (collider.shape)
@@ -1854,7 +2023,6 @@ void outline(const Collider2D& collider, const Matrix4x4& toWorld, Vector4 color
         break;
     }
     case ShapeKind2D::Chain:
-    case ShapeKind2D::Outlines:
         if (const ChainData* data = chainOf(collider); data != nullptr && data->points.size() >= 2)
         {
             // A chain's points, or each of its outlines.
@@ -1946,31 +2114,18 @@ BodyPose2D bodyPose(const ecs::World& world, ecs::Entity entity)
 
 namespace {
 
-// The load starter (ADR 0099): every Chain collider's chain, and every
-// Outlines collider's asset, started; a collider waits while its points load.
+// The load starter (ADR 0099): every chain collider's chain, and every loop
+// collider's asset, started; a collider waits while its points load.
 uint32_t startChainLoads(ecs::World& world)
 {
-    const ecs::ComponentId colliders[] = {ecs::componentIdOf<Collider2D>};
-    ecs::Query* query = ecs::createQuery(world, {.required = colliders});
-    struct Counting
+    Vector<FoundCollider> found(tag);
+    entitiesWithColliders(world, found);
+    uint32_t waiting = 0;
+    for (const FoundCollider& each : found)
     {
-        ecs::World* world;
-        uint32_t waiting;
-    } counting{&world, 0};
-    ecs::forEachChunk(
-        *query,
-        [](const ecs::ChunkView& view, void* data) {
-            auto& counting = *static_cast<Counting*>(data);
-            const std::span<const Collider2D> found = ecs::readColumn<Collider2D>(view);
-            const ecs::Entity* entities = ecs::entitiesOf(view);
-            for (size_t i = 0; i < found.size(); ++i)
-            {
-                counting.waiting += chainLoading(resolvedCollider(*counting.world, entities[i], found[i])) ? 1 : 0;
-            }
-        },
-        &counting);
-    ecs::destroyQuery(query);
-    return counting.waiting;
+        waiting += chainLoading(each.collider) ? 1 : 0;
+    }
+    return waiting;
 }
 
 } // namespace
@@ -1979,7 +2134,11 @@ void registerPhysics2D()
 {
     assets::registerLoadStarter(startChainLoads);
     ecs::registerComponent<RigidBody2D>("Crucible.Physics2D.RigidBody2D");
-    ecs::registerComponent<Collider2D>("Crucible.Physics2D.Collider2D");
+    ecs::registerComponent<BoxCollider2D>("Crucible.Physics2D.BoxCollider2D");
+    ecs::registerComponent<CircleCollider2D>("Crucible.Physics2D.CircleCollider2D");
+    ecs::registerComponent<CapsuleCollider2D>("Crucible.Physics2D.CapsuleCollider2D");
+    ecs::registerComponent<PolygonCollider2D>("Crucible.Physics2D.PolygonCollider2D");
+    ecs::registerComponent<ChainCollider2D>("Crucible.Physics2D.ChainCollider2D");
     ecs::registerComponent<Joint2D>("Crucible.Physics2D.Joint2D");
     ecs::registerComponent<CharacterController2D>("Crucible.Physics2D.CharacterController2D");
     loop::registerDefaultSystem({.name = syncSystemName, .phase = "PrePhysics", .function = sync, .gameplay = true});
@@ -2018,26 +2177,29 @@ void releasePhysics2D(const ecs::World& world)
     }
 }
 
-void addOutlineSource(const OutlineSource& source)
+void addLoopCollider(const LoopCollider& collider)
 {
-    for (OutlineSource& registered : outlineSources)
+    for (LoopCollider& registered : loopColliders)
     {
-        if (registered.component == source.component)
+        if (registered.component == collider.component)
         {
-            registered = source;
+            registered = collider;
+            ++loopCollidersVersion;
             return;
         }
     }
-    outlineSources.pushBack(source);
+    loopColliders.pushBack(collider);
+    ++loopCollidersVersion;
 }
 
-void removeOutlineSource(ecs::ComponentId component)
+void removeLoopCollider(ecs::ComponentId component)
 {
-    for (OutlineSource& registered : outlineSources)
+    for (LoopCollider& registered : loopColliders)
     {
         if (registered.component == component)
         {
             registered.component = ecs::invalidComponent; // its index stays taken
+            ++loopCollidersVersion;
         }
     }
 }
@@ -2066,26 +2228,16 @@ void drawColliders2D(const ecs::World& world, Vector4 color)
         const ecs::World* world;
         Vector4 color;
     } gather{&world, color};
-    const ecs::ComponentId required[] = {ecs::componentIdOf<Collider2D>, ecs::componentIdOf<scenes::Transform2D>};
-    ecs::Query* query = ecs::createQuery(const_cast<ecs::World&>(world), {.required = required});
-    ecs::forEachChunk(
-        *query,
-        [](const ecs::ChunkView& view, void* data) {
-            const Gather& gather = *static_cast<const Gather*>(data);
-            const std::span<const Collider2D> colliders = ecs::readColumn<Collider2D>(view);
-            const ecs::Entity* entities = ecs::entitiesOf(view);
-            for (size_t i = 0; i < colliders.size(); ++i)
-            {
-                outline(resolvedCollider(*gather.world, entities[i], colliders[i]),
-                        scenes::computeWorldTransform(*gather.world, entities[i]), gather.color);
-            }
-        },
-        &gather);
-    ecs::destroyQuery(query);
+    Vector<FoundCollider> found(tag);
+    entitiesWithColliders(world, found);
+    for (const FoundCollider& each : found)
+    {
+        outline(each.collider, scenes::computeWorldTransform(world, each.entity), color);
+    }
     // Characters' capsules, from their feet up.
     const ecs::ComponentId controlled[] = {ecs::componentIdOf<CharacterController2D>,
                                            ecs::componentIdOf<scenes::Transform2D>};
-    query = ecs::createQuery(const_cast<ecs::World&>(world), {.required = controlled});
+    ecs::Query* query = ecs::createQuery(const_cast<ecs::World&>(world), {.required = controlled});
     ecs::forEachChunk(
         *query,
         [](const ecs::ChunkView& view, void* data) {
@@ -2095,7 +2247,7 @@ void drawColliders2D(const ecs::World& world, Vector4 color)
             for (size_t i = 0; i < controllers.size(); ++i)
             {
                 const b2Capsule capsule = characterCapsule(controllers[i], true);
-                Collider2D shape{};
+                ColliderShape2D shape{};
                 shape.shape = ShapeKind2D::Capsule;
                 shape.size = {capsule.radius, capsule.center2.y - capsule.center1.y};
                 shape.offset = {0, (capsule.center1.y + capsule.center2.y) * 0.5f};
@@ -2189,7 +2341,7 @@ void drawColliders2D(const ecs::World& world, Vector4 color)
                 {
                     continue;
                 }
-                Collider2D shape{};
+                ColliderShape2D shape{};
                 shape.shape = hitboxes[i].shape;
                 shape.size = hitboxes[i].size;
                 const Vector4 shown =
@@ -2233,7 +2385,7 @@ void drawQueries2D(Vector4 missed, Vector4 hit)
         }
         if (query.hasShape)
         {
-            Collider2D shape{};
+            ColliderShape2D shape{};
             shape.shape = query.shape.kind;
             shape.size = query.shape.size;
             Matrix4x4 placed = Matrix4x4::rotationZ(query.angle);

@@ -58,10 +58,9 @@ struct ChainAssets
     }
 };
 
-Collider2D chain2D(assets::AssetId chain)
+ChainCollider2D chain2D(assets::AssetId chain)
 {
-    Collider2D collider{};
-    collider.shape = ShapeKind2D::Chain;
+    ChainCollider2D collider{};
     collider.chain = chain;
     collider.friction = 0.6f;
     return collider;
@@ -107,7 +106,7 @@ TEST_CASE("A box slides along a chain's many joins without catching")
 {
     Scene2D scene;
     scene.add(chain2D(ChainAssets::add(3, flatGround(0.25f))), {0, 0});
-    Collider2D slippery = box2D({0.5f, 0.5f});
+    BoxCollider2D slippery = box2D({0.5f, 0.5f});
     slippery.friction = 0;
     RigidBody2D body = dynamic2D();
     body.linearVelocity = {4, 0};
@@ -166,14 +165,12 @@ TEST_CASE("Queries and contacts see a chain as its entity")
     CHECK(began);
 }
 
-TEST_CASE("A chain on a dynamic body or as a trigger makes nothing")
+TEST_CASE("A chain on a dynamic body makes nothing")
 {
+    // (A ChainCollider2D has no isTrigger: Box2D's chains can't be sensors.)
     Scene2D scene;
     const RigidBody2D body = dynamic2D();
     scene.add(chain2D(ChainAssets::add(7, flatGround())), {0, 0}, &body);
-    Collider2D trigger = chain2D(ChainAssets::add(7, flatGround()));
-    trigger.isTrigger = true;
-    scene.add(trigger, {0, -3});
     scene.step();
     CHECK_FALSE(physics2d::raycast(*scene.world, {3, 5}, {0, -1}, 20, physics::defaultQueryFilter()).hit);
 }
