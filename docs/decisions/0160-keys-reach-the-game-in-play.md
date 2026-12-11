@@ -1,8 +1,9 @@
 # 0160 — Keys reach the game in play
 
 **Status:** Accepted (2026-12-11); fixes ADR 0141's input actions in the
-editor's play mode, found by the owner trying the Crossing sample. Names
-marked `*` in docs/naming.md until the owner settles them.
+editor's play mode, found by the owner trying the Crossing sample. Tried
+by hand by the owner; names settled as built (2026-12-11;
+docs/naming.md).
 
 ## Context
 
@@ -27,12 +28,12 @@ game (`UIRoot.TakesGamepad`).
 
 ## Decision
 
-Decided by the owner (2026-12-11): `UIRoot.TakesKeyboard`*.
+Decided by the owner (2026-12-11): `UIRoot.TakesKeyboard`.
 
-- **`UIRoot.TakesKeyboard`*** (default on): off, `KeyDown`, `KeyUp` and
+- **`UIRoot.TakesKeyboard`** (default on): off, `KeyDown`, `KeyUp` and
   `TextInput` events are left alone by that root, unhandled.
 - **The editor** turns it off on every window, with `TakesGamepad`, while
-  the Game panel has the input (`Shell.LeaveInputToGame`*), at once when
+  the Game panel has the input (`Shell.LeaveInputToGame`), at once when
   the panel takes or gives back the input and again in the gate each frame.
 - **Escape** is caught by the play-mode input gate (`GameInputGate`) in
   the frame's events: it gives the input back and is marked used, so the
@@ -40,9 +41,9 @@ Decided by the owner (2026-12-11): `UIRoot.TakesKeyboard`*.
   keys.
 - **The check:** `PlayChecks` presses Ctrl+A (the editor's Select All)
   while the game has the input: "Ctrl+A reaches the game's input actions,
-  not the editor's Select All"*. Without the fix it was handled and
+  not the editor's Select All". Without the fix it was handled and
   selected every entity. The gate takes events from the checks too
-  (`GateGameInput(events, mark)`*), for Escape.
+  (`GateGameInput(events, mark)`), for Escape.
 
 ## Consequences
 

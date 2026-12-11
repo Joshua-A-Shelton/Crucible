@@ -2570,13 +2570,13 @@ changed while building (2026-12-11).
 
 ## Keys reach the game in play (2026-12-11, ADR 0160)
 
-The option chosen by the owner (2026-12-11); names marked `*` until the
-owner settles them.
+The option chosen by the owner (2026-12-11); names settled by the owner
+as built, after trying it (2026-12-11).
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0160 "Keys reach the game in play"; an "In the editor's play mode" section in `docs/learning/input-actions.md`* | Decision record, learning note | This fix |
-| `UIRoot.TakesKeyboard`* | UI property | Off: keys and typed text are left to the game, unhandled |
-| `Shell.LeaveInputToGame`* (internal) | Editor | Both properties on every window |
-| `GateGameInput(events, mark)`* (internal) | Editor | The gate over given events, for the checks |
-| "and the keyboard"*; "Ctrl+A reaches the game's input actions, not the editor's Select All"*; "and the gamepad and keyboard back to the editor"* | Checks | In `PlayChecks` |
+| ADR 0160 "Keys reach the game in play"; an "In the editor's play mode" section in `docs/learning/input-actions.md` | Decision record, learning note | This fix |
+| `UIRoot.TakesKeyboard` | UI property | Off: keys and typed text are left to the game, unhandled |
+| `Shell.LeaveInputToGame` (internal) | Editor | Both properties on every window |
+| `GateGameInput(events, mark)` (internal) | Editor | The gate over given events, for the checks |
+| "and the keyboard"; "Ctrl+A reaches the game's input actions, not the editor's Select All"; "and the gamepad and keyboard back to the editor" | Checks | In `PlayChecks` |
