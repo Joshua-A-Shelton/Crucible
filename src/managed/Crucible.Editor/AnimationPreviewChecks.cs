@@ -109,7 +109,26 @@ internal sealed class AnimationPreviewChecks : GameSystem
         byte[] saved = Scene.Save(world, shell.SceneId, shell.Prefabs);
         int undos = shell.History.UndoCount;
 
+        // By clicks, as by hand: a clip chosen from the strip's list, then Play.
+        strip.ClipChoice.Focus();
+        yield return 1;
+        V.Click(strip.ClipChoice.Root!, V.Center(strip.ClipChoice));
+        yield return 2;
+        Crucible.UI.Label? item = H.Descendants(strip.ClipChoice.Popup).OfType<Crucible.UI.Label>().FirstOrDefault(label => label.Text == strip.ClipNames[^1]);
+        if (item is not null)
+        {
+            V.Click(item.Root!, V.Center(item));
+        }
+        yield return 2;
+        V.Click(strip.PlayButton.Root!, V.Center(strip.PlayButton));
+        yield return 10;
+        Check(shell.IsPreviewing(walker) && !shell.PreviewedClip.IsNone && Animator.CurrentState(world, walker) == -1,
+            $"a clip clicked in the list ({strip.ClipNames[^1]}) plays when Play is clicked", $"state {Animator.CurrentState(world, walker)}");
+        strip.Choose(0);
+        shell.EndScenePreview();
+        yield return 3;
         strip.PlayOrPause();
+        strip.Choose(0);
         started = Environment.TickCount64;
         while (Environment.TickCount64 - started < 15000 && shell.PreviewTime <= 0.2f)
         {
@@ -122,6 +141,24 @@ internal sealed class AnimationPreviewChecks : GameSystem
         Check(world.Read<LocalTransform>(walker).Position == placed.Position, "its root motion doesn't move it",
             $"{placed.Position} then {world.Read<LocalTransform>(walker).Position}");
         V.Save(shell.Main.Surface, Path.Combine(_folder, "animation-preview.png"));
+        Check(strip.TimeText.StartsWith("Idle ", StringComparison.Ordinal) || strip.TimeText.StartsWith("Walk ", StringComparison.Ordinal),
+            "the time names the state playing", strip.TimeText);
+        ComponentSection? section = Section(shell, "Crucible.Animation.Animator");
+        Check(section is not null && H.Descendants(section).OfType<Crucible.UI.Label>().Any(label =>
+                label.Text == "Not played: the state machine chooses" && label.Visibility == Crucible.UI.Visibility.Visible),
+            "the Animator's Clip field is noted as not played while a state machine is set");
+
+        // The Animator's own Clip field, changed while previewing: the preview plays it.
+        Animator own = world.Read<Animator>(walker);
+        AssetId swing = shell.Database?.SubAssetsOf(own.Skeleton).FirstOrDefault(clip => clip.SubAssetName == "Swing")?.Id ?? AssetId.None;
+        world.Set(walker, own with { Clip = swing });
+        yield return 3;
+        Check(!swing.IsNone && shell.PreviewedClip == swing && Animator.CurrentState(world, walker) == -1 && strip.ClipChoice.SelectedOption == "Swing",
+            "changing the Animator's Clip field plays that clip in the preview", $"swing {swing}, previewing {shell.IsPreviewing(walker)}, {shell.PreviewedClip} {strip.ClipChoice.SelectedOption}, field {world.Read<Animator>(walker).Clip}");
+        world.Set(walker, own);
+        yield return 3;
+        Check(shell.PreviewedClip.IsNone && Animator.CurrentState(world, walker) >= 0 && strip.ClipChoice.SelectedIndex == 0,
+            "and setting it back to None plays its own again");
 
         // A clip in place of its state machine.
         strip.Choose(1);
@@ -232,10 +269,12 @@ internal sealed class AnimationPreviewChecks : GameSystem
         Check(!shell.IsPreviewing(hero), "selecting away ends it");
     }
 
-    // The Inspector's strip under a component of the selected entity.
-    private static AnimationPreviewStrip? Strip(Shell shell, string component) =>
+    // The Inspector's section for a component of the selected entity, and its strip.
+    private static ComponentSection? Section(Shell shell, string component) =>
         shell.Windows.SelectMany(window => window.DockSpace.Panels).OfType<InspectorPanel>().FirstOrDefault()?
-            .Sections.FirstOrDefault(section => section.Component == component)?.Preview;
+            .Sections.FirstOrDefault(section => section.Component == component);
+
+    private static AnimationPreviewStrip? Strip(Shell shell, string component) => Section(shell, component)?.Preview;
 
     // Every bone's place in the model, as posed.
     private static Matrix4x4[] Pose(World world, Entity entity, int[] bones) =>

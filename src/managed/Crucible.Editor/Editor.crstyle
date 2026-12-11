@@ -246,6 +246,7 @@
     { "Selector": "StackPanel.component", "Set": { "Background": "@panel", "Padding": [0, 0, 0, 6] } },
     { "Selector": "DockPanel.component-header", "Set": { "Background": "@header", "Padding": [8, 3, 8, 3] } },
     { "Selector": "StackPanel.component-fields", "Set": { "Margin": [8, 0, 8, 0] } },
+    { "Selector": "AnimationPreviewStrip", "Set": { "Margin": [8, 0, 8, 4] } },
     { "Selector": "IconButton", "Set": { "Foreground": "@muted", "CornerRadii": "@small-radius" } },
     { "Selector": "IconButton:hover", "Set": { "Background": "@hover", "Foreground": "@text" } },
     { "Selector": "IconButton:disabled", "Set": { "Opacity": 0.3 } },

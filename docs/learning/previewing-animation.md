@@ -32,6 +32,15 @@ dropped: nothing in the editor's scene listens for them. A state machine
 runs from its start with its parameters' defaults, since game code sets
 them only while playing.
 
+## When a state machine chooses
+
+An Animator with a state machine ignores its own Clip field: the machine
+picks the clips from its states, in the game as in the editor. The
+Inspector says so under the field, and the preview's time names the
+state playing, so a character idling before it walks doesn't look stuck.
+Changing that field while previewing does play the clip, though: it's
+the control people reach for, so the preview follows it.
+
 ## Ending
 
 A preview ends when its character is no longer what's being looked at:

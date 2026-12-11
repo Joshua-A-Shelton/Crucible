@@ -554,13 +554,18 @@ public sealed class ComponentSection : UIElement, IFieldOwner
             editor.State = locked ? editor.State | UIState.Disabled : editor.State & ~UIState.Disabled;
             if (_heldNotes.TryGetValue(name, out Label? note))
             {
-                string text = !isHeld ? ""
+                // An animator's clip while a state machine is set (ADR 0161):
+                // the machine chooses the clips, in the game and the preview.
+                bool unused = !isHeld && name == "Clip" && _saved.Name is "Crucible.Animation.Animator" or "Crucible.Render2D.SpriteAnimator" &&
+                    (_value as JsonObject)?["StateMachine"] is JsonValue machine && machine.TryGetValue(out string? _);
+                string text = unused ? "Not played: the state machine chooses"
+                    : !isHeld ? ""
                     : locked ? $"{Shown(holding.Value)}: held by {holding.Holder}"
                     : $"Should be {Shown(holding.Value)}: held by {holding.Holder}";
                 note.Text = text;
-                note.Visibility = isHeld ? Visibility.Visible : Visibility.Collapsed;
+                note.Visibility = isHeld || unused ? Visibility.Visible : Visibility.Collapsed;
                 note.Classes.Set("log-warning", isHeld && !locked);
-                note.Classes.Set("placeholder", locked);
+                note.Classes.Set("placeholder", locked || unused);
             }
             if (editor.Field.ShownWhen is { } when)
             {

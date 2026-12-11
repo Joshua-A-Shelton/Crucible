@@ -89,3 +89,32 @@ With the preview's advance switched off, four of the 22 checks fail.
   sounds aren't heard. Game code does that in Play.
 - Layers and IK set by game code aren't previewed: the strip plays the
   base only.
+
+## Amendment: after the owner's try (2026-12-11)
+
+The owner tried the Walker and saw nothing play until it "looped", then
+only the walk, whatever clip was chosen. They had changed the Animator's
+own Clip field, which a state machine overrides, in the game too. "Its
+own" ran the Walker's state machine, which starts in Idle (barely
+moving for 2 seconds) and then blends into Walk. Decided with the owner
+(2026-12-11), all three:
+
+- **The strip's list is labelled.** "Clip"* before it, and while a state
+  machine plays, the time names its state ("Idle 0.42 / 2.00 s"), read
+  from the machine's file.
+- **The preview follows the Clip field.** Changing the Animator's (or
+  SpriteAnimator's) own Clip while previewing plays that clip in the
+  preview and shows it in the list, even with a state machine set, which
+  the game would let choose. Setting it back to None plays its own again.
+  What the field was is kept by the shell (`Shell.PreviewFieldClip`*), so
+  it follows even if the Inspector rebuilds the strip; a rebuilt strip
+  shows the clip being played.
+- **The ignored field is noted.** While a State Machine is set, the Clip
+  field reads "Not played: the state machine chooses"* under it.
+
+Also fixed: the time sat over the slider's end, and the strip ran under
+the Inspector's scrollbar. The time now sits on the heading's line, and
+the strip has the fields' margins. The checks gained five: the time names
+the state, the note shows, the field is followed and then let go, and a
+clip clicked in the list plays when Play is clicked (27 in all).
+

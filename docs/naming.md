@@ -2592,8 +2592,8 @@ settled.
 | `animation::previewClip`*, `advancePreview`*, `setPreviewTime`*, `previewTime`*, `previewLength`*, `endPreview`* | Internal native calls | One entity's preview, either animator |
 | `render2d::previewSpriteClip`*, `advanceSpritePreview`*, `setSpritePreviewTime`*, `spritePreviewTime`*, `spritePreviewLength`*, `endSpritePreview`* (added while building) | Native, behind the above | The sprite animator's side |
 | `PreviewClock`* (`IsRunning`, `Speed`, `Time`, `Tick`) | Editor | The shared clock |
-| `AnimationPreviewStrip`* (`ClipNames`, `PlayOrPause`, `Choose`, `Scrub`); `ComponentSection.Preview`* (added while building) | Editor | The Inspector's strip |
-| UI: "Preview"*, "Its own"*, "Speed"*, "Play the preview"*, "Pause, to scrub" | Labels | |
-| `Shell.PreviewedEntity`*; `StartScenePreview`*, `EndScenePreview`*, `PreviewClip`*, `SetPreviewTime`*, `PreviewTime`*, `PreviewLength`*, `ScenePreviewClock`*, `PreviewedClip`*, `IsPreviewing`* (added while building, internal) | Editor | The shell's preview |
+| `AnimationPreviewStrip`* (`ClipNames`, `PlayOrPause`, `Choose`, `Scrub`, `TimeText`*); `ComponentSection.Preview`* (added while building) | Editor | The Inspector's strip |
+| UI: "Preview"*, "Its own"*, "Speed"*, "Play the preview"*, "Pause, to scrub"; after the owner's try: "Clip"*, the state's name before the time, "Not played: the state machine chooses"* | Labels | |
+| `Shell.PreviewedEntity`*; `StartScenePreview`*, `EndScenePreview`*, `PreviewClip`*, `SetPreviewTime`*, `PreviewTime`*, `PreviewLength`*, `ScenePreviewClock`*, `PreviewedClip`*, `IsPreviewing`*, `PreviewFieldClip`* (added while building, internal) | Editor | The shell's preview |
 | `AnimationPreviewChecks`*, launcher.jit.animation-preview* | Checks | |
 

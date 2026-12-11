@@ -24,6 +24,8 @@ public sealed class AnimationPreviewStrip : UIElement
     private readonly NumberField _speed = new() { Minimum = 0, Maximum = 10, Step = 0.1, Value = 1, Width = 56 };
     private readonly List<AssetId> _clips = [AssetId.None];
     private bool _following;
+    private AssetId _machine;
+    private string[] _states = [];
 
     internal AnimationPreviewStrip(Shell shell, Entity entity)
     {
@@ -41,7 +43,9 @@ public sealed class AnimationPreviewStrip : UIElement
         };
         FillClips();
         _clip.Opening += _ => FillClips();
-        _clip.SelectedIndex = 0;
+        // Made again while it plays (the Inspector rebuilt): showing what it plays.
+        int playing = shell.IsPreviewing(entity) ? _clips.IndexOf(shell.PreviewedClip) : 0;
+        _clip.SelectedIndex = Math.Max(playing, 0);
         _clip.SelectionChanged += box =>
         {
             if (_shell.IsPreviewing(_entity) && box.SelectedIndex >= 0)
@@ -56,28 +60,43 @@ public sealed class AnimationPreviewStrip : UIElement
                 _shell.ScenePreviewClock.Speed = (float)field.Value;
             }
         };
+        // The time on the heading's line, so a long state name never
+        // crowds the slider.
+        DockPanel top = new();
+        DockPanel.SetDock(heading, Dock.Left);
+        _time.HorizontalAlignment = HorizontalAlignment.End;
+        _time.Classes.Add("placeholder");
+        top.Add(heading);
+        top.Add(_time);
         DockPanel times = new();
         DockPanel.SetDock(_play, Dock.Left);
-        DockPanel.SetDock(_time, Dock.Right);
-        _time.Margin = new Thickness(6, 0, 0, 0);
         _scrub.Margin = new Thickness(6, 0, 0, 0);
         times.Add(_play);
-        times.Add(_time);
         times.Add(_scrub);
         DockPanel choices = new();
+        Label clip = new("Clip") { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
         Label speed = new("Speed") { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 4, 0) };
+        DockPanel.SetDock(clip, Dock.Left);
         DockPanel.SetDock(_speed, Dock.Right);
         DockPanel.SetDock(speed, Dock.Right);
+        choices.Add(clip);
         choices.Add(_speed);
         choices.Add(speed);
         choices.Add(_clip);
         StackPanel body = new() { Spacing = 4, Margin = new Thickness(0, 4, 0, 0) };
-        body.Add(heading);
+        body.Add(top);
         body.Add(times);
         body.Add(choices);
         AddChild(body);
         Update();
     }
+
+    internal ComboBox ClipChoice => _clip;
+
+    internal IconButton PlayButton => _play;
+
+    /// <summary>What it shows of the time: the state's name while a state machine plays, then "time / length s".</summary>
+    public string TimeText => _time.Text;
 
     /// <summary>The clips offered: "Its own" first, then the model's or sprite sheet's, by name.</summary>
     public IReadOnlyList<string> ClipNames => _clip.Options;
@@ -121,13 +140,94 @@ public sealed class AnimationPreviewStrip : UIElement
             Follow(0);
             return;
         }
+        FollowClipField();
         float time = _shell.PreviewTime;
         float length = _shell.PreviewLength;
-        _time.Text = length > 0 ? $"{time:0.00} / {length:0.00} s" : "Loading…";
+        string state = _clip.SelectedIndex <= 0 ? StateName() : "";
+        _time.Text = length > 0 ? $"{(state.Length > 0 ? state + " " : "")}{time:0.00} / {length:0.00} s" : "Loading…";
         if (running && length > 0)
         {
             Follow(time / length);
         }
+    }
+
+    // The animator's own Clip field changed while previewing (the owner's
+    // try: it's what one reaches for): the preview plays it, even with a
+    // state machine set, which the game would let choose instead; none goes
+    // back to its own.
+    private void FollowClipField()
+    {
+        AssetId field = OwnClip();
+        if (field == _shell.PreviewFieldClip)
+        {
+            return;
+        }
+        _shell.PreviewFieldClip = field;
+        if (field.IsNone)
+        {
+            Choose(0);
+            return;
+        }
+        int at = _clips.IndexOf(field);
+        if (at < 0)
+        {
+            FillClips();
+            at = _clips.IndexOf(field);
+        }
+        if (at > 0)
+        {
+            Choose(at);
+        }
+        else
+        {
+            _shell.PreviewClip(field);
+        }
+    }
+
+    private AssetId OwnClip()
+    {
+        World world = _shell.World;
+        return !world.IsAlive(_entity) ? AssetId.None
+            : world.Has(_entity, Components.Of<Animator>()) ? world.Read<Animator>(_entity).Clip
+            : world.Has(_entity, Components.Of<SpriteAnimator>()) ? world.Read<SpriteAnimator>(_entity).Clip
+            : AssetId.None;
+    }
+
+    // The state machine's current state, by name, read from its file (its
+    // states in order); empty without one.
+    private string StateName()
+    {
+        World world = _shell.World;
+        if (!world.IsAlive(_entity) || _shell.Database is not { } database)
+        {
+            return "";
+        }
+        AssetId machine = world.Has(_entity, Components.Of<Animator>()) ? world.Read<Animator>(_entity).StateMachine
+            : world.Has(_entity, Components.Of<SpriteAnimator>()) ? world.Read<SpriteAnimator>(_entity).StateMachine
+            : AssetId.None;
+        int state = Animator.CurrentState(world, _entity);
+        if (machine.IsNone || state < 0)
+        {
+            return "";
+        }
+        if (machine != _machine)
+        {
+            _machine = machine;
+            _states = [];
+            try
+            {
+                if (database.Find(machine) is { } entry &&
+                    System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(database.Project.FileOf(entry.Path)))?["States"] is System.Text.Json.Nodes.JsonArray states)
+                {
+                    _states = [.. states.Select(each => each?["Name"]?.GetValue<string>() ?? "")];
+                }
+            }
+            catch (Exception exception) when (exception is IOException or System.Text.Json.JsonException or InvalidOperationException)
+            {
+                // Unreadable: no name shown.
+            }
+        }
+        return state < _states.Length ? _states[state] : "";
     }
 
     private void Start(bool running)
