@@ -600,24 +600,49 @@ internal sealed partial class Shell
     }
 
     // The input actions see only what the game would (GameInputGate), and
-    // the editor's windows leave the gamepad to the game while it has the input.
-    internal void GateGameInput(FrameContext context)
+    // the editor's windows leave the gamepad and keyboard to the game while
+    // it has the input; Escape, which the editor's UI no longer sees then,
+    // gives the input back here.
+    private const int ScancodeEscape = 41;
+
+    internal void GateGameInput(FrameContext context) => GateGameInput(context.Events);
+
+    /// <summary>The gate over these events; <paramref name="mark"/> false for the checks, whose events aren't the frame's.</summary>
+    internal void GateGameInput(ReadOnlySpan<InputEvent> events, bool mark = true)
     {
         bool game = IsPlaying && GameInput is { Root: not null };
-        foreach (EditorWindow each in Windows)
-        {
-            each.Root.TakesGamepad = !game;
-        }
         WindowHandle? window = game && WindowOf(GameInput!) is { } shown ? shown.Window : null;
-        ReadOnlySpan<InputEvent> events = context.Events;
         for (int i = 0; i < events.Length; ++i)
         {
+            if (game && events[i].Type == InputEventType.KeyDown && events[i].Code == ScancodeEscape)
+            {
+                // The editor's key, not the game's.
+                if (mark)
+                {
+                    Crucible.Input.Api.MarkEventHandled((uint)i);
+                }
+                GameInput!.TakeInput(false);
+                game = false;
+                window = null;
+                continue;
+            }
             bool pointer = events[i].Type is InputEventType.MouseMotion or InputEventType.MouseButtonDown or
                 InputEventType.MouseButtonUp or InputEventType.MouseWheel;
-            if (window is null || (pointer && events[i].Window.Value != window.Value.Value))
+            if (mark && (window is null || (pointer && events[i].Window.Value != window.Value.Value)))
             {
                 Crucible.Input.Api.MarkEventHandled((uint)i);
             }
+        }
+        LeaveInputToGame(game);
+    }
+
+    /// <summary>Whether the editor's windows leave the gamepad and keyboard to the game.</summary>
+    internal void LeaveInputToGame(bool game)
+    {
+        foreach (EditorWindow each in Windows)
+        {
+            each.Root.TakesGamepad = !game;
+            each.Root.TakesKeyboard = !game;
         }
     }
 

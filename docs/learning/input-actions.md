@@ -59,3 +59,12 @@ asset's defaults when it starts.
 2. Change the stick's `DeadZone` there and play again.
 3. Add `{ "Key": "I", "Part": "Up" }` to Move's bindings: I moves the hero up
    too.
+
+## In the editor's play mode
+
+What the UI handles is hidden from the actions, so a menu or text field
+that used a key doesn't also move the hero. While the Game panel has the
+input, the editor's windows stop taking keys and gamepads at all
+(`UIRoot.TakesKeyboard`, `TakesGamepad`), so every key goes to the game's
+actions. Escape is the one the editor keeps: it hands the input back
+(ADR 0160).

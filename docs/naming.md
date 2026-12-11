@@ -2567,3 +2567,16 @@ changed while building (2026-12-11).
 | `CharacterController2D.Capsule(radius, height)`, `Body(layers, mask)` | C# API | A character's body for game code, as 3D's |
 | "CharacterController2D: its RigidBody2D is Dynamic; a character's body must be Kinematic"; "CharacterController2D: entity *n* has no CapsuleCollider2D and RigidBody2D; it moves without colliding" | Warnings | Once per character |
 | `Collider2DUpgradeTests`; "2D characters block each other unless their layers say otherwise"; `character2D`'s `layers`, `mask`; make_bench.py's `RUNNERS` (layer 2, the runners') | Tests, sample | Characters meeting characters |
+
+## Keys reach the game in play (2026-12-11, ADR 0160)
+
+The option chosen by the owner (2026-12-11); names marked `*` until the
+owner settles them.
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0160 "Keys reach the game in play"; an "In the editor's play mode" section in `docs/learning/input-actions.md`* | Decision record, learning note | This fix |
+| `UIRoot.TakesKeyboard`* | UI property | Off: keys and typed text are left to the game, unhandled |
+| `Shell.LeaveInputToGame`* (internal) | Editor | Both properties on every window |
+| `GateGameInput(events, mark)`* (internal) | Editor | The gate over given events, for the checks |
+| "and the keyboard"*; "Ctrl+A reaches the game's input actions, not the editor's Select All"*; "and the gamepad and keyboard back to the editor"* | Checks | In `PlayChecks` |

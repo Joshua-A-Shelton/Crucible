@@ -24,6 +24,7 @@ namespace Crucible.Editor;
 internal sealed class PlayChecks : GameSystem
 {
     private const int ScancodeEscape = 41;
+    private const int ScancodeA = 4;
 
     private IEnumerator<int>? _script;
     private int _wait;
@@ -114,13 +115,28 @@ internal sealed class PlayChecks : GameSystem
         yield return 4;
         // The gamepad is the game's while it has the input (ADR 0141): the editor's UI leaves it alone.
         Check(shell.Windows.All(window => !window.Root.TakesGamepad), "the editor's windows leave the gamepad to the game");
+        // And the keyboard: a key the UI handled would be hidden from the
+        // game's input actions (ADR 0141), so the UI must not see it at all.
+        Check(shell.Windows.All(window => !window.Root.TakesKeyboard), "and the keyboard");
+        // Ctrl+A is the editor's Select All: the game's now, unhandled, and nothing selected.
+        bool[] handled = new bool[2];
+        WindowHandle main = shell.Main.Window;
+        int selected = shell.Selection.Count;
+        shell.Main.Root.ProcessInput([
+            new InputEvent { Type = InputEventType.KeyDown, Code = ScancodeA, Keycode = Keycode.A, Modifiers = (uint)KeyModifiers.Ctrl, Window = main },
+            new InputEvent { Type = InputEventType.KeyUp, Code = ScancodeA, Keycode = Keycode.A, Modifiers = (uint)KeyModifiers.Ctrl, Window = main },
+        ], default, handled);
+        Check(!handled[0] && !handled[1] && shell.Selection.Count == selected,
+            "Ctrl+A reaches the game's input actions, not the editor's Select All", $"handled {handled[0]}, {handled[1]}; selected {selected} then {shell.Selection.Count}");
         V.Save(shell.Main.Surface, _capture);
         if (game is not null)
         {
-            H.Send(shell.Main.Root, H.KeyDown(ScancodeEscape, Keycode.Escape));
+            // Escape is the editor's even then: the gate catches it in the frame's events.
+            shell.GateGameInput([H.KeyDown(ScancodeEscape, Keycode.Escape)], mark: false);
             Check(!game.View.HasInput, "Escape gives the input back");
             yield return 2;
-            Check(shell.Windows.All(window => window.Root.TakesGamepad), "and the gamepad back to the editor");
+            Check(shell.Windows.All(window => window.Root.TakesGamepad && window.Root.TakesKeyboard),
+                "and the gamepad and keyboard back to the editor");
         }
 
         // Save games while playing (ADR 0142): a marked entity made at run

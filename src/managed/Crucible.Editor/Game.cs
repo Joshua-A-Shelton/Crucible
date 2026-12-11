@@ -26,8 +26,6 @@ public sealed class GamePanel : EditorPanel
 /// <summary>The Game panel's image (ADR 0072): an offscreen surface the panel's size, drawn from the world's camera.</summary>
 public sealed class GameView : UIElement
 {
-    private const int ScancodeEscape = 41;
-
     private readonly Shell _shell;
     private SurfaceHandle _surface;
     private TextureHandle _texture;
@@ -58,6 +56,8 @@ public sealed class GameView : UIElement
         {
             _shell.GameInput = null;
         }
+        // At once, not at the next gate: keys later this frame are the game's.
+        _shell.LeaveInputToGame(_shell.GameInput is not null);
         InvalidateVisual();
     }
 
@@ -100,20 +100,6 @@ public sealed class GameView : UIElement
         {
             e.Handled = true;
             TakeInput(true);
-        }
-    }
-
-    // While the game has the input, keys are its own, not the editor's shortcuts.
-    protected override void OnKeyDown(KeyEvent e)
-    {
-        if (!HasInput)
-        {
-            return;
-        }
-        e.Handled = true;
-        if (e.Scancode == ScancodeEscape)
-        {
-            TakeInput(false);
         }
     }
 

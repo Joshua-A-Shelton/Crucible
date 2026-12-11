@@ -121,10 +121,21 @@ public sealed partial class UIRoot
     /// </summary>
     public bool TakesGamepad { get; set; } = true;
 
+    /// <summary>
+    /// Whether keys and typed text reach the elements here (the default);
+    /// off, they're left to the game, unhandled, so its input actions see
+    /// them (the editor's windows while its Game panel has the input).
+    /// </summary>
+    public bool TakesKeyboard { get; set; } = true;
+
     private void ProcessEvent(in InputEvent input, ReadOnlySpan<byte> text)
     {
         bool gamepad = input.Type is >= InputEventType.GamepadAdded and <= InputEventType.GamepadAxis;
         if (gamepad && !TakesGamepad)
+        {
+            return;
+        }
+        if (!TakesKeyboard && input.Type is InputEventType.KeyDown or InputEventType.KeyUp or InputEventType.TextInput)
         {
             return;
         }
