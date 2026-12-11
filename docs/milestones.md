@@ -1760,8 +1760,8 @@ step with design questions first.
     only), ConvexCollider, old ones upgraded on read; one collider per
     entity (a second kind warned), compound bodies from children later;
     2D colliders split when 2D moves; the controller stays three
-    components; benchmark rerun before and after. Names approved as
-    drafted, placeholders.
+    components; benchmark rerun before and after. Tried by hand by the
+    owner; ADRs 0156's and 0157's names settled (2026-12-10).
 
 ## After the review: the first game
 

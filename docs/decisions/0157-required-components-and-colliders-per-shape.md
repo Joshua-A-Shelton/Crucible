@@ -1,8 +1,8 @@
 # 0157 — Required components and colliders per shape
 
 **Status:** Accepted (2026-12-10); amends ADR 0156 after the owner's
-try of the CharacterController. Built 2026-12-10. Names are
-placeholders (docs/naming.md).
+try of the CharacterController. Built 2026-12-10; tried by hand by
+the owner. Names settled as built (2026-12-10; docs/naming.md).
 
 ## Context
 

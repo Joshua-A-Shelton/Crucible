@@ -3,8 +3,9 @@
 **Status:** Accepted (2026-12-09); step C of moving 3D physics into an
 official plugin (milestones, after ADRs 0154 and 0155). Built
 2026-12-10, in three commits: the core's general hooks; the Physics
-plugin; the CharacterController plugin. Names are placeholders
-(docs/naming.md). Supersedes ADR 0027's and 0075's swappable 3D physics
+plugin; the CharacterController plugin. Tried by hand by the owner,
+then amended by ADR 0157. Names settled as built (2026-12-10;
+docs/naming.md). Supersedes ADR 0027's and 0075's swappable 3D physics
 contract.
 
 ## Context

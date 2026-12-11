@@ -2458,58 +2458,58 @@ while building (2026-12-09).
 ## 3D physics as a plugin (2026-12-09, ADR 0156)
 
 Names proposed before building and approved to build as drafted
-(2026-12-09). Placeholders until settled; those added or changed while
-building are marked *.
+(2026-12-09); settled by the owner as built, including those added or
+changed while building (2026-12-10, after ADR 0157).
 
 | Name | What it names | What it is |
 |---|---|---|
 | ADR 0156 "3D physics as a plugin"; `docs/learning/moving-into-a-plugin.md` | Decision record, learning note | This step |
 | `plugins/Physics`, "Physics" ("3D physics on Box3D: bodies, colliders, joints, queries, hitboxes.") | Official plugin | Box3D, the components, queries, 3D hitboxes, the overlay, Generate Collision |
 | `plugins/CharacterController`, "CharacterController" (Uses Physics; "A capsule character that walks, steps, and slides, on the Physics plugin's bodies.") | Official plugin | The controller, its root motion and upgrade |
-| `Physics`*, `Physics.Editor`*, `CharacterController`*, `CharacterController.Editor`* (drafted as `Crucible.Physics` and the like; named as Tilemaps' are); `Physics.Native`*, `CharacterController.Native`* | Assemblies, modules | Where the kept type names now live |
+| `Physics`, `Physics.Editor`, `CharacterController`, `CharacterController.Editor` (drafted as `Crucible.Physics` and the like; named as Tilemaps' are); `Physics.Native`, `CharacterController.Native` | Assemblies, modules | Where the kept type names now live |
 | `animation::installRootMotion(RootMotionMove)`, `RootMotionMove` | Native hook | Who moves an entity by root motion |
-| `ecs::addWorldReleased`, `removeWorldReleased`, `WorldReleased`* | Native hook | Told before a world goes |
-| `editor.Scene.AddOverlay(Action<World>)`, `ShowsColliders`, `ShowsQueries`; `ColliderColor`*, `QueryMissedColor`*, `QueryHitColor`* | Editor API | A plugin's drawing over the views, in the editor's colors |
-| `ImportExtension`* (`Name`, `Extends`*, `Version`*, `SettingsFields`*), `ImportExtension<TSettings>`, `MeshImportExtension<TSettings>` (`Import`), `MeshImportInput` (`Meshes`*), `MeshTriangles`*; `Importer.ImportExtensions`*, `MovedToExtensions`*; `AssetDatabase.ImportExtensionsOf`* (built in C#, not as a native `addMeshImportExtension`) | Asset API | A plugin's settings and sections in another importer's assets |
-| `"Extensions": { "<Plugin>": { … } }` in a sidecar; native `meshTriangleSetCount`*, `meshPositionCount`*, `copyMeshPositions`*, `meshIndexCount`*, `copyMeshIndices`*, `meshSectionCount`*, `meshSection`*, `MeshSectionInfo`* | Formats, importer calls | Where the settings go; a model's triangles for cooking |
-| `"Collision"`, `"MaxHullVertices"` under `Extensions.Physics`; `CollisionExtension`* (`ExtensionName` "Physics"*, `Version` 1), `CollisionImportSettings`*, `CollisionImport` (moved) | Import settings | Generate Collision, the Physics plugin's |
-| `PhysicsExtension`*; `editor.Assets.AddMenuItem(path, shows, run, isChecked)`* | Editor part, API | The plugin's overlay, drawer, notice, and Generate Collision in the Assets menu |
-| `physics::castMover(world, capsule, from, displacement, filter)` → `MoverHit`* (`hit`, `fraction`); `moverPlanes(world, capsule, at, filter, into)` → `MoverPlane`* (`normal`, `offset`, `point`, `entity`); `MoverCapsule`* (`bottom`, `top`, `radius`); `solveMover(displacement, planes)`*; `stoppingImpulse(world, entity, at, normal, velocity)`*; `simulates(world)`* | Public API | What any controller needs, from the Physics plugin |
+| `ecs::addWorldReleased`, `removeWorldReleased`, `WorldReleased` | Native hook | Told before a world goes |
+| `editor.Scene.AddOverlay(Action<World>)`, `ShowsColliders`, `ShowsQueries`; `ColliderColor`, `QueryMissedColor`, `QueryHitColor` | Editor API | A plugin's drawing over the views, in the editor's colors |
+| `ImportExtension` (`Name`, `Extends`, `Version`, `SettingsFields`), `ImportExtension<TSettings>`, `MeshImportExtension<TSettings>` (`Import`), `MeshImportInput` (`Meshes`), `MeshTriangles`; `Importer.ImportExtensions`, `MovedToExtensions`; `AssetDatabase.ImportExtensionsOf` (built in C#, not as a native `addMeshImportExtension`) | Asset API | A plugin's settings and sections in another importer's assets |
+| `"Extensions": { "<Plugin>": { … } }` in a sidecar; native `meshTriangleSetCount`, `meshPositionCount`, `copyMeshPositions`, `meshIndexCount`, `copyMeshIndices`, `meshSectionCount`, `meshSection`, `MeshSectionInfo` | Formats, importer calls | Where the settings go; a model's triangles for cooking |
+| `"Collision"`, `"MaxHullVertices"` under `Extensions.Physics`; `CollisionExtension` (`ExtensionName` "Physics", `Version` 1), `CollisionImportSettings`, `CollisionImport` (moved) | Import settings | Generate Collision, the Physics plugin's |
+| `PhysicsExtension`; `editor.Assets.AddMenuItem(path, shows, run, isChecked)` | Editor part, API | The plugin's overlay, drawer, notice, and Generate Collision in the Assets menu |
+| `physics::castMover(world, capsule, from, displacement, filter)` → `MoverHit` (`hit`, `fraction`); `moverPlanes(world, capsule, at, filter, into)` → `MoverPlane` (`normal`, `offset`, `point`, `entity`); `MoverCapsule` (`bottom`, `top`, `radius`); `solveMover(displacement, planes)`; `stoppingImpulse(world, entity, at, normal, velocity)`; `simulates(world)` | Public API | What any controller needs, from the Physics plugin |
 | `physics::applyImpulse(world, entity, impulse, at)`; C# `Physics.ApplyImpulse` | Public API | Pushing a dynamic body |
-| `CRUCIBLE_PHYSICS_API`*; `<Name>_Native_BUILDING`*, `<Name>_Native_STATIC`*; `crucible_add_official_module(<Name> LIBRARIES … USES …)`*; `Crucible.Interop.<Name>`* (official modules' interop, was `Crucible.<Name>.Interop`) | Build | One official module calling another's |
-| `physics::cookCollision`*, `copyCooked`*; `registerPhysics`*, `unregisterPhysics`*, `releasePhysics`, `forgetHitboxHits`*; `Physics3D.h`*, `Hitboxes3D.cpp`* | Plugin internals | Cooking for the import extension; the module's start and stop |
-| `crucible/HitboxSweeps.h`* (`hitboxes::` `HitboxSet`, `Kept`, `FrameSpan`, `Stretch`, `beginRun`, `keptFor`, `endRun`, `ownerOf`, `ownedBy`, `struck`, `stretchesOf`, `frameEvents`, `piecesFor`, `hitboxActive`, `entitiesWith`); `crucible/TransformParts.h`* (made public) | Core headers | What 2D's and 3D's hitboxes share |
+| `CRUCIBLE_PHYSICS_API`; `<Name>_Native_BUILDING`, `<Name>_Native_STATIC`; `crucible_add_official_module(<Name> LIBRARIES … USES …)`; `Crucible.Interop.<Name>` (official modules' interop, was `Crucible.<Name>.Interop`) | Build | One official module calling another's |
+| `physics::cookCollision`, `copyCooked`; `registerPhysics`, `unregisterPhysics`, `releasePhysics`, `forgetHitboxHits`; `Physics3D.h`, `Hitboxes3D.cpp` | Plugin internals | Cooking for the import extension; the module's start and stop |
+| `crucible/HitboxSweeps.h` (`hitboxes::` `HitboxSet`, `Kept`, `FrameSpan`, `Stretch`, `beginRun`, `keptFor`, `endRun`, `ownerOf`, `ownedBy`, `struck`, `stretchesOf`, `frameEvents`, `piecesFor`, `hitboxActive`, `entitiesWith`); `crucible/TransformParts.h` (made public) | Core headers | What 2D's and 3D's hitboxes share |
 | `Physics.Sync`, `Step`, `WriteBack`, `Interpolate`, `Hitboxes` | Systems | Kept, so the benchmark's rows don't change |
 | `CharacterController`: `stepHeight`, `slopeLimit`, `gravityScale`, `stepSmoothing` | Component | Size and layers come from the Collider and RigidBody beside it |
-| `CharacterController.Move`, `Launch` (were `Physics.MoveCharacter`, `LaunchCharacter`); `CharacterMove` kept; `CharacterController.Capsule(radius, height)`*, `Body(layers, mask)`* | C# API | Moving a character; its body for game code making one |
-| `physics::controller::moveCharacter`*, `launchCharacter`*, `registerCharacterController`*, `unregisterCharacterController`* (C# `Crucible.Physics.Controller.Api`, internal) | Native API | The controller's, in a namespace of its own so its Api doesn't meet Physics' |
-| `editor.Inspector.AddCompanions<T>(Action<Entity> add)` | Editor API | Adding a controller adds a Kinematic RigidBody and a capsule Collider, one undo step; `CharacterControllerExtension`* |
-| `Scene.AddComponentUpgrade(component, upgrade)`*, `ComponentUpgrade`* (drafted as native `scenes::addComponentUpgrade`: scenes are read in C#) | Scene API | A plugin rewriting its old component as a scene or prefab is read, overrides too |
-| "CharacterController: its RigidBody is Dynamic; a character's body must be Kinematic"; "CharacterController: entity *n* has no capsule Collider and RigidBody; it moves without colliding"* | Warnings | Once per character |
-| `"Official"` gains `"Physics"` and `"CharacterController"` once; `"Plugins": 2`; `ProjectFile.Plugins`*, `Project.PluginsVersion`*, `Project.MovedIntoPlugins`* | Project format | Old projects keep working |
-| `PhysicsChecks` (`check-physics`*, `launcher.jit.physics`*, was `launcher.jit.import-settings`), `CharacterControllerChecks` (`check-character-controller`*, `launcher.jit.character-controller`*) | Plugin checks | Each plugin checking itself |
-| `RootMotionMovesTheTransformWithoutAHook` (built as "Root motion moves the transform without a hook and calls one installed instead"*), `AWorldReleasedIsToldToEachListener` ("A world released is told to each listener"*), `AModelsExtensionSectionIsCookedAndRead` (built as `AnExtensionAddsItsSectionFromTheModelsTriangles`*, with `AnExtensionsDefaultsAreLeftOutAndAnotherPluginsSettingsAreKept`*, `TurningAnExtensionOnImportsAgain`*, `GenerateCollisionCooksEachMesh`*, `AModelWithoutCollisionHasNoSection`*), `OldCollisionSettingsMoveUnderTheExtension` (`OldCollisionSettingsMoveUnderThePlugin`*), `AnOldCharacterControllerIsUpgraded`, `AProjectFromBeforeGetsThePhysicsPlugins` (`AnOldProjectListingItsPluginsGetsThoseTheEngineMovedIntoOnce`*); `Physics.Tests`*, `PluginSetup`*, `CollisionExtensionTests`*, `CollisionTestSupport.h`*; `CRUCIBLE_OFFICIAL_PLUGINS`* | Tests | The hooks, the upgrades, the plugins from C# |
+| `CharacterController.Move`, `Launch` (were `Physics.MoveCharacter`, `LaunchCharacter`); `CharacterMove` kept; `CharacterController.Capsule(radius, height)`, `Body(layers, mask)` | C# API | Moving a character; its body for game code making one |
+| `physics::controller::moveCharacter`, `launchCharacter`, `registerCharacterController`, `unregisterCharacterController` (C# `Crucible.Physics.Controller.Api`, internal) | Native API | The controller's, in a namespace of its own so its Api doesn't meet Physics' |
+| `editor.Inspector.AddCompanions<T>(Action<Entity> add)` | Editor API | Adding a controller adds a Kinematic RigidBody and a capsule Collider, one undo step; `CharacterControllerExtension` |
+| `Scene.AddComponentUpgrade(component, upgrade)`, `ComponentUpgrade` (drafted as native `scenes::addComponentUpgrade`: scenes are read in C#) | Scene API | A plugin rewriting its old component as a scene or prefab is read, overrides too |
+| "CharacterController: its RigidBody is Dynamic; a character's body must be Kinematic"; "CharacterController: entity *n* has no capsule Collider and RigidBody; it moves without colliding" | Warnings | Once per character |
+| `"Official"` gains `"Physics"` and `"CharacterController"` once; `"Plugins": 2`; `ProjectFile.Plugins`, `Project.PluginsVersion`, `Project.MovedIntoPlugins` | Project format | Old projects keep working |
+| `PhysicsChecks` (`check-physics`, `launcher.jit.physics`, was `launcher.jit.import-settings`), `CharacterControllerChecks` (`check-character-controller`, `launcher.jit.character-controller`) | Plugin checks | Each plugin checking itself |
+| `RootMotionMovesTheTransformWithoutAHook` (built as "Root motion moves the transform without a hook and calls one installed instead"), `AWorldReleasedIsToldToEachListener` ("A world released is told to each listener"), `AModelsExtensionSectionIsCookedAndRead` (built as `AnExtensionAddsItsSectionFromTheModelsTriangles`, with `AnExtensionsDefaultsAreLeftOutAndAnotherPluginsSettingsAreKept`, `TurningAnExtensionOnImportsAgain`, `GenerateCollisionCooksEachMesh`, `AModelWithoutCollisionHasNoSection`), `OldCollisionSettingsMoveUnderTheExtension` (`OldCollisionSettingsMoveUnderThePlugin`), `AnOldCharacterControllerIsUpgraded`, `AProjectFromBeforeGetsThePhysicsPlugins` (`AnOldProjectListingItsPluginsGetsThoseTheEngineMovedIntoOnce`); `Physics.Tests`, `PluginSetup`, `CollisionExtensionTests`, `CollisionTestSupport.h`; `CRUCIBLE_OFFICIAL_PLUGINS` | Tests | The hooks, the upgrades, the plugins from C# |
 
 ## Required components and colliders per shape (2026-12-10, ADR 0157)
 
 Names proposed before building and approved to build as drafted
-(2026-12-10). Placeholders until settled; those added or changed while
-building are marked *.
+(2026-12-10); settled by the owner as built, including those added or
+changed while building (2026-12-10).
 
 | Name | What it names | What it is |
 |---|---|---|
 | ADR 0157 "Required components and colliders per shape"; `docs/learning/required-components-and-colliders.md` | Decision record, learning note | This step |
 | `CRUCIBLE_HINT_REQUIRES(...)`; C# `[RequiresComponents(typeof(...), ...)]`, `RequiresComponentsAttribute` (`Components`) | Hint, attribute | What a component requires on its entity, added with it |
 | `CRUCIBLE_HINT_HOLDS(component, field, value)`; C# `[HoldsField(typeof(...), "Field", value)]`, `HoldsFieldAttribute` (`Component`, `Field`, `Value`) | Hint, attribute | A field of a required component held at a value |
-| `CRUCIBLE_HINT_SHOWN_WHEN(field, values...)`; C# `[ShownWhen("Field", values...)]`, `ShownWhenAttribute`; `SerializedField.ShownWhen`, `ShownWhenValues`, `ShownFor`* | Hint, attribute, field info | A field shown only while another holds one of the values |
-| "Required by CharacterController" (card text, Remove Component's tooltip); "Kinematic: held by CharacterController"; "Should be Kinematic: held by CharacterController"*; "Needs a CapsuleCollider, which it requires"* | Inspector text | What the cards say |
+| `CRUCIBLE_HINT_SHOWN_WHEN(field, values...)`; C# `[ShownWhen("Field", values...)]`, `ShownWhenAttribute`; `SerializedField.ShownWhen`, `ShownWhenValues`, `ShownFor` | Hint, attribute, field info | A field shown only while another holds one of the values |
+| "Required by CharacterController" (card text, Remove Component's tooltip); "Kinematic: held by CharacterController"; "Should be Kinematic: held by CharacterController"; "Needs a CapsuleCollider, which it requires" | Inspector text | What the cards say |
 | `editor.Inspector.SetUpRequired<T>(Action<Entity>)` (replaces ADR 0156's `AddCompanions`); `editor.Inspector.AddWarning<T>(Func<World, Entity, string?>)` | Editor API | An extension's set-up of what's required; a warning on a card |
-| `Shell.Requirements.cs`* (`RequirersOf`*, `HeldOf`*, `WarningsOf`*) | Editor internals | Reading the attributes |
+| `Shell.Requirements.cs` (`RequirersOf`, `HeldOf`, `WarningsOf`) | Editor internals | Reading the attributes |
 | `BoxCollider` (`size`, `offset`), `SphereCollider` (`radius`, `offset`), `CapsuleCollider` (`radius`, `height`, `offset`), `ConvexCollider` (`mesh`, `meshIndex`, `generateIfMissing`, `offset`), `MeshCollider` (`mesh`, `meshIndex`, `generateIfMissing`); each `friction`, `restitution`, `isTrigger` | Components | A collider per shape; `Collider` removed |
-| Icons box*, circle*, pill*, gem*, mountain* | Component icons | Box, Sphere, Capsule, Convex, Mesh colliders |
-| `ColliderUpgrade`*; an upgrade emptying a component no longer registered replaces it* | Scene upgrade | Old Colliders read as their shape's |
-| `Physics.CollidersOf(world, entity)`*, `Physics.DestroyShape`*, `Physics.DrawColliders`*; `MeshCollider.CreateMesh`*, `ConvexCollider.CreateHull`* | C# API | Which colliders an entity has; run-time shapes |
-| `ColliderDrawer<T>`*, `ColliderShape`* (native, internal), `BindingModel.ExternStructs`* | Internals | The model notice's drawer for both mesh kinds; physics' one description; BindGen naming another plugin's structs |
+| Icons box, circle, pill, gem, mountain | Component icons | Box, Sphere, Capsule, Convex, Mesh colliders |
+| `ColliderUpgrade`; an upgrade emptying a component no longer registered replaces it | Scene upgrade | Old Colliders read as their shape's |
+| `Physics.CollidersOf(world, entity)`, `Physics.DestroyShape`, `Physics.DrawColliders`; `MeshCollider.CreateMesh`, `ConvexCollider.CreateHull` | C# API | Which colliders an entity has; run-time shapes |
+| `ColliderDrawer<T>`, `ColliderShape` (native, internal), `BindingModel.ExternStructs` | Internals | The model notice's drawer for both mesh kinds; physics' one description; BindGen naming another plugin's structs |
 | "This entity has more than one collider; physics uses the BoxCollider"; "A RigidBody needs a collider on its entity" | Warnings | On the cards |
-| Joint's `other` filtered by `RigidBody`* (was `Collider`; drafted as no filter) | Hint | What the picker lists |
-| `RequiredComponentsTests`* (`RequiredComponentsAreAddedAndCantBeRemoved`, `AHeldFieldStaysAtItsValue`), `AnOldColliderBecomesItsShapesComponent`, `ACapsulesHeightNowIncludesItsEnds`; checks in `launcher.jit.character-controller`* (drafted as `launcher.jit.required-components`, `RequiredComponentsChecks`) | Tests | The rule, the upgrade, the inspector |
+| Joint's `other` filtered by `RigidBody` (was `Collider`; drafted as no filter) | Hint | What the picker lists |
+| `RequiredComponentsTests` (`RequiredComponentsAreAddedAndCantBeRemoved`, `AHeldFieldStaysAtItsValue`), `AnOldColliderBecomesItsShapesComponent`, `ACapsulesHeightNowIncludesItsEnds`; checks in `launcher.jit.character-controller` (drafted as `launcher.jit.required-components`, `RequiredComponentsChecks`) | Tests | The rule, the upgrade, the inspector |
