@@ -141,11 +141,18 @@ plugin should cost what it cost in the core. The editor may pay a little
   - Right-clicking empty space in the Assets panel should offer a new
     scene.
   - Nearly every field editing a 3-vector needs X/Y/Z labels, or
-    Pitch/Yaw/Roll for rotations. Settled (2026-12-12): rotations are
-    quaternion fields, shown as degrees, so the type decides: quaternions
-    get Pitch/Yaw/Roll (about X, Y, Z, as the Inspector already converts
-    them), 3-vectors X/Y/Z, 2-vectors X/Y, 4-vectors X/Y/Z/W; colours keep
-    their picker. No component keeps a rotation as three numbers.
+    Pitch/Yaw/Roll for rotations. Rotations are quaternion fields, shown
+    as three angles in degrees, which `CreateFromYawPitchRoll` composes
+    yaw about Y, then pitch about X, then roll about Z (Unity's Euler
+    order). In Transform's space (left-handed, Y up, Z forward, ADR 0024)
+    those really are yaw, pitch, and roll: positive pitch tips the nose
+    down, positive yaw turns right, positive roll raises the right side.
+    `BoneAttachment.rotation` is in the bone's space, whose axes depend on
+    the rig, so its angles are only turns about X, Y, Z. Proposed: Pitch/
+    Yaw/Roll only where a field opts in (a hint; Transform's rotation),
+    with a tooltip giving which way is positive; other rotations X/Y/Z;
+    3-vectors X/Y/Z, 2-vectors X/Y, 4-vectors X/Y/Z/W; colours keep their
+    picker.
   - `RigidBody.mass` shouldn't be a slider: it has a minimum and maximum,
     but it isn't really a range. (Its `CRUCIBLE_HINT_RANGE(0, 10000)`;
     others may be the same, such as `gravityScale`'s.)
