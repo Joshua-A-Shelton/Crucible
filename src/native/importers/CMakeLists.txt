@@ -80,8 +80,8 @@ if(WIN32)
         "${slang_SOURCE_DIR}/bin/slang-glslang.dll"
         "${slang_SOURCE_DIR}/bin/slang-glsl-module.dll"
         "${slang_SOURCE_DIR}/bin/slang-rt.dll"
-        "${dxc_SOURCE_DIR}/bin/x64/dxcompiler.dll"
-        "${dxc_SOURCE_DIR}/bin/x64/dxil.dll")
+        "${dxc_SOURCE_DIR}/bin/${CRUCIBLE_DOTNET_ARCH}/dxcompiler.dll"
+        "${dxc_SOURCE_DIR}/bin/${CRUCIBLE_DOTNET_ARCH}/dxil.dll")
 endif()
 # The core's headers; which form of the core is linked is up to each form below.
 target_include_directories(crucible_importers_objects PUBLIC

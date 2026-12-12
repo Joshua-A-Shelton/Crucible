@@ -43,11 +43,17 @@ endfunction()
 # NativeAOT (ADR 0001, 0011)
 # ---------------------------------------------------------------------------
 
+# .NET's name for the target architecture, which DXC's archive also uses.
+if(CRUCIBLE_ARM64)
+    set(CRUCIBLE_DOTNET_ARCH arm64)
+else()
+    set(CRUCIBLE_DOTNET_ARCH x64)
+endif()
 if(WIN32)
-    set(CRUCIBLE_DOTNET_RID win-x64)
+    set(CRUCIBLE_DOTNET_RID win-${CRUCIBLE_DOTNET_ARCH})
     set(_crucible_aot_static_suffix .lib)
 else()
-    set(CRUCIBLE_DOTNET_RID linux-x64)
+    set(CRUCIBLE_DOTNET_RID linux-${CRUCIBLE_DOTNET_ARCH})
     set(_crucible_aot_static_suffix .a)
 endif()
 

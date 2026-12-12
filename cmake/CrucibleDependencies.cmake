@@ -205,13 +205,33 @@ FetchContent_MakeAvailable(stb bc7enc_rdo cgltf meshoptimizer mikktspace ufbx dr
 #   DXC v1.9.2609 (University of Illinois/NCSA, approved for the editor and
 #     build only), Windows only: Slang loads it from beside itself to
 #     produce DXIL. Like Slag, Crucible builds DXIL only on Windows.
-# Both are pinned to the same archives as Slag's CI.
+# Both are pinned to the same archives as Slag's CI; the ARM64 Slang archives
+# are the same release's. DXC's one archive holds every architecture.
 # ---------------------------------------------------------------------------
+
+if(CRUCIBLE_ARM64)
+    set(_crucible_slang_windows slang-2026.18.2-windows-aarch64.zip
+        89d9c9b9a89d8f819239db0b33adf7d885b6ddba12d3a798f2cf8e6c8855361e)
+    set(_crucible_slang_linux slang-2026.18.2-linux-aarch64.tar.gz
+        3bd1fb739b9a7d51bbe9993af087fe9e52f32692cfb322a048c5047b70558547)
+else()
+    set(_crucible_slang_windows slang-2026.18.2-windows-x86_64.zip
+        747602aec6b3623658d55fea87492d71828e15d16802d7941204fde418ceee8e)
+    set(_crucible_slang_linux slang-2026.18.2-linux-x86_64.tar.gz
+        8a097d4365e1cab10265d0b0d77b461b5d30576f99ddc0521a35723c34cad816)
+endif()
+if(WIN32)
+    list(GET _crucible_slang_windows 0 _crucible_slang_archive)
+    list(GET _crucible_slang_windows 1 _crucible_slang_hash)
+else()
+    list(GET _crucible_slang_linux 0 _crucible_slang_archive)
+    list(GET _crucible_slang_linux 1 _crucible_slang_hash)
+endif()
 
 if(WIN32)
     FetchContent_Declare(slang
-        URL https://github.com/shader-slang/slang/releases/download/v2026.18.2/slang-2026.18.2-windows-x86_64.zip
-        URL_HASH SHA256=747602aec6b3623658d55fea87492d71828e15d16802d7941204fde418ceee8e
+        URL https://github.com/shader-slang/slang/releases/download/v2026.18.2/${_crucible_slang_archive}
+        URL_HASH SHA256=${_crucible_slang_hash}
         SOURCE_SUBDIR do-not-build)
     FetchContent_Declare(dxc
         URL https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.9.2609/dxc_2026_09_29.zip
@@ -220,8 +240,8 @@ if(WIN32)
     FetchContent_MakeAvailable(slang dxc)
 else()
     FetchContent_Declare(slang
-        URL https://github.com/shader-slang/slang/releases/download/v2026.18.2/slang-2026.18.2-linux-x86_64.tar.gz
-        URL_HASH SHA256=8a097d4365e1cab10265d0b0d77b461b5d30576f99ddc0521a35723c34cad816
+        URL https://github.com/shader-slang/slang/releases/download/v2026.18.2/${_crucible_slang_archive}
+        URL_HASH SHA256=${_crucible_slang_hash}
         SOURCE_SUBDIR do-not-build)
     FetchContent_MakeAvailable(slang)
 endif()

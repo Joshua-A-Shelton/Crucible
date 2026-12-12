@@ -44,6 +44,11 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
     string(APPEND CMAKE_C_FLAGS " ${CRUCIBLE_X86_FLAGS}")
     string(APPEND CMAKE_CXX_FLAGS " ${CRUCIBLE_X86_FLAGS}")
     message(STATUS "Crucible: x64 level ${CRUCIBLE_X86_LEVEL} (${CRUCIBLE_X86_FLAGS})")
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64)$")
+    set(CRUCIBLE_ARM64 ON)
+    message(STATUS "Crucible: ARM64")
+else()
+    message(FATAL_ERROR "Crucible builds for x64 and ARM64, not '${CMAKE_SYSTEM_PROCESSOR}'")
 endif()
 
 # For testing the SIMD types' scalar paths, which ARM64 and unknown CPUs rely

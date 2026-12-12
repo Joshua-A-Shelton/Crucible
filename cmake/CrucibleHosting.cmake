@@ -5,13 +5,15 @@
 # The SDK keeps them in its AppHost pack:
 #   <dotnet root>/packs/Microsoft.NETCore.App.Host.<rid>/<version>/runtimes/<rid>/native/
 # The runtime identifier varies (linux-x64, win-x64, and distribution builds
-# such as arch-x64), so the pack is found by pattern. The newest version wins.
+# such as arch-x64), so the pack is found by pattern, matching only the target
+# architecture: an SDK can hold other architectures' packs too (an ARM64
+# Windows SDK has win-x64 and win-x86 beside win-arm64). The newest version wins.
 
 get_filename_component(_crucible_dotnet_real "${DOTNET_EXECUTABLE}" REALPATH)
 get_filename_component(CRUCIBLE_DOTNET_ROOT "${_crucible_dotnet_real}" DIRECTORY)
 
 file(GLOB _crucible_nethost_headers
-    "${CRUCIBLE_DOTNET_ROOT}/packs/Microsoft.NETCore.App.Host.*/*/runtimes/*/native/nethost.h")
+    "${CRUCIBLE_DOTNET_ROOT}/packs/Microsoft.NETCore.App.Host.*-${CRUCIBLE_DOTNET_ARCH}/*/runtimes/*-${CRUCIBLE_DOTNET_ARCH}/native/nethost.h")
 if(NOT _crucible_nethost_headers)
     message(FATAL_ERROR "nethost not found under ${CRUCIBLE_DOTNET_ROOT}/packs; is the .NET SDK installed?")
 endif()
