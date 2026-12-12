@@ -737,6 +737,28 @@ int32_t spriteCurrentState(const ecs::World& world, ecs::Entity entity)
     return player != nullptr && player->machine != nullptr ? player->state : -1;
 }
 
+animation::StateMachinePlayback spriteStateMachinePlayback(const ecs::World& world, ecs::Entity entity)
+{
+    const Player* player = findPlayer(world, entity);
+    if (player == nullptr || player->machine == nullptr)
+    {
+        return {-1, 0.0f, -1, 0.0f};
+    }
+    // Sprites change frames, not blend them: a transition is over as it's taken.
+    return {player->state, player->phase, -1, 0.0f};
+}
+
+Result<float> spriteParameterValue(const ecs::World& world, ecs::Entity entity, std::string_view name)
+{
+    const Player* player = findPlayer(world, entity);
+    const int32_t index = player != nullptr && player->machine != nullptr ? player->machine->findParameter(name) : -1;
+    if (index < 0 || static_cast<uint32_t>(index) >= player->parameters.size())
+    {
+        return Status::NotFound;
+    }
+    return player->parameters[static_cast<uint32_t>(index)];
+}
+
 int32_t spriteFindState(ecs::World& world, ecs::Entity entity, std::string_view name)
 {
     const SpriteAnimator* animator = ecs::componentIdOf<SpriteAnimator> != ecs::invalidComponent

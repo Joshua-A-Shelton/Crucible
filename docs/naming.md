@@ -2663,3 +2663,9 @@ the owner as built, after trying it (2026-12-11).
 | `Shell.CreateAnimationStateMachine`, `SaveAnimationStateMachine` (added while building, internal) | Editor | |
 | `AnimationStateMachineWorkspaceChecks`, `launcher.jit.animation-state-machine`; `animation-state-machine.png`, `animation-state-machine-transition.png` | Checks | |
 | Importer version 4; `Walker.cranimstates.crmeta`, `Level.cranimstates.crmeta` | Files | The GUID out of the file |
+| Step 2, the live view (approved before building, 2026-12-11; `*` until settled): | | |
+| `StateMachinePlayback`* (`state`*, `phase`*, `transition`*, `transitionProgress`*), `stateMachinePlayback`*, `parameterValue`*; `MachinePlay::transition` (internal) | Native | What a machine is doing; a parameter's value |
+| `Animator.Playback`*, `Animator.Parameter`* | C# | The same, for games |
+| Toolbar "Preview"*/"Pause"* (tooltips "Select a character playing this state machine"*, "Playing: the game drives it"*), "Watching: …"*; section "Live"*, Trigger button "Set"*; hints "Select a character playing this state machine, then Preview or Play."*, "Preview or Play to see its parameters as they are, and set them."*, "It has no parameters."* | UI | |
+| `AnimationStateMachineWorkspace.Watched`*, `IsLive`*, `Live`*, `LiveParameters`*, `PreviewOrPause`*; `AnimationStateMachineDocument.SavedMachine`* (internal; `IsLive`, `PreviewOrPause`, `SavedMachine` added while building) | Editor | |
+| Native tests "A state machine's playback names its state and phase and the transition blending"*, "A parameter's value is read by name"*, "A sprite's state machine playback has no transition"*; `animation-state-machine-live.png`; "Watching it play"* in the learning note | Tests, checks, docs | |

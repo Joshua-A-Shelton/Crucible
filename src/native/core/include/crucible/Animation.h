@@ -161,6 +161,26 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE Result<void> trigger(ecs::World& world, ecs::Ent
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE int32_t currentState(const ecs::World& world, ecs::Entity entity);
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE int32_t findState(ecs::World& world, ecs::Entity entity, std::string_view name);
 
+// What an entity's state machine is doing now, for the editor's live view
+// (ADR 0165) and games' own debugging: the state it's in (-1 without a
+// machine), how far through it (0 to 1), and the transition blending into
+// it, by its place in the machine's file (-1 when none is), with how far
+// through the blend. A SpriteAnimator's machine switches states at once, so
+// it never has a transition blending.
+struct CRUCIBLE_EXPOSE StateMachinePlayback
+{
+    int32_t state;
+    float phase;
+    int32_t transition;
+    float transitionProgress;
+};
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE StateMachinePlayback stateMachinePlayback(const ecs::World& world, ecs::Entity entity);
+// A parameter of the entity's state machine as it is now, by name (a Bool's
+// or a Trigger's as 0 or 1). NotFound without a state machine or such a
+// parameter.
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE Result<float> parameterValue(const ecs::World& world, ecs::Entity entity,
+                                                             std::string_view parameter);
+
 // --- Events and windows (ADR 0081) ------------------------------------------
 
 enum class CRUCIBLE_EXPOSE AnimationEventKind : uint32_t

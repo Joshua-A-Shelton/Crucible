@@ -195,3 +195,62 @@ TEST_CASE("A transition at an exit time carries the frame's time past it")
         CHECK(worstBone(walker, reference, reference.sample(reference.clip(0), frames * step - 2.0f)) < 1e-3f);
     }
 }
+
+TEST_CASE("A state machine's playback names its state and phase and the transition blending")
+{
+    MachineBuilder machine;
+    const uint32_t speed = machine.parameter("Speed", assets::ParameterType::Float);
+    const uint32_t idle = machine.state("Idle", 3);
+    const uint32_t walk = machine.state("Walk", 2);
+    machine.transition(static_cast<int32_t>(idle), walk, 0.5f, -1, {test(speed, assets::ConditionOp::Greater, 0.5f)});
+    machine.transition(static_cast<int32_t>(walk), idle, 0, -1, {test(speed, assets::ConditionOp::Less, 0.5f)});
+    machine.install(machineId);
+    Character walker;
+    CHECK(stateMachinePlayback(*walker.world, walker.entity).state == -1); // no machine yet
+    walker.useMachine(machineId);
+
+    walker.step(0.2f);
+    StateMachinePlayback playback = stateMachinePlayback(*walker.world, walker.entity);
+    CHECK(playback.state == static_cast<int32_t>(idle));
+    CHECK(playback.phase > 0.0f);
+    CHECK(playback.phase < 1.0f);
+    CHECK(playback.transition == -1);
+
+    // Idle to Walk, the first transition, half a second of blend: halfway after a quarter.
+    REQUIRE(setFloat(*walker.world, walker.entity, "Speed", 1.0f));
+    walker.step(0.1f);
+    walker.step(0.25f);
+    playback = stateMachinePlayback(*walker.world, walker.entity);
+    CHECK(playback.state == static_cast<int32_t>(walk));
+    CHECK(playback.transition == 0);
+    CHECK(playback.transitionProgress == doctest::Approx(0.5f).epsilon(1e-3));
+    // Its blend over, nothing is blending.
+    walker.step(0.3f);
+    CHECK(stateMachinePlayback(*walker.world, walker.entity).transition == -1);
+    // A cut (no blend time) is over as it's taken.
+    REQUIRE(setFloat(*walker.world, walker.entity, "Speed", 0.0f));
+    walker.step(0.1f);
+    playback = stateMachinePlayback(*walker.world, walker.entity);
+    CHECK(playback.state == static_cast<int32_t>(idle));
+    CHECK(playback.transition == -1);
+}
+
+TEST_CASE("A parameter's value is read by name")
+{
+    MachineBuilder machine;
+    machine.parameter("Speed", assets::ParameterType::Float, 1.5f);
+    machine.parameter("Ready", assets::ParameterType::Bool);
+    machine.parameter("Wave", assets::ParameterType::Trigger);
+    machine.state("Idle", 3);
+    machine.install(machineId);
+    Character walker;
+    CHECK(parameterValue(*walker.world, walker.entity, "Speed").status() == Status::NotFound); // no machine yet
+    walker.useMachine(machineId);
+    walker.step(0.1f);
+    CHECK(parameterValue(*walker.world, walker.entity, "Speed").value() == doctest::Approx(1.5f));
+    REQUIRE(setBool(*walker.world, walker.entity, "Ready", true));
+    REQUIRE(trigger(*walker.world, walker.entity, "Wave"));
+    CHECK(parameterValue(*walker.world, walker.entity, "Ready").value() == 1.0f);
+    CHECK(parameterValue(*walker.world, walker.entity, "Wave").value() == 1.0f);
+    CHECK(parameterValue(*walker.world, walker.entity, "Steady").status() == Status::NotFound);
+}

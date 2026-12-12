@@ -4,7 +4,7 @@
 Built, and tried by the owner; names settled as built (2026-12-11;
 docs/naming.md).
 Its first step: editing. The second, a live view of a character playing
-the machine, follows as a step of its own.
+the machine, is built too (below); its names are marked `*` until settled.
 
 ## Context
 
@@ -89,6 +89,38 @@ Decided with the owner (2026-12-11):
   transition highlighted, its parameters shown and set while the scene
   previews.
 
+## Step 2: the live view
+
+Decided with the owner (2026-12-11):
+
+- **It watches the selected entity** when its `StateMachineAnimationSource`
+  (or the 2D one) plays this machine, and nothing otherwise, as the
+  Inspector does. The toolbar says whose ("Watching: Walker").
+- **A Preview button in the tab** runs the same scene preview as the
+  Inspector's strip (ADR 0161; nothing reaches the scene), or pauses it.
+  The strip starts it paused when the entity is selected, so the tab is
+  live, standing still, as soon as the character is selected. In Play the
+  game drives it and the button is off.
+- **A Live section** under Parameters, while it animates: each parameter as
+  the character has it now; changing a Float or a Bool, or Set on a
+  Trigger, sets the character's, never the file's. The defaults above stay
+  the file's.
+- **The graph lights what's playing:** the current state filled with the
+  theme's `playing` colour and outlined, a bar along its bottom for how far
+  through it is; the transition blending drawn in accent with a dot moving
+  along it as the blend goes.
+- **The engine says what a machine is doing:** `stateMachinePlayback` gives
+  the state, its phase, and the transition blending (by its place in the
+  file, which the runtime now remembers as it takes one) with how far
+  through; `parameterValue` gives a parameter's value. Both cover the 3D
+  and sprite animators, and games get them as `Animator.Playback` and
+  `Animator.Parameter`. Sprites switch states at once, so they never have
+  a transition blending.
+- What plays is the machine as last saved, so the tab matches its states
+  and transitions to the graph by name: an unsaved rename shows nothing lit
+  until it's saved. Saving reimports it, and the running preview picks the
+  new one up from its start state.
+
 ## Names
 
 - `AnimationStateMachineDefinition` (with `Parameter`, `State`, `BlendClip`,
@@ -106,3 +138,16 @@ Decided with the owner (2026-12-11):
 - `AnimationStateMachineWorkspaceChecks`, `launcher.jit.animation-state-machine`;
 - `docs/learning/state-machine-graphs.md`, "Editing state machines as
   graphs".
+
+Step 2, marked `*` in docs/naming.md until settled:
+- native `StateMachinePlayback` (`state`, `phase`, `transition`,
+  `transitionProgress`), `stateMachinePlayback`, `parameterValue`; C#
+  `Animator.Playback`, `Animator.Parameter`;
+- the toolbar's Preview button ("Preview", "Pause") and "Watching: …"; the
+  "Live" section and its Triggers' "Set";
+- `AnimationStateMachineWorkspace.Watched`, `IsLive`, `Live`,
+  `LiveParameters`, `PreviewOrPause`; `AnimationStateMachineDocument.SavedMachine`;
+- native tests "A state machine's playback names its state and phase and the
+  transition blending", "A parameter's value is read by name", "A sprite's
+  state machine playback has no transition"; `animation-state-machine-live.png`;
+- a "Watching it play" section in the learning note.

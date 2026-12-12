@@ -36,7 +36,6 @@ internal sealed partial class AnimationStateMachineWorkspace : Workspace
         _problem.Classes.Add("warning");
         Toolbar.Add(new Command("AnimationStateMachine.AddState", "Add State", () => AddStateAt(Graph.Center())), "plus");
         Toolbar.Add(new Command("AnimationStateMachine.Frame", "Frame All", () => Graph.FrameAll()), "scan");
-        Toolbar.Add(_problem);
         Commands.Add(new Command("AnimationStateMachine.Undo", "Undo", () => StateMachine?.Undo())
         {
             Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.Z),
@@ -62,6 +61,7 @@ internal sealed partial class AnimationStateMachineWorkspace : Workspace
         left.Add(parametersHeading);
         left.Add(_parameters);
         left.Add(addParameter);
+        BuildLive(left);
         Label detailsHeading = new("Details");
         detailsHeading.Classes.Add("field-header");
         StackPanel right = new() { Spacing = 6, Margin = new Thickness(8) };
@@ -104,6 +104,7 @@ internal sealed partial class AnimationStateMachineWorkspace : Workspace
 
     public override void Tick()
     {
+        TickLive();
         // Changed on disk (by hand, or undone in Assets) while nothing here is unsaved: read again.
         if (StateMachine is { IsDirty: false } machine && _shell.Project is { } project)
         {

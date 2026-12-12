@@ -648,9 +648,11 @@ struct MachinePlay
     StatePlay previous;
     float fadeElapsed = 0;
     float fadeDuration = 0;
+    int32_t transition = -1; // the transition last taken, by its place in the file (ADR 0165)
 
-    void enter(uint32_t state, float blendSeconds)
+    void enter(uint32_t state, float blendSeconds, int32_t taken)
     {
+        transition = taken;
         if (blendSeconds > 0 && current.state >= 0)
         {
             previous = current;
@@ -904,6 +906,7 @@ void sync(Pose& pose, const Animator& animator, const Source& source)
         play.current = StatePlay{};
         play.previous = StatePlay{};
         play.fadeDuration = 0;
+        play.transition = -1;
         if (machine != nullptr)
         {
             for (const assets::StateParameter& parameter : machine->parameters)
@@ -1957,7 +1960,7 @@ float advanceBase(Pose& pose, float delta)
     {
         consumeTriggers(*play.machine, static_cast<uint32_t>(taken), play.parameters.span());
         const assets::StateTransition& transition = play.machine->transitions[static_cast<uint32_t>(taken)];
-        play.enter(transition.to, transition.blendSeconds);
+        play.enter(transition.to, transition.blendSeconds, taken);
         refreshState(pose, play.current);
         return std::min(pastExit(transition, progress), delta);
     }
@@ -2485,6 +2488,46 @@ int32_t currentState(const ecs::World& world, ecs::Entity entity)
         return render2d::spriteCurrentState(world, entity);
     }
     return playsMachine(*pose) ? pose->machine.current.state : -1;
+}
+
+StateMachinePlayback stateMachinePlayback(const ecs::World& world, ecs::Entity entity)
+{
+    const Pose* pose = findPose(world, entity);
+    if (pose == nullptr)
+    {
+        return render2d::spriteStateMachinePlayback(world, entity);
+    }
+    StateMachinePlayback playback{-1, 0.0f, -1, 0.0f};
+    if (!playsMachine(*pose))
+    {
+        return playback;
+    }
+    const MachinePlay& play = pose->machine;
+    playback.state = play.current.state;
+    playback.phase = play.current.phase;
+    // A transition counts while its blend runs; one without a blend is over as it's taken.
+    if (play.fadeDuration > 0 && play.previous.state >= 0)
+    {
+        playback.transition = play.transition;
+        playback.transitionProgress = std::min(play.fadeElapsed / play.fadeDuration, 1.0f);
+    }
+    return playback;
+}
+
+Result<float> parameterValue(const ecs::World& world, ecs::Entity entity, std::string_view parameter)
+{
+    const Pose* pose = findPose(world, entity);
+    if (pose == nullptr)
+    {
+        return render2d::spriteParameterValue(world, entity, parameter);
+    }
+    const MachinePlay& play = pose->machine;
+    const int32_t index = playsMachine(*pose) ? play.machine->findParameter(parameter) : -1;
+    if (index < 0 || static_cast<uint32_t>(index) >= play.parameters.size())
+    {
+        return Status::NotFound;
+    }
+    return play.parameters[static_cast<uint32_t>(index)];
 }
 
 int32_t findState(ecs::World& world, ecs::Entity entity, std::string_view name)

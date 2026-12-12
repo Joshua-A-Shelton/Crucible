@@ -27,6 +27,9 @@ Result<void> setSpriteParameter(ecs::World& world, ecs::Entity entity, std::stri
 // -1 when the entity has no SpriteAnimator playing a state machine.
 int32_t spriteCurrentState(const ecs::World& world, ecs::Entity entity);
 int32_t spriteFindState(ecs::World& world, ecs::Entity entity, std::string_view name);
+// Behind animation::stateMachinePlayback and parameterValue (ADR 0165).
+animation::StateMachinePlayback spriteStateMachinePlayback(const ecs::World& world, ecs::Entity entity);
+Result<float> spriteParameterValue(const ecs::World& world, ecs::Entity entity, std::string_view name);
 
 // Forgets a sprite clip or state machine read, so it's read again; whether
 // one was.

@@ -196,7 +196,7 @@ internal sealed partial class AnimationStateMachineWorkspace
                 FrameAll();
             }
             Vector4 text = Shell.ThemeColor("text"), muted = Shell.ThemeColor("muted"), accent = Shell.ThemeColor("accent"), edge = Shell.ThemeColor("edge");
-            Vector4 control = Shell.ThemeColor("control"), header = Shell.ThemeColor("header");
+            Vector4 control = Shell.ThemeColor("control"), header = Shell.ThemeColor("header"), onAccent = Shell.ThemeColor("on-accent");
             _used.Clear();
 
             // A grid, faint, every 40 units.
@@ -214,13 +214,22 @@ internal sealed partial class AnimationStateMachineWorkspace
                 }
             }
 
+            // What the watched character is doing (ADR 0165's live view): its state and the transition blending.
+            var live = _workspace.Live;
             List<Machine.Transition> transitions = document.Machine.Transitions;
+            Vector2? blendDot = null; // drawn over the boxes, so it shows as the blend leaves one
             for (int i = 0; i < transitions.Count; ++i)
             {
                 if (Arrow(document, transitions[i]) is { } arrow)
                 {
                     bool selected = i == _workspace.SelectedTransition;
-                    DrawArrow(canvas, ToLocal(arrow.From), ToLocal(arrow.To), selected ? accent : muted, selected ? 2.5f : 1.5f);
+                    bool blending = live is { } now && now.Transition == i;
+                    Vector2 from = ToLocal(arrow.From), to = ToLocal(arrow.To);
+                    DrawArrow(canvas, from, to, selected || blending ? accent : muted, selected || blending ? 2.5f : 1.5f);
+                    if (blending)
+                    {
+                        blendDot = Vector2.Lerp(from, to, live!.Value.Progress);
+                    }
                 }
             }
             if (_linking is { } linking && document.Layout.TryGetValue(linking, out Vector2 linkFrom))
@@ -235,22 +244,41 @@ internal sealed partial class AnimationStateMachineWorkspace
                 Vector2 position = ToLocal(at);
                 bool any = key == AnimationStateMachineDocument.AnyStateKey;
                 bool selected = !any && key == _workspace.SelectedState;
-                canvas.FillRect(position, box, any ? header : control, 5 * _zoom);
-                canvas.StrokeRect(position, box, selected ? accent : edge, selected ? 2 : 1, new Vector4(5 * _zoom));
+                // The state playing: solid accent, dark text, so it reads at a glance in motion.
+                bool playing = !any && live is { } current && current.State == key;
+                canvas.FillRect(position, box, playing ? accent : any ? header : control, 5 * _zoom);
+                canvas.StrokeRect(position, box, playing && selected ? text : selected || playing ? accent : edge,
+                    selected || playing ? 2 : 1, new Vector4(5 * _zoom));
+                if (playing)
+                {
+                    // How far through the state it is: a dark bar on a faint track, inside its bottom edge.
+                    float through = Math.Clamp(live!.Value.Phase, 0, 1);
+                    Vector2 track = position + new Vector2(6 * _zoom, box.Y - 9 * _zoom);
+                    Vector2 span = new(box.X - 12 * _zoom, 5 * _zoom);
+                    canvas.FillRect(track, span, onAccent with { W = 0.25f }, 2.5f * _zoom);
+                    canvas.FillRect(track, span with { X = span.X * through }, onAccent, 2.5f * _zoom);
+                }
                 if (!any && key == start)
                 {
-                    // The start state: an accent bar down its left side, and a badge above.
-                    canvas.FillRect(position, new Vector2(4 * _zoom, box.Y), accent, new Vector4(5 * _zoom, 0, 0, 5 * _zoom));
+                    // The start state: a bar down its left side, and a badge above.
+                    canvas.FillRect(position, new Vector2(4 * _zoom, box.Y), playing ? onAccent : accent, new Vector4(5 * _zoom, 0, 0, 5 * _zoom));
                     Text(canvas, "Start", position + new Vector2(0, -16), accent);
                 }
                 string label = any ? "Any State" : key;
                 if (Shaped(label) is { } layout && _zoom >= 0.5f)
                 {
-                    Vector2 centred = position + (box - layout.Size) * 0.5f;
+                    // Raised a little on the state playing, clear of its bar.
+                    Vector2 centred = position + (box - layout.Size) * 0.5f - new Vector2(0, playing ? 3 * _zoom : 0);
                     canvas.PushClip(position, box);
-                    canvas.DrawText(layout, new Vector2(MathF.Round(centred.X), MathF.Round(centred.Y)), any ? muted : text);
+                    canvas.DrawText(layout, new Vector2(MathF.Round(centred.X), MathF.Round(centred.Y)), playing ? onAccent : any ? muted : text);
                     canvas.PopClip();
                 }
+            }
+            if (blendDot is { } dot)
+            {
+                // A dot travelling along the transition as the blend goes, ringed to stand off what's under it.
+                canvas.FillRect(dot - new Vector2(9), new Vector2(18), Shell.ThemeColor("field"), 9);
+                canvas.FillRect(dot - new Vector2(7), new Vector2(14), accent, 7);
             }
             foreach (string stale in _texts.Keys.Where(key => !_used.Contains(key)).ToList())
             {

@@ -58,6 +58,21 @@ out of step the way a list of small reversible operations can. Edits of
 one field in quick succession (dragging a box, scrubbing a number) join
 into one step, so one undo takes back the whole drag.
 
+## Watching it play
+
+A graph shows what *can* happen; while tuning, you want to see what *does*.
+With a character selected and previewing (or the game playing), the graph
+lights the state it's in, a bar for how far through, and the transition
+it's blending along, a dot moving as the blend goes. Its parameters show
+live beside the graph, and setting one there pokes the character, not the
+file: a quick way to ask "what happens if Speed goes to 0.5?".
+
+The editor shows what the engine is running, which is the file as last
+saved, not the edits on screen. It matches the two by name, which is why a
+renamed state stays dark until it's saved. Engines differ here: some
+recompile the graph on every edit so the preview follows at once, at the
+cost of a running character jumping about while you type.
+
 ## Asking the importer
 
 The editor can hold a machine the importer would refuse: a state with no

@@ -243,3 +243,29 @@ TEST_CASE("A sprite clip read again is played as changed")
     hero.step(0.05f);
     CHECK(hero.region().x == 96);
 }
+
+TEST_CASE("A sprite's state machine playback has no transition")
+{
+    MachineBuilder machine;
+    const uint32_t jump = machine.parameter("Jump", assets::ParameterType::Trigger);
+    const uint32_t walk = machine.state("Walk", walkId);
+    const uint32_t air = machine.state("Jump", jumpId, 1, false);
+    machine.transition(static_cast<int32_t>(walk), air, 0.25f, -1, {{jump, assets::ConditionOp::Set, 0}});
+    machine.install(machineId);
+    Hero hero(0, machineId);
+    hero.step(0.05f);
+    StateMachinePlayback playback = stateMachinePlayback(*hero.world, hero.entity);
+    CHECK(playback.state == static_cast<int32_t>(walk));
+    CHECK(playback.phase >= 0.0f);
+    CHECK(playback.phase < 1.0f);
+    CHECK(parameterValue(*hero.world, hero.entity, "Jump").value() == 0.0f);
+    REQUIRE(trigger(*hero.world, hero.entity, "Jump"));
+    CHECK(parameterValue(*hero.world, hero.entity, "Jump").value() == 1.0f);
+    // Even with a blend time, sprites switch at once.
+    hero.step(0.05f);
+    playback = stateMachinePlayback(*hero.world, hero.entity);
+    CHECK(playback.state == static_cast<int32_t>(air));
+    CHECK(playback.transition == -1);
+    CHECK(parameterValue(*hero.world, hero.entity, "Jump").value() == 0.0f);
+    CHECK(parameterValue(*hero.world, hero.entity, "Fly").status() == Status::NotFound);
+}

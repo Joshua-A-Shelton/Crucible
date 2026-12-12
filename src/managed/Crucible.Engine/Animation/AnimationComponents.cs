@@ -93,6 +93,17 @@ public partial struct Animator
     public static int FindState(World world, Entity entity, string name) => Api.FindState(world.Live, entity, name);
 
     /// <summary>
+    /// What the entity's state machine is doing now (ADR 0165): its state
+    /// (-1 without a machine), how far through it, and the transition
+    /// blending into it (-1 for none) by its place in the file, with how far
+    /// through the blend. A SpriteAnimator's never has one blending.
+    /// </summary>
+    public static StateMachinePlayback Playback(World world, Entity entity) => Api.StateMachinePlayback(world.Live, entity);
+
+    /// <summary>A parameter of the entity's state machine as it is now (a Bool's or Trigger's as 0 or 1); throws if it has none of that name.</summary>
+    public static float Parameter(World world, Entity entity, string name) => Api.ParameterValue(world.Live, entity, name);
+
+    /// <summary>
     /// The world's events from the last animation update, by timestamp, into
     /// <paramref name="into"/> as far as it holds; returns how many there are.
     /// </summary>

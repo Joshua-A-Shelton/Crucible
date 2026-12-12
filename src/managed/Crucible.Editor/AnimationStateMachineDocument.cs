@@ -51,7 +51,37 @@ internal sealed class AnimationStateMachineDocument
     public bool IsDirty => History.IsDirty;
 
     /// <summary>The file as it was read or last saved: a change on disk to something else reloads it while nothing is unsaved.</summary>
-    public string SavedText { get; private set; }
+    public string SavedText
+    {
+        get;
+        private set
+        {
+            field = value;
+            _saved = null;
+        }
+    }
+
+    private AnimationStateMachineDefinition? _saved;
+
+    /// <summary>The machine as last saved: what a playing character runs (the live view matches it to the graph by name).</summary>
+    public AnimationStateMachineDefinition SavedMachine
+    {
+        get
+        {
+            if (_saved is null)
+            {
+                try
+                {
+                    _saved = AnimationStateMachineDefinition.Parse(SavedText);
+                }
+                catch (System.Text.Json.JsonException)
+                {
+                    _saved = new AnimationStateMachineDefinition();
+                }
+            }
+            return _saved;
+        }
+    }
 
     /// <summary>After any change: an edit, an undo or redo, a save, or a reload.</summary>
     public event Action? Changed;

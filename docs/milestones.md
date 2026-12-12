@@ -1824,8 +1824,11 @@ step with design questions first.
   a `.cranimstates` opens in a tab of its own, a graph of its states and
   transitions with Parameters and Details beside it, its own undo, and
   Ctrl+S; the layout, and now the GUID, in its sidecar's new Editor
-  section; Create > Animation State Machine. Built (2026-12-11); the live
-  view of a playing character is its next step.
+  section; Create > Animation State Machine. Built (2026-12-11). Its live
+  view: the selected character previewed from the tab, its state and
+  blending transition lit on the graph, its parameters shown and set in a
+  Live section (`Animator.Playback`, `Animator.Parameter`). Built
+  (2026-12-11).
 
 ## After the review: the first game
 

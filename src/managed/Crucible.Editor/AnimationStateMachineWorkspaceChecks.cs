@@ -1,10 +1,12 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
+using Crucible.Animation;
 using Crucible.Assets;
 using Crucible.Assets.Importers;
 using Crucible.Ecs;
 using Crucible.Loop;
 using Crucible.Platform;
+using Crucible.Scenes;
 using Crucible.UI;
 using H = Crucible.Editor.HierarchyChecks;
 using V = Crucible.Editor.ViewportChecks;
@@ -23,7 +25,10 @@ namespace Crucible.Editor;
 /// kept) and the layout in its sidecar, read back as it was when the tab
 /// opens again. Create makes a new one and opens it. The window is saved as
 /// animation-state-machine.png, and with a transition selected as
-/// animation-state-machine-transition.png.
+/// animation-state-machine-transition.png. Then the live view: the Walker
+/// selected and previewed from the tab, its blend to Wave and its parameters
+/// seen, Speed set from Live on the character only, paused, and ended by
+/// selecting nothing; saved mid-blend as animation-state-machine-live.png.
 /// </summary>
 [System(Phases.RenderPrepare)]
 internal sealed class AnimationStateMachineWorkspaceChecks : GameSystem
@@ -74,7 +79,8 @@ internal sealed class AnimationStateMachineWorkspaceChecks : GameSystem
     private IEnumerable<int> Script()
     {
         Shell shell = Shell.Current ?? throw new InvalidOperationException("No editor shell");
-        AssetChecks.OpenCopy(shell, Path.Combine(Path.GetFullPath(_folder), "animation-state-machine"), null);
+        AssetChecks.OpenCopy(shell, Path.Combine(Path.GetFullPath(_folder), "animation-state-machine"),
+            Path.Combine("Assets", "Scenes", "Walk.crscene"));
         shell.RestoreLayout(null);
         yield return 3;
         AssetDatabase database = shell.Database!;
@@ -211,6 +217,62 @@ internal sealed class AnimationStateMachineWorkspaceChecks : GameSystem
               File.Exists(shell.Project!.FileOf(made) + Sidecar.Extension),
             "Create > Animation State Machine makes New Animation State Machine.cranimstates, with a sidecar", made ?? "none");
         Check(made is not null && database.Find(made) is { } created && Tab(shell, created.Id) is not null, "and opens it in its tab");
+
+        // The live view (step 2): the Walker selected, previewed from the tab.
+        shell.OpenAsset(database.Find(path)!);
+        yield return 3;
+        AnimationStateMachineWorkspace? live = Tab(shell, id);
+        World world = shell.World;
+        Entity walker = SceneIds.Of(world).Entities.FirstOrDefault(entity =>
+            shell.LabelOf(entity) == "Walker" && world.Has(entity, Components.Of<StateMachineAnimationSource>()));
+        Check(live is not null && !walker.IsNull, "the tab is open again, and the scene has the Walker");
+        if (live is null || walker.IsNull)
+        {
+            yield break;
+        }
+        yield return 2;
+        Check(live.Watched.IsNull && live.Live is null, "with nothing selected it watches nothing");
+        shell.Selection.Set([walker]);
+        yield return 2;
+        // The Inspector's strip starts its preview paused once shown, so the tab is live already, standing still.
+        Check(live.Watched.Value == walker.Value && !shell.ScenePreviewClock.IsRunning && live.Live is not null,
+            "selecting the Walker watches it, standing still", live.Live?.ToString() ?? "nothing live");
+        // Its saved machine: Idle to Wave on Speed above 0 comes first, a quarter-second blend.
+        live.PreviewOrPause();
+        bool sawBlend = false;
+        long started = Environment.TickCount64;
+        while (Environment.TickCount64 - started < 15000 && !(sawBlend && live.Live?.State == "Wave"))
+        {
+            if (live.Live is { Transition: >= 0 } blending && blending.Progress is > 0 and < 1 &&
+                document.Machine.Transitions[blending.Transition] is { From: "Idle", To: "Wave" })
+            {
+                if (!sawBlend)
+                {
+                    V.Save(shell.Main.Surface, Path.Combine(_folder, "animation-state-machine-live.png"));
+                }
+                sawBlend = true;
+            }
+            yield return 1;
+        }
+        Check(live.IsLive && sawBlend && live.Live?.State == "Wave",
+            "Preview animates it: the graph sees Idle blend to Wave, then Wave playing", live.Live?.ToString() ?? "nothing live");
+        Check(live.LiveParameters.TryGetValue("Speed", out float speed) && MathF.Abs(speed - 1.7f) < 1e-4f,
+            "the Live section reads its parameters as they are", string.Join(", ", live.LiveParameters));
+        // Set from Live: the character's value, not the file's.
+        NumberField? liveSpeed = H.Descendants(live).OfType<NumberField>().LastOrDefault();
+        if (liveSpeed is not null)
+        {
+            liveSpeed.Value = 0.5;
+        }
+        yield return 3;
+        Check(MathF.Abs(Animator.Parameter(world, walker, "Speed") - 0.5f) < 1e-4f && document.Machine.FindParameter("Speed")!.Default == 1.7f &&
+              !document.IsDirty, "setting it in Live sets the character's, not the file's");
+        live.PreviewOrPause();
+        yield return 2;
+        Check(!shell.ScenePreviewClock.IsRunning && live.IsLive, "the button pauses the preview, still shown");
+        shell.Selection.Set([]);
+        yield return 3;
+        Check(live.Watched.IsNull && !live.IsLive && live.Live is null, "selecting nothing ends it");
     }
 
     private static AnimationStateMachineWorkspace? Tab(Shell shell, AssetId id) =>
