@@ -1,3 +1,8 @@
+# Text files have LF line endings in every checkout, as .editorconfig says,
+# whatever a machine's core.autocrlf: tests compare generated text with raw
+# string literals, which take their line endings from the checked-out file.
+* text=auto eol=lf
+
 # Windows batch files need CRLF line endings to run reliably.
 *.cmd text eol=crlf
 *.bat text eol=crlf
