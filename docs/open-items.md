@@ -148,7 +148,8 @@ plugin should cost what it cost in the core. The editor may pay a little
     those really are yaw, pitch, and roll: positive pitch tips the nose
     down, positive yaw turns right, positive roll raises the right side.
     `BoneAttachment.rotation` is in the bone's space, whose axes depend on
-    the rig, so its angles are only turns about X, Y, Z. Proposed: Pitch/
+    the rig, so its angles are only turns about X, Y, Z. Decided by the
+    owner (2026-12-12): Pitch/
     Yaw/Roll only where a field opts in (a hint; Transform's rotation),
     with a tooltip giving which way is positive; other rotations X/Y/Z;
     3-vectors X/Y/Z, 2-vectors X/Y, 4-vectors X/Y/Z/W; colours keep their
