@@ -1850,3 +1850,7 @@ in Slag's `slag.slang` (Slag ADRs 0073, 0074), with no entry point named
 `main`, and built for Metal too. Much of the rest is expected to carry
 over. Decide then what Crucible takes on with it (macOS as a target, its
 platform layer and packages) and in what order.
+
+**Also before it starts** (the owner, 2026-12-12): choosing the GPU and
+backend, with a fallback to a software GPU when there's no hardware one
+(docs/open-items.md).

@@ -120,6 +120,46 @@ plugin should cost what it cost in the core. The editor may pay a little
 
 ## Revisit (owner's notes)
 
+- Findings from the owner trying the installed editor (2026-12-12):
+  - The Assets panel lists the project's plugins (under Assets), where
+    they do nothing; they shouldn't appear there.
+  - Each project should remember its own last layout, or at least a new
+    project shouldn't open tabs for panels that don't exist in it (a
+    plugin's, from the last project). The layout is one per user today
+    (`editor.json`).
+  - Right-clicking empty space in the Assets panel should offer a new
+    scene.
+  - Nearly every field editing a 3-vector needs X/Y/Z labels, or
+    Pitch/Yaw/Roll for rotations.
+  - `RigidBody.mass` shouldn't be a slider: it has a minimum and maximum,
+    but it isn't really a range. (Its `CRUCIBLE_HINT_RANGE(0, 10000)`;
+    others may be the same, such as `gravityScale`'s.)
+
+- Choosing the GPU and backend, and a software fallback (owner,
+  2026-12-12; before the game's vertical slice): a player or developer
+  can pick which GPU and which backend Crucible runs on, and with no
+  hardware GPU that qualifies it falls back to a software one rather than
+  failing. Today `render::initialize` takes Slag's first device (high
+  performance first), never sets `InstanceDesc::allowSoftwareDevices`, so
+  software devices are filtered out, and the backend is chosen only by the
+  launcher's `--backend` option. To decide: where the choice lives
+  (launcher options, editor settings, a packaged game's settings), whether
+  the fallback is logged or shown, and whether the tests run on WARP in
+  hosted Windows CI. Software means WARP on D3D12 for now; lavapipe lacks
+  `VK_EXT_descriptor_heap` (Slag's CLAUDE.md §12). → 0008 (Slag)
+
+- Hide friction and restitution on triggers (owner, 2026-12-12; to do
+  when the week's budget refreshes): a trigger makes no contacts, so both
+  fields do nothing there. Mark them `CRUCIBLE_HINT_SHOWN_WHEN(isTrigger,
+  false)` on every collider that has `isTrigger` (the 3D and 2D shapes;
+  check chains and the tilemap collider), and check that `ShownWhen`
+  matches a bool. Decided against a separate trigger component: it would
+  duplicate every shape and everything that handles colliders, and make
+  switching between solid and trigger an archetype change. Regions that
+  do more than detect (water, gravity, reverb zones) get components of
+  their own that require a trigger collider, as `CharacterController`
+  requires its capsule (ADR 0157). → 0157, 0159
+
 - The installed editor (ADR 0166), once it has been used for a while:
   whether to add Close Project (back to the start screen), versions side
   by side, or an installer or package to hand to others. The Windows Start
