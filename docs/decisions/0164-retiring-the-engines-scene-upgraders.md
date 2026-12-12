@@ -1,7 +1,7 @@
 # 0164 — Retiring the engine's scene upgraders
 
-**Status:** Accepted (2026-12-11), the step ADR 0162 left for later. Names
-marked `*` in docs/naming.md until the owner settles them. Removes what
+**Status:** Accepted (2026-12-11), the step ADR 0162 left for later. Tried by
+the owner; names settled as built (2026-12-11; docs/naming.md). Removes what
 ADRs 0138, 0156, 0157, and 0159 added to read old scenes; keeps the tools
 they were built with, bar one.
 
@@ -43,7 +43,7 @@ Decided with the owner (2026-12-11):
   `CharacterController2DUpgrade`, `CharacterController`'s upgrade, and
   Tilemap's two `[FormerlyNamed]`. Their tests go, and the plugins'
   self-checks that opened an old scene now open an empty one
-  (`Empty.crscene`*) to do the rest of their checks in.
+  (`Empty.crscene`) to do the rest of their checks in.
 - **The tools kept, bar one.** Renaming or reshaping a component after a
   game has shipped levels is common and painful without help, and the
   tools cost nothing until an old name is read:
@@ -53,7 +53,7 @@ Decided with the owner (2026-12-11):
   - `CRUCIBLE_HINT_FORMERLY` goes, with BindGen's reading of it: nothing
     used it even before.
   With the engine's uses gone, the kept tools get tests of their own
-  (`ComponentUpgradeTests`*), so they don't quietly break.
+  (`ComponentUpgradeTests`), so they don't quietly break.
 
 ## Consequences
 
@@ -71,9 +71,9 @@ Decided with the owner (2026-12-11):
 
 ## Names
 
-- tests `ComponentUpgradeTests`* (`AnUpgradeRewritesAnOldComponentAsASceneIsRead`*,
-  `ARenamedComponentIsReadByItsFormerName`*), with their components
+- tests `ComponentUpgradeTests` (`AnUpgradeRewritesAnOldComponentAsASceneIsRead`,
+  `ARenamedComponentIsReadByItsFormerName`), with their components
   `UpgradeHealth`, `UpgradeMover`, and `UpgradeBody` (test-only);
-- `Empty.crscene`*, the self-checks' scene;
-- a "When a saved component changes"* section in
+- `Empty.crscene`, the self-checks' scene;
+- a "When a saved component changes" section in
   `docs/learning/scenes.md`.

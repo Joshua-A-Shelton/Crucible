@@ -2635,12 +2635,12 @@ the owner as built, after trying it (2026-12-11). The ADR 0162 rows above carry 
 
 ## Retiring the engine's scene upgraders (2026-12-11, ADR 0164)
 
-Approved before building by the owner (2026-12-11); marked `*` until
-settled.
+Approved before building by the owner (2026-12-11); names settled by
+the owner as built (2026-12-11).
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0164 "Retiring the engine's scene upgraders"*; a "When a saved component changes"* section in `docs/learning/scenes.md` | Decision record, learning note | |
-| `ComponentUpgradeTests`* (`AnUpgradeRewritesAnOldComponentAsASceneIsRead`*, `ARenamedComponentIsReadByItsFormerName`*); test-only components `UpgradeHealth`, `UpgradeMover`, `UpgradeBody` | Tests | The kept tools, on their own |
-| `Empty.crscene`* | Checks | The scene the CharacterController, CharacterController2D, and Physics2D self-checks open |
+| ADR 0164 "Retiring the engine's scene upgraders"; a "When a saved component changes" section in `docs/learning/scenes.md` | Decision record, learning note | |
+| `ComponentUpgradeTests` (`AnUpgradeRewritesAnOldComponentAsASceneIsRead`, `ARenamedComponentIsReadByItsFormerName`); test-only components `UpgradeHealth`, `UpgradeMover`, `UpgradeBody` | Tests | The kept tools, on their own |
+| `Empty.crscene` | Checks | The scene the CharacterController, CharacterController2D, and Physics2D self-checks open |
 | Removed: `ColliderUpgrade`, `Collider2DUpgrade`, `CharacterController2DUpgrade`, `CharacterController`'s upgrade, Tilemap's `[FormerlyNamed]`, `CRUCIBLE_HINT_FORMERLY`, and their tests | | Kept: `Scene.AddComponentUpgrade`, `ComponentUpgrade`, `[FormerlyNamed]` |
