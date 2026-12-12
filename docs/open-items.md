@@ -141,7 +141,11 @@ plugin should cost what it cost in the core. The editor may pay a little
   - Right-clicking empty space in the Assets panel should offer a new
     scene.
   - Nearly every field editing a 3-vector needs X/Y/Z labels, or
-    Pitch/Yaw/Roll for rotations.
+    Pitch/Yaw/Roll for rotations. Settled (2026-12-12): rotations are
+    quaternion fields, shown as degrees, so the type decides: quaternions
+    get Pitch/Yaw/Roll (about X, Y, Z, as the Inspector already converts
+    them), 3-vectors X/Y/Z, 2-vectors X/Y, 4-vectors X/Y/Z/W; colours keep
+    their picker. No component keeps a rotation as three numbers.
   - `RigidBody.mass` shouldn't be a slider: it has a minimum and maximum,
     but it isn't really a range. (Its `CRUCIBLE_HINT_RANGE(0, 10000)`;
     others may be the same, such as `gravityScale`'s.)
