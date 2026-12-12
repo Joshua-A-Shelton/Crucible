@@ -2686,20 +2686,20 @@ the "Guide" section's place.
 
 ## Installing the editor (2026-12-12)
 
-Approved by the owner before building (2026-12-12); placeholders (`*`)
-until the owner settles them.
+Approved by the owner before building (2026-12-12); settled by the owner
+as built, after trying it (2026-12-12).
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0166 "Installing the editor"*; `docs/learning/installing-the-editor.md`* | Decision record, learning note | |
-| `~/.local/share/Crucible/Editor`*, `%LOCALAPPDATA%\Crucible\Editor`* | Install | The default prefixes |
-| `include/`*, `lib/`*, `lib/BindGen/`*, `Shipping/`* | Install | Headers, static libraries and AOT objects, BindGen, the shipping build |
-| `CrucibleEditor.desktop`* (was the build's `crucible.desktop`; named as the windows' app, so taskbars match them), Start menu `Crucible.lnk`* | Shortcuts | |
-| `StartScreen`*; "Recent Projects"*, "Missing"*, "Remove"* | Editor, UI | The start screen and its labels |
-| `StartScreenChecks`*, `launcher.jit.start-screen`*, `install.editor`* | Checks | |
-| `cmake/CrucibleInstall.cmake`*, `crucible_install_editor()`*, `cmake/InstallEditor.cmake`*, `install-dependencies/`*, `CRUCIBLE_INSTALL_NO_SHORTCUT`*, `tests/packaging/install_editor.cmake`* (added while building) | Build | The install's rules and script; where the dependencies' installs go; leaving shortcuts alone |
-| `windowSize`*, `setWindowSize`*, `centerWindow`* (added while building) | Core (`Platform.h`) | A window's size; centering it on its display |
-| `EditorWindow.Instead`*, `InsteadSize`*; `Shell.ShowStartScreen`*, `Shell.StartScreen`*, `OpenProjectAndScene`*, `RemoveRecentProject`*; `StartScreen.Page`*, `Rows`*, `Refresh`* (added while building, internal but `Instead` and `ShowStartScreen`) | Editor | |
-| Style classes `start-screen`*, `start-title`*, `start-project`*, `start-missing`*; `start-screen.png`* (added while building) | Style, checks | |
-| "⋯"*, "Show in Folder"*, "Remove from List"*, "Delete Project…"*; "Delete {Name}? Its folder {path} goes to the Trash."*, "Move to Trash"*, "Recycle Bin"* (approved after trying it) | UI | A project's menu on the start screen; the question before deleting |
-| `ProjectTrash`* (`MoveToTrash`*, `ShowInFolder`*, `TrashName`*), `IconFiles.ProjectTexture`*; `StartScreen.LastMenu`*, `DeleteQuestion`*, `Dispose`*; style classes `start-row`*, `start-icon`* (added while building) | Editor, style | Moving a folder to the Trash; a project's icon |
+| ADR 0166 "Installing the editor"; `docs/learning/installing-the-editor.md` | Decision record, learning note | |
+| `~/.local/share/Crucible/Editor`, `%LOCALAPPDATA%\Crucible\Editor` | Install | The default prefixes |
+| `include/`, `lib/`, `lib/BindGen/`, `Shipping/` | Install | Headers, static libraries and AOT objects, BindGen, the shipping build |
+| `CrucibleEditor.desktop` (was the build's `crucible.desktop`; named as the windows' app, so taskbars match them), Start menu `Crucible.lnk` | Shortcuts | |
+| `StartScreen`; "Recent Projects", "Missing", "Remove" | Editor, UI | The start screen and its labels |
+| `StartScreenChecks`, `launcher.jit.start-screen`, `install.editor` | Checks | |
+| `cmake/CrucibleInstall.cmake`, `crucible_install_editor()`, `cmake/InstallEditor.cmake`, `install-dependencies/`, `CRUCIBLE_INSTALL_NO_SHORTCUT`, `tests/packaging/install_editor.cmake` (added while building) | Build | The install's rules and script; where the dependencies' installs go; leaving shortcuts alone |
+| `windowSize`, `setWindowSize`, `centerWindow` (added while building) | Core (`Platform.h`) | A window's size; centering it on its display |
+| `EditorWindow.Instead`, `InsteadSize`; `Shell.ShowStartScreen`, `Shell.StartScreen`, `OpenProjectAndScene`, `RemoveRecentProject`; `StartScreen.Page`, `Rows`, `Refresh` (added while building, internal but `Instead` and `ShowStartScreen`) | Editor | |
+| Style classes `start-screen`, `start-title`, `start-project`, `start-missing`; `start-screen.png` (added while building) | Style, checks | |
+| "⋯", "Show in Folder", "Remove from List", "Delete Project…"; "Delete {Name}? Its folder {path} goes to the Trash.", "Move to Trash", "Recycle Bin" (approved after trying it) | UI | A project's menu on the start screen; the question before deleting |
+| `ProjectTrash` (`MoveToTrash`, `ShowInFolder`, `TrashName`), `IconFiles.ProjectTexture`; `StartScreen.LastMenu`, `DeleteQuestion`, `Dispose`; style classes `start-row`, `start-icon` (added while building) | Editor, style | Moving a folder to the Trash; a project's icon |

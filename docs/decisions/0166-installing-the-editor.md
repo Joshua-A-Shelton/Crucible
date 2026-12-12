@@ -1,8 +1,8 @@
 # 0166 — Installing the editor
 
 **Status:** Accepted (2026-12-12), the owner's request while trying the
-editor. Built; names are placeholders until the owner settles them
-(docs/naming.md).
+editor. Built, and tried by the owner; names settled as built (2026-12-12;
+docs/naming.md).
 
 ## Context
 
@@ -84,7 +84,7 @@ Decided with the owner (2026-12-12):
 
 ## Names
 
-Placeholders until the owner settles them:
+Settled as built (2026-12-12; docs/naming.md):
 
 - ADR 0166 "Installing the editor"; `docs/learning/installing-the-editor.md`;
 - `CrucibleEditor.desktop` (added while trying it), replacing `crucible.desktop`;
