@@ -3,6 +3,35 @@
 A game engine built on [Slag](https://github.com/Joshua-A-Shelton/Slag).
 Currently in the specification phase; see `CLAUDE.md` and `docs/`.
 
+## Guide
+
+How to make games with Crucible, from building it to shipping:
+
+1. [Getting started](docs/guide/getting-started.md): building, the editor,
+   a first project, the samples.
+2. [The editor](docs/guide/the-editor.md): panels, the viewport, scenes,
+   selecting and undo, prefabs, Play, workspaces.
+3. [Assets](docs/guide/assets.md): importing, sidecars and IDs, import
+   settings, materials.
+4. [Game code](docs/guide/game-code.md): components, systems, queries, the
+   frame, services, reloading.
+5. [Rendering](docs/guide/rendering.md): cameras, lights and shadows,
+   materials, finishing the image.
+6. [Animation](docs/guide/animation.md): clips, the Animator, state
+   machines and their graph editor, root motion and IK.
+7. [Physics](docs/guide/physics.md): bodies and colliders, queries,
+   characters, joints, hitboxes.
+8. [Audio](docs/guide/audio.md): sources, timed one-shots, buses, music.
+9. [Input and saves](docs/guide/input-and-saves.md): input actions and
+   rebinding, save games.
+10. [2D](docs/guide/2d.md): sprites, sorting layers, the pixel camera,
+    sprite animation, tilemaps, 2D lights.
+11. [UI](docs/guide/ui.md): menus and HUDs, layout, controls, themes.
+12. [Plugins and editor extensions](docs/guide/plugins.md): official and
+    game plugins, extending the editor.
+13. [Shipping](docs/guide/shipping.md): builds, the other OS, updates and
+    DLC, mods, stores.
+
 ## The engine review
 
 A walk-through of the engine, system by system, with the owner (before the

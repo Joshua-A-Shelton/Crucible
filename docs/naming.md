@@ -2669,3 +2669,13 @@ the owner as built, after trying it (2026-12-11).
 | Toolbar "Preview"/"Pause" (tooltips "Select a character playing this state machine", "Playing: the game drives it"), "Watching: …"; section "Live", Trigger button "Set"; hints "Select a character playing this state machine, then Preview or Play.", "Preview or Play to see its parameters as they are, and set them.", "It has no parameters." | UI | |
 | `AnimationStateMachineWorkspace.Watched`, `IsLive`, `Live`, `LiveParameters`, `PreviewOrPause`; `AnimationStateMachineDocument.SavedMachine` (internal; `IsLive`, `PreviewOrPause`, `SavedMachine` added while building) | Editor | |
 | Native tests "A state machine's playback names its state and phase and the transition blending", "A parameter's value is read by name", "A sprite's state machine playback has no transition"; `animation-state-machine-live.png`; "Watching it play" in the learning note | Tests, checks, docs | |
+
+## The user guide (2026-12-12)
+
+The outline approved by the owner (2026-12-12). `*` marks names not yet
+settled.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `docs/guide/`*; README section "Guide"* | Folder, README | How to make games with Crucible |
+| `getting-started.md`*, `the-editor.md`*, `assets.md`*, `game-code.md`*, `rendering.md`*, `animation.md`*, `physics.md`*, `audio.md`*, `input-and-saves.md`*, `2d.md`*, `ui.md`*, `plugins.md`*, `shipping.md`* | Guide pages | One page each, in that order |
