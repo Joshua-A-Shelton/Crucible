@@ -4,7 +4,8 @@
 Built, and tried by the owner; names settled as built (2026-12-11;
 docs/naming.md).
 Its first step: editing. The second, a live view of a character playing
-the machine, is built too (below); its names are marked `*` until settled.
+the machine, is built too (below), tried by the owner, and its names
+settled as built (2026-12-11).
 
 ## Context
 
@@ -139,7 +140,7 @@ Decided with the owner (2026-12-11):
 - `docs/learning/state-machine-graphs.md`, "Editing state machines as
   graphs".
 
-Step 2, marked `*` in docs/naming.md until settled:
+Step 2, settled as built (2026-12-11; docs/naming.md):
 - native `StateMachinePlayback` (`state`, `phase`, `transition`,
   `transitionProgress`), `stateMachinePlayback`, `parameterValue`; C#
   `Animator.Playback`, `Animator.Parameter`;
