@@ -9,9 +9,9 @@ namespace Crucible.Editor;
 /// one thing (a map, a character), opened from what it's for and docked
 /// beside the Viewport. It has its own parts in fixed splits
 /// (<see cref="Arrange"/>), often a <see cref="SceneView"/> of its own; tools
-/// above them (<see cref="Toolbar"/>, ending in Done); and keys
+/// above them (<see cref="Toolbar"/>); and keys
 /// (<see cref="Commands"/>) that win over the editor's while it has focus.
-/// It stays open until Done, its tab's ×, or <see cref="KeepOpen"/> saying
+/// It stays open until its tab's × (Done until ADR 0165), or <see cref="KeepOpen"/> saying
 /// what it works on is gone, and comes back after a restart.
 /// </summary>
 /// <remarks>
@@ -34,7 +34,7 @@ public abstract class Workspace : EditorPanel
         EntityKey = subject.EntityKey;
         Scene = subject.Scene;
         Asset = subject.Asset;
-        Toolbar = new WorkspaceToolbar(this);
+        Toolbar = new WorkspaceToolbar();
         DockPanel.SetDock(Toolbar, Dock.Top);
         _page.Add(Toolbar);
         AddChild(_page);
@@ -46,7 +46,7 @@ public abstract class Workspace : EditorPanel
     /// <summary>The asset it works on, if it was opened for one; else none.</summary>
     public AssetId Asset { get; }
 
-    /// <summary>Its tools, above its parts; Done at the end closes it.</summary>
+    /// <summary>Its tools, above its parts.</summary>
     public WorkspaceToolbar Toolbar { get; }
 
     /// <summary>Its keys: run while focus is in its tab, before the editor's own.</summary>
@@ -89,7 +89,12 @@ public abstract class Workspace : EditorPanel
     // Its tab's unsaved mark, following its document.
     internal void ShowUnsaved(bool unsaved) => HasUnsavedChanges = unsaved;
 
-    /// <summary>Called as its tab closes, by Done, its ×, or <see cref="KeepOpen"/>.</summary>
+    // What it holds unsaved, asked about before its tab closes or the editor
+    // quits: its document's, or (overridden) work that isn't a world's, a
+    // state machine's (ADR 0165). Null when there's nothing.
+    internal virtual UnsavedWork? Unsaved => Document is { IsDirty: true } document ? new(document.Title, document.Save) : null;
+
+    /// <summary>Called as its tab closes, by its ×, or <see cref="KeepOpen"/>.</summary>
     public virtual void Closed()
     {
     }
@@ -140,21 +145,16 @@ public abstract class Workspace : EditorPanel
     internal DockSplit? Rows { get; private set; }
 }
 
-/// <summary>A workspace's tools (ADR 0119): commands as buttons, other controls, and Done.</summary>
+/// <summary>A workspace's tools (ADR 0119): commands as buttons, and other controls. Its tab's × closes it (ADR 0165 removed Done).</summary>
 public sealed class WorkspaceToolbar : UIElement
 {
     private readonly StackPanel _items = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
     private readonly List<(Button Button, Command Command, bool Icon)> _commands = [];
 
-    internal WorkspaceToolbar(Workspace workspace)
+    internal WorkspaceToolbar()
     {
         DockPanel row = new();
         row.Classes.Add("viewport-tools");
-        Button done = new("Done") { VerticalAlignment = VerticalAlignment.Center };
-        done.Classes.Add("primary");
-        done.Clicked += _ => Shell.Current?.CloseWorkspace(workspace);
-        DockPanel.SetDock(done, Dock.Right);
-        row.Add(done);
         row.Add(_items);
         AddChild(row);
     }
@@ -208,3 +208,6 @@ public sealed class WorkspaceToolbar : UIElement
 
 /// <summary>What a workspace is being opened for, and the tab it's in.</summary>
 internal sealed record WorkspaceSubject(string WorkspaceId, string TabId, ulong EntityKey, AssetId Scene, AssetId Asset);
+
+/// <summary>A workspace's unsaved work: what to call it, and saving it (false: not saved).</summary>
+internal sealed record UnsavedWork(string Title, Func<bool> Save);

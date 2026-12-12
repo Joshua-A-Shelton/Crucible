@@ -2644,3 +2644,22 @@ the owner as built (2026-12-11).
 | `ComponentUpgradeTests` (`AnUpgradeRewritesAnOldComponentAsASceneIsRead`, `ARenamedComponentIsReadByItsFormerName`); test-only components `UpgradeHealth`, `UpgradeMover`, `UpgradeBody` | Tests | The kept tools, on their own |
 | `Empty.crscene` | Checks | The scene the CharacterController, CharacterController2D, and Physics2D self-checks open |
 | Removed: `ColliderUpgrade`, `Collider2DUpgrade`, `CharacterController2DUpgrade`, `CharacterController`'s upgrade, Tilemap's `[FormerlyNamed]`, `CRUCIBLE_HINT_FORMERLY`, and their tests | | Kept: `Scene.AddComponentUpgrade`, `ComponentUpgrade`, `[FormerlyNamed]` |
+
+## The animation state machine editor (2026-12-11, ADR 0165)
+
+Approved before building by the owner (2026-12-11). `*` marks names not
+yet settled.
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0165 "The animation state machine editor"*; `docs/learning/state-machine-graphs.md` "Editing state machines as graphs"* | Decision record, learning note | |
+| `AnimationStateMachineDefinition`* (`Parameter`, `State`, `BlendClip`, `Condition`, `Transition`), `AnimationStateMachineDefinitionTests`* | C# (Crucible.Assets), tests | The file, for editing |
+| `AnimationStateMachineWorkspace`*, ID "AnimationStateMachine"*, `AnimationStateMachineDocument`*, `GraphView`* (added while building) | Editor | The tab, what it edits, its graph |
+| "Parameters"*, "Details"*; "Any State"*, "Start"*; "Add State"*, "Set as Start"*, "Add Transition"*, "Rename", "Delete", "Frame All"* (added while building); "Clip"*, "Blend"* | UI | Its parts, nodes, menu, a state's kinds |
+| "Add Parameter"*, "Add Clip"*, "Add Condition"*, "Plays"*, "Blends by"*, "At"*, "Exit time"*, "Exit at"*, "Blend (s)"*, "Conditions (all must hold)"*, "is true"*, "is false"*, "is set"*, "Won't import: …"* (added while building) | UI | Details and toolbar labels |
+| Sidecar section "Editor"*, its "Layout"* (state name or "AnyState"* to [x, y]); `Sidecar.EditorJson`*, `AssetDatabase.EditorData`*, `SetEditorData`* | Files, C# | Editor-only data, not imported |
+| `Workspace.Unsaved`*, `UnsavedWork`* (added while building, internal) | Editor | What a tab holds unsaved |
+| "Edit Animation State Machine"*; Create > "Animation State Machine"*, "New Animation State Machine.cranimstates"* | Editor | Opener and Create item |
+| `Shell.CreateAnimationStateMachine`*, `SaveAnimationStateMachine`* (added while building, internal) | Editor | |
+| `AnimationStateMachineWorkspaceChecks`*, `launcher.jit.animation-state-machine`*; `animation-state-machine.png`, `animation-state-machine-transition.png` | Checks | |
+| Importer version 4; `Walker.cranimstates.crmeta`, `Level.cranimstates.crmeta` | Files | The GUID out of the file |

@@ -78,7 +78,8 @@ reads the old names (ADR 0162's rule).
 - The theme gives sliders a fixed width; the strip's clears it, so the
   slider fills its row.
 - Projects with `.crstates` files rename them to `.cranimstates`; their
-  GUIDs are inside, so references keep working. Saved scenes naming the
+  GUIDs are inside, so references keep working (ADR 0165 later moved the
+  GUID to the sidecar, keeping a file's own as it does). Saved scenes naming the
   old components lose their sources, as with ADR 0162.
 
 ## Names

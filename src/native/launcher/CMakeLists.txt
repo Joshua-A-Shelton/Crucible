@@ -1007,6 +1007,20 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "AnimationPreviewChecks: all [0-9]+ checks passed")
 
+    # The animation state machine tab checking itself (ADR 0165): on a copy
+    # of the Walker's project, its state machine edited as a graph (a state
+    # added, renamed, given a clip, linked by a drag, undone and redone),
+    # saved without a GUID with the layout in its sidecar, opened again as
+    # it was left; Create making a new one.
+    add_test(NAME launcher.jit.animation-state-machine
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${walkerWarm}/Walker.crproject"
+            --game-arg "check-animation-state-machine=${CMAKE_CURRENT_BINARY_DIR}"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/animation-state-machine-settings.json")
+    set_tests_properties(launcher.jit.animation-state-machine PROPERTIES LABELS "integration;gpu" TIMEOUT 600
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "AnimationStateMachineWorkspaceChecks: all [0-9]+ checks passed")
+
     # Custom inspectors checking themselves (ADR 0126): on a copy of the
     # Walker's project, a component's, a field type's, and a marked field's
     # drawers, their values set as undo steps, and a reload.
@@ -1203,6 +1217,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.drawers
         launcher.jit.character-editor
         launcher.jit.animation-preview
+        launcher.jit.animation-state-machine
         launcher.jit.lights-2d-gizmos
         launcher.jit.releases
         launcher.jit.mods

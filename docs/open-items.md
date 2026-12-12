@@ -383,7 +383,9 @@ plugin should cost what it cost in the core. The editor may pay a little
   (CLAUDE.md §6).
 - EXR input and BC6H compression for HDR textures, when needed. → 0022
 - ACL for clip compression, when clip memory matters. → 0026
-- Animation state machine graph editor, when the action RPG starts. → 0026
+- The state machine editor's live view (ADR 0165's second step): the
+  selected character's state and transition highlighted, its parameters
+  shown and set while the scene previews. → 0165
 - Root motion from a clip that turns isn't tested: the Walker walks
   straight. Test it with the first turning clip. → 0081
 - Audio output latency is estimated from buffer sizes, not measured (ADR

@@ -28,7 +28,7 @@ look-at IK.
 Decided by the owner (2026-11-10):
 
 1. **State machines are JSON, imported.** A hand-edited `.cranimstates` (its
-   GUID inside, like materials) is imported into a binary `.cranimmachine`
+   GUID inside, like materials; in its sidecar since ADR 0165) is imported into a binary `.cranimmachine`
    (AnimationStateMachineFile.h); a graph editor (ADR 0026, the action RPG) will
    write the same JSON.
 2. **Events and windows live in the model's sidecar,** per clip, and are

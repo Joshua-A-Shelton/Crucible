@@ -1820,6 +1820,12 @@ step with design questions first.
   `CRUCIBLE_HINT_FORMERLY`. `Scene.AddComponentUpgrade` and
   `[FormerlyNamed]` on types stay for games and plugins, with tests of
   their own. Built (2026-12-11).
+- **The animation state machine editor** (ADR 0165, the review's order 3):
+  a `.cranimstates` opens in a tab of its own, a graph of its states and
+  transitions with Parameters and Details beside it, its own undo, and
+  Ctrl+S; the layout, and now the GUID, in its sidecar's new Editor
+  section; Create > Animation State Machine. Built (2026-12-11); the live
+  view of a playing character is its next step.
 
 ## After the review: the first game
 

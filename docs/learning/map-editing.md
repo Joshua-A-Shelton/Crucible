@@ -10,7 +10,7 @@ Map editors give it a workspace of its own instead of tying it to
 whatever is selected. Tiled opens a map as a document; RPG Maker switches
 to map mode for the map chosen in its tree. Crucible's first editor
 painted while a tilemap entity was selected, so clicking anything else in
-the scene stopped it. Map mode is a layout that stays until Done, whatever
+the scene stopped it. Map mode is a layout that stays until its tab is closed, whatever
 is clicked: the palette, the layers, and the tools are always where they
 were.
 

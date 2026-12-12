@@ -30,7 +30,7 @@ namespace Crucible.Tilemaps.Editor;
 /// picking up with the right button change the map file, its import
 /// following with collision; layers are added, painted apart, renamed,
 /// moved, hidden, made to collide, deleted, and offered back when their
-/// entity goes; Done brings the layout back; a map from before layers is
+/// entity goes; closing its tab brings the layout back; a map from before layers is
 /// given them; renaming, duplicating, and deleting the map entity rename,
 /// copy, and delete its file. The window is saved as tilemaps.png in map mode.
 /// Shipped beside the official plugin Tilemaps (ADR 0123), whose map mode it
@@ -420,11 +420,11 @@ internal sealed class TilemapChecks : OfficialPluginChecks
             "Delete deletes the layer and its entity");
         Check(!maps.DeleteLayer(0), "the last layer stays");
 
-        // Done: its tab closes; the Viewport never moved.
+        // Its tab closed: the Viewport never moved.
         shell.CloseWorkspace(tab);
         yield return 2;
         Check(!maps.InMapMode && !editor.IsOpen && maps.MapTab is null && Panel<HierarchyPanel>(shell) is not null,
-            "Done closes its tab and its map");
+            "closing its tab ends its map");
         Check(Panel<ViewportPanel>(shell) is { } normalView && normalView.View.Camera.Pitch == cameraBefore.Pitch &&
               normalView.View.Camera.Distance == cameraBefore.Distance,
             "and the Viewport's camera is as it was");

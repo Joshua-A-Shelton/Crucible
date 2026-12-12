@@ -1,5 +1,4 @@
 {
-  "$guid": "154c11ed-0836-4df7-ab30-572bcd3a4db1",
   "Parameters": [
     { "Name": "Speed", "Type": "Float", "Default": 1.7 }
   ],

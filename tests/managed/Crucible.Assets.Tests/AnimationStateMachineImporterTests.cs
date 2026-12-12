@@ -5,8 +5,9 @@ using Crucible.Binary;
 
 namespace Crucible.Tests;
 
-// The AnimationStateMachine importer (ADRs 0081, 0163): a .cranimstates (JSON, its GUID inside)
-// checked and laid out as AnimationStateMachineFile.h has it, in a .cranimmachine.
+// The AnimationStateMachine importer (ADRs 0081, 0163): a .cranimstates (JSON, its GUID in its
+// sidecar since ADR 0165) checked and laid out as AnimationStateMachineFile.h has it, in a
+// .cranimmachine.
 public class AnimationStateMachineImporterTests
 {
     private const string Idle = "5b2d9abd-9735-4e60-a088-9e28ed3d37ea";
@@ -18,10 +19,13 @@ public class AnimationStateMachineImporterTests
         public Project Project { get; } =
             Project.Create(Path.Combine(Path.GetTempPath(), "crucible-states-" + Guid.NewGuid().ToString("N")), "Game");
 
+        public AssetDatabase? Database { get; private set; }
+
         public ImportResult Import(string text)
         {
             File.WriteAllText(Path.Combine(Project.AssetsFolder, "Walker.cranimstates"), text);
-            return AssetDatabase.Open(Project, [new AnimationStateMachineImporter()]).ImportAll().Single();
+            Database = AssetDatabase.Open(Project, [new AnimationStateMachineImporter()]);
+            return Database.ImportAll().Single();
         }
 
         public void Dispose() => Directory.Delete(Project.Root, recursive: true);
@@ -36,7 +40,6 @@ public class AnimationStateMachineImporterTests
         using Scratch scratch = new();
         ImportResult result = scratch.Import($$"""
             {
-              "$guid": "154c11ed-0836-4df7-ab30-572bcd3a4db1",
               "Parameters": [
                 { "Name": "Speed", "Type": "Float", "Default": 1.5 },
                 { "Name": "Hit", "Type": "Trigger" },
@@ -60,6 +63,8 @@ public class AnimationStateMachineImporterTests
             """);
         await Assert.That(result.Error).IsNull();
         await Assert.That(result.OutputPath!).EndsWith(".cranimmachine");
+        // Its GUID in a sidecar made for it (ADR 0165).
+        await Assert.That(File.Exists(Path.Combine(scratch.Project.AssetsFolder, "Walker.cranimstates.crmeta"))).IsTrue();
         using ImportedFile file = ImportedFile.Open(result.OutputPath!, AnimationStateMachineImporter.Kind,
             AnimationStateMachineImporter.KindVersion);
         AnimationStateMachineInfo info = Table<AnimationStateMachineInfo>(file, "INFO").Single();
@@ -107,6 +112,8 @@ public class AnimationStateMachineImporterTests
               "States": [ {{state}} ] }
             """);
         await Assert.That(result.Error!).Contains(message);
+        // One written before ADR 0165, its GUID inside, keeps it in its new sidecar.
+        await Assert.That(scratch.Database!.Find(AssetId.Parse("154c11ed-0836-4df7-ab30-572bcd3a4db2"))?.Path).IsEqualTo("Walker.cranimstates");
     }
 
     [Test]

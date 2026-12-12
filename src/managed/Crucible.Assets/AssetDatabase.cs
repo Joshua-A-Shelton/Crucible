@@ -349,7 +349,58 @@ public sealed class AssetDatabase
         _byId[id] = updated;
         _byPath[entry.Path] = updated;
         string sidecarPath = Project.FileOf(entry.Path) + Sidecar.Extension;
-        Files.WriteAtomically(sidecarPath, new Sidecar(entry.Id, entry.Importer, canonical) { SubAssets = entry.SubAssets }.Write(importer));
+        Files.WriteAtomically(sidecarPath,
+            new Sidecar(entry.Id, entry.Importer, canonical) { SubAssets = entry.SubAssets, EditorJson = EditorJsonAt(sidecarPath) }.Write(importer));
+    }
+
+    /// <summary>
+    /// The editor's own data about an asset, kept in its sidecar's
+    /// <c>Editor</c> (ADR 0165: a state machine's layout, say); no import
+    /// reads it, so changing it imports nothing again. Empty when there's
+    /// none; null for an asset without a sidecar (a sub-asset, a file of
+    /// Crucible's own).
+    /// </summary>
+    public JsonObject? EditorData(AssetId id)
+    {
+        if (!_byId.TryGetValue(id, out AssetEntry? entry) || !entry.Parent.IsNone ||
+            !File.Exists(Project.FileOf(entry.Path) + Sidecar.Extension))
+        {
+            return null;
+        }
+        byte[] json = EditorJsonAt(Project.FileOf(entry.Path) + Sidecar.Extension);
+        return json.Length == 0 ? [] : JsonNode.Parse(json) as JsonObject ?? [];
+    }
+
+    /// <summary>
+    /// Replaces the editor's data about an asset (<see cref="EditorData"/>)
+    /// and writes its sidecar, leaving the rest as it is. Throws for an
+    /// asset without a sidecar.
+    /// </summary>
+    public void SetEditorData(AssetId id, JsonObject data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (!_byId.TryGetValue(id, out AssetEntry? entry) || !entry.Parent.IsNone ||
+            !File.Exists(Project.FileOf(entry.Path) + Sidecar.Extension))
+        {
+            throw new ArgumentException($"{id} has no sidecar to keep the editor's data in.", nameof(id));
+        }
+        string sidecarPath = Project.FileOf(entry.Path) + Sidecar.Extension;
+        Sidecar sidecar = Sidecar.Read(File.ReadAllBytes(sidecarPath));
+        byte[] editor = data.Count == 0 ? [] : Encoding.UTF8.GetBytes(data.ToJsonString());
+        Files.WriteAtomically(sidecarPath, (sidecar with { EditorJson = editor }).Write(_importersByName.GetValueOrDefault(sidecar.Importer)));
+    }
+
+    // A sidecar's editor data as it is on disk; empty without one.
+    private static byte[] EditorJsonAt(string sidecarPath)
+    {
+        try
+        {
+            return File.Exists(sidecarPath) ? Sidecar.Read(File.ReadAllBytes(sidecarPath)).EditorJson : [];
+        }
+        catch (Exception exception) when (exception is System.Text.Json.JsonException or FormatException or IOException)
+        {
+            return [];
+        }
     }
 
     // Own files have no settings (empty), and sub-assets are their parent's.
@@ -541,7 +592,10 @@ public sealed class AssetDatabase
         }
         else
         {
-            sidecar = new Sidecar(AssetId.New(), byExtension?.Name ?? "", byExtension?.DefaultSettings(path) ?? []);
+            // A file that held its own ID before its kind moved it to a sidecar
+            // (a state machine, ADR 0165) keeps it, so references hold.
+            AssetId own = HoldsOwnId(fullPath) ? Scene.ReadId(File.ReadAllBytes(fullPath)) : AssetId.None;
+            sidecar = new Sidecar(own.IsNone ? AssetId.New() : own, byExtension?.Name ?? "", byExtension?.DefaultSettings(path) ?? []);
             rewrite = true;
         }
 
@@ -927,7 +981,7 @@ public sealed class AssetDatabase
         _byPath[entry.Path] = updated;
         AddSubAssets(updated);
         string sidecarPath = Project.FileOf(entry.Path) + Sidecar.Extension;
-        Sidecar sidecar = new(entry.Id, entry.Importer, entry.Settings) { SubAssets = ids };
+        Sidecar sidecar = new(entry.Id, entry.Importer, entry.Settings) { SubAssets = ids, EditorJson = EditorJsonAt(sidecarPath) };
         Files.WriteAtomically(sidecarPath, sidecar.Write(importer));
     }
 

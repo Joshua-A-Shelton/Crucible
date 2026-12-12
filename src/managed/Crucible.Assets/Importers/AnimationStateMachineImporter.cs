@@ -11,15 +11,15 @@ namespace Crucible.Assets.Importers;
 public partial class AnimationStateMachineImportSettings;
 
 /// <summary>
-/// Imports animation state machines (ADRs 0081, 0163): an authored <c>.cranimstates</c> (JSON with
-/// its GUID inside, like materials), checked so a mistake fails the import
+/// Imports animation state machines (ADRs 0081, 0163): an authored <c>.cranimstates</c> (JSON of
+/// its behaviour only; its GUID, and the editor's layout of it, are in its
+/// sidecar, ADR 0165), checked so a mistake fails the import
 /// saying where, into a <c>.cranimmachine</c>: a STAT file
 /// (AnimationStateMachineFile.h) the pose runtime plays on a character's base.
 /// </summary>
 /// <remarks>
 /// <code>
 /// {
-///   "$guid": "…",
 ///   "Parameters": [ { "Name": "Speed", "Type": "Float", "Default": 0 } ],   Float, Bool, or Trigger
 ///   "States": [
 ///     { "Name": "Idle", "Clip": "…" },                                       a clip's asset ID
@@ -48,11 +48,10 @@ public sealed class AnimationStateMachineImporter : Importer<AnimationStateMachi
 
     public override string Name => "AnimationStateMachine";
 
-    public override bool IsText => true;
-
     // 2: its clips recorded as references for cooking (ADR 0098); 3: renamed
-    // from the StateMachine importer, its files .cranimstates (ADR 0163).
-    public override int Version => 3;
+    // from the StateMachine importer, its files .cranimstates (ADR 0163); 4:
+    // its GUID in a sidecar (ADR 0165).
+    public override int Version => 4;
 
     public override IReadOnlyList<string> Extensions => [FileExtension];
 

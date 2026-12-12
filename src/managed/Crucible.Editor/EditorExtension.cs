@@ -216,7 +216,7 @@ public sealed class EditorWorkspaces
     /// <summary>Opens it for nothing in particular.</summary>
     public Workspace? Open(string id) => _shell.OpenWorkspace(id, Entity.Null, AssetId.None);
 
-    /// <summary>Closes a workspace's tab, as Done does.</summary>
+    /// <summary>Closes a workspace's tab, as its × does.</summary>
     public void Close(Workspace workspace) => _shell.CloseWorkspace(workspace);
 
     /// <summary>

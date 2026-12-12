@@ -240,7 +240,7 @@ internal sealed class MapMode
     /// Map mode on the map an entity is (or is a layer of; a map from before
     /// layers is given them first): its tab (ADR 0119) beside the Viewport,
     /// the Palette, its view framed on the map with the map tools above it,
-    /// and the Layers. It stays whatever is clicked, until Done or its ×.
+    /// and the Layers. It stays whatever is clicked, until its tab's ×.
     /// </summary>
     public bool EnterMapMode(Entity entity)
     {
@@ -352,7 +352,7 @@ internal sealed class MapMode
         }
     }
 
-    /// <summary>Done: map mode's tab closed.</summary>
+    /// <summary>Map mode's tab closed.</summary>
     public void ExitMapMode()
     {
         if (MapTab is not { } tab)

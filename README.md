@@ -153,6 +153,9 @@ Longer explanations of decisions, written to be reread:
 - [State machines and events](docs/learning/state-machines-and-events.md)
   (ADR 0081): rules as data, kinds of parameter, exit times, blend spaces
   in phase, and events timestamped where they really happened.
+- [Editing state machines as graphs](docs/learning/state-machine-graphs.md)
+  (ADR 0165): a view of the same file, behaviour apart from the layout,
+  Any State, order, names as references, and undo by snapshot.
 - [Root motion and IK](docs/learning/root-motion-and-ik.md) (ADR 0081):
   moving the character by its animation, the law of cosines for two-bone
   IK, poles, look-at, and weights.

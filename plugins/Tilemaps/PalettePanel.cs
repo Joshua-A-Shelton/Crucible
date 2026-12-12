@@ -78,7 +78,7 @@ public sealed class PalettePanel : EditorPanel
             _tabsKey = "";
         };
 
-        // Map mode's name and Done are its tab's (ADR 0119).
+        // Map mode's name and closing are its tab's (ADR 0119).
         StackPanel head = new() { Spacing = 4, Margin = new Thickness(8, 6, 8, 4) };
         head.Add(_tabs);
         head.Add(_collision);

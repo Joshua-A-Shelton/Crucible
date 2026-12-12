@@ -246,7 +246,7 @@ internal sealed partial class Shell
     /// </summary>
     internal bool ConfirmClose(Workspace workspace, Action close)
     {
-        if (workspace.Document is not { IsDirty: true } document)
+        if (workspace.Unsaved is not { } document)
         {
             close();
             return true;
@@ -274,7 +274,7 @@ internal sealed partial class Shell
     // Quitting: each workspace document with unsaved changes asks in turn, then the scene.
     private void ConfirmDocuments(Action then)
     {
-        if (Workspaces.FirstOrDefault(workspace => workspace.Document is { IsDirty: true }) is { } dirty)
+        if (Workspaces.FirstOrDefault(workspace => workspace.Unsaved is not null) is { } dirty)
         {
             ConfirmClose(dirty, () =>
             {

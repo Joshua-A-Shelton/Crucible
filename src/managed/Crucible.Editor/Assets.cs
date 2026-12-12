@@ -373,7 +373,7 @@ public sealed class AssetsPanel : EditorPanel
         return menu;
     }
 
-    // Create's submenu: a folder, then extensions' assets (ADR 0123, 0139:
+    // Create's submenu: a folder, an animation state machine (ADR 0165), then extensions' assets (ADR 0123, 0139:
     // the Chains plugin's Chain, the Tilemaps plugin's Tileset…).
     private Menu CreateMenu(string folder, AssetEntry? beside)
     {
@@ -381,6 +381,7 @@ public sealed class AssetsPanel : EditorPanel
         if (_shell.Project?.IsReadOnly(folder) == false)
         {
             create.Add("Folder", () => NewFolder(folder));
+            create.Add("Animation State Machine", () => _shell.CreateAnimationStateMachine(folder));
         }
         _shell.AddAssetCreateItems(create, folder, beside);
         return create;

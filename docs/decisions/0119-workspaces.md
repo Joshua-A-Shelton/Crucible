@@ -2,7 +2,8 @@
 
 **Status:** Accepted (2026-11-24); step 4 of editor extensions, tried by
 hand by the owner. Names settled by the owner as drafted (2026-11-24;
-docs/naming.md).
+docs/naming.md). Done was removed by ADR 0165: the tab's × closes a
+workspace.
 
 ## Context
 
