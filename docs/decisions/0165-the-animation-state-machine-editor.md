@@ -1,7 +1,8 @@
 # 0165 — The animation state machine editor
 
 **Status:** Accepted (2026-12-11), the review's order 3 after ADR 0161.
-Built; names marked `*` in docs/naming.md until the owner settles them.
+Built, and tried by the owner; names settled as built (2026-12-11;
+docs/naming.md).
 Its first step: editing. The second, a live view of a character playing
 the machine, follows as a step of its own.
 
