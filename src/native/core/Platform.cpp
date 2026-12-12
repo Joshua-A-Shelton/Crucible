@@ -724,6 +724,38 @@ void setWindowPosition(WindowHandle window, Vector2 position)
     }
 }
 
+Vector2 windowSize(WindowHandle window)
+{
+    int width = 0, height = 0;
+    SDL_Window* sdlWindow = find(window);
+    if (sdlWindow == nullptr || !SDL_GetWindowSize(sdlWindow, &width, &height))
+    {
+        return {};
+    }
+    return {static_cast<float>(width), static_cast<float>(height)};
+}
+
+void setWindowSize(WindowHandle window, Vector2 size)
+{
+    if (SDL_Window* sdlWindow = find(window))
+    {
+        // A maximized window keeps its size until it's restored.
+        if ((SDL_GetWindowFlags(sdlWindow) & SDL_WINDOW_MAXIMIZED) != 0)
+        {
+            SDL_RestoreWindow(sdlWindow);
+        }
+        SDL_SetWindowSize(sdlWindow, static_cast<int>(size.x), static_cast<int>(size.y));
+    }
+}
+
+void centerWindow(WindowHandle window)
+{
+    if (SDL_Window* sdlWindow = find(window); sdlWindow != nullptr && sdlDrivesDrags())
+    {
+        SDL_SetWindowPosition(sdlWindow, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    }
+}
+
 Vector2 pointerScreenPosition()
 {
     float x = 0.0f, y = 0.0f;

@@ -32,6 +32,11 @@ public sealed class EditorSystem : GameSystem
         {
             _shell.OpenScene(scene!);
         }
+        // Without a project, the start screen (ADR 0166); a build has no use for it.
+        if (_shell.Project is null && !context.GameArguments.ContainsKey("build"))
+        {
+            _shell.ShowStartScreen();
+        }
         // --build <folder> (ADR 0100): build the project's package and quit.
         if (context.GameArguments.TryGetValue("build", out string? build))
         {

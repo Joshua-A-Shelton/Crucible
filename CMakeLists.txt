@@ -66,6 +66,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(CrucibleCompileOptions)
+include(CrucibleInstall)
 include(CrucibleDependencies)
 include(CrucibleDotnet)
 include(CrucibleHosting)
@@ -122,6 +123,7 @@ endif()
 # ---------------------------------------------------------------------------
 
 add_subdirectory(src/native/launcher)
+crucible_install_editor()
 
 # ---------------------------------------------------------------------------
 # Tests

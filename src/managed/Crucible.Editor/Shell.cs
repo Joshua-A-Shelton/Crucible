@@ -311,7 +311,11 @@ internal sealed partial class Shell
         {
             StopSystems();
         }
-        Settings.Layout = SaveLayout();
+        // Quit from the start screen, the layout is as it was saved.
+        if (StartScreen is null)
+        {
+            Settings.Layout = SaveLayout();
+        }
         SaveSettings();
         ClosePlugins();
         foreach (EditorWindow window in _windows.ToArray())
@@ -353,6 +357,12 @@ internal sealed partial class Shell
         Settings.AddRecentProject(Project.ProjectFilePath);
         SaveSettings();
         RebuildRecent();
+        Main.Instead = null; // the start screen gives way to the panels
+        if (_layoutAfterStart is { } layout)
+        {
+            _layoutAfterStart = null;
+            RestoreLayout(layout);
+        }
         Status($"{Project.Name} — {Project.ProjectFilePath}");
         UpdateTitle();
         Log($"Opened {Project.Name}");
@@ -972,18 +982,53 @@ internal sealed partial class Shell
         }
     }
 
+    /// <summary>The start screen while it's shown (ADR 0166), else null.</summary>
+    internal StartScreen? StartScreen => _startScreen is { } screen && Main.Instead == screen.Page ? screen : null;
+
+    private StartScreen? _startScreen;
+
+    /// <summary>Shows the start screen in place of the panels until a project opens (ADR 0166).</summary>
+    public void ShowStartScreen()
+    {
+        // Floating panel windows would stand around the small window: they
+        // wait, with the rest of the layout, until a project opens.
+        if (_windows.Any(window => !window.IsMain) && Settings.Layout is { } layout)
+        {
+            _layoutAfterStart = layout;
+            JsonObject mainOnly = (JsonObject)layout.DeepClone();
+            mainOnly["Floating"] = new JsonArray();
+            RestoreLayout(mainOnly);
+        }
+        _startScreen = new StartScreen(this);
+        Main.Instead = _startScreen.Page;
+    }
+
+    // The layout set aside while the start screen shows, floating windows and all.
+    private JsonObject? _layoutAfterStart;
+
+    /// <summary>Opens a project and the scene open in it last, as Recent does.</summary>
+    internal void OpenProjectAndScene(string projectFile)
+    {
+        if (OpenProject(projectFile))
+        {
+            ReopenLastScene();
+        }
+    }
+
+    /// <summary>Takes a project off the recent list (the start screen's Remove).</summary>
+    internal void RemoveRecentProject(string projectFile)
+    {
+        Settings.RecentProjects.Remove(projectFile);
+        SaveSettings();
+        RebuildRecent();
+    }
+
     private void RebuildRecent()
     {
         Menu recent = new();
         foreach (string project in Settings.RecentProjects)
         {
-            recent.Add(project, () =>
-            {
-                if (OpenProject(project))
-                {
-                    ReopenLastScene();
-                }
-            });
+            recent.Add(project, () => OpenProjectAndScene(project));
         }
         if (Settings.RecentProjects.Count == 0)
         {

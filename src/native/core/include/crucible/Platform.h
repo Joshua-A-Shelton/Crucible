@@ -219,6 +219,13 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE bool setClipboardText(std::string_view text);
 // is (0, 0) there, and setWindowPosition does nothing.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE Vector2 windowPosition(WindowHandle window);
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void setWindowPosition(WindowHandle window, Vector2 position);
+// A window's size, in the units createWindow takes (not its surface's
+// pixels); setting it un-maximizes it first. centerWindow puts it in the
+// middle of its display, where the platform lets apps place windows (not
+// Wayland).
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE Vector2 windowSize(WindowHandle window);
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void setWindowSize(WindowHandle window, Vector2 size);
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void centerWindow(WindowHandle window);
 // The pointer on the desktop, in the same coordinates; (0, 0) on Wayland.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE Vector2 pointerScreenPosition();
 

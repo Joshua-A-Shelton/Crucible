@@ -47,7 +47,8 @@ approved as drafted.
      and the launcher's executables on Windows.
 
    The build copies `Crucible.png` and `Crucible.ico` beside the launchers.
-   On Linux it also writes `crucible.desktop` there.
+   On Linux it also wrote `crucible.desktop` there, until ADR 0166 moved
+   the desktop entry to the editor's install.
 3. **Windows' icons:**
    - `setWindowIcon(window, pixels, width, height)` sets a window's icon
      from RGBA8 pixels.

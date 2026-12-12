@@ -159,14 +159,39 @@ public sealed partial class NativeBuilder
     {
         try
         {
-            return File.Exists(path)
-                ? JsonSerializer.Deserialize(File.ReadAllBytes(path), ModuleToolkitJson.Default.ModuleToolkit)
+            return File.Exists(path) &&
+                   JsonSerializer.Deserialize(File.ReadAllBytes(path), ModuleToolkitJson.Default.ModuleToolkit) is { } toolkit
+                ? Resolved(toolkit, Path.GetDirectoryName(Path.GetFullPath(path))!)
                 : null;
         }
         catch (JsonException)
         {
             return null;
         }
+    }
+
+    // An installed editor's toolkit (ADR 0166) names its files relative to
+    // its own folder, so the folder can be anywhere; a build's are absolute
+    // and stay as they are.
+    private static ModuleToolkit Resolved(ModuleToolkit toolkit, string folder)
+    {
+        string At(string path) => path.Length == 0 || Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(folder, path));
+        List<string>? All(IReadOnlyList<string>? paths) => paths?.Select(At).ToList();
+        return toolkit with
+        {
+            IncludeDirectories = All(toolkit.IncludeDirectories)!,
+            CoreLibrary = At(toolkit.CoreLibrary),
+            CoreHeaders = At(toolkit.CoreHeaders),
+            Bindgen = At(toolkit.Bindgen),
+            AotObjects = All(toolkit.AotObjects),
+            AotLibraries = All(toolkit.AotLibraries),
+            Launcher = At(toolkit.Launcher),
+            CoreRuntime = At(toolkit.CoreRuntime),
+            EngineDirectory = At(toolkit.EngineDirectory),
+            ShippingToolkit = At(toolkit.ShippingToolkit),
+            OfficialModules = toolkit.OfficialModules?.Select(module => module with { Shared = At(module.Shared), Static = At(module.Static) })
+                .ToList(),
+        };
     }
 
     /// <summary>The CMake project's text, for this toolkit.</summary>

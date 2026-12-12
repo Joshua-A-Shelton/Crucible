@@ -1,0 +1,147 @@
+using System.Numerics;
+using Crucible.Loop;
+using Crucible.Platform;
+using Crucible.UI;
+using H = Crucible.Editor.HierarchyChecks;
+using V = Crucible.Editor.ViewportChecks;
+
+namespace Crucible.Editor;
+
+/// <summary>
+/// The start screen checking itself (ADR 0166), for CTest's
+/// launcher.jit.start-screen, and for install.editor on the installed
+/// editor: run without a project, with
+/// <c>--game-arg check-start-screen=&lt;folder&gt;</c>, a settings file of its
+/// own, and the Diorama's warm project to copy. Started without a project,
+/// the main window is a small one showing the start screen instead of its
+/// panels, menus, and bars; the recent
+/// projects are listed newest first, one gone since marked Missing (saved as
+/// start-screen.png); Remove takes it off the list and the settings file; a
+/// click on a project opens it, and the window grows back into the editor.
+/// </summary>
+[System(Phases.RenderPrepare)]
+internal sealed class StartScreenChecks : GameSystem
+{
+    private IEnumerator<int>? _script;
+    private int _wait;
+    private int _checks;
+    private int _failures;
+    private string _folder = "";
+    private string? _settings;
+
+    public override void Start(FrameContext context)
+    {
+        if (!context.GameArguments.TryGetValue("check-start-screen", out string? folder))
+        {
+            Enabled = false;
+            return;
+        }
+        _folder = Path.GetFullPath(folder);
+        _settings = context.GameArguments.GetValueOrDefault("settings");
+        _script = Script().GetEnumerator();
+        _wait = 3;
+    }
+
+    public override void Run(FrameContext context)
+    {
+        if (_script is null || _wait-- > 0)
+        {
+            return;
+        }
+        try
+        {
+            if (_script.MoveNext())
+            {
+                _wait = _script.Current;
+                return;
+            }
+        }
+        catch (Exception exception)
+        {
+            Check(false, "the script ran", exception.ToString());
+        }
+        _script = null;
+        Console.WriteLine(_failures == 0
+            ? $"StartScreenChecks: all {_checks} checks passed"
+            : $"StartScreenChecks: {_failures} of {_checks} checks failed");
+        context.QuitRequested = true;
+    }
+
+    private IEnumerable<int> Script()
+    {
+        Shell shell = Shell.Current ?? throw new InvalidOperationException("No editor shell");
+        Directory.CreateDirectory(_folder);
+        Check(shell.Project is null && shell.StartScreen is { } shown && shell.Main.Instead == shown.Page &&
+              shell.Main.DockSpace.Parent is null,
+            "started without a project, the window shows the start screen instead of its panels");
+        Check(shell.Main.TitleBar.Leading is null && shell.Main.TitleBar.Center is null &&
+              shell.Main.StatusBar.Visibility == Visibility.Collapsed &&
+              shell.Main.TitleBar.MaximizeButton.Visibility == Visibility.Collapsed,
+            "a small window: no menus, Play bar, status bar, or maximizing");
+        // Headless runs (the tests) have no system window, so no size.
+        bool sized = Platform.Api.WindowSize(shell.Main.Window) != Vector2.Zero;
+        Check(!sized || Platform.Api.WindowSize(shell.Main.Window) == EditorWindow.InsteadSize, "at the start screen's size",
+            Platform.Api.WindowSize(shell.Main.Window).ToString());
+
+        // Two recent projects: a copy of the Diorama, and one gone since.
+        string copy = Path.Combine(_folder, "start-screen-project");
+        if (Directory.Exists(copy))
+        {
+            Directory.Delete(copy, recursive: true);
+        }
+        string source = AssetChecks.SourceProjectFile(shell);
+        AssetChecks.CopyProject(Path.GetDirectoryName(source)!, copy, AssetChecks.IsWarm(shell));
+        string project = Path.Combine(copy, Path.GetFileName(source));
+        string gone = Path.Combine(_folder, "Gone", "Gone.crproject");
+        shell.Settings.RecentProjects.Clear();
+        shell.Settings.AddRecentProject(gone);
+        shell.Settings.AddRecentProject(project);
+        StartScreen screen = shell.StartScreen!;
+        screen.Refresh();
+        yield return 3;
+        IReadOnlyList<UIElement> rows = screen.Rows;
+        Check(rows.Count == 2 && rows[0] is Button { ToolTip: var tip } && tip == Path.GetFullPath(project),
+            "the recent projects are listed, newest first, each a button opening it", $"{rows.Count} rows");
+        Check(rows.Count == 2 && rows[1].Classes.Contains("start-missing") &&
+              H.Descendants(rows[1]).OfType<Label>().Any(label => label.Text == "Missing") &&
+              H.Descendants(rows[1]).OfType<Button>().Any(button => button.Text == "Remove"),
+            "one gone since is marked Missing, with Remove");
+        Check(H.Descendants(screen.Page).OfType<Button>().Count(button => button.Text is "New Project…" or "Open Project…") == 2,
+            "with New Project… and Open Project…");
+        V.Save(shell.Main.Surface, Path.Combine(_folder, "start-screen.png"));
+
+        // Remove takes the missing one off the list, and out of the settings file.
+        if (H.Descendants(rows[1]).OfType<Button>().FirstOrDefault(button => button.Text == "Remove") is { } remove)
+        {
+            V.Click(shell.Main.Root, V.Center(remove));
+        }
+        yield return 3;
+        Check(screen.Rows.Count == 1 && !shell.Settings.RecentProjects.Contains(Path.GetFullPath(gone)),
+            "Remove takes a missing project off the list", $"{screen.Rows.Count} rows");
+        Check(_settings is null || !EditorSettings.Load(_settings).RecentProjects.Contains(Path.GetFullPath(gone)),
+            "and out of the settings file");
+
+        // A click on a project opens it, and the panels come back.
+        V.Click(shell.Main.Root, V.Center(screen.Rows[0]));
+        yield return 5;
+        Check(shell.Project?.ProjectFilePath == Path.GetFullPath(project), "a click on a project opens it",
+            shell.Project?.ProjectFilePath ?? "none");
+        Check(shell.StartScreen is null && shell.Main.Instead is null && shell.Main.DockSpace.Parent is not null,
+            "and the panels take the start screen's place");
+        Check(shell.Main.TitleBar.Leading == shell.Main.MenuBar && shell.Main.TitleBar.Center == shell.Toolbar &&
+              shell.Main.StatusBar.Visibility == Visibility.Visible &&
+              (!sized || Platform.Api.WindowSize(shell.Main.Window) != EditorWindow.InsteadSize),
+            "the window grows back into the editor, its menus and bars back",
+            Platform.Api.WindowSize(shell.Main.Window).ToString());
+    }
+
+    private void Check(bool passed, string what, string detail = "")
+    {
+        ++_checks;
+        if (!passed)
+        {
+            ++_failures;
+            Console.WriteLine($"StartScreenChecks: FAILED: {what} {detail}");
+        }
+    }
+}

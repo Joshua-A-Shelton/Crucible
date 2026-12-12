@@ -2083,7 +2083,7 @@ Names proposed before building, settled as drafted by the owner (2026-11-30):
 | `CrucibleIcon.png` | Source | The owner's art (its checkerboard keyed out) |
 | `src/native/launcher/icons/Crucible.ico`, `Crucible.png`, `CrucibleIcons.rc` | Icon files | The editor's ICO (16 to 256 px), its 256 px PNG, the Windows resource script |
 | `scripts/make_icons.py` | Script | Makes the ICO and PNG from the art, by hand |
-| `crucible.desktop` | Linux | The editor's desktop entry, beside it |
+| `crucible.desktop` | Linux | The editor's desktop entry; written by the install as `CrucibleEditor.desktop` since ADR 0166 |
 | `BuildSettings.Icon` | Project file | The game's icon, an image; none means Crucible's |
 | `Data/Icon.png` (`Packager.IconFile`), `<Game>.desktop`, `<Game>.png` | Package | The windows' icon; Linux's desktop entry and its icon |
 | `setWindowIcon(window, pixels, width, height)` | Core (`Platform.h`) | A window's icon from RGBA8 pixels |
@@ -2679,3 +2679,21 @@ owner as written (2026-12-12).
 |---|---|---|
 | `docs/guide/`; README section "Guide" | Folder, README | How to make games with Crucible |
 | `getting-started.md`, `the-editor.md`, `assets.md`, `game-code.md`, `rendering.md`, `animation.md`, `physics.md`, `audio.md`, `input-and-saves.md`, `2d.md`, `ui.md`, `plugins.md`, `shipping.md` | Guide pages | One page each, in that order |
+
+## Installing the editor (2026-12-12)
+
+Approved by the owner before building (2026-12-12); placeholders (`*`)
+until the owner settles them.
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0166 "Installing the editor"*; `docs/learning/installing-the-editor.md`* | Decision record, learning note | |
+| `~/.local/share/Crucible/Editor`*, `%LOCALAPPDATA%\Crucible\Editor`* | Install | The default prefixes |
+| `include/`*, `lib/`*, `lib/BindGen/`*, `Shipping/`* | Install | Headers, static libraries and AOT objects, BindGen, the shipping build |
+| `CrucibleEditor.desktop`* (was the build's `crucible.desktop`; named as the windows' app, so taskbars match them), Start menu `Crucible.lnk`* | Shortcuts | |
+| `StartScreen`*; "Recent Projects"*, "Missing"*, "Remove"* | Editor, UI | The start screen and its labels |
+| `StartScreenChecks`*, `launcher.jit.start-screen`*, `install.editor`* | Checks | |
+| `cmake/CrucibleInstall.cmake`*, `crucible_install_editor()`*, `cmake/InstallEditor.cmake`*, `install-dependencies/`*, `CRUCIBLE_INSTALL_NO_SHORTCUT`*, `tests/packaging/install_editor.cmake`* (added while building) | Build | The install's rules and script; where the dependencies' installs go; leaving shortcuts alone |
+| `windowSize`*, `setWindowSize`*, `centerWindow`* (added while building) | Core (`Platform.h`) | A window's size; centering it on its display |
+| `EditorWindow.Instead`*, `InsteadSize`*; `Shell.ShowStartScreen`*, `Shell.StartScreen`*, `OpenProjectAndScene`*, `RemoveRecentProject`*; `StartScreen.Page`*, `Rows`*, `Refresh`* (added while building, internal but `Instead` and `ShowStartScreen`) | Editor | |
+| Style classes `start-screen`*, `start-title`*, `start-project`*, `start-missing`*; `start-screen.png`* (added while building) | Style, checks | |

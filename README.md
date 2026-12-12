@@ -398,6 +398,9 @@ Longer explanations of decisions, written to be reread:
 - [Editing outside the scene](docs/learning/editing-outside-the-scene.md)
   (ADR 0135): the file as the truth, a world of its own that follows it,
   and what stays with the scene.
+- [Installing the editor](docs/learning/installing-the-editor.md)
+  (ADR 0166): run paths and `$ORIGIN`, relative paths that make a folder
+  movable, the order install rules run in, and desktop shortcuts.
 - [SDKs, runtimes, and rolling forward](docs/learning/sdk-roll-forward.md)
   (ADR 0134): what global.json and runtimeconfig.json choose, why the SDK
   was pinned, and pinning packages instead.

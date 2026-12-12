@@ -120,6 +120,11 @@ plugin should cost what it cost in the core. The editor may pay a little
 
 ## Revisit (owner's notes)
 
+- The installed editor (ADR 0166), once it has been used for a while:
+  whether to add Close Project (back to the start screen), versions side
+  by side, or an installer or package to hand to others. The Windows Start
+  menu shortcut hasn't been tried by hand yet. → 0166
+
 - Physics2D.Sync, in an optimization pass (owner, 2026-12-11): since the
   move it's 4–12 µs higher than before (2–3%; Linux 0.151 → 0.156 ms,
   Windows 0.344 → 0.348, NativeAOT, the same scene). It gathers colliders

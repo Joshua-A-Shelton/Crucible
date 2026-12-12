@@ -57,20 +57,6 @@ crucible_d3d12_agility_exports(crucible_editor)
 add_dependencies(crucible_editor crucible_icon_files)
 if(WIN32)
     target_sources(crucible_editor PRIVATE "${crucibleIcons}/CrucibleIcons.rc")
-elseif(UNIX AND NOT APPLE)
-    # Its desktop entry (ADR 0140), for launchers and the taskbar: this
-    # build's editor, by its path. Copy it into ~/.local/share/applications
-    # to have it in the desktop's menu.
-    file(GENERATE OUTPUT "$<TARGET_FILE_DIR:crucible_editor>/crucible.desktop" CONTENT "[Desktop Entry]
-Type=Application
-Name=Crucible
-Comment=The Crucible editor
-Exec=\"$<TARGET_FILE:crucible_editor>\"
-Icon=$<TARGET_FILE_DIR:crucible_editor>/Crucible.png
-Terminal=false
-Categories=Development;
-StartupWMClass=CrucibleEditor
-")
 endif()
 # On Windows, what the launchers in this folder load from beside them, copied
 # once for all of them: the core (where CoreLibraryResolver looks), .NET's
@@ -733,6 +719,30 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "LastSceneChecks: all [0-9]+ checks passed")
 
+    # The start screen checking itself (ADR 0166): the editor started without
+    # a project shows it, lists the recent projects with a missing one
+    # removable, and opens one clicked.
+    add_test(NAME launcher.jit.start-screen
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${dioramaWarm}/Diorama.crproject"
+            --game-arg "check-start-screen=${CMAKE_CURRENT_BINARY_DIR}/start-screen"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/start-screen-settings.json")
+    set_tests_properties(launcher.jit.start-screen PROPERTIES LABELS "integration;gpu" TIMEOUT 120
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "StartScreenChecks: all [0-9]+ checks passed")
+
+    # The editor installed (ADR 0166): `cmake --install` into the build tree,
+    # then the installed editor, run from its folder with no --managed-dir,
+    # checks its start screen. Needs the shipping preset's build (skipped
+    # without it).
+    add_test(NAME install.editor
+        COMMAND "${CMAKE_COMMAND}" "-DBUILD=${CMAKE_BINARY_DIR}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/install-editor"
+            "-DPROJECT=${dioramaWarm}/Diorama.crproject" "-DEDITOR_NAME=$<TARGET_FILE_NAME:crucible_editor>"
+            -P "${PROJECT_SOURCE_DIR}/tests/packaging/install_editor.cmake")
+    set_tests_properties(install.editor PROPERTIES LABELS "integration;gpu" TIMEOUT 600 SKIP_RETURN_CODE 77
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" FIXTURES_REQUIRED diorama-warm
+        PASS_REGULAR_EXPRESSION "StartScreenChecks: all [0-9]+ checks passed")
+
     # New Project and the Plugins window checking themselves (ADR 0153): a
     # project made with some official plugins, one ticked in the Plugins
     # window, one unticked that a scene and a prefab use, asked about first.
@@ -1240,6 +1250,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.asset-files
         launcher.jit.prefab-tab
         launcher.jit.last-scene
+        launcher.jit.start-screen
         launcher.jit.new-project
         launcher.jit.unregistered
         APPEND PROPERTY FIXTURES_REQUIRED diorama-warm)

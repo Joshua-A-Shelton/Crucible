@@ -1829,6 +1829,12 @@ step with design questions first.
   blending transition lit on the graph, its parameters shown and set in a
   Live section (`Animator.Playback`, `Animator.Parameter`). Built
   (2026-12-11).
+- **Installing the editor** (ADR 0166, the owner's request while trying
+  the editor): `cmake --install build/release` copies the editor, and what
+  building every kind of package needs (the shipping build included), into
+  a movable folder with a desktop entry or Start menu shortcut; started
+  without a project, the editor is a small window like a dialog box,
+  showing recent projects. Built (2026-12-12).
 
 ## After the review: the first game
 

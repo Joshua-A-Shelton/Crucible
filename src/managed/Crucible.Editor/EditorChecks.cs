@@ -72,6 +72,9 @@ internal sealed class EditorChecks : GameSystem
         Shell shell = Shell.Current ?? throw new InvalidOperationException("No editor shell");
         EditorWindow main = shell.Main;
         UIRoot root = main.Root;
+        // Started without a project, the window shows the start screen (ADR
+        // 0166, StartScreenChecks); these check the editor behind it.
+        main.Instead = null;
         shell.RestoreLayout(null); // whatever the last run saved
         yield return 2;
         Check(main.DockSpace.Groups.Count() == 4, "the default layout's four groups", main.DockSpace.Groups.Count().ToString());

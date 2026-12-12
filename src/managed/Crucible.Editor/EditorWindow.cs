@@ -75,6 +75,65 @@ public sealed class EditorWindow : IDisposable
     private const float ResizeBorder = 6; // units
 
     private readonly DockPanel _page;
+    private UIElement? _instead;
+    private Vector2 _fullSize;
+    private UIElement? _leading;
+    private UIElement? _center;
+
+    /// <summary>The main window's size while it shows something in place of its panels.</summary>
+    public static readonly Vector2 InsteadSize = new(720, 480);
+
+    /// <summary>
+    /// What the main window shows in place of its panels (the start screen,
+    /// ADR 0166), or null for the panels. While it shows something, the
+    /// window is a small one in the middle of the display, like a dialog
+    /// box: no menus, Play bar, status bar, maximizing, or resizing. Back to
+    /// the panels, it takes the size it had again.
+    /// </summary>
+    public UIElement? Instead
+    {
+        get => _instead;
+        set
+        {
+            if (value == _instead)
+            {
+                return;
+            }
+            _page.Remove(_instead ?? DockSpace);
+            bool wasFull = _instead is null;
+            _instead = value;
+            _page.Add(value ?? DockSpace);
+            if (wasFull && value is not null)
+            {
+                _leading = TitleBar.Leading;
+                _center = TitleBar.Center;
+                TitleBar.Leading = null;
+                TitleBar.Center = null;
+                Chrome(Visibility.Collapsed);
+                _fullSize = Platform.Api.WindowSize(Window);
+                Platform.Api.SetWindowSize(Window, InsteadSize);
+                Platform.Api.CenterWindow(Window);
+            }
+            else if (value is null)
+            {
+                TitleBar.Leading = _leading;
+                TitleBar.Center = _center;
+                Chrome(Visibility.Visible);
+                if (_fullSize != Vector2.Zero)
+                {
+                    Platform.Api.SetWindowSize(Window, _fullSize);
+                    Platform.Api.CenterWindow(Window);
+                }
+            }
+        }
+    }
+
+    private void Chrome(Visibility visibility)
+    {
+        StatusBar.Visibility = visibility;
+        TitleBar.MaximizeButton.Visibility = visibility;
+        Platform.Api.SetWindowResizeBorder(Window, visibility == Visibility.Visible ? ResizeBorder * Root.Scale : 0);
+    }
 
     /// <summary>Whether the game is playing (ADR 0133): its content has the class <c>playing</c>, for the theme to show it.</summary>
     internal bool ShowsPlaying

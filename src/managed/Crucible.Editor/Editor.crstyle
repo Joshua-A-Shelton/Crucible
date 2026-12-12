@@ -291,6 +291,11 @@
     { "Selector": "DockPanel.build-row", "Set": { "Background": "@control", "CornerRadii": "@small-radius", "Padding": [8, 2, 4, 2] } },
     { "Selector": "Label.row-index", "Set": { "Foreground": "@muted", "Width": 18 } },
     { "Selector": "Label.row-detail", "Set": { "Foreground": "@muted", "FontSize": 12, "Margin": [8, 0, 0, 0] } },
-    { "Selector": "Label.start-tag", "Set": { "Foreground": "@accent", "FontSize": 12, "Margin": [8, 0, 0, 0] } }
+    { "Selector": "Label.start-tag", "Set": { "Foreground": "@accent", "FontSize": 12, "Margin": [8, 0, 0, 0] } },
+
+    // The start screen (ADR 0166): a project a row, a missing one quieter.
+    { "Selector": "Label.start-title", "Set": { "FontSize": 24, "Margin": [0, 0, 0, 4] } },
+    { "Selector": "Button.start-project", "Set": { "Padding": [12, 8, 12, 8] } },
+    { "Selector": "DockPanel.start-missing", "Set": { "Background": "@field", "CornerRadii": "@radius", "Padding": [12, 8, 12, 8] } }
   ]
 }
