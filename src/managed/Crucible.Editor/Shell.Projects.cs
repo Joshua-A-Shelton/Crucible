@@ -432,7 +432,9 @@ internal sealed class NewProjectDialog : Popup
         body.Classes.Add("dialog");
         body.Add(new Label("New Project") { Classes = { "heading" } });
         body.Add(fields);
-        body.Add(PluginsDialog.Checklist(official, _ => true, Toggles));
+        // The plugins scroll, so the dialog fits the start screen's small
+        // window (ADR 0166) as well as the editor's.
+        body.Add(new ScrollView { Content = PluginsDialog.Checklist(official, _ => true, Toggles), MaxHeight = 200 });
         body.Add(_note);
         StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.End };
         buttons.Add(cancel);

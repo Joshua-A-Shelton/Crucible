@@ -163,7 +163,6 @@ internal static class IconFiles
     public static Crucible.Render.TextureHandle TitleBarTexture()
     {
         string ico = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath ?? "") ?? "", "Crucible.ico");
-        string temp = Path.Combine(Path.GetTempPath(), $"crucible-title-icon-{Environment.ProcessId}.crtexture");
         try
         {
             byte[] file = File.ReadAllBytes(ico);
@@ -177,10 +176,57 @@ internal static class IconFiles
                 }
             }
             int length = BitConverter.ToInt32(file, 6 + 16 * best + 8), offset = BitConverter.ToInt32(file, 6 + 16 * best + 12);
-            if (best < 0 || SquareOf(file.AsSpan(offset, length)) is not var (pixels, side))
+            return best >= 0 && SquareOf(file.AsSpan(offset, length)) is { } square ? TextureOf(square.Pixels, square.Side) : default;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException
+                                              or IndexOutOfRangeException)
+        {
+            return default;
+        }
+    }
+
+    /// <summary>
+    /// A project's icon (its Build Settings' Icon, ADR 0140) for the start
+    /// screen (ADR 0166), read from its source image without opening the
+    /// project; none if it has none or it can't be read. The caller frees it.
+    /// </summary>
+    public static Crucible.Render.TextureHandle ProjectTexture(string projectFile)
+    {
+        try
+        {
+            if (System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllBytes(projectFile))?["Build"]?["Icon"]?.GetValue<string>()
+                    is not { Length: > 0 } id || !Guid.TryParse(id, out Guid guid) || guid == Guid.Empty)
             {
                 return default;
             }
+            // Its sidecar names the ID; the image is beside it.
+            string assets = Path.Combine(Path.GetDirectoryName(projectFile) ?? "", "Assets");
+            string wanted = guid.ToString("D");
+            foreach (string sidecar in Directory.EnumerateFiles(assets, "*" + Crucible.Assets.Sidecar.Extension, SearchOption.AllDirectories))
+            {
+                if (File.ReadAllText(sidecar).Contains(wanted, StringComparison.OrdinalIgnoreCase))
+                {
+                    string image = sidecar[..^Crucible.Assets.Sidecar.Extension.Length];
+                    return SquareOf(File.ReadAllBytes(image)) is { } square ? TextureOf(square.Pixels, square.Side) : default;
+                }
+            }
+            return default;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException
+                                              or InvalidOperationException or FormatException
+                                              or System.Text.Json.JsonException)
+        {
+            return default;
+        }
+    }
+
+    // A texture of a square RGBA8 picture with its mips, through an imported
+    // texture file, as the renderer loads them.
+    private static Crucible.Render.TextureHandle TextureOf(byte[] pixels, int side)
+    {
+        string temp = Path.Combine(Path.GetTempPath(), $"crucible-icon-{Environment.ProcessId}-{Guid.NewGuid():N}.crtexture");
+        try
+        {
             using (Crucible.Binary.ImportedFileWriter writer = new(Crucible.Binary.Tag.Of("TXTR"), 1))
             {
                 List<byte[]> mips = [pixels];
@@ -202,8 +248,7 @@ internal static class IconFiles
             }
             return Crucible.Render.Api.LoadTexture(File.ReadAllBytes(temp));
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CrucibleException
-                                              or ArgumentException or IndexOutOfRangeException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CrucibleException)
         {
             return default;
         }

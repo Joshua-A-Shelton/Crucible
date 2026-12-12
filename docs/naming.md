@@ -2701,3 +2701,5 @@ until the owner settles them.
 | `windowSize`*, `setWindowSize`*, `centerWindow`* (added while building) | Core (`Platform.h`) | A window's size; centering it on its display |
 | `EditorWindow.Instead`*, `InsteadSize`*; `Shell.ShowStartScreen`*, `Shell.StartScreen`*, `OpenProjectAndScene`*, `RemoveRecentProject`*; `StartScreen.Page`*, `Rows`*, `Refresh`* (added while building, internal but `Instead` and `ShowStartScreen`) | Editor | |
 | Style classes `start-screen`*, `start-title`*, `start-project`*, `start-missing`*; `start-screen.png`* (added while building) | Style, checks | |
+| "⋯"*, "Show in Folder"*, "Remove from List"*, "Delete Project…"*; "Delete {Name}? Its folder {path} goes to the Trash."*, "Move to Trash"*, "Recycle Bin"* (approved after trying it) | UI | A project's menu on the start screen; the question before deleting |
+| `ProjectTrash`* (`MoveToTrash`*, `ShowInFolder`*, `TrashName`*), `IconFiles.ProjectTexture`*; `StartScreen.LastMenu`*, `DeleteQuestion`*, `Dispose`*; style classes `start-row`*, `start-icon`* (added while building) | Editor, style | Moving a folder to the Trash; a project's icon |

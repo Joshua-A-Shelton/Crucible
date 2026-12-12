@@ -96,8 +96,21 @@ internal sealed class NewProjectChecks : GameSystem
         yield return 1;
         Check(Disabled(dialog.Create), "a name that can't name code can't be created");
         dialog.NameField.Text = "Fresh";
-        V.Click(root, V.Center(dialog.Toggles["Tilemaps"]));
-        V.Click(root, V.Center(dialog.Toggles["Steam"]));
+        // Each scrolled to first, as a user would: the plugins scroll (ADR 0166).
+        foreach (string plugin in (string[])["Tilemaps", "Steam"])
+        {
+            Toggle toggle = dialog.Toggles[plugin];
+            for (UIElement? up = toggle.Parent; up is not null; up = up.Parent)
+            {
+                if (up is ScrollView scroll)
+                {
+                    scroll.ScrollIntoView(toggle.Bounds);
+                    break;
+                }
+            }
+            yield return 1;
+            V.Click(root, V.Center(toggle));
+        }
         yield return 1;
         Check(!Disabled(dialog.Create) && !dialog.Toggles["Tilemaps"].IsOn && !dialog.Toggles["Steam"].IsOn,
             "a good name can be; clicking boxes unticks them");

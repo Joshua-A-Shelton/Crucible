@@ -54,7 +54,15 @@ Decided with the owner (2026-12-12):
   Projects", newest first, each with its name and folder, opened by a
   click (with its last scene, as the Recent menu does). A project whose
   file is gone is marked "Missing", with "Remove" to take it off the list.
-  The list scrolls when it's long. It's shown only at start; once a
+  The list scrolls when it's long. Added after the owner tried it
+  (2026-12-12): each project shows its icon (its Build Settings' Icon,
+  read from the image without opening the project), else Crucible's; a
+  "⋯" beside each, and a right-click on it, opens "Show in Folder",
+  "Remove from List", and "Delete Project…", which asks first ("Delete
+  Diorama? Its folder … goes to the Trash.") and moves the folder to the
+  system's Trash, never deleting it: the freedesktop.org Trash on Linux
+  (not across drives; the Log says why), the Recycle Bin on Windows. New
+  Project…'s plugin list scrolls, so the dialog fits the small window. It's shown only at start; once a
   project opens, the window grows back to the size it started at, with its
   panels, menus, and bars, for the rest of the session (there's no Close
   Project). Floating panel windows wait until then, and quitting from
@@ -92,6 +100,12 @@ Added while building:
   `cmake/InstallEditor.cmake`, `install-dependencies/`,
   `CRUCIBLE_INSTALL_NO_SHORTCUT`; `tests/packaging/install_editor.cmake`;
 - native `windowSize`, `setWindowSize`, `centerWindow`;
+- added after trying it: "⋯", "Show in Folder", "Remove from List",
+  "Delete Project…", "Delete {Name}? Its folder {path} goes to the
+  Trash.", "Move to Trash" ("Recycle Bin" on Windows); `ProjectTrash`
+  (`MoveToTrash`, `ShowInFolder`, `TrashName`), `IconFiles.ProjectTexture`;
+  `StartScreen.LastMenu`, `DeleteQuestion`, `Dispose`; the style classes
+  `start-row`, `start-icon`;
 - `EditorWindow.Instead`, `InsteadSize`; `Shell.ShowStartScreen`, `Shell.StartScreen`,
   `OpenProjectAndScene`, `RemoveRecentProject`; `StartScreen.Page`, `Rows`,
   `Refresh`; the style classes `start-screen`, `start-title`,

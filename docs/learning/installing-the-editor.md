@@ -63,3 +63,19 @@ menu shortcut is a `.lnk` file in the user's Start Menu Programs folder,
 made through the `WScript.Shell` COM object. Both point at the installed
 executable by its absolute path, so moving the folder means installing
 again (or editing the shortcut).
+
+## Deleting to the Trash
+
+The start screen's Delete Project… never deletes a folder outright: it
+moves it to the Trash, where the file manager can restore it. On Windows
+.NET has a call for the Recycle Bin. On Linux the freedesktop.org Trash
+specification is simple enough to follow directly: the folder moves into
+`~/.local/share/Trash/files/`, under a name not taken there, and a
+`.trashinfo` file of the same name in `info/` records the original path
+(percent-encoded, like a URL) and when it was deleted. File managers read
+that file to put it back. The `.trashinfo` is made first, created new, so
+two programs trashing the same name at once can't both take it. A folder
+on another drive than the Trash can't be moved there cheaply (a move
+across file systems is a copy), and the specification puts it in that
+drive's own trash instead; the editor doesn't, and says so rather than
+deleting it.

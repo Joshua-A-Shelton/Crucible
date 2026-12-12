@@ -295,7 +295,9 @@
 
     // The start screen (ADR 0166): a project a row, a missing one quieter.
     { "Selector": "Label.start-title", "Set": { "FontSize": 24, "Margin": [0, 0, 0, 4] } },
-    { "Selector": "Button.start-project", "Set": { "Padding": [12, 8, 12, 8] } },
+    { "Selector": "DockPanel.start-row", "Set": { "Background": "@control", "CornerRadii": "@radius", "Padding": [0, 0, 8, 0] } },
+    { "Selector": "Button.start-project", "Set": { "Background": "#0000", "Padding": [12, 8, 12, 8] } },
+    { "Selector": "Button.start-project:hover", "Set": { "Background": "@hover" } },
     { "Selector": "DockPanel.start-missing", "Set": { "Background": "@field", "CornerRadii": "@radius", "Padding": [12, 8, 12, 8] } }
   ]
 }

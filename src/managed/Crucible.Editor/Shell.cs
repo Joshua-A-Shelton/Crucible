@@ -358,6 +358,8 @@ internal sealed partial class Shell
         SaveSettings();
         RebuildRecent();
         Main.Instead = null; // the start screen gives way to the panels
+        _startScreen?.Dispose();
+        _startScreen = null;
         if (_layoutAfterStart is { } layout)
         {
             _layoutAfterStart = null;
