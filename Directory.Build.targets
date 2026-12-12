@@ -1,14 +1,21 @@
 <Project>
   <!-- The AOT compiler and trimmer at CrucibleAotPackVersion, whichever SDK
        builds (ADR 0134): the SDK lists them as KnownILCompilerPack and
-       KnownILLinkPack at the versions it was released with. NativeAOT's
-       runtime packs follow the compiler's version. -->
+       KnownILLinkPack at the versions it was released with. The runtime packs
+       are pinned with them (ADR 0134's amendment): the SDK picks those at its
+       own patch too, through KnownFrameworkReference (CoreCLR's) and
+       KnownRuntimePack (NativeAOT's), and the AOT compiler refuses a runtime
+       pack newer than itself. -->
   <Target Name="CruciblePinAotPacks" BeforeTargets="ProcessFrameworkReferences" Condition="'$(CrucibleAotPackVersion)' != ''">
     <ItemGroup>
       <KnownILCompilerPack Condition="'%(KnownILCompilerPack.Identity)' == 'Microsoft.DotNet.ILCompiler' and '%(KnownILCompilerPack.TargetFramework)' == '$(TargetFramework)'"
                            ILCompilerPackVersion="$(CrucibleAotPackVersion)" />
       <KnownILLinkPack Condition="'%(KnownILLinkPack.Identity)' == 'Microsoft.NET.ILLink.Tasks' and '%(KnownILLinkPack.TargetFramework)' == '$(TargetFramework)'"
                        ILLinkPackVersion="$(CrucibleAotPackVersion)" />
+      <KnownFrameworkReference Condition="'%(KnownFrameworkReference.Identity)' == 'Microsoft.NETCore.App' and '%(KnownFrameworkReference.TargetFramework)' == '$(TargetFramework)'"
+                               LatestRuntimeFrameworkVersion="$(CrucibleAotPackVersion)" />
+      <KnownRuntimePack Condition="'%(KnownRuntimePack.Identity)' == 'Microsoft.NETCore.App' and '%(KnownRuntimePack.TargetFramework)' == '$(TargetFramework)' and '%(KnownRuntimePack.RuntimePackLabels)' == 'NativeAOT'"
+                        LatestRuntimeFrameworkVersion="$(CrucibleAotPackVersion)" />
     </ItemGroup>
   </Target>
 

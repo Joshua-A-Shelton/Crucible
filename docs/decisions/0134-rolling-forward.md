@@ -1,7 +1,7 @@
 # 0134 — Rolling forward
 
 **Status:** Accepted (2026-11-26); the first of the owner's additions
-(milestones). Supersedes ADR 0031's pinning of the exact .NET SDK (its C
+(milestones). Amended 2026-12-12: the runtime packs are pinned too. Supersedes ADR 0031's pinning of the exact .NET SDK (its C
 runtime decision stands). Names are placeholders until the owner settles
 them (docs/naming.md).
 
@@ -52,8 +52,9 @@ Decided by the owner (2026-11-26). The other machine had a newer .NET 10 SDK.
   `KnownILLinkPack` items, at the versions it was released with. A target in
   `Directory.Build.targets`, `CruciblePinAotPacks`, runs before
   `ProcessFrameworkReferences` and sets their versions for the project's
-  target framework. NativeAOT's runtime packs follow the compiler's version,
-  so AOT output doesn't change with the SDK either.
+  target framework. The runtime packs are pinned with them (see the
+  amendment): the original belief that they follow the compiler's version
+  was wrong.
 - **Checked:**
   - restoring with another SDK (10.0.114, another feature band) changed no
     lock file;
@@ -75,3 +76,38 @@ Decided by the owner (2026-11-26). The other machine had a newer .NET 10 SDK.
   analyzers). CI is the reference build.
 - Updating .NET is still one commit: `global.json`'s minimum (if wanted),
   `CrucibleAotPackVersion`, CI's `DOTNET_SDK_VERSION`, and the lock files.
+
+## Amendment (2026-12-12): the runtime packs are pinned too
+
+Decided by the owner, found while making the ARM64 Windows build work.
+
+**Context.** The first machine with SDK 10.0.404 couldn't publish anything
+with NativeAOT, for x64 or ARM64: "Overriding System.Private.CoreLib.dll
+with a newer version is not supported." The AOT compiler was pinned at
+10.0.14, but the runtime packs weren't, and the SDK picked them at its own
+patch (10.0.15). The compiler carries its own CoreLib and refuses a runtime
+pack newer than itself. So "NativeAOT's runtime packs follow the compiler's
+version" held only while the SDK and the pin were on the same patch.
+
+**Options.** Pin the runtime packs to `CrucibleAotPackVersion` too; move
+the pin to 10.0.15 (fixes this machine, breaks again at the next patch, and
+pairs a newer compiler with an older pack on 10.0.403 machines); install
+exactly 10.0.403 here (leaves the gap for every other machine, though
+`latestMajor` invites newer SDKs).
+
+**Decision.** Pin them. `CruciblePinAotPacks` also sets
+`LatestRuntimeFrameworkVersion` to `CrucibleAotPackVersion` on the SDK's
+`KnownFrameworkReference` for `Microsoft.NETCore.App` (CoreCLR's runtime
+pack, which self-contained publishes use) and on its NativeAOT-labelled
+`KnownRuntimePack`. The compiler, trimmer, and runtime are then always one
+.NET patch, whichever SDK builds, and moving to a new patch is still the one
+property.
+
+**Checked:** with SDK 10.0.404, `Crucible.Engine` publishes with NativeAOT
+for win-x64 and win-arm64; no lock file changed (the runtime packs aren't
+recorded in them).
+
+**Not covered:** games' projects, which the editor writes outside the
+repository (`GameBuilder`), get neither pin. They use the SDK's own
+compiler and runtime packs, which always match each other, so they don't
+hit this; a game's package just takes the runtime at the SDK's patch.
