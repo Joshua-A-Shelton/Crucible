@@ -2672,10 +2672,10 @@ the owner as built, after trying it (2026-12-11).
 
 ## The user guide (2026-12-12)
 
-The outline approved by the owner (2026-12-12). `*` marks names not yet
-settled.
+The outline approved by the owner (2026-12-12); names settled by the
+owner as written (2026-12-12).
 
 | Name | What it names | What it is |
 |---|---|---|
-| `docs/guide/`*; README section "Guide"* | Folder, README | How to make games with Crucible |
-| `getting-started.md`*, `the-editor.md`*, `assets.md`*, `game-code.md`*, `rendering.md`*, `animation.md`*, `physics.md`*, `audio.md`*, `input-and-saves.md`*, `2d.md`*, `ui.md`*, `plugins.md`*, `shipping.md`* | Guide pages | One page each, in that order |
+| `docs/guide/`; README section "Guide" | Folder, README | How to make games with Crucible |
+| `getting-started.md`, `the-editor.md`, `assets.md`, `game-code.md`, `rendering.md`, `animation.md`, `physics.md`, `audio.md`, `input-and-saves.md`, `2d.md`, `ui.md`, `plugins.md`, `shipping.md` | Guide pages | One page each, in that order |
