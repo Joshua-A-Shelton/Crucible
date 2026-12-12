@@ -2674,6 +2674,10 @@ the owner as built, after trying it (2026-12-11).
 
 The outline approved by the owner (2026-12-12); names settled by the
 owner as written (2026-12-12).
+Removed the same day (2026-12-12): the owner found it not useful enough
+and the week's budget too short to redo it. The names are kept for a
+guide written later. The README's "Installing the editor" section took
+the "Guide" section's place.
 
 | Name | What it names | What it is |
 |---|---|---|

@@ -3,34 +3,35 @@
 A game engine built on [Slag](https://github.com/Joshua-A-Shelton/Slag).
 Currently in the specification phase; see `CLAUDE.md` and `docs/`.
 
-## Guide
+## Installing the editor
 
-How to make games with Crucible, from building it to shipping:
+The editor can be installed into a folder of its own, which runs from
+anywhere with no options and can build every kind of package (ADR 0166).
+It needs the `release` and `shipping` presets, built from the same
+sources:
 
-1. [Getting started](docs/guide/getting-started.md): building, the editor,
-   a first project, the samples.
-2. [The editor](docs/guide/the-editor.md): panels, the viewport, scenes,
-   selecting and undo, prefabs, Play, workspaces.
-3. [Assets](docs/guide/assets.md): importing, sidecars and IDs, import
-   settings, materials.
-4. [Game code](docs/guide/game-code.md): components, systems, queries, the
-   frame, services, reloading.
-5. [Rendering](docs/guide/rendering.md): cameras, lights and shadows,
-   materials, finishing the image.
-6. [Animation](docs/guide/animation.md): clips, the Animator, state
-   machines and their graph editor, root motion and IK.
-7. [Physics](docs/guide/physics.md): bodies and colliders, queries,
-   characters, joints, hitboxes.
-8. [Audio](docs/guide/audio.md): sources, timed one-shots, buses, music.
-9. [Input and saves](docs/guide/input-and-saves.md): input actions and
-   rebinding, save games.
-10. [2D](docs/guide/2d.md): sprites, sorting layers, the pixel camera,
-    sprite animation, tilemaps, 2D lights.
-11. [UI](docs/guide/ui.md): menus and HUDs, layout, controls, themes.
-12. [Plugins and editor extensions](docs/guide/plugins.md): official and
-    game plugins, extending the editor.
-13. [Shipping](docs/guide/shipping.md): builds, the other OS, updates and
-    DLC, mods, stores.
+```bash
+cmake --preset release && cmake --build --preset release
+```
+
+```bash
+cmake --preset shipping && cmake --build --preset shipping
+```
+
+```bash
+cmake --install build/release
+```
+
+That copies the editor into `~/.local/share/Crucible/Editor` on Linux or
+`%LOCALAPPDATA%\Crucible\Editor` on Windows (`--prefix <folder>` puts it
+elsewhere), and adds Crucible to the desktop's application menu or the
+Start menu. Started without a project, it opens a small window of recent
+projects. After changing the engine, rebuild both presets and install
+again, with the editor closed: an install replaces its folder.
+
+The editor in the build tree needs the engine's assemblies named:
+`build/release/src/native/launcher/CrucibleEditor --managed-dir
+build/release/artifacts/bin/Crucible.Engine/release`.
 
 ## The engine review
 
