@@ -1,7 +1,7 @@
 # 0162 — An animator's pose and its source
 
-**Status:** Accepted (2026-12-11), after the owner's try of ADR 0161. Names
-marked `*` in docs/naming.md until the owner settles them. Amends ADRs
+**Status:** Accepted (2026-12-11), after the owner's try of ADR 0161. Tried by
+hand by the owner; names settled as built (2026-12-11; docs/naming.md). Amends ADRs
 0079, 0081, and 0107 (what an Animator and a SpriteAnimator hold).
 
 **Renamed (2026-12-11, ADR 0163):** the components drafted as
@@ -33,13 +33,13 @@ ones.
 - **The pose, and one of two sources.** `Animator` keeps the pose:
   Skeleton, Speed, Root Motion. What plays its base is a component of its
   own beside it, requiring it (ADR 0157):
-  - `ClipAnimationSource`*: Clip and Loop; `Animator.Play` sets its Clip.
-  - `StateMachineAnimationSource`*: State Machine.
+  - `ClipAnimationSource`: Clip and Loop; `Animator.Play` sets its Clip.
+  - `StateMachineAnimationSource`: State Machine.
   With neither, the Animator holds the bind pose. With both, the state
   machine plays, and the Animator's card warns: "Has a ClipAnimationSource and a
-  StateMachineAnimationSource; the state machine plays"*.
-- **2D has its own.** `SpriteAnimator` keeps Speed; `ClipAnimationSource2D`* (Clip;
-  a sprite clip carries its own looping) and `StateMachineAnimationSource2D`*
+  StateMachineAnimationSource; the state machine plays".
+- **2D has its own.** `SpriteAnimator` keeps Speed; `ClipAnimationSource2D` (Clip;
+  a sprite clip carries its own looping) and `StateMachineAnimationSource2D`
   (State Machine) beside it, as Collider2D sits beside Collider. Each
   Clip field takes one kind of clip.
 - **Speed stays on the animator**, one speed for the character whichever
@@ -71,10 +71,10 @@ gone, no longer needed.
 
 ## Names
 
-- C++: `animation::ClipAnimationSource`*, `animation::StateMachineAnimationSource`*,
-  `render2d::ClipAnimationSource2D`*, `render2d::StateMachineAnimationSource2D`*.
+- C++: `animation::ClipAnimationSource`, `animation::StateMachineAnimationSource`,
+  `render2d::ClipAnimationSource2D`, `render2d::StateMachineAnimationSource2D`.
 - C#: the same, in `Crucible.Animation` and `Crucible.Render2D`.
 - Editor: the warning above; `Shell.BothSources` (internal).
-- Tests: `AnimatorSplitTests`* ("a source adds its animator", "an animator
-  with both sources is warned"*); the native "Without a ClipAnimationSource play()
+- Tests: `AnimatorSplitTests` ("a source adds its animator", "an animator
+  with both sources is warned"); the native "Without a ClipAnimationSource play()
   is refused and the Animator holds its pose".

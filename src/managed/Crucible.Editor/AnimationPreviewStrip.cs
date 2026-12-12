@@ -19,13 +19,15 @@ public sealed class AnimationPreviewStrip : UIElement
     private readonly Shell _shell;
     private readonly Entity _entity;
     private readonly IconButton _play = new("play", "Play the preview");
-    private readonly Slider _scrub = new() { Minimum = 0, Maximum = 1, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly Slider _scrub = new() { Minimum = 0, Maximum = 1, Width = float.NaN }; // the theme sizes sliders; this one fills its row
     private readonly Label _state = new("") { VerticalAlignment = VerticalAlignment.Center, Trimming = TextTrimming.End };
     private readonly Label _time = new("") { VerticalAlignment = VerticalAlignment.Center };
+    private readonly Label _length = new("") { VerticalAlignment = VerticalAlignment.Center };
     private readonly ComboBox _clip = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly NumberField _speed = new() { Minimum = 0, Maximum = 10, Step = 0.1, Value = 1, Width = 56 };
     private readonly List<AssetId> _clips = [AssetId.None];
     private bool _following;
+    private bool _started; // started paused once shown, so its state and time show before Play
     private AssetId _machine;
     private string[] _states = [];
 
@@ -62,8 +64,9 @@ public sealed class AnimationPreviewStrip : UIElement
                 _shell.ScenePreviewClock.Speed = (float)field.Value;
             }
         };
-        // The clip it plays first, then the player: the button, what it
-        // plays and when (the state's name and the time), and the slider.
+        // The clip it plays first, then the player: the button, the time
+        // and the length at the slider's ends (fixed widths, so it never
+        // moves), and under them the state playing.
         DockPanel choices = new();
         Label clip = new("Clip") { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
         Label speed = new("Speed") { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 4, 0) };
@@ -76,25 +79,24 @@ public sealed class AnimationPreviewStrip : UIElement
         choices.Add(_clip);
         DockPanel times = new();
         DockPanel.SetDock(_play, Dock.Left);
-        // What plays and when, in a fixed width so the slider never moves as
-        // they change: the time on the right, the state's name trimmed
-        // before it (its tooltip shows it whole).
-        DockPanel now = new() { Width = TextWidth, Margin = new Thickness(6, 0, 0, 0) };
+        DockPanel now = Fixed(_time, TimeWidth, Dock.Right);
         DockPanel.SetDock(now, Dock.Left);
-        DockPanel.SetDock(_time, Dock.Right);
-        _state.Margin = new Thickness(0, 0, 4, 0);
+        DockPanel length = Fixed(_length, LengthWidth, Dock.Left);
+        DockPanel.SetDock(length, Dock.Right);
+        now.Margin = new Thickness(4, 0, 6, 0);
+        length.Margin = new Thickness(6, 0, 0, 0);
         _state.Classes.Add("placeholder");
-        _time.Classes.Add("placeholder");
-        now.Add(_time);
-        now.Add(_state);
-        _scrub.Margin = new Thickness(6, 0, 0, 0);
         times.Add(_play);
         times.Add(now);
+        times.Add(length);
         times.Add(_scrub);
-        StackPanel body = new() { Spacing = 4, Margin = new Thickness(0, 4, 0, 0) };
+        // One box around it all, so it reads as one thing.
+        StackPanel body = new() { Spacing = 4, Margin = new Thickness(0, 6, 0, 0) };
+        body.Classes.Add("animation-preview");
         body.Add(heading);
         body.Add(choices);
         body.Add(times);
+        body.Add(_state);
         AddChild(body);
         Update();
     }
@@ -106,10 +108,11 @@ public sealed class AnimationPreviewStrip : UIElement
     internal Slider Scrubber => _scrub;
 
     /// <summary>What it shows of the time: the state's name while a state machine plays, then "time / length s".</summary>
-    public string TimeText => _state.Text.Length > 0 ? $"{_state.Text} {_time.Text}" : _time.Text;
+    public string TimeText => $"{_state.Text} {_time.Text} / {_length.Text}".Trim();
 
-    // Room for "10.00 / 10.00 s" and a short state's name.
-    private const float TextWidth = 140;
+    // Room for "10.00" and "10.00 s".
+    private const float TimeWidth = 36;
+    private const float LengthWidth = 48;
 
     /// <summary>The clips offered: "Inherit from" its source first, then the model's or sprite sheet's, by name.</summary>
     public IReadOnlyList<string> ClipNames => _clip.Options;
@@ -147,18 +150,32 @@ public sealed class AnimationPreviewStrip : UIElement
         _play.Shows = running ? "pause" : "play";
         _play.ToolTip = running ? "Pause, to scrub" : "Play the preview";
         Visibility = _shell.IsPlaying ? Visibility.Collapsed : Visibility.Visible;
+        if (_shell.IsPlaying)
+        {
+            _started = false; // started again, paused, when the game stops
+        }
+        else if (!previewing && !_started)
+        {
+            // Paused at its start, the character shows its first pose as
+            // before, and what it plays and how long are known at once.
+            _started = true;
+            Start(running: false);
+            previewing = _shell.IsPreviewing(_entity);
+        }
         if (!previewing)
         {
             _state.Text = "";
             _time.Text = "";
+            _length.Text = "";
             Follow(0);
             return;
         }
         float time = _shell.PreviewTime;
         float length = _shell.PreviewLength;
         string state = _clip.SelectedIndex <= 0 ? StateName() : "";
-        _state.Text = length > 0 ? state : "";
-        _time.Text = length > 0 ? $"{time:0.00} / {length:0.00} s" : "Loading…";
+        _state.Text = length <= 0 ? "Loading…" : state.Length > 0 ? $"Current State: {state}" : "";
+        _time.Text = length > 0 ? $"{time:0.00}" : "";
+        _length.Text = length > 0 ? $"{length:0.00} s" : "";
         if (running && length > 0)
         {
             Follow(time / length);
@@ -232,6 +249,16 @@ public sealed class AnimationPreviewStrip : UIElement
         {
             _shell.PreviewClip(_clips[_clip.SelectedIndex]);
         }
+    }
+
+    // A label in a fixed width, at one side of it.
+    private static DockPanel Fixed(Label label, float width, Dock side)
+    {
+        DockPanel panel = new() { Width = width };
+        DockPanel.SetDock(label, side);
+        panel.Add(label);
+        panel.Add(new Label(""));
+        return panel;
     }
 
     private void Follow(float share)

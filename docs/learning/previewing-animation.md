@@ -38,8 +38,12 @@ The first choice, "Inherit from" its animation source, is whatever plays
 the character in the game: its ClipAnimationSource's clip, or its
 StateMachineAnimationSource's machine (ADRs 0162, 0163). Changing that clip
 while previewing plays the new one at once, since the preview reads it
-as the game would. While a state machine plays, the text
-beside the slider names the state, so a character idling before it walks doesn't look stuck.
+as the game would. While a state machine plays, the line
+under the slider names its current state, so a character idling before it walks doesn't look stuck.
+
+Selecting a character starts its preview paused at the start, so the
+state, the time, and the length show before Play. Paused at the start,
+the character looks as it did: its first pose.
 
 ## Ending
 
@@ -51,7 +55,8 @@ its first pose again, as it would when the scene was opened.
 ## Try it
 
 1. Open the Walker sample's Walk scene and select the Walker.
-2. Under its Animator, press Play in Preview: its state machine idles.
+2. Under its Animator, the Preview box already shows "Current State:
+   Idle" and the length. Press Play: its state machine idles.
 3. Choose a clip from the list: it plays in place of the state machine.
    Pause, then drag the slider to look at one moment.
 4. Select something else: the Walker stands in its first pose, and the

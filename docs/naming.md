@@ -2583,51 +2583,52 @@ as built, after trying it (2026-12-11).
 
 ## Animation in the editor's scene (2026-12-11, ADR 0161)
 
-Approved before building by the owner (2026-12-11); marked `*` until
-settled.
+Approved before building by the owner (2026-12-11); names settled by
+the owner as built, after trying it (2026-12-11).
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0161 "Animation in the editor's scene"*; `docs/learning/previewing-animation.md`* "Previewing animation in a scene" | Decision record, learning note | |
-| `animation::previewClip`*, `advancePreview`*, `setPreviewTime`*, `previewTime`*, `previewLength`*, `endPreview`* | Internal native calls | One entity's preview, either animator |
-| `render2d::previewSpriteClip`*, `advanceSpritePreview`*, `setSpritePreviewTime`*, `spritePreviewTime`*, `spritePreviewLength`*, `endSpritePreview`* (added while building) | Native, behind the above | The sprite animator's side |
-| `PreviewClock`* (`IsRunning`, `Speed`, `Time`, `Tick`) | Editor | The shared clock |
-| `AnimationPreviewStrip`* (`ClipNames`, `PlayOrPause`, `Choose`, `Scrub`, `TimeText`*); `ComponentSection.Preview`* (added while building) | Editor | The Inspector's strip |
-| UI: "Preview"*, "Its own"* (now "Inherit from", ADR 0163), "Speed"*, "Play the preview"*, "Pause, to scrub"; after the owner's try: "Clip"*, the state's name before the time ("Not played: the state machine chooses" removed by ADR 0162) | Labels | |
-| `Shell.PreviewedEntity`*; `StartScenePreview`*, `EndScenePreview`*, `PreviewClip`*, `SetPreviewTime`*, `PreviewTime`*, `PreviewLength`*, `ScenePreviewClock`*, `PreviewedClip`*, `IsPreviewing`* (added while building, internal; `PreviewFieldClip` removed by ADR 0162) | Editor | The shell's preview |
-| `AnimationPreviewChecks`*, launcher.jit.animation-preview* | Checks | |
+| ADR 0161 "Animation in the editor's scene"; `docs/learning/previewing-animation.md` "Previewing animation in a scene" | Decision record, learning note | |
+| `animation::previewClip`, `advancePreview`, `setPreviewTime`, `previewTime`, `previewLength`, `endPreview` | Internal native calls | One entity's preview, either animator |
+| `render2d::previewSpriteClip`, `advanceSpritePreview`, `setSpritePreviewTime`, `spritePreviewTime`, `spritePreviewLength`, `endSpritePreview` (added while building) | Native, behind the above | The sprite animator's side |
+| `PreviewClock` (`IsRunning`, `Speed`, `Time`, `Tick`) | Editor | The shared clock |
+| `AnimationPreviewStrip` (`ClipNames`, `PlayOrPause`, `Choose`, `Scrub`, `TimeText`); `ComponentSection.Preview` (added while building) | Editor | The Inspector's strip |
+| UI: "Preview", "Its own" (now "Inherit from", ADR 0163), "Speed", "Play the preview", "Pause, to scrub"; after the owner's try: "Clip", the state's name before the time ("Not played: the state machine chooses" removed by ADR 0162) | Labels | |
+| `Shell.PreviewedEntity`; `StartScenePreview`, `EndScenePreview`, `PreviewClip`, `SetPreviewTime`, `PreviewTime`, `PreviewLength`, `ScenePreviewClock`, `PreviewedClip`, `IsPreviewing` (added while building, internal; `PreviewFieldClip` removed by ADR 0162) | Editor | The shell's preview |
+| `AnimationPreviewChecks`, launcher.jit.animation-preview | Checks | |
 
 ## An animator's pose and its source (2026-12-11, ADR 0162)
 
-Approved before building by the owner (2026-12-11); marked `*` until
-settled.
+Approved before building by the owner (2026-12-11); names settled by
+the owner as built, after trying it (2026-12-11).
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0162 "An animator's pose and its source"*; a "One job per component"* section in `docs/learning/choosing-components.md` | Decision record, learning note | |
+| ADR 0162 "An animator's pose and its source"; a "One job per component" section in `docs/learning/choosing-components.md` | Decision record, learning note | |
 | `Animator` (kept): Skeleton, Speed, Root Motion | 3D component | The pose |
-| `ClipAnimationSource`*: Clip, Loop | 3D component, requires Animator | Plays one clip on the base |
-| `StateMachineAnimationSource`*: State Machine | 3D component, requires Animator | A state machine plays the base |
+| `ClipAnimationSource`: Clip, Loop | 3D component, requires Animator | Plays one clip on the base |
+| `StateMachineAnimationSource`: State Machine | 3D component, requires Animator | A state machine plays the base |
 | `SpriteAnimator` (kept): Speed | 2D component | The sprite's "pose" |
-| `ClipAnimationSource2D`*: Clip | 2D component, requires SpriteAnimator | |
-| `StateMachineAnimationSource2D`*: State Machine | 2D component, requires SpriteAnimator | |
-| "Has a ClipAnimationSource and a StateMachineAnimationSource; the state machine plays"* (and the 2D one) | Inspector warning | Both sources on one entity |
+| `ClipAnimationSource2D`: Clip | 2D component, requires SpriteAnimator | |
+| `StateMachineAnimationSource2D`: State Machine | 2D component, requires SpriteAnimator | |
+| "Has a ClipAnimationSource and a StateMachineAnimationSource; the state machine plays" (and the 2D one) | Inspector warning | Both sources on one entity |
 | `Animator.Play` (kept) | C# | Sets the ClipAnimationSource's Clip; fails without one |
-| `AnimatorSplitTests`* (`ASourceAddsItsAnimator`*, `AnAnimatorWithBothSourcesIsWarned`*); native "Without a ClipAnimationSource play() is refused and the Animator holds its pose"* (added while building) | Tests | |
-| `Shell.BothSources`*, `Both`* (added while building, internal) | Editor | The warning |
+| `AnimatorSplitTests` (`ASourceAddsItsAnimator`, `AnAnimatorWithBothSourcesIsWarned`); native "Without a ClipAnimationSource play() is refused and the Animator holds its pose" (added while building) | Tests | |
+| `Shell.BothSources`, `Both` (added while building, internal) | Editor | The warning |
 
 ## Animation state machines and sources (2026-12-11, ADR 0163)
 
-Approved before building by the owner (2026-12-11); marked `*` until
-settled. The ADR 0162 rows above carry the sources' new names.
+Approved before building by the owner (2026-12-11); names settled by
+the owner as built, after trying it (2026-12-11). The ADR 0162 rows above carry the sources' new names.
 
 | Name | What it names | What it is |
 |---|---|---|
-| ADR 0163 "Animation state machines and animation sources"*; a "Names that can't be read two ways"* section in `docs/learning/choosing-components.md` | Decision record, learning note | |
-| `ClipAnimationSource`*, `StateMachineAnimationSource`*, `ClipAnimationSource2D`*, `StateMachineAnimationSource2D`* (were `ClipPlayer`, `StateMachinePlayer`, and the 2D ones) | Components | What plays an animator |
-| Asset kind `AnimationStateMachine`* (was `StateMachine`) | Editor | Its tile, `workflow` icon |
-| `.cranimstates`*, `.cranimmachine`* (were `.crstates`, `.crstatemachine`); the samples' `Walker.cranimstates`, `Level.cranimstates` | Files | Authored and imported |
-| Importer "AnimationStateMachine"*, `AnimationStateMachineImporter`*, `AnimationStateMachineImportSettings`* (version 3) | C# | |
-| `AnimationStateMachineFile.h`*, `animationStateMachineFileKind`*, `animationStateMachineFileVersion`*, `AnimationStateMachineInfo`* | Native, the file | Tag `STAT`, other structs kept |
-| "Inherit from State Machine Animation Source"*, "Inherit from Clip Animation Source"* (and 2D), "Inherit (no source)"* | Preview strip | The first clip choice |
-| `AnimationStateMachineImporterTests`* (`AnAnimationStateMachineImportsLaidOutForTheRuntime`*), `AnimationStateMachineTests.cpp`*; `AnimationPreviewStrip.Inherited`*, `Scrubber`* (internal) | Tests, editor | Added while building |
+| ADR 0163 "Animation state machines and animation sources"; a "Names that can't be read two ways" section in `docs/learning/choosing-components.md` | Decision record, learning note | |
+| `ClipAnimationSource`, `StateMachineAnimationSource`, `ClipAnimationSource2D`, `StateMachineAnimationSource2D` (were `ClipPlayer`, `StateMachinePlayer`, and the 2D ones) | Components | What plays an animator |
+| Asset kind `AnimationStateMachine` (was `StateMachine`) | Editor | Its tile, `workflow` icon |
+| `.cranimstates`, `.cranimmachine` (were `.crstates`, `.crstatemachine`); the samples' `Walker.cranimstates`, `Level.cranimstates` | Files | Authored and imported |
+| Importer "AnimationStateMachine", `AnimationStateMachineImporter`, `AnimationStateMachineImportSettings` (version 3) | C# | |
+| `AnimationStateMachineFile.h`, `animationStateMachineFileKind`, `animationStateMachineFileVersion`, `AnimationStateMachineInfo` | Native, the file | Tag `STAT`, other structs kept |
+| "Inherit from State Machine Animation Source", "Inherit from Clip Animation Source" (and 2D), "Inherit (no source)" | Preview strip | The first clip choice |
+| `AnimationStateMachineImporterTests` (`AnAnimationStateMachineImportsLaidOutForTheRuntime`), `AnimationStateMachineTests.cpp`; `AnimationPreviewStrip.Inherited`, `Scrubber` (internal) | Tests, editor | Added while building |
+| "Current State:"; style class `animation-preview` | Preview strip | After the owner's try: the state's line, and the box around the strip |

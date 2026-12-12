@@ -238,6 +238,7 @@
     { "Selector": "StackPanel.inspector-sections", "Set": { "Background": "@divider" } },
     { "Selector": "StackPanel.inspector-sections > Label.placeholder", "Set": { "Background": "@panel", "Padding": [8, 6, 8, 6] } },
     // The Inspector with nothing selected (ADR 0133): centered, quiet.
+    { "Selector": "StackPanel.animation-preview", "Set": { "Background": "@field", "BorderColor": "@edge", "BorderWidth": 1, "CornerRadii": "@radius", "Padding": [8, 6, 8, 8] } },
     { "Selector": "StackPanel.empty-state", "Set": { "Background": "@panel", "Padding": [24, 40, 24, 24] } },
     { "Selector": "Icon.empty-icon", "Set": { "FontSize": 28, "Foreground": "@icon", "HorizontalAlignment": "Center" } },
     { "Selector": "Label.empty-hint", "Set": { "Foreground": "@muted", "FontSize": 12 } },

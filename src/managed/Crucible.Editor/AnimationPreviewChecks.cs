@@ -141,7 +141,7 @@ internal sealed class AnimationPreviewChecks : GameSystem
         Check(world.Read<LocalTransform>(walker).Position == placed.Position, "its root motion doesn't move it",
             $"{placed.Position} then {world.Read<LocalTransform>(walker).Position}");
         V.Save(shell.Main.Surface, Path.Combine(_folder, "animation-preview.png"));
-        Check(strip.TimeText.StartsWith("Idle ", StringComparison.Ordinal) || strip.TimeText.StartsWith("Walk ", StringComparison.Ordinal),
+        Check(strip.TimeText.StartsWith("Current State: Idle ", StringComparison.Ordinal) || strip.TimeText.StartsWith("Current State: Walk ", StringComparison.Ordinal),
             "the time names the state playing", strip.TimeText);
         float scrubAt = strip.Scrubber.Bounds.X;
 
