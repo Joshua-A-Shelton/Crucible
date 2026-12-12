@@ -30,8 +30,7 @@ public partial struct RigidBody2D
 }
 
 // The colliders (ADR 0159, as 3D's, ADR 0157): one per entity, of one
-// kind. Old scenes' and prefabs' Collider2D (one component with a Shape)
-// is upgraded as it's read (Collider2DUpgrade).
+// kind.
 
 /// <summary>A box 2D physics sees, in the entity's space.</summary>
 [System.ComponentModel.Category("Physics/2D"), System.ComponentModel.Description("A 2D box for physics and queries.")]

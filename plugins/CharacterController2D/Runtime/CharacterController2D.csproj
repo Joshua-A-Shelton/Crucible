@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- The official plugin CharacterController2D's runtime assembly (ADR 0138,
-       0159): its component's C# half, Move and Launch, and the upgrade of
-       its old shape in scenes, on the Physics2D plugin's runtime. Built into
+       0159): its component's C# half and Move and Launch, on the
+       Physics2D plugin's runtime. Built into
        the editor's Plugins/CharacterController2D, and packaged with games of
        projects using the plugin, as a compiled plugin's runtime assembly is
        (ADR 0118). -->

@@ -10,7 +10,7 @@ namespace Crucible.Tests.Physics2DPlugin;
 // 2D characters and joints from C# (ADR 0094), on the Physics2D and
 // CharacterController2D plugins (ADR 0159): the defaults, a world played a
 // few ticks, then a character walked and launched, and a block held by a
-// joint; and an old controller upgraded.
+// joint.
 [NotInParallel("jobs")]
 public class Physics2DCharacterTests
 {
@@ -62,38 +62,5 @@ public class Physics2DCharacterTests
         move = CharacterController2D.Move(world, walker, Vector2.Zero, 1 / 60f);
         await Assert.That(move.Grounded).IsFalse();
         await Assert.That(move.FallSpeed).IsGreaterThan(3.5f);
-    }
-
-    [Test]
-    public async Task AnOldCharacterController2DIsUpgraded()
-    {
-        // Saved before ADR 0159: its own size and layers. A plain entity and a
-        // prefab instance's override.
-        const string controller = """
-            "Crucible.Physics2D.CharacterController2D": {
-              "Radius": 0.3, "Height": 1.0, "StepHeight": 0.3, "SlopeLimit": 0.785,
-              "Layers": 2, "Mask": 5, "GravityScale": 1, "StepSmoothing": 0.1 }
-            """;
-        string json = $$"""
-            { "$guid": "7c0a3b52-0159-4b7e-9d61-0e4a5c2f1b93", "Entities": [
-              { "Id": "2c0c0c0c0c0c0c01", "Components": { {{controller}} } },
-              { "Id": "2c0c0c0c0c0c0c02", "Prefab": "56dc8cab-d989-4bc0-87bf-f2754d45a10a",
-                "Overrides": { "2c0c0c0c0c0c0c02": { "Components": { {{controller}} } } } } ] }
-            """;
-        SceneFile file = SceneFile.Parse(System.Text.Encoding.UTF8.GetBytes(json));
-        foreach (List<ComponentJson> components in (List<ComponentJson>[])[file.Roots[0].Components, file.Roots[1].Overrides[0].Override.Components])
-        {
-            string Of(string name) => System.Text.Encoding.UTF8.GetString(components.Single(found => found.Name == name).Json.Span);
-            await Assert.That(Of("Crucible.Physics2D.CharacterController2D"))
-                .IsEqualTo("""{"StepHeight":0.3,"SlopeLimit":0.785,"GravityScale":1,"StepSmoothing":0.1}""");
-            // Its body as it was: a capsule from its feet, its caps 1.3 m apart above them.
-            await Assert.That(Of("Crucible.Physics2D.CapsuleCollider2D"))
-                .IsEqualTo("""{"Radius":0.3,"Height":1.9,"Offset":[0,0.95],"Friction":0.6,"Restitution":0,"IsTrigger":false}""");
-            await Assert.That(Of("Crucible.Physics2D.RigidBody2D")).IsEqualTo("""{"Kind":"Kinematic","Layers":2,"Mask":5}""");
-        }
-        // Read back, it's current: nothing more to do.
-        SceneFile again = SceneFile.Parse(System.Text.Encoding.UTF8.GetBytes(
-            """{ "Entities": [ { "Id": "2c0c0c0c0c0c0c01", "Components": { "Crucible.Physics2D.CharacterController2D": { "StepHeight": 0.2 } } } ] }"""));
-        await Assert.That(again.Roots[0].Components.Count).IsEqualTo(1);
     }
 }

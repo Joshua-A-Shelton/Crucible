@@ -2041,7 +2041,7 @@ Names proposed before building, settled as drafted by the owner (2026-11-30):
 | `render2d::spriteTexture`, `SpriteTexture`; `render2d::isLit` | Function, type | A texture as sprites draw it; the unlit rule |
 | `ShapeKind2D::Outlines` (was `Tilemap`) | Enum value | A collider's loops from a plugin |
 | `physics2d::OutlineSource` (`component`, `resolve`, `read`), `addOutlineSource`, `removeOutlineSource` | Callbacks, functions | Where an Outlines collider's loops come from |
-| `CRUCIBLE_HINT_FORMERLY` | Bindgen hint | An enumerator's earlier name, read as it |
+| `CRUCIBLE_HINT_FORMERLY` (removed by ADR 0164) | Bindgen hint | An enumerator's earlier name, read as it |
 | `[FormerlyNamed]` on component types and enum values | Attribute use | Old saved names still read |
 | `Importer.IsText`, `Importer.Icon` | Properties | A text asset with its ID inside; its Assets icon |
 | `editor.Assets.AddPreview`, `AssetPreview` | Extension API, type | An extension's kind in the preview and thumbnails |
@@ -2488,7 +2488,7 @@ changed while building (2026-12-10, after ADR 0157).
 | "CharacterController: its RigidBody is Dynamic; a character's body must be Kinematic"; "CharacterController: entity *n* has no capsule Collider and RigidBody; it moves without colliding" | Warnings | Once per character |
 | `"Official"` gains `"Physics"` and `"CharacterController"` once; `"Plugins": 2`; `ProjectFile.Plugins`, `Project.PluginsVersion`, `Project.MovedIntoPlugins` | Project format | Old projects keep working |
 | `PhysicsChecks` (`check-physics`, `launcher.jit.physics`, was `launcher.jit.import-settings`), `CharacterControllerChecks` (`check-character-controller`, `launcher.jit.character-controller`) | Plugin checks | Each plugin checking itself |
-| `RootMotionMovesTheTransformWithoutAHook` (built as "Root motion moves the transform without a hook and calls one installed instead"), `AWorldReleasedIsToldToEachListener` ("A world released is told to each listener"), `AModelsExtensionSectionIsCookedAndRead` (built as `AnExtensionAddsItsSectionFromTheModelsTriangles`, with `AnExtensionsDefaultsAreLeftOutAndAnotherPluginsSettingsAreKept`, `TurningAnExtensionOnImportsAgain`, `GenerateCollisionCooksEachMesh`, `AModelWithoutCollisionHasNoSection`), `OldCollisionSettingsMoveUnderTheExtension` (`OldCollisionSettingsMoveUnderThePlugin`), `AnOldCharacterControllerIsUpgraded`, `AProjectFromBeforeGetsThePhysicsPlugins` (`AnOldProjectListingItsPluginsGetsThoseTheEngineMovedIntoOnce`); `Physics.Tests`, `PluginSetup`, `CollisionExtensionTests`, `CollisionTestSupport.h`; `CRUCIBLE_OFFICIAL_PLUGINS` | Tests | The hooks, the upgrades, the plugins from C# |
+| `RootMotionMovesTheTransformWithoutAHook` (built as "Root motion moves the transform without a hook and calls one installed instead"), `AWorldReleasedIsToldToEachListener` ("A world released is told to each listener"), `AModelsExtensionSectionIsCookedAndRead` (built as `AnExtensionAddsItsSectionFromTheModelsTriangles`, with `AnExtensionsDefaultsAreLeftOutAndAnotherPluginsSettingsAreKept`, `TurningAnExtensionOnImportsAgain`, `GenerateCollisionCooksEachMesh`, `AModelWithoutCollisionHasNoSection`), `OldCollisionSettingsMoveUnderTheExtension` (`OldCollisionSettingsMoveUnderThePlugin`), `AnOldCharacterControllerIsUpgraded` (removed by ADR 0164), `AProjectFromBeforeGetsThePhysicsPlugins` (`AnOldProjectListingItsPluginsGetsThoseTheEngineMovedIntoOnce`); `Physics.Tests`, `PluginSetup`, `CollisionExtensionTests`, `CollisionTestSupport.h`; `CRUCIBLE_OFFICIAL_PLUGINS` | Tests | The hooks, the upgrades, the plugins from C# |
 
 ## Required components and colliders per shape (2026-12-10, ADR 0157)
 
@@ -2507,12 +2507,12 @@ changed while building (2026-12-10).
 | `Shell.Requirements.cs` (`RequirersOf`, `HeldOf`, `WarningsOf`) | Editor internals | Reading the attributes |
 | `BoxCollider` (`size`, `offset`), `SphereCollider` (`radius`, `offset`), `CapsuleCollider` (`radius`, `height`, `offset`), `ConvexCollider` (`mesh`, `meshIndex`, `generateIfMissing`, `offset`), `MeshCollider` (`mesh`, `meshIndex`, `generateIfMissing`); each `friction`, `restitution`, `isTrigger` | Components | A collider per shape; `Collider` removed |
 | Icons box, circle, pill, gem, mountain | Component icons | Box, Sphere, Capsule, Convex, Mesh colliders |
-| `ColliderUpgrade`; an upgrade emptying a component no longer registered replaces it | Scene upgrade | Old Colliders read as their shape's |
+| `ColliderUpgrade` (removed by ADR 0164); an upgrade emptying a component no longer registered replaces it | Scene upgrade | Old Colliders read as their shape's |
 | `Physics.CollidersOf(world, entity)`, `Physics.DestroyShape`, `Physics.DrawColliders`; `MeshCollider.CreateMesh`, `ConvexCollider.CreateHull` | C# API | Which colliders an entity has; run-time shapes |
 | `ColliderDrawer<T>`, `ColliderShape` (native, internal), `BindingModel.ExternStructs` | Internals | The model notice's drawer for both mesh kinds; physics' one description; BindGen naming another plugin's structs |
 | "This entity has more than one collider; physics uses the BoxCollider"; "A RigidBody needs a collider on its entity" | Warnings | On the cards |
 | Joint's `other` filtered by `RigidBody` (was `Collider`; drafted as no filter) | Hint | What the picker lists |
-| `RequiredComponentsTests` (`RequiredComponentsAreAddedAndCantBeRemoved`, `AHeldFieldStaysAtItsValue`), `AnOldColliderBecomesItsShapesComponent`, `ACapsulesHeightNowIncludesItsEnds`; checks in `launcher.jit.character-controller` (drafted as `launcher.jit.required-components`, `RequiredComponentsChecks`) | Tests | The rule, the upgrade, the inspector |
+| `RequiredComponentsTests` (`RequiredComponentsAreAddedAndCantBeRemoved`, `AHeldFieldStaysAtItsValue`), `AnOldColliderBecomesItsShapesComponent` (removed by ADR 0164), `ACapsulesHeightNowIncludesItsEnds`; checks in `launcher.jit.character-controller` (drafted as `launcher.jit.required-components`, `RequiredComponentsChecks`) | Tests | The rule, the upgrade, the inspector |
 
 ## A 2D physics benchmark (2026-12-10, ADR 0158)
 
@@ -2551,7 +2551,7 @@ changed while building (2026-12-11).
 | `ShapeKind2D` without `Outlines` | Enum | A hitbox's or a query's shape |
 | `Crucible.Tilemaps.TilemapCollider2D` (`friction`, `restitution`; requires `Tilemap`) | Component | A tilemap layer's collision, Tilemaps' |
 | `physics2d::LoopCollider` (`component`, `resolve`, `read`), `addLoopCollider`, `removeLoopCollider` | Native API | A plugin's collider made of loops |
-| `Collider2DUpgrade`, `CharacterController2DUpgrade` | Scene upgrades | Old components read in the new shapes |
+| `Collider2DUpgrade`, `CharacterController2DUpgrade` (removed by ADR 0164) | Scene upgrades | Old components read in the new shapes |
 | "This entity has more than one 2D collider; physics uses the BoxCollider2D"; "A RigidBody2D needs a 2D collider on its entity" | Warnings | On the cards |
 | RigidBody2D's `mass`, `gravityScale` shown when Dynamic; Joint2D's `other` filtered by `RigidBody2D` | Hints | As 3D's |
 | `CharacterController2D`: `stepHeight`, `slopeLimit`, `gravityScale`, `stepSmoothing`; requires `RigidBody2D`, `CapsuleCollider2D`, holds Kind at Kinematic; a new one's capsule 0.3 m by 1.4 m | Component | Size and layers come from the body beside it |
@@ -2560,13 +2560,13 @@ changed while building (2026-12-11).
 | `physics2d::applyImpulse`; C# `Physics2D.ApplyImpulse` | Public API | Pushing a dynamic body |
 | `"Official"` gains `"Physics2D"` and `"CharacterController2D"` once; a listed `"Chains"` becomes `"Physics2D"`; `"Plugins": 3`; `Project.FoldedPlugins` | Project format | Old projects keep working |
 | `Physics2DChecks` (`check-physics2d`, `launcher.jit.physics2d`), `CharacterController2DChecks` (`check-character-controller-2d`, `launcher.jit.character-controller-2d`); the chain-handles check moved in | Plugin checks | Each plugin checking itself |
-| `Physics2D.Tests`; `AnOldCollider2DBecomesItsShapesComponent`, `ATilemapColliderBecomesATilemapCollider2D`, `AnOldCharacterController2DIsUpgraded`, `AProjectListingChainsGetsPhysics2D`, `AProjectFromBeforeGetsThe2DPhysicsPlugins` (the last two in `Crucible.Assets.Tests`, not `Physics2D.Tests`) | Tests | The upgrades and the project files |
+| `Physics2D.Tests`; `AnOldCollider2DBecomesItsShapesComponent`, `ATilemapColliderBecomesATilemapCollider2D`, `AnOldCharacterController2DIsUpgraded` (the three removed by ADR 0164), `AProjectListingChainsGetsPhysics2D`, `AProjectFromBeforeGetsThe2DPhysicsPlugins` (the last two in `Crucible.Assets.Tests`, not `Physics2D.Tests`) | Tests | The upgrades and the project files |
 | `Hitboxes2D.cpp`, `Physics2D.cpp`; `registerPhysics2D`, `unregisterPhysics2D`, `registerHitboxes2D`, `releasePhysics2D`, `forgetHitboxHits2D` | Plugin internals | The 2D sweep; the module's start and stop |
 | C# `Physics2D.CollidersOf`, `Physics2D.AddCollider<T>()`, `Physics2D.DrawColliders` (was `Collider2D.DrawColliders`); a new `PolygonCollider2D` a 1 m square | C# API | Which colliders an entity has; a plugin's collider counted with them |
 | Icons square, circle, pill, hexagon, spline (the five colliders), grid-2x2-check (`TilemapCollider2D`) | Component icons | |
 | `CharacterController2D.Capsule(radius, height)`, `Body(layers, mask)` | C# API | A character's body for game code, as 3D's |
 | "CharacterController2D: its RigidBody2D is Dynamic; a character's body must be Kinematic"; "CharacterController2D: entity *n* has no CapsuleCollider2D and RigidBody2D; it moves without colliding" | Warnings | Once per character |
-| `Collider2DUpgradeTests`; "2D characters block each other unless their layers say otherwise"; `character2D`'s `layers`, `mask`; make_bench.py's `RUNNERS` (layer 2, the runners') | Tests, sample | Characters meeting characters |
+| `Collider2DUpgradeTests` (removed by ADR 0164); "2D characters block each other unless their layers say otherwise"; `character2D`'s `layers`, `mask`; make_bench.py's `RUNNERS` (layer 2, the runners') | Tests, sample | Characters meeting characters |
 
 ## Keys reach the game in play (2026-12-11, ADR 0160)
 
@@ -2632,3 +2632,15 @@ the owner as built, after trying it (2026-12-11). The ADR 0162 rows above carry 
 | "Inherit from State Machine Animation Source", "Inherit from Clip Animation Source" (and 2D), "Inherit (no source)" | Preview strip | The first clip choice |
 | `AnimationStateMachineImporterTests` (`AnAnimationStateMachineImportsLaidOutForTheRuntime`), `AnimationStateMachineTests.cpp`; `AnimationPreviewStrip.Inherited`, `Scrubber` (internal) | Tests, editor | Added while building |
 | "Current State:"; style class `animation-preview` | Preview strip | After the owner's try: the state's line, and the box around the strip |
+
+## Retiring the engine's scene upgraders (2026-12-11, ADR 0164)
+
+Approved before building by the owner (2026-12-11); marked `*` until
+settled.
+
+| Name | What it names | What it is |
+|---|---|---|
+| ADR 0164 "Retiring the engine's scene upgraders"*; a "When a saved component changes"* section in `docs/learning/scenes.md` | Decision record, learning note | |
+| `ComponentUpgradeTests`* (`AnUpgradeRewritesAnOldComponentAsASceneIsRead`*, `ARenamedComponentIsReadByItsFormerName`*); test-only components `UpgradeHealth`, `UpgradeMover`, `UpgradeBody` | Tests | The kept tools, on their own |
+| `Empty.crscene`* | Checks | The scene the CharacterController, CharacterController2D, and Physics2D self-checks open |
+| Removed: `ColliderUpgrade`, `Collider2DUpgrade`, `CharacterController2DUpgrade`, `CharacterController`'s upgrade, Tilemap's `[FormerlyNamed]`, `CRUCIBLE_HINT_FORMERLY`, and their tests | | Kept: `Scene.AddComponentUpgrade`, `ComponentUpgrade`, `[FormerlyNamed]` |

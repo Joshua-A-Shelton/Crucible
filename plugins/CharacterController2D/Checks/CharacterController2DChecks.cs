@@ -11,9 +11,7 @@ namespace Crucible.Physics2D.Editor;
 /// The CharacterController2D plugin checking itself (ADR 0159), for CTest's
 /// launcher.jit.character-controller-2d: run with the Walker's project and
 /// <c>--game-arg check-character-controller-2d=&lt;folder&gt;</c>. On a copy
-/// of the project (in the folder): a scene saved with the old controller (its
-/// own size and layers) opens with them in its CapsuleCollider2D and
-/// Kinematic RigidBody2D; adding a controller adds what it requires, in one
+/// of the project (in the folder), in an empty scene: adding a controller adds what it requires, in one
 /// undo step, leaving a capsule the entity has alone; those can't be removed
 /// while it's there, and the body's Kind is held at Kinematic; and in play,
 /// a character whose body was made Dynamic in code is warned about in the
@@ -74,48 +72,14 @@ internal sealed class CharacterController2DChecks : OfficialPluginChecks
             Directory.Delete(copy, recursive: true);
         }
         AssetChecks.CopyProject(source, copy, AssetChecks.IsWarm(shell));
-        // A scene from before ADR 0159: the controller had its own size and layers.
-        string old = Path.Combine(copy, "Assets", "Scenes", "OldCharacter2D.crscene");
-        File.WriteAllText(old, """
-            {
-              "$guid": "7c0a3b52-0159-4b7e-9d61-0e4a5c2f1b94",
-              "Entities": [
-                {
-                  "Id": "1c0c0c0c0c0c0c01",
-                  "Components": {
-                    "Crucible.Scenes.Transform2D": { "Position": [0, 0], "Angle": 0, "Scale": [1, 1], "Depth": 0 },
-                    "Crucible.Physics2D.CharacterController2D": {
-                      "Radius": 0.3, "Height": 1.0, "StepHeight": 0.3, "SlopeLimit": 0.785,
-                      "Layers": 2, "Mask": 5, "GravityScale": 1, "StepSmoothing": 0.1
-                    }
-                  }
-                }
-              ]
-            }
-            """);
+        // An empty scene to add to.
+        string empty = Path.Combine(copy, "Assets", "Scenes", "Empty.crscene");
+        File.WriteAllText(empty, """{ "$guid": "0c4e1a52-0164-4b7e-9d61-0e4a5c2f1b94", "Entities": [] }""");
         shell.OpenProject(Path.Combine(copy, Path.GetFileName(AssetChecks.SourceProjectFile(shell))));
         yield return 3;
-        shell.OpenScene(old);
+        shell.OpenScene(empty);
         yield return 3;
-
         World world = shell.World;
-        Entity character = SceneIds.Of(world).Entities.FirstOrDefault(found => world.Has(found, Components.Of<CharacterController2D>()));
-        Check(!character.IsNull, "the old scene's character is loaded");
-        if (character.IsNull)
-        {
-            yield break;
-        }
-        Check(world.Has(character, Components.Of<CapsuleCollider2D>()) && world.Has(character, Components.Of<RigidBody2D>()),
-            "its old size and layers became a CapsuleCollider2D and a RigidBody2D");
-        CapsuleCollider2D capsule = world.Get<CapsuleCollider2D>(character);
-        Check(Near(capsule.Radius, 0.3f) && Near(capsule.Height, 1.9f) && Near(capsule.Offset.Y, 0.95f),
-            "a capsule as its body was, from end to end above the step, down to its feet",
-            $"{capsule.Radius} {capsule.Height} {capsule.Offset}");
-        RigidBody2D body = world.Get<RigidBody2D>(character);
-        Check(body.Kind == BodyKind.Kinematic && body.Layers == 2 && body.Mask == 5, "a Kinematic body on its layers",
-            $"{body.Kind} {body.Layers} {body.Mask}");
-        CharacterController2D controller = world.Get<CharacterController2D>(character);
-        Check(Near(controller.StepHeight, 0.3f) && Near(controller.SlopeLimit, 0.785f), "the controller keeps the rest");
 
         // Added in the editor: what it requires, in one step (ADR 0157).
         Entity hero = shell.CreateForExtension("Hero", Entity.Null);

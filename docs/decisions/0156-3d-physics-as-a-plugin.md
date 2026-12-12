@@ -8,6 +8,11 @@ then amended by ADR 0157. Names settled as built (2026-12-10;
 docs/naming.md). Supersedes ADR 0027's and 0075's swappable 3D physics
 contract.
 
+**Upgrade removed (2026-12-11, ADR 0164):** the samples were rewritten and
+the controller's upgrade is removed; old scenes no longer read an old
+controller's own size and layers. `Scene.AddComponentUpgrade` stays, for
+games and plugins.
+
 ## Context
 
 3D physics (Box3D, its components, queries, the 3D hitboxes, and the

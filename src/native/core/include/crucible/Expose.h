@@ -64,11 +64,6 @@
 //         CRUCIBLE_HINT_HOLDS(RigidBody, kind, Kinematic) CharacterController { ... };
 //     CRUCIBLE_HINT_SHOWN_WHEN(kind, Dynamic) float mass;
 //
-// An enumerator's earlier name (ADR 0138): saved data holding it still
-// reads, as the new one (C#'s [FormerlyNamed]).
-//
-//     Outlines CRUCIBLE_HINT_FORMERLY("Tilemap"),
-//
 // Names are placeholders (docs/naming.md).
 
 #if defined(CRUCIBLE_BINDGEN)
@@ -90,7 +85,6 @@
 #define CRUCIBLE_HINT_BONE __attribute__((annotate("crucible_hint_bone")))
 #define CRUCIBLE_HINT_WINDOW __attribute__((annotate("crucible_hint_window")))
 #define CRUCIBLE_HINT_ICON(name) __attribute__((annotate("crucible_hint_icon:" #name)))
-#define CRUCIBLE_HINT_FORMERLY(name) __attribute__((annotate("crucible_hint_formerly:" name)))
 #define CRUCIBLE_HINT_SHOWN_WHEN(field, ...)                                                                           \
     __attribute__((annotate("crucible_hint_shown_when:" #field "," #__VA_ARGS__)))
 #define CRUCIBLE_HINT_REQUIRES(...) __attribute__((annotate("crucible_hint_requires:" #__VA_ARGS__)))
@@ -114,7 +108,6 @@
 #define CRUCIBLE_HINT_BONE
 #define CRUCIBLE_HINT_WINDOW
 #define CRUCIBLE_HINT_ICON(name)
-#define CRUCIBLE_HINT_FORMERLY(name)
 #define CRUCIBLE_HINT_SHOWN_WHEN(field, ...)
 #define CRUCIBLE_HINT_REQUIRES(...)
 #define CRUCIBLE_HINT_HOLDS(component, field, value)

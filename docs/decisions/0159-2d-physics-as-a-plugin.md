@@ -8,6 +8,11 @@ plugin; then bodies made in entity order (after the benchmark). Tried
 by hand by the owner. Names settled as built (2026-12-11;
 docs/naming.md).
 
+**Upgrade removed (2026-12-11, ADR 0164):** the samples were rewritten and
+`Collider2DUpgrade` and `CharacterController2DUpgrade` are removed; old
+scenes no longer read the one `Collider2D` or an old controller's own size
+and layers.
+
 ## Context
 
 2D physics (Box2D, its components, queries, the 2D hitboxes, the chain

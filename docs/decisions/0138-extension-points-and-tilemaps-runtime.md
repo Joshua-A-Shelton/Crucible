@@ -4,6 +4,11 @@
 fourth addition (milestones), tried by hand by the owner. Names settled by
 the owner as drafted (2026-11-30; docs/naming.md).
 
+**Upgrade removed (2026-12-11, ADR 0164):** the samples were rewritten and
+Tilemap's two `[FormerlyNamed]` and `CRUCIBLE_HINT_FORMERLY` are removed;
+old scenes no longer read the engine's Tilemap names. `[FormerlyNamed]` on
+component types stays.
+
 ## Context
 
 ADR 0123 moved the Tilemaps editor tools into an official plugin. The

@@ -1806,7 +1806,7 @@ step with design questions first.
   2D has `ClipAnimationSource2D` and `StateMachineAnimationSource2D` beside SpriteAnimator.
   Both is warned about. The samples' scenes rewritten once, no upgrader
   (the owner's rule: test scenes don't shape the engine). Built
-  (2026-12-11). Next: re-save the samples and delete the old upgraders.
+  (2026-12-11).
 - **Animation state machines and sources** (ADR 0163, after the owner's
   try of 0162): the players are animation sources
   (`ClipAnimationSource`, `StateMachineAnimationSource`, and their 2D
@@ -1814,6 +1814,12 @@ step with design questions first.
   `.cranimmachine`), and the preview strip puts the clip choice
   above Play, the state and time before the slider, and "Inherit from"
   its source first. Built (2026-12-11).
+- **Retiring the engine's scene upgraders** (ADR 0164, left by 0162):
+  the two samples still in old forms rewritten, then the upgrades of
+  ADRs 0138, 0156, 0157, and 0159 and their tests removed, with
+  `CRUCIBLE_HINT_FORMERLY`. `Scene.AddComponentUpgrade` and
+  `[FormerlyNamed]` on types stay for games and plugins, with tests of
+  their own. Built (2026-12-11).
 
 ## After the review: the first game
 

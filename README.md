@@ -47,7 +47,8 @@ Longer explanations of decisions, written to be reread:
 - [Compression and checksums](docs/learning/compression-and-checksums.md)
   (ADR 0039): zstd and LZ4, and CRC32C.
 - [The asset database](docs/learning/asset-database.md) (ADR 0040)
-- [Scenes](docs/learning/scenes.md) (ADR 0041)
+- [Scenes](docs/learning/scenes.md) (ADR 0041); when a saved component
+  changes (ADR 0164).
 - [Texture import](docs/learning/texture-import.md) (ADR 0042)
 - [Mesh import](docs/learning/mesh-import.md) (ADR 0043): mirroring into
   left-handed space.

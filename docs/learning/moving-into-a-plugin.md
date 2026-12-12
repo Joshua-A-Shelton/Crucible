@@ -38,9 +38,10 @@ physics, when it moves, uses the same four.
 Scenes store components by name (`Crucible.Physics.RigidBody`). The types
 kept their names and namespace in the plugins' assemblies, so every scene,
 prefab, and line of game code that used them still does. What changed
-shape is upgraded as it's read: a scene's old character controller, which
-had its own size and layers, becomes a controller beside a capsule
-Collider and a Kinematic RigidBody (`Scene.AddComponentUpgrade`). A
+shape was upgraded as it was read: a scene's old character controller, which
+had its own size and layers, became a controller beside a capsule
+Collider and a Kinematic RigidBody (`Scene.AddComponentUpgrade`), until
+the samples were rewritten and the upgrade removed (ADR 0164). A
 model's old collision setting moves under the plugin's name in its
 sidecar the same way.
 

@@ -44,9 +44,9 @@ ones.
   Clip field takes one kind of clip.
 - **Speed stays on the animator**, one speed for the character whichever
   source plays it.
-- **Removing the old upgraders is a step of its own** (next): the samples
-  re-saved once, then the scene upgraders of ADRs 0138, 0156, 0157, and
-  0159 and their tests deleted.
+- **Removing the old upgraders is a step of its own** (done in ADR 0164):
+  the samples re-saved once, then the scene upgraders of ADRs 0138, 0156,
+  0157, and 0159 and their tests deleted.
 
 `Animator.Play` without a ClipAnimationSource now fails (`Unsupported`) rather than
 finding a Clip field to set: a state-machine character has no clip to

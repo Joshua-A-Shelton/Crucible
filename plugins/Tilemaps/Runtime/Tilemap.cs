@@ -9,12 +9,10 @@ namespace Crucible.Tilemaps;
 /// Transform2D (ADR 0108, 0112): <c>Layer</c> names it by its id. Declared
 /// in C++ (the plugin's Native/Tilemap.h); this half adds saving and the
 /// tint it starts with: white. A <see cref="TilemapCollider2D"/> on the
-/// same entity collides with that layer's tiles' shapes. Was the engine's
-/// Crucible.Render2D.Tilemap (ADR 0138).
+/// same entity collides with that layer's tiles' shapes.
 /// </summary>
 [System.ComponentModel.Category("2D"), System.ComponentModel.Description("Draws one layer of a tilemap, and can collide with its tiles' shapes.")]
 [Component, Serialized]
-[FormerlyNamed("Crucible.Render2D.Tilemap")]
 [Crucible.Scenes.ComponentIcon("grid-2x2")]
 public partial struct Tilemap
 {
@@ -47,6 +45,5 @@ public partial struct TilemapCollider2D
 /// </summary>
 [System.ComponentModel.Category("2D"), System.ComponentModel.Description("Makes the entity a map: its children draw the map's layers.")]
 [Component, Serialized]
-[FormerlyNamed("Crucible.Render2D.TilemapLayers")]
 [Crucible.Scenes.ComponentIcon("layers")]
 public partial struct TilemapLayers;

@@ -1,6 +1,4 @@
 using System.Numerics;
-using System.Runtime.CompilerServices;
-using System.Text.Json.Nodes;
 using Crucible.Ecs;
 using Crucible.Serialization;
 using Crucible.Scenes;
@@ -59,52 +57,4 @@ public partial struct CharacterController
         Layers = layers,
         Mask = mask,
     };
-
-    internal const string SavedName = "Crucible.Physics.CharacterController";
-
-    // A controller saved before ADR 0156 had its own radius, height (between
-    // its caps above the step height), layers, and mask: they become its
-    // CapsuleCollider (ADR 0157; its height from end to end) and Kinematic
-    // RigidBody, the capsule reaching down to the feet as its body did.
-    internal static bool Upgrade(JsonObject component, IDictionary<string, JsonObject> companions)
-    {
-        if (!component.ContainsKey("Radius") && !component.ContainsKey("Height") &&
-            !component.ContainsKey("Layers") && !component.ContainsKey("Mask"))
-        {
-            return false;
-        }
-        float radius = (float)Number(component, "Radius", 0.4);
-        float height = (float)(Number(component, "Height", 1) + Number(component, "StepHeight", 0.3));
-        uint layers = (uint)Number(component, "Layers", 1);
-        uint mask = (uint)Number(component, "Mask", uint.MaxValue);
-        foreach (string gone in (string[])["Radius", "Height", "Layers", "Mask"])
-        {
-            component.Remove(gone);
-        }
-        companions["Crucible.Physics.CapsuleCollider"] = new JsonObject
-        {
-            ["Radius"] = radius,
-            ["Height"] = height + 2 * radius,
-            ["Offset"] = new JsonArray(0, radius + height / 2, 0),
-        };
-        companions["Crucible.Physics.RigidBody"] = new JsonObject
-        {
-            ["Kind"] = "Kinematic",
-            ["Layers"] = layers,
-            ["Mask"] = mask,
-        };
-        return true;
-    }
-
-    private static double Number(JsonObject json, string name, double fallback) =>
-        json[name] is JsonValue value && value.TryGetValue(out double number) ? number : fallback;
-
-    // Before anything in the assembly runs (its component registration
-    // included), in the editor and in games alike: a plugin's runtime has no
-    // start of its own, and scenes are read once the plugins' components are
-    // registered.
-#pragma warning disable CA2255
-    [ModuleInitializer]
-#pragma warning restore CA2255
-    internal static void AddUpgrade() => Scene.AddComponentUpgrade(SavedName, Upgrade);
 }

@@ -550,7 +550,7 @@ def make_scene():
     map_id = guid("Crossing.crtilemap")
     tilemap_layer = lambda layer_id, name, sorting, collides, bits: named(name, {
         **t2(0, 0),
-        "Crucible.Render2D.Tilemap": {"Map": map_id, "Tint": [1, 1, 1, 1], "SortingLayer": sorting, "OrderInLayer": 0,
+        "Crucible.Tilemaps.Tilemap": {"Map": map_id, "Tint": [1, 1, 1, 1], "SortingLayer": sorting, "OrderInLayer": 0,
                                       "Layer": layer_id, "Unlit": False},
         **(collider("Tilemap", (1, 1)) if collides else {}),
         **(body("Static", bits, bits) if collides else {}),  # its own floor only: layers collide if either mask names the other
@@ -579,7 +579,7 @@ def make_scene():
         {"Id": entity_id(), "Prefab": guid("Rock.gltf"), "Overrides": {}},
         # The 2D: the dusk, the map and its layers, the lamps, the hero, the camera.
         named("Dusk", {"Crucible.Render2D.AmbientLight2D": {"Color": [0.34, 0.38, 0.62], "Intensity": 0.85}}),
-        named("Crossing", {**t2(0, 0), "Crucible.Render2D.TilemapLayers": {"Map": map_id}}, [
+        named("Crossing", {**t2(0, 0), "Crucible.Tilemaps.TilemapLayers": {"Map": map_id}}, [
             tilemap_layer(0, "Ground", 0, True, GROUND_BIT),
             tilemap_layer(1, "Deck", DECK_LAYER, False, 0),
             tilemap_layer(2, "Railings", DECK_LAYER, True, BRIDGE_BIT),

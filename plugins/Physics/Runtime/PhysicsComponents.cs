@@ -31,8 +31,7 @@ public partial struct RigidBody
     }
 }
 
-// The colliders (ADR 0157): one per entity, of one kind. Old scenes' and
-// prefabs' Collider (one component with a Shape) is upgraded as it's read.
+// The colliders (ADR 0157): one per entity, of one kind.
 
 /// <summary>A box physics sees, in the entity's space.</summary>
 [System.ComponentModel.Category("Physics"), System.ComponentModel.Description("A box for physics and queries.")]

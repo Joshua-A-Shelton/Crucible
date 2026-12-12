@@ -66,8 +66,6 @@ public class PhysicsContractTests
         {
             await Assert.That(SavedComponents.Find($"Crucible.Physics.{kind}Collider")).IsNotNull();
         }
-        // The old Collider is upgraded as it's read, not kept (ADR 0157).
-        await Assert.That(SavedComponents.Find("Crucible.Physics.Collider")).IsNull();
         await Assert.That(SavedComponents.Find("Crucible.Physics.Joint")).IsNotNull();
         await Assert.That(SavedComponents.Find("Crucible.Physics.CharacterController")).IsNotNull();
     }

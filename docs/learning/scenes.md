@@ -89,3 +89,26 @@ copy. Prefabs (step 8) build on this.
 The milestone's test is that saving, loading, and saving again gives the
 same bytes. That checks everything at once: every value survives, IDs are
 kept, order is stable, and nothing drifts.
+
+## When a saved component changes
+
+A scene stores each component under its type's full name, with its fields
+by name. Change either and files saved before stop matching. A game in
+production may have hundreds of levels, so Crucible gives two ways to keep
+them reading (ADR 0164):
+
+- **Renamed: `[FormerlyNamed]`.** Put the old full name on the type
+  (`[FormerlyNamed("MyGame.Health")]`), or the old field name on a field.
+  Old files read as the new type, and the next save writes the new name.
+  This is all a rename needs.
+- **Reshaped: `Scene.AddComponentUpgrade`.** When fields move, merge, or
+  change meaning, register an upgrade for the component's saved name, from
+  your plugin's or game's start. It gets the component's JSON as saved and
+  rewrites it in place, and can add companions (other components the old
+  one's fields now live in). It returns false for a component that's
+  already current, so it costs a dictionary lookup per component and
+  nothing more. Overrides on prefab instances are upgraded too.
+
+Keep an upgrade as long as files from before it may still be opened. The
+engine's own changes don't use these: it rewrites its samples once
+instead (ADR 0162), since test scenes shouldn't keep code alive.

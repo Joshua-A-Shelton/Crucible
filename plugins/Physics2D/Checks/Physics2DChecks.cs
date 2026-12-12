@@ -1,4 +1,3 @@
-using System.Numerics;
 using Crucible.Ecs;
 using Crucible.Editor;
 using Crucible.Loop;
@@ -12,8 +11,7 @@ namespace Crucible.Physics2D.Editor;
 /// The Physics2D plugin checking itself (ADR 0159), for CTest's
 /// launcher.jit.physics2d: run with the Walker's project and
 /// <c>--game-arg check-physics2d=&lt;folder&gt;</c>. On a copy of the project
-/// (in the folder): a scene saved with the old Collider2D opens with the
-/// collider of each one's shape; a RigidBody2D without a 2D collider, and an
+/// (in the folder), in an empty scene: a RigidBody2D without a 2D collider, and an
 /// entity with two, are warned about on their cards; a Static body's Mass
 /// isn't shown; and in play, the Physics2D scene's bodies fall. Shipped
 /// beside the official plugin Physics2D.
@@ -72,47 +70,14 @@ internal sealed class Physics2DChecks : OfficialPluginChecks
             Directory.Delete(copy, recursive: true);
         }
         AssetChecks.CopyProject(source, copy, AssetChecks.IsWarm(shell));
-        // A scene from before ADR 0159: one Collider2D with a Shape.
-        string old = Path.Combine(copy, "Assets", "Scenes", "OldColliders2D.crscene");
-        File.WriteAllText(old, """
-            {
-              "$guid": "5d2e8f41-0159-4c3a-9b7e-2f6a1c0d4e83",
-              "Entities": [
-                {
-                  "Id": "2c0c0c0c0c0c0c01",
-                  "Components": {
-                    "Crucible.Scenes.Transform2D": { "Position": [0, 0], "Angle": 0, "Scale": [1, 1], "Depth": 0 },
-                    "Crucible.Physics2D.Collider2D": { "Shape": "Capsule", "Size": [0.25, 1], "Friction": 0.2 }
-                  }
-                },
-                {
-                  "Id": "2c0c0c0c0c0c0c02",
-                  "Components": {
-                    "Crucible.Scenes.Transform2D": { "Position": [2, 0], "Angle": 0, "Scale": [1, 1], "Depth": 0 },
-                    "Crucible.Physics2D.Collider2D": { "Shape": "Box", "Size": [3, 1] }
-                  }
-                }
-              ]
-            }
-            """);
+        // An empty scene to add to.
+        string empty = Path.Combine(copy, "Assets", "Scenes", "Empty.crscene");
+        File.WriteAllText(empty, """{ "$guid": "0c4e1a52-0164-4b7e-9d61-0e4a5c2f1b95", "Entities": [] }""");
         shell.OpenProject(Path.Combine(copy, Path.GetFileName(AssetChecks.SourceProjectFile(shell))));
         yield return 3;
-        shell.OpenScene(old);
+        shell.OpenScene(empty);
         yield return 3;
-
         World world = shell.World;
-        Entity[] entities = [.. SceneIds.Of(world).Entities];
-        Entity pill = entities.FirstOrDefault(found => world.Has(found, Components.Of<CapsuleCollider2D>()));
-        Entity box = entities.FirstOrDefault(found => world.Has(found, Components.Of<BoxCollider2D>()));
-        Check(!pill.IsNull && !box.IsNull, "the old scene's colliders are the colliders of their shapes");
-        if (pill.IsNull || box.IsNull)
-        {
-            yield break;
-        }
-        CapsuleCollider2D capsule = world.Get<CapsuleCollider2D>(pill);
-        Check(Near(capsule.Radius, 0.25f) && Near(capsule.Height, 1.5f) && Near(capsule.Friction, 0.2f),
-            "a capsule's height now from end to end", $"{capsule.Radius} {capsule.Height} {capsule.Friction}");
-        Check(world.Get<BoxCollider2D>(box).Size == new Vector2(3, 1), "a box keeps its size");
 
         // A body needs a collider; an entity has one (ADR 0157's, in 2D).
         Entity body = shell.CreateForExtension("Body", Entity.Null);
@@ -166,8 +131,6 @@ internal sealed class Physics2DChecks : OfficialPluginChecks
         shell.Stop();
         yield return 2;
     }
-
-    private static bool Near(float a, float b) => MathF.Abs(a - b) < 1e-4f;
 
     private static string[] Texts(UIElement root) =>
         [.. H.Descendants(root).OfType<Label>().Where(label => label.Visibility == Visibility.Visible).Select(label => label.Text)];

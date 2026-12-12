@@ -4,6 +4,10 @@
 try of the CharacterController. Built 2026-12-10; tried by hand by
 the owner. Names settled as built (2026-12-10; docs/naming.md).
 
+**Upgrade removed (2026-12-11, ADR 0164):** the samples were rewritten and
+`ColliderUpgrade` is removed; old scenes no longer read the one `Collider`
+with a Shape. The replacement rule stays with `Scene.AddComponentUpgrade`.
+
 ## Context
 
 Trying ADR 0156's character by hand, the owner found that nothing said

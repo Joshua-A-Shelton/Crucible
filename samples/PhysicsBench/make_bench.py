@@ -473,10 +473,10 @@ def scene2d():
     entities = [
         entity("be0c200000000001", "Ground", {
             "Crucible.Scenes.Transform2D": transform2d((0, 0)),
-            "Crucible.Render2D.TilemapLayers": {"Map": TILEMAP},
+            "Crucible.Tilemaps.TilemapLayers": {"Map": TILEMAP},
         }, [entity("be0c200000000002", "Ground Layer", {
             "Crucible.Scenes.Transform2D": transform2d((0, 0)),
-            "Crucible.Render2D.Tilemap": {"Map": TILEMAP, "Tint": [1, 1, 1, 1], "SortingLayer": 0,
+            "Crucible.Tilemaps.Tilemap": {"Map": TILEMAP, "Tint": [1, 1, 1, 1], "SortingLayer": 0,
                                           "OrderInLayer": 0, "Layer": 0, "Unlit": False},
             **collider2d("Outlines"),
         })]),

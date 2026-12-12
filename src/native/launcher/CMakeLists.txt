@@ -814,8 +814,7 @@ if(CRUCIBLE_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION "PhysicsChecks: all [0-9]+ checks passed")
 
     # The CharacterController plugin checking itself (ADR 0156): on a copy of
-    # the Walker's project, an old scene's controller upgraded to its body,
-    # a controller added with its body in one undo step, and a Dynamic body
+    # the Walker's project, a controller added with its body in one undo step, and a Dynamic body
     # warned about in play (CharacterControllerChecks, beside the plugin).
     add_test(NAME launcher.jit.character-controller
         COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
@@ -827,7 +826,7 @@ if(CRUCIBLE_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION "CharacterControllerChecks: all [0-9]+ checks passed")
 
     # The CharacterController2D plugin checking itself (ADR 0159), as 3D's:
-    # an old scene's controller upgraded to its body, a controller added with
+    # a controller added with
     # its body in one undo step, and a Dynamic body warned about in play
     # (CharacterController2DChecks, beside the plugin).
     add_test(NAME launcher.jit.character-controller-2d
@@ -1097,8 +1096,7 @@ if(CRUCIBLE_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION "SceneLoadingChecks: all [0-9]+ checks passed")
 
     # The Physics2D plugin checking itself (ADR 0159): a copy of the Walker's
-    # project (in the test's folder), a scene with the old Collider2D opened
-    # as the colliders of their shapes, the collider warnings on the cards, a
+    # project (in the test's folder), the collider warnings on the cards, a
     # Static body's Mass hidden, and the Physics2D scene's bodies falling in
     # play (Physics2DChecks, beside the plugin).
     add_test(NAME launcher.jit.physics2d

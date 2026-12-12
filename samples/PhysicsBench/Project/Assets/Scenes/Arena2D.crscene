@@ -19,7 +19,7 @@
           ],
           "Depth": 0
         },
-        "Crucible.Render2D.TilemapLayers": {
+        "Crucible.Tilemaps.TilemapLayers": {
           "Map": "b3e4c000-0158-4000-8000-000000000003"
         }
       },
@@ -42,7 +42,7 @@
               ],
               "Depth": 0
             },
-            "Crucible.Render2D.Tilemap": {
+            "Crucible.Tilemaps.Tilemap": {
               "Map": "b3e4c000-0158-4000-8000-000000000003",
               "Tint": [
                 1,

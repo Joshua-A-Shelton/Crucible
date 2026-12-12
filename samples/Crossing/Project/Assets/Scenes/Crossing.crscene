@@ -205,7 +205,7 @@
           ],
           "Depth": 0
         },
-        "Crucible.Render2D.TilemapLayers": {
+        "Crucible.Tilemaps.TilemapLayers": {
           "Map": "f0a24d3f-53fb-5e63-9f37-2b159825cbf5"
         }
       },
@@ -228,7 +228,7 @@
               ],
               "Depth": 0
             },
-            "Crucible.Render2D.Tilemap": {
+            "Crucible.Tilemaps.Tilemap": {
               "Map": "f0a24d3f-53fb-5e63-9f37-2b159825cbf5",
               "Tint": [
                 1,
@@ -277,7 +277,7 @@
               ],
               "Depth": 0
             },
-            "Crucible.Render2D.Tilemap": {
+            "Crucible.Tilemaps.Tilemap": {
               "Map": "f0a24d3f-53fb-5e63-9f37-2b159825cbf5",
               "Tint": [
                 1,
@@ -310,7 +310,7 @@
               ],
               "Depth": 0
             },
-            "Crucible.Render2D.Tilemap": {
+            "Crucible.Tilemaps.Tilemap": {
               "Map": "f0a24d3f-53fb-5e63-9f37-2b159825cbf5",
               "Tint": [
                 1,

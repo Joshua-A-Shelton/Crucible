@@ -142,8 +142,7 @@ internal sealed record ExposedStruct(string QualifiedName, string Name, Scope Sc
     public IReadOnlyList<(string Component, string Field, string Value)> Holds { get; init; } = [];
 }
 
-// FormerNames: its earlier names (CRUCIBLE_HINT_FORMERLY, ADR 0138), read as it.
-internal sealed record Enumerator(string Name, string Value, IReadOnlyList<string> FormerNames);
+internal sealed record Enumerator(string Name, string Value);
 
 internal sealed record ExposedEnum(string QualifiedName, string Name, Scope Scope, Primitive Underlying, long Size)
 {
