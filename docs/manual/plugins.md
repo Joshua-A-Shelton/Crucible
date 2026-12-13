@@ -1,0 +1,318 @@
+# 7. Plugins
+
+A **plugin** is a package of game code, editor code, native code, and
+assets, in a folder of its own, that a project uses. This chapter covers
+why you'd make one, how one is laid out, how it's built, loaded, and
+hooked in, and how to share it.
+
+## 7.1 Why make a plugin
+
+Everything a plugin can do, a project's own `Code/` can do too: the same
+components, systems, services, editor extensions, and native modules.
+The difference is the **boundary**. Put something in a plugin when:
+
+- **It's reused between projects.** A dialogue system, a quest log, a
+  camera rig, or an editor tool you want in every game. A plugin's folder
+  is copied into another project's `Plugins/` and works there unchanged,
+  assets and all.
+- **It's a self-contained feature.** A plugin can only use the engine and
+  the plugins it declares (§7.3). That keeps a feature from quietly
+  depending on one game's code, and makes what it needs explicit.
+- **It's shared without its source.** A plugin can be built into
+  assemblies (§7.6) and handed to others, who use it but can't change it.
+- **It's optional.** A project uses the plugins in its `Plugins/` folder
+  and the official ones it ticks; taking a plugin out removes everything
+  it added.
+
+Crucible uses plugins the same way for its own optional features. The
+**official plugins** ship with the editor:
+
+| Plugin | Adds | Uses |
+|---|---|---|
+| Physics | 3D physics on Box3D: bodies, colliders, joints, queries, hitboxes | |
+| Physics2D | 2D physics on Box2D: bodies, colliders, chains, joints, queries, hitboxes | |
+| CharacterController | A capsule character that walks, steps, and slides | Physics |
+| CharacterController2D | The same in 2D | Physics2D |
+| Tilemaps | Map mode, the Palette, tilesets, tilemap drawing and collision | Physics2D |
+| Lights2D | Gizmos for 2D lights in the viewport | |
+| SpriteSheets | The Sprite Sheet Editor: slicing textures into sprites | |
+| Steam | Steamworks: achievements, cloud saves, Steam Input, the overlay | |
+
+A game that doesn't use physics doesn't load Box3D; a 3D game doesn't
+load tilemaps.
+
+## 7.2 Making one
+
+A project's plugin is a folder in its `Plugins/`, named after the
+plugin, holding a manifest:
+
+```
+MyGame/
+  Plugins/
+    Dialogue/
+      Dialogue.crplugin          the manifest: this is what makes it a plugin
+      Code/                      runtime C#
+        DialogueRunner.cs
+        Speaker.cs
+        Editor/                  editor C#: any folder named Editor
+          DialogueExtension.cs
+          DialogueImporter.cs
+      Native/                    optional C++
+        Lipsync.h
+        Lipsync.cpp
+      Assets/                    its assets, with their sidecars
+        Icons/Talk.png
+        Icons/Talk.png.crmeta
+```
+
+The manifest, `<Name>.crplugin`, is JSON:
+
+```json
+{
+  "Name": "Dialogue",
+  "Version": "0.1.0",
+  "Description": "Branching conversations, with speakers and choices.",
+  "Uses": ["Physics"]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `Name` | Must match the folder's name. Letters, digits, and `_`, not starting with a digit, since it names assemblies and namespaces |
+| `Version` | The plugin's own version: shown, not checked |
+| `Description` | One line, shown in File > Plugins… |
+| `Uses` | Other plugins it needs, by name: official or the project's own |
+| `Crucible` | The Crucible version a compiled plugin was built with (§7.6); absent or empty for source |
+
+A plugin is turned on by being there: every plugin in `Plugins/` is
+used. File > Plugins… lists them, with their versions and any problems.
+
+The parts:
+
+- **`Code/`** builds into the plugin's runtime assembly, `Dialogue.dll`:
+  components, systems, and services, registered by the same generators as
+  a game's (chapters 2 and 3). Name your namespace as you like; the
+  plugin's name is a good choice.
+- **`Code/**/Editor/`** folders build into `Dialogue.Editor.dll`:
+  editor extensions, inspectors, tools, importers (chapter 8).
+- **`Native/`** builds into a native module, `Dialogue.Native` (.so or
+  .dll), exactly as a project's (chapter 6, §6.6). Its `CRUCIBLE_EXPOSE`
+  bindings go into the runtime assembly, so a plugin with C++ always has
+  one, even with no C# of its own.
+- **`Assets/`** are the plugin's assets, named by the plugin and a colon:
+  `Dialogue:Icons/Talk.png`. They keep their IDs wherever the folder
+  goes, show in the Assets panel as a folder of their own beside the
+  project's, and are packed like the game's when reachable. Assets game
+  code loads by ID go in the build settings' include list as
+  `Dialogue:Icons`.
+
+## 7.3 Dependencies and load order
+
+`Uses` decides both what a plugin's code may reference and the order
+things load:
+
+- A plugin's code references the plugins it uses, and nothing else:
+  not the game, not other plugins. Its C++ may include their headers.
+- **The game references every plugin**, so game code uses plugin types
+  directly.
+- Plugins load after the plugins they use, then by name; the game loads
+  last. So a plugin's components, systems, and services are registered
+  before the game's, and before the plugins that use it.
+
+A plugin that can't be used is left out, with the reason in the Log:
+
+- "Quests uses Inventory, which isn't in Plugins/"
+- "Dialogue and Quests use each other"
+- "Quests is compiled and uses Dialogue, which is source: build Dialogue
+  too" (a compiled plugin can't depend on one that reloads under it)
+
+## 7.4 How it's built and loaded
+
+**Source plugins build with the game.** Each plugin with code gets a
+generated project in every variant of the game's build (the editor's,
+packages', NativeAOT's), plus an editor project for its `Editor` folders.
+The game's editor project references them all, so one `dotnet build`
+builds everything, and the up-to-date check covers plugins' manifests,
+sources, and assemblies.
+
+**In the editor**, source plugins load into the game's collectible load
+context before the game, and their editor assemblies after it; they
+reload with the game when any of it is saved, with their components'
+values migrated (chapter 6, §6.3). So writing a plugin has the same
+instant feedback as writing game code.
+
+**Native modules** load first, before any C#: the project's plugins'
+modules, each after the plugins it uses, then the game's own (chapter 6,
+§6.6). A module loads once per process; changing it needs a restart.
+
+**In a packaged game**, nothing reflects over assemblies to find plugins.
+The editor writes the game's plugin list, in load order, into the game's
+build as an assembly attribute; the game loader reads it and registers
+each plugin's components, systems, and services before the game's. This
+doesn't depend on game code mentioning the plugin (a reference nothing
+uses is dropped from a compiled assembly, which would otherwise lose a
+plugin that only adds systems). Under NativeAOT, each plugin is compiled
+in, and each is a root for trimming so nothing it registers is removed.
+Native modules are listed in load order for JIT packages, and linked in
+for NativeAOT, each module's entry points renamed so they can sit side
+by side in one executable (up to 32 modules).
+
+## 7.5 Hooking into the editor
+
+A plugin's editor assembly contains one or more **editor extensions**:
+classes deriving from `EditorExtension`. The editor makes each (with its
+public parameterless constructor) and calls `Start` every time the
+project's code loads, in order of their full names:
+
+```csharp
+using Crucible.Editor;
+
+namespace Dialogue.Editor;
+
+public sealed class DialogueExtension : EditorExtension
+{
+    public override void Start(EditorContext editor)
+    {
+        editor.Panels.Add("Dialogue.Graph", "Dialogue", () => new DialogueGraphPanel(editor));
+        // Assets panel > right-click > Create > Conversation…, given the folder it goes in.
+        editor.Assets.AddCreate("Conversation…", (folder, clicked) => CreateConversation(editor, folder));
+        editor.Inspector.AddComponentDrawer(() => new SpeakerDrawer());
+    }
+
+    public override void Stop()
+    {
+        // Only for things the extension started itself (a thread, a file watcher).
+    }
+}
+```
+
+Everything added through the `EditorContext` is remembered, and taken
+out again automatically before the code unloads (a reload, or closing the
+project). So an extension never has to undo its own registrations, and a
+reload can't leave a stale panel or menu item behind. `Stop` is only for
+things the extension started on its own.
+
+Chapter 8 covers every extension point in depth: panels, workspaces,
+tools, commands and menus, the scene and asset APIs, inspectors and
+drawers, importers, gizmos.
+
+### The game's own editor code
+
+A project's `Code/**/Editor/` folders are an editor assembly too
+(`MyGame.Editor.dll`), with extensions that start the same way. So the
+choice between a plugin and the game's own code is only about the
+boundary (§7.1), never about what's possible.
+
+## 7.6 Compiled plugins: sharing without source
+
+**File > Build Plugin…** builds a source plugin into a chosen folder's
+`<Name>/`:
+
+- its runtime assembly, in Release, **without `CRUCIBLE_EDITOR`** (code
+  under that symbol in it is gone; editor code belongs in `Editor`
+  folders);
+- its editor assembly;
+- its assets with their sidecars;
+- its manifest, stamped with this Crucible's version in `Crucible`.
+
+Put that folder in another project's `Plugins/` and it's used as it is.
+Differences from a source plugin:
+
+- **It loads once per project**, in a load context of its own shared
+  with the game's, so the game's reloads leave it alone. A changed one
+  needs the project opened again.
+- **Its assets can't be changed** in the project using it ("Waypoints is
+  a compiled plugin; its assets can't be changed here").
+- **Its version is checked.** Before Crucible 1.0, a compiled plugin
+  loads only when it was built with the same major and minor version
+  ("Old was built for Crucible 0.0; this is 0.1. Rebuild it for 0.1");
+  from 1.0, the same major version (semantic versioning). The editor API
+  is free to change until 1.0.
+- Its `Log.Info` messages stay in Shipping packages, because information
+  messages are removed when the calling code is compiled, and it was
+  compiled before the package.
+
+## 7.7 Official plugins
+
+Crucible's own plugins are built with the engine into a `Plugins` folder
+beside the editor, each compiled and read-only, laid out as a compiled
+plugin with its module prebuilt. The editor loads them all once at start
+and keeps them until it quits; a project's list decides whose extensions
+start and whose runtime is part of the game.
+
+A project lists the official plugins it uses by name in its
+`.crproject`'s `"Official"`. New projects start with every one ticked in
+File > New Project…; File > Plugins… changes the list and reopens the
+project. The list always holds names, never "all", so an engine update
+never turns on a plugin the project didn't choose. (Older project files
+with `["*"]` keep it until their plugins are changed.) A project's own
+plugin can't take an official plugin's name.
+
+**Turning one off when its components are used asks first.** Its
+components are listed by the scenes and prefabs using them ("Turn off
+Tilemaps? Its components are removed from 2 files: …"), and turned off,
+they're removed from each file: from entities, from prefab instances'
+overrides, and from overrides' removed lists. This can't be undone in
+the editor, so keep the files in version control.
+
+## 7.8 A complete example: the Characters plugin
+
+The Walker sample has a small plugin, `Characters`, that shows each part
+in use:
+
+```
+samples/Walker/Project/Plugins/Characters/
+  Characters.crplugin                    { "Name": "Characters", "Version": "0.1.0", "Uses": [] }
+  Code/Character.cs                      the component
+  Code/CharacterPaceSystem.cs            a system using it
+  Code/Editor/CharactersExtension.cs     hooks the editor parts in
+  Code/Editor/CharacterDrawer.cs         a custom Inspector card
+  Code/Editor/CharacterWorkspace.cs      a workspace tab for editing characters
+```
+
+The component, with defaults and Inspector hints:
+
+```csharp
+[Component, Serialized]
+[Category("Characters"), Description("A character's stats; Pace sets how fast it animates.")]
+[Crucible.Scenes.ComponentIcon("user")]
+public partial struct Character
+{
+    public Character()
+    {
+        Strength = 10;
+        Agility = 10;
+        Pace = 1;
+    }
+
+    [Range(1, 100)] public int Strength;
+    [Range(1, 100)] public int Agility;
+
+    [Range(0.5f, 2), Tooltip("How fast it moves: its Animator's speed while playing")]
+    public float Pace;
+}
+```
+
+The extension, which is all the hooking in there is:
+
+```csharp
+public sealed class CharactersExtension : EditorExtension
+{
+    public const string WorkspaceId = "Characters.Character";
+
+    public override void Start(EditorContext editor)
+    {
+        // A workspace tab, opened from the component's menu.
+        editor.Workspaces.Add(WorkspaceId, "Character", () => new CharacterWorkspace(editor));
+        editor.Workspaces.OpensComponent<Character>(WorkspaceId);
+        // The component's card in the Inspector, drawn by our drawer.
+        editor.Inspector.AddComponentDrawer(() => new CharacterDrawer());
+    }
+}
+```
+
+Nothing else registers the component or the system: the generators do
+(chapter 2, §2.2; chapter 3, §3.2). Copying this folder into another
+project's `Plugins/` brings the component, its system, its Inspector
+card, and its workspace with it. Chapter 8 walks through the drawer and
+the workspace.

@@ -2703,3 +2703,16 @@ as built, after trying it (2026-12-12).
 | Style classes `start-screen`, `start-title`, `start-project`, `start-missing`; `start-screen.png` (added while building) | Style, checks | |
 | "⋯", "Show in Folder", "Remove from List", "Delete Project…"; "Delete {Name}? Its folder {path} goes to the Trash.", "Move to Trash", "Recycle Bin" (approved after trying it) | UI | A project's menu on the start screen; the question before deleting |
 | `ProjectTrash` (`MoveToTrash`, `ShowInFolder`, `TrashName`), `IconFiles.ProjectTexture`; `StartScreen.LastMenu`, `DeleteQuestion`, `Dispose`; style classes `start-row`, `start-icon` (added while building) | Editor, style | Moving a folder to the Trash; a project's icon |
+
+## The manual (2026-12-12)
+
+The outline approved by the owner (2026-12-12), with the rule that links
+never replace explanation (the manual becomes a PDF). Names marked `*`
+aren't settled.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `docs/manual/`*, `README.md`* (its contents), `overview.md`*, `entities-and-components.md`*, `systems-and-the-frame.md`*, `scenes-prefabs-and-saves.md`*, `assets.md`*, `game-code.md`*, `plugins.md`*, `editor-extensions.md`* | Manual pages | Chapters, in that order |
+| `reference/`*: `scenes.md`*, `rendering.md`*, `animation.md`*, `audio.md`*, `physics.md`*, `physics-2d.md`*, `rendering-2d.md`*, `tilemaps.md`* | Manual pages | The component reference, by area |
+| `ManualReference`* (`write-manual-reference`*, `check-manual-reference`*, `manual-project`*, `manual-dump`*), `manual.reference`* | Editor, checks | Writes and checks the reference's property tables |
+| `<!-- reference: Name -->`*, `<!-- /reference -->`* | Markers | Where a component's generated table goes |

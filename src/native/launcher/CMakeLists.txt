@@ -350,6 +350,21 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "EditorChecks: all [0-9]+ checks passed")
 
+    # The manual's component reference (docs/manual/): every component's
+    # property table, made from the components themselves with every
+    # official plugin loaded, must match the pages. Rewrite them with
+    # --game-arg write-manual-reference=<docs/manual> in place of check-.
+    add_test(NAME manual.reference
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 5000
+            --game-arg "check-manual-reference=${PROJECT_SOURCE_DIR}/docs/manual"
+            --game-arg "manual-project=${CMAKE_CURRENT_BINARY_DIR}/manual/project"
+            --game-arg "manual-dump=${CMAKE_CURRENT_BINARY_DIR}/manual/reference.md"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/manual/settings.json")
+    set_tests_properties(manual.reference PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "ManualReference: all [0-9]+ components current"
+        FAIL_REGULAR_EXPRESSION "ManualReference: FAILED")
+
     # The samples warmed up (ADR 0110): each copied without its Cache, opened
     # cold (everything imported, its code built) and again (nothing imported,
     # the build skipped as up to date). The checks that aren't about the cold
