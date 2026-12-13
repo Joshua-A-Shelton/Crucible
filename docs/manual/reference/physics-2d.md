@@ -1,6 +1,44 @@
 # 2D physics components
 
+The Physics2D plugin's components: 2D bodies, colliders, joints, the 2D
+character controller (CharacterController2D plugin), and 2D hitboxes. 2D
+physics runs on **Box2D** and works exactly like 3D physics (previous
+page) in the XY plane: the same four systems (`Physics2D.Sync`,
+`Physics2D.Step`, `Physics2D.WriteBack` each tick, `Physics2D.Interpolate`
+each frame), the same interpolation, the same 32 layers and
+`QueryFilter`, a world only while the game plays. What differs:
+
+- Bodies use a **`Transform2D`**: its position and angle. Its depth is
+  left alone, and a body's scale scales its collider.
+- Angles are radians, counterclockwise (+X toward +Y).
+- Gravity is (0, −9.81) m/s².
+
+```csharp
+using Crucible.Physics2D;
+
+RayHit2D hit = Physics2D.Raycast(world, from, Vector2.UnitX, distance: 20);
+QueryShape2D box = new() { Kind = ShapeKind2D.Box, Size = new Vector2(1, 2) };
+Span<Entity> found = stackalloc Entity[16];
+int n = Physics2D.Overlap(world, box, at, angle: 0, found);
+
+Span<ContactEvent2D> contacts = stackalloc ContactEvent2D[64];
+int c = Physics2D.Contacts(world, contacts);   // began or ended during the frame's ticks
+
+Physics2D.ApplyImpulse(world, ball, new Vector2(0, 3), at: ballCenter);
+```
+
+`Physics2D.ShapeCast`, `ShapeCastAll`, and `HitboxHits` work as their 3D
+counterparts; query shapes are boxes, circles, and capsules.
+
 ## RigidBody2D
+
+Makes its entity a 2D body: `Static` (never moves), `Kinematic` (moved by
+the game, pushes but isn't pushed), or `Dynamic` (moved by the
+simulation). It needs a 2D collider on the same entity; a collider alone
+is a static body. `AngularVelocity` is one number, radians per second
+counterclockwise. A new body is dynamic, 1 kg, on layer 1, colliding with
+everything. `RigidBody2D.Pose(world, entity)` gives its pose as of the
+last tick.
 
 <!-- reference: Crucible.Physics2D.RigidBody2D -->
 **`Crucible.Physics2D.RigidBody2D`** · Physics/2D · from `Physics2D`
@@ -20,6 +58,13 @@
 
 ## BoxCollider2D
 
+A rectangle: `Size` its full extents, centred at `Offset`, scaled by each
+axis of the entity's scale.
+Like every 2D collider it has `Friction`, `Restitution` (bounciness),
+and `IsTrigger` (reports contacts, doesn't collide); with several
+colliders on one entity, physics uses the first of Box, Circle, Capsule,
+Polygon, Chain.
+
 <!-- reference: Crucible.Physics2D.BoxCollider2D -->
 **`Crucible.Physics2D.BoxCollider2D`** · Physics/2D · from `Physics2D`
 
@@ -36,6 +81,9 @@
 
 ## CircleCollider2D
 
+A circle of `Radius` at `Offset`, scaled by the larger axis of the
+entity's scale.
+
 <!-- reference: Crucible.Physics2D.CircleCollider2D -->
 **`Crucible.Physics2D.CircleCollider2D`** · Physics/2D · from `Physics2D`
 
@@ -51,6 +99,10 @@
 <!-- /reference -->
 
 ## CapsuleCollider2D
+
+A capsule upright along Y: `Height` from end to end, rounded ends
+included (at least twice the radius), centred at `Offset`. The usual
+shape for 2D characters.
 
 <!-- reference: Crucible.Physics2D.CapsuleCollider2D -->
 **`Crucible.Physics2D.CapsuleCollider2D`** · Physics/2D · from `Physics2D`
@@ -69,6 +121,10 @@
 
 ## PolygonCollider2D
 
+The convex hull of up to 8 points (Box2D's limit), in the entity's space.
+`PointCount` says how many of `Points` are used (at least 3). For a
+shape with dents, use several entities, or a chain for static ground.
+
 <!-- reference: Crucible.Physics2D.PolygonCollider2D -->
 **`Crucible.Physics2D.PolygonCollider2D`** · Physics/2D · from `Physics2D`
 
@@ -85,6 +141,17 @@
 
 ## ChainCollider2D
 
+Static ground and walls from a `.crchain` asset: a line of points, open
+or looped. Solid on the **right** of the direction the points run, so
+ground runs right to left, a solid island counterclockwise, and a cave
+clockwise. Chains collide smoothly over their joins (a ball rolling along
+doesn't catch on the seams between segments), which a row of boxes
+can't. Not for dynamic bodies, and never a trigger.
+
+The `.crchain` file is JSON (`"Points"`, `"Loop"`), edited in the
+viewport with the Physics2D plugin's **Edit Points** tool. Tilemaps make
+their collision outlines the same way.
+
 <!-- reference: Crucible.Physics2D.ChainCollider2D -->
 **`Crucible.Physics2D.ChainCollider2D`** · Physics/2D · from `Physics2D`
 
@@ -99,6 +166,18 @@
 <!-- /reference -->
 
 ## Joint2D
+
+Joins its entity's body to another (`Other`), or, with none, to the
+world where it is when the joint is made. Limits are off unless set
+(`LowerLimit` below `UpperLimit`); angles and positions count from how
+the bodies sit when it's made.
+
+| `Kind` | Allows | Limits |
+|---|---|---|
+| `Fixed` | No relative movement | |
+| `Hinge` | Turning about Z | radians |
+| `Distance` | Keeping the anchors apart (a rope) | meters |
+| `Slider` | Moving along `Axis` without turning (a piston, an elevator) | meters |
 
 <!-- reference: Crucible.Physics2D.Joint2D -->
 **`Crucible.Physics2D.Joint2D`** · Physics/2D · from `Physics2D`
@@ -118,6 +197,20 @@
 
 ## CharacterController2D
 
+From the **CharacterController2D** plugin: the 2D character, which walks,
+steps over what's lower than `StepHeight`, slides, follows slopes up to
+`SlopeLimit`, and falls. It's three components the editor adds together,
+as in 3D: the controller, a Kinematic `RigidBody2D`, and a
+`CapsuleCollider2D`. The entity's position is its feet.
+
+```csharp
+CharacterMove2D move = CharacterController2D.Move(world, hero, new Vector2(input * speed * seconds, 0), seconds);
+if (move.Grounded && jump) CharacterController2D.Launch(world, hero, upwardSpeed: 6);
+```
+
+A 2D character has no root motion, so the game moves it every frame (the
+Walker sample's `PatrolSystem` is a complete example).
+
 <!-- reference: Crucible.Physics2D.CharacterController2D -->
 **`Crucible.Physics2D.CharacterController2D`** · Physics/2D · from `CharacterController2D`
 
@@ -136,6 +229,11 @@ Holds `RigidBody2D.Kind` at `Kinematic` while it's on the entity.
 <!-- /reference -->
 
 ## Hitbox2D
+
+The 2D hitbox: a box, circle, or capsule swept each frame while active,
+reporting each entity it touches once per activation through
+`Physics2D.HitboxHits`, with the same windows, owner rule, and
+timestamps as the 3D `Hitbox`.
 
 <!-- reference: Crucible.Physics2D.Hitbox2D -->
 **`Crucible.Physics2D.Hitbox2D`** · Physics/2D · from `Physics2D`

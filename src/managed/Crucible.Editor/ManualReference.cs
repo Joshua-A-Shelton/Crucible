@@ -145,6 +145,10 @@ internal sealed partial class ManualReference : GameSystem
             string relative = Path.GetRelativePath(_manual, page);
             string updated = Marker().Replace(text, match =>
             {
+                if (match.Groups["fence"].Success)
+                {
+                    return match.Value;
+                }
                 string name = match.Groups["name"].Value;
                 if (!blocks.TryGetValue(name, out string? block))
                 {
@@ -182,7 +186,9 @@ internal sealed partial class ManualReference : GameSystem
                 : $"ManualReference: all {blocks.Count} components current");
     }
 
-    [GeneratedRegex(@"<!-- reference: (?<name>[^ ]+) -->\n.*?<!-- /reference -->", RegexOptions.Singleline)]
+    // A block's markers, or a fenced code block, matched first so markers shown as examples are left alone.
+    [GeneratedRegex(@"(?<fence>^```.*?^```)|<!-- reference: (?<name>[^ ]+) -->\n.*?<!-- /reference -->",
+        RegexOptions.Singleline | RegexOptions.Multiline)]
     private static partial Regex Marker();
 
     // The block: a summary line, then the property table.
@@ -330,9 +336,11 @@ internal sealed partial class ManualReference : GameSystem
         {
             notes.Add($"under \"{header}\"");
         }
-        if (field.HasRange)
+        // Left out when the field's own comment starts with its range ("-1 to 1, around mid-gray").
+        string range = $"{Number(field.Min)} to {Number(field.Max)}";
+        if (field.HasRange && !(field.Tooltip ?? "").StartsWith(range, StringComparison.OrdinalIgnoreCase))
         {
-            notes.Add($"{Number(field.Min)} to {Number(field.Max)}");
+            notes.Add(range);
         }
         if (field.ShownWhen is { } when)
         {

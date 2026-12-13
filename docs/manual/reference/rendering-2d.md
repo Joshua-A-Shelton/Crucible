@@ -1,6 +1,62 @@
 # 2D rendering components
 
+The 2D path: sprites, the pixel camera, frame animation, and 2D lights.
+It's built for **pixel art**: pictures stay on their pixel grid, their
+colours stay exactly the texture's, and lighting changes a pixel at a
+time.
+
+## How 2D draws
+
+Sprites are drawn by the **Sprites** render step, **after** the 3D image
+has been tonemapped, so tonemapping and grading never change a sprite's
+colours: a sprite under white light is exactly its texture. 2D and 3D
+can be mixed in one scene (3D characters on a 2D background, or the
+reverse), since both use the same transforms.
+
+**Ordering** is by **sorting layer**, then **order in layer**, never by
+depth. The project's sorting layers are listed in its `.crproject` file's
+`SortingLayers` (a name and three switches each; there's no editor for
+them yet, and a project without any has one, "Default"):
+
+| Setting | Does |
+|---|---|
+| `YSort` | Within the layer, a sprite lower on screen draws in front: characters walking behind and in front of each other in a top-down game |
+| `Behind3D` | Drawn behind the 3D, showing only where the 3D drew nothing (a painted backdrop) |
+| `Unlit` | 2D lights leave it as drawn (UI, sky, a glowing layer) |
+
+Gameplay changes a sprite's sorting layer to move it between floors (up
+a staircase, behind a bridge).
+
+**Size**: a sprite's size in meters is its region's size in pixels over
+its texture's **pixels per unit** (an import setting, 16 by default). A
+texture is made a sprite by setting its import **Usage** to `Sprite`:
+stored as the source's exact bytes (RGBA8 sRGB, uncompressed, no
+mipmaps), since block compression and mipmaps would blur and shift
+pixel art. The Sprite Sheet Editor (SpriteSheets plugin) slices sheets into
+named sprites and clips.
+
 ## Sprite
+
+A picture drawn at its entity's `Transform2D`: `Texture`, and the
+`Region` of it to show (in pixels from the texture's top-left corner;
+zero width and height for the whole texture). `Pivot` is the point of
+the picture that sits on the entity's position: (0.5, 0.5) its centre,
+(0.5, 0) its bottom middle, which suits characters standing on the
+ground. `Tint` multiplies its colours (white leaves it as it is; alpha
+fades it). `FlipX` and `FlipY` mirror it, which is how a character faces
+left and right from one set of art. `Unlit` keeps it out of 2D lighting.
+
+```csharp
+Entity coin = world.CreateEntity(Components.Of<Transform2D>(), Components.Of<Sprite>());
+world.Set(coin, Transform2D.Identity);
+world.Set(coin, new Sprite { Texture = coinSheet, Region = new SpriteRegion { X = 0, Y = 0, Width = 16, Height = 16 } });
+
+ref Sprite sprite = ref world.Get<Sprite>(hero);
+sprite.FlipX = velocity.X < 0;   // face the way it's moving
+```
+
+Sprites are batched by texture, so many sprites from one sheet cost
+little.
 
 <!-- reference: Crucible.Render2D.Sprite -->
 **`Crucible.Render2D.Sprite`** · 2D · from `Crucible.Engine`
@@ -26,6 +82,25 @@
 
 ## PixelCamera
 
+The 2D camera for pixel art. Sprites are drawn into an image of its
+**virtual resolution** (`Width` × `Height`, 320 × 180 by default), then
+scaled up to the window, so every pixel of the art is the same size on
+screen, and nothing ever sits between pixels: the camera's position is
+snapped to the pixel grid. `PixelsPerUnit` is how many virtual pixels
+make a meter, and should match the art's import setting.
+
+When the window isn't a whole multiple of the resolution, `Fit` decides:
+
+| `Fit` | Does |
+|---|---|
+| `Sharp` | Fills the window: the largest whole-number scale, then the rest of the way with blending only at pixel edges, so pixels stay crisp and nearly square |
+| `Exact` | Whole-number scales only, with black bars around |
+
+It's placed by its entity's transform, like a camera, but isn't a
+`Camera`: a scene can have both, the 3D drawn through its `Camera` and
+the sprites through the pixel camera. Without one, sprites draw through
+the main camera at the window's resolution.
+
 <!-- reference: Crucible.Render2D.PixelCamera -->
 **`Crucible.Render2D.PixelCamera`** · 2D · from `Crucible.Engine`
 
@@ -41,6 +116,18 @@
 
 ## SpriteAnimator
 
+Frame animation: the 2D counterpart of `Animator`. It animates its
+entity's `Sprite` by setting the sprite's texture and region each frame,
+at `Speed` (1 as authored, 0 holds the current frame). What plays is a
+component beside it: a `ClipAnimationSource2D` or a
+`StateMachineAnimationSource2D` (with both, the state machine plays and
+the Inspector warns). It's advanced by `Animation.Update`, like 3D
+animation, so it plays while the game plays.
+
+The same calls drive it as 3D characters: `Animator.SetFloat`,
+`SetBool`, `Trigger` for its state machine's parameters, and
+`Animator.Events` for its clips' events (a footstep on frame 3).
+
 <!-- reference: Crucible.Render2D.SpriteAnimator -->
 **`Crucible.Render2D.SpriteAnimator`** · 2D · from `Crucible.Engine`
 
@@ -52,6 +139,12 @@
 <!-- /reference -->
 
 ## ClipAnimationSource2D
+
+Plays one sprite clip. A **sprite clip** (`.crspriteclip`) is a list of
+frames with durations (and optionally events), defined in a sprite
+sheet's import settings (with the Sprite Sheet Editor) and imported as a
+sub-asset of the sheet ("Hero.png / Walk"). Each frame is baked to its
+region of the sheet at import, so nothing is sliced at run time.
 
 <!-- reference: Crucible.Render2D.ClipAnimationSource2D -->
 **`Crucible.Render2D.ClipAnimationSource2D`** · 2D · from `Crucible.Engine`
@@ -67,6 +160,10 @@ Requires: `SpriteAnimator` (added with it, kept while it's there).
 
 ## StateMachineAnimationSource2D
 
+A state machine chooses the sprite clips: the same `.cranimmachine`
+assets 3D characters use, with states playing sprite clips instead of
+3D clips.
+
 <!-- reference: Crucible.Render2D.StateMachineAnimationSource2D -->
 **`Crucible.Render2D.StateMachineAnimationSource2D`** · 2D · from `Crucible.Engine`
 
@@ -81,6 +178,19 @@ Requires: `SpriteAnimator` (added with it, kept while it's there).
 
 ## AmbientLight2D
 
+The light every lit sprite starts from: a night's dark blue, a cave's
+near-black. One per world (the lowest entity index wins).
+
+**How 2D lighting works**: each frame, a light buffer the size of the
+sprites' image (the pixel camera's virtual resolution) starts at the
+ambient light, and each 2D light adds itself in. A lit sprite's colours
+are multiplied by the buffer at each of its pixels, up to twice the
+art's brightness. Because the buffer is at the art's resolution, light
+changes a whole pixel at a time and stays on the grid. Light multiplies
+the art's linear colours, so under white light (or with no
+`AmbientLight2D` at all, which means white) the art is exactly as drawn,
+and lights can only brighten it.
+
 <!-- reference: Crucible.Render2D.AmbientLight2D -->
 **`Crucible.Render2D.AmbientLight2D`** · 2D/Lights · from `Crucible.Engine`
 
@@ -93,6 +203,10 @@ Requires: `SpriteAnimator` (added with it, kept while it's there).
 <!-- /reference -->
 
 ## PointLight2D
+
+A circle of light at the entity, fading to nothing at `Range` meters. With
+`Bands` above 0, the fade steps into that many flat rings instead of a
+smooth gradient: the look of hand-drawn pixel-art lighting.
 
 <!-- reference: Crucible.Render2D.PointLight2D -->
 **`Crucible.Render2D.PointLight2D`** · 2D/Lights · from `Crucible.Engine`
@@ -108,6 +222,12 @@ Requires: `SpriteAnimator` (added with it, kept while it's there).
 <!-- /reference -->
 
 ## SpotLight2D
+
+A 2D light limited to a cone pointing along the entity's local **down**
+(−Y), so a lamp hung from a ceiling shines down without being turned.
+The cone angles are full angles, in radians: full strength inside the
+inner one, nothing outside the outer. `Bands` as for the point light.
+The Lights2D plugin draws its range and cone in the viewport.
 
 <!-- reference: Crucible.Render2D.SpotLight2D -->
 **`Crucible.Render2D.SpotLight2D`** · 2D/Lights · from `Crucible.Engine`

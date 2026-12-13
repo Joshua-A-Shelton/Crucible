@@ -1,6 +1,119 @@
 # Physics components
 
+The Physics plugin's components: 3D rigid bodies, colliders, joints, the
+character controller (the CharacterController plugin), and hitboxes. They
+need the **Physics** official plugin (and CharacterController for its
+component). Physics runs on **Box3D**, inside the plugin's native module.
+
+## How physics runs
+
+Units are meters, seconds, and kilograms; Y is up; gravity is
+9.81 m/s² downward. There's one Box3D world per ECS world, made the first
+time physics runs on it, and it only exists **while the game plays**:
+editing a scene doesn't simulate it, and queries find nothing until Play.
+
+Physics is four systems (chapter 3):
+
+| System | Phase | Does |
+|---|---|---|
+| `Physics.Sync` | `PrePhysics`, each tick | Makes, changes, and removes Box3D bodies to match the components, and pushes in transforms the game wrote |
+| `Physics.Step` | `Physics`, each tick | Advances the simulation one tick; gathers the tick's contacts |
+| `Physics.WriteBack` | `PostPhysics`, each tick | Writes dynamic bodies' poses and velocities back into their components, keeping the last two ticks' poses |
+| `Physics.Interpolate` | `Update`, each frame | Sets each dynamic body's `LocalTransform` between its last two ticks, by the frame's `FixedAlpha` |
+
+So the boundary between C# and the native simulation is crossed once per
+tick, never per body (chapter 1, §1.9), and dynamic bodies move smoothly
+at any frame rate, drawn up to one tick (1/60 s) behind the simulation
+(chapter 1, §1.6). `RigidBody.Pose(world, entity)` gives a body's pose as
+of the last tick, when you need the simulation's own value rather than
+the drawn one.
+
+**Writing a transform or velocity yourself** works as you'd expect: the
+physics remembers what it last wrote, so it tells your changes apart from
+its own. Writing a dynamic body's `LocalTransform` teleports it; a
+kinematic body's makes it move there over the next tick (pushing what's in
+the way); a static body is just moved.
+
+Box3D's tasks run on Crucible's job system, and its memory comes from
+Crucible's allocator.
+
+## Layers
+
+Every body is on some of 32 **layers** (`Layers`, a bit mask) and collides
+with the layers in its `Mask`. Two bodies collide only when each one's
+mask includes a layer the other is on. Queries take a layer mask too. The
+project file's `PhysicsLayers` list names them, and the Inspector edits
+masks as named checkboxes. A new body is on layer 1 (bit 0) and collides with
+everything.
+
+## Queries
+
+Queries see the world as of the last tick:
+
+```csharp
+using Crucible.Physics;
+
+// The first hit along a ray (direction normalized).
+RayHit hit = Physics.Raycast(world, eye, forward, distance: 50,
+    new QueryFilter { Layers = 0b0001, Ignore = player, Triggers = false });
+if (hit.Hit) { /* hit.Entity, hit.Point, hit.Normal, hit.Distance */ }
+
+// A shape swept along a ray: the first hit, or all of them.
+QueryShape ball = new() { Kind = ShapeKind.Sphere, Size = new Vector3(0.3f, 0, 0) };
+RayHit first = Physics.ShapeCast(world, ball, from, Quaternion.Identity, direction, 10);
+Span<RayHit> hits = stackalloc RayHit[16];
+int count = Physics.ShapeCastAll(world, ball, from, Quaternion.Identity, direction, 10, hits);
+
+// Everything overlapping a shape.
+Span<Entity> found = stackalloc Entity[32];
+int near = Physics.Overlap(world, ball, at, Quaternion.Identity, found);
+
+// Pushing a dynamic body (newton-seconds, at a world point).
+Physics.ApplyImpulse(world, crate, impulse: new Vector3(0, 5, 0), at: crateCenter);
+```
+
+A ray starting inside a collider doesn't hit it; a mesh's back faces are
+never hit; a cast shape already touching something hits it at distance 0.
+`QueryFilter` defaults (`null`) to every layer, nothing ignored, no
+triggers. With View > Queries on, the editor draws each frame's queries.
+
+## Contacts and triggers
+
+Contacts that began or ended during the frame's ticks:
+
+```csharp
+Span<ContactEvent> events = stackalloc ContactEvent[64];
+int n = (int)Crucible.Physics.Api.Contacts(world.Handle, events);
+for (int i = 0; i < n; ++i)
+{
+    ContactEvent e = events[i];   // e.Kind (Begin/End), e.Trigger, e.A, e.B, e.Point, e.Normal (a to b)
+}
+```
+
+A collider with `IsTrigger` set doesn't collide: it only reports
+contacts, with `Trigger` true. Use triggers for areas: a checkpoint, a
+pickup's reach, a door's sensor.
+
 ## RigidBody
+
+Makes its entity a body the simulation moves or collides with. It needs
+a collider on the same entity, which gives it its shape. (A collider
+alone, without a `RigidBody`, is a static body.)
+
+| `Kind` | Moves | Use for |
+|---|---|---|
+| `Static` | Never (unless the game moves it) | The level: floors, walls, rocks |
+| `Kinematic` | Where the game puts it; pushes dynamic bodies, isn't pushed | Moving platforms, doors, characters |
+| `Dynamic` | By the simulation: gravity, collisions, impulses | Crates, debris, ragdolls, balls |
+
+`Mass` and `GravityScale` only matter for dynamic bodies, and only show
+then. Velocities are read and written as components; for an instant push,
+`Physics.ApplyImpulse` is better than writing a velocity.
+
+```csharp
+ref RigidBody body = ref world.Get<RigidBody>(ball);
+body.LinearVelocity = new Vector3(0, 8, 0);   // throw it up
+```
 
 <!-- reference: Crucible.Physics.RigidBody -->
 **`Crucible.Physics.RigidBody`** · Physics · from `Physics`
@@ -18,7 +131,21 @@
 | `Mask` | Mask | layer mask | all layers | The layers it collides with |
 <!-- /reference -->
 
+A new body is dynamic with a mass of 1 kg, on layer 1, colliding with
+everything (all zeros would be a body on no layer, colliding with
+nothing, which is why the C# half has a constructor).
+
 ## BoxCollider
+
+A box, `Size` its full extents (not half), centred at `Offset` from the
+entity's origin, turned with the entity. Scaled by each axis of the
+entity's scale.
+
+Every collider has `Friction` (0: ice; around 0.5: most things; up to 2),
+`Restitution` (bounciness: 0 stops dead, 1 bounces back as fast as it
+came), and `IsTrigger`. Colliders are scaled with their entity. An
+entity has one collider; with several, physics uses the first of Box,
+Sphere, Capsule, Convex, Mesh, and the Inspector warns about the rest.
 
 <!-- reference: Crucible.Physics.BoxCollider -->
 **`Crucible.Physics.BoxCollider`** · Physics · from `Physics`
@@ -36,6 +163,9 @@
 
 ## SphereCollider
 
+A sphere of `Radius`, at `Offset`. Scaled by the largest axis of the
+entity's scale, so it stays a sphere.
+
 <!-- reference: Crucible.Physics.SphereCollider -->
 **`Crucible.Physics.SphereCollider`** · Physics · from `Physics`
 
@@ -51,6 +181,11 @@
 <!-- /reference -->
 
 ## CapsuleCollider
+
+A capsule standing upright along the entity's Y axis: `Height` from end to
+end, its rounded ends included (at least twice the radius), centred at
+`Offset`. The usual shape for characters: it slides over small bumps and
+doesn't catch on edges. Its radius scales by the largest of X and Z.
 
 <!-- reference: Crucible.Physics.CapsuleCollider -->
 **`Crucible.Physics.CapsuleCollider`** · Physics · from `Physics`
@@ -68,6 +203,22 @@
 <!-- /reference -->
 
 ## ConvexCollider
+
+The convex hull of one of a model's meshes (`Mesh`, `MeshIndex`): the
+tightest shape around its vertices with no dents. Works on any kind of
+body, so it's the shape for dynamic objects whose form a box or capsule
+doesn't fit.
+
+Where the hull comes from:
+
+- **Imported:** the model's import settings have a Collision setting
+  (Physics plugin) that builds hulls when the model imports, stored with
+  it. This is the cheapest at run time.
+- **Built at load:** with `GenerateIfMissing`, a model without imported
+  collision data gets a hull when it loads.
+- **Made in code:** `ConvexCollider.CreateHull(points, maxVertices)` makes
+  one from any points (4 to 128 vertices) and returns an asset ID; set
+  `Mesh` to it and `MeshIndex` to 0. `Physics.DestroyShape(id)` frees it.
 
 <!-- reference: Crucible.Physics.ConvexCollider -->
 **`Crucible.Physics.ConvexCollider`** · Physics · from `Physics`
@@ -87,6 +238,14 @@
 
 ## MeshCollider
 
+A model's exact triangles. **Static bodies only**: Box3D collides
+triangle meshes only with other shapes, never with each other, so a mesh
+can't be dynamic. Use it for level geometry with a shape no hull fits:
+terrain, a cave, stairs. It has no offset and is scaled with its entity.
+Like `ConvexCollider`, its data is imported, built at load
+(`GenerateIfMissing`), or made in code (`MeshCollider.CreateMesh(positions,
+indices)`). A mesh's back faces never collide.
+
 <!-- reference: Crucible.Physics.MeshCollider -->
 **`Crucible.Physics.MeshCollider`** · Physics · from `Physics`
 
@@ -103,6 +262,18 @@
 <!-- /reference -->
 
 ## Joint
+
+Joins its entity's body to another body (`Other`, or none to pin it to
+the world). The anchors are where the joint is, in each entity's own
+space; `Axis` is in this entity's space.
+
+| `Kind` | Allows | Limits used |
+|---|---|---|
+| `Fixed` | No relative movement | |
+| `Hinge` | Turning about `Axis` (a door, a wheel) | `LowerLimit`..`UpperLimit`, radians |
+| `BallSocket` | Turning any way about the anchor (a chain link) | |
+| `SwingTwist` | A ragdoll's shoulder or hip: swinging within a cone, twisting about `Axis` | `SwingLimit`, `TwistLimit`, radians |
+| `Distance` | Keeping the anchors a distance apart (a rope) | `LowerLimit`..`UpperLimit`, meters |
 
 <!-- reference: Crucible.Physics.Joint -->
 **`Crucible.Physics.Joint`** · Physics · from `Physics`
@@ -124,6 +295,44 @@
 
 ## CharacterController
 
+From the **CharacterController** plugin. A character the game moves
+itself: it slides along walls, steps over anything lower than
+`StepHeight`, walks up slopes up to `SlopeLimit` (steeper is a wall),
+follows the ground down slopes and steps, falls under gravity (times
+`GravityScale`), and pushes dynamic bodies out of its way.
+
+A character is three components, which the editor adds together: the
+controller, a **Kinematic `RigidBody`** (held kinematic while the
+controller is there; it gives the layers and mask), and a
+**`CapsuleCollider`** (its size). The entity's position is the
+character's **feet**: the bottom of the capsule. Characters sit at the top
+of the hierarchy and aren't scaled.
+
+Move it every frame, from `Update`:
+
+```csharp
+CharacterMove move = CharacterController.Move(world, hero, displacement: input * speed * seconds, seconds);
+if (move.Grounded && jumpPressed)
+{
+    CharacterController.Launch(world, hero, upwardSpeed: 5);   // off the ground from its next move
+}
+// move.Position (its feet now), move.Grounded, move.GroundNormal, move.FallSpeed
+```
+
+`Move` writes the entity's `LocalTransform`. Before the physics has a
+world (while editing), or on an entity missing its body, it just moves
+the entity. An Animator with root motion drives a character through the
+controller too (see Animation). `StepSmoothing` eases rising onto and
+settling down steps over that many seconds, so the camera doesn't jolt;
+0 snaps.
+
+How it works: it's Box3D's "mover". Each move gathers the planes the
+capsule touches, solves the displacement against them, and casts what's
+left, a few times over. The plugin is built only on calls the Physics
+plugin exports (`Api.CastMover`, `MoverPlanes`, `SolveMover`,
+`StoppingImpulse`), so another controller could be written the same
+way.
+
 <!-- reference: Crucible.Physics.CharacterController -->
 **`Crucible.Physics.CharacterController`** · Physics · from `CharacterController`
 
@@ -142,6 +351,39 @@ Holds `RigidBody.Kind` at `Kinematic` while it's on the entity.
 <!-- /reference -->
 
 ## Hitbox
+
+A shape that **strikes**: a sword's blade, a fist, a projectile. It isn't
+a collider: it doesn't block or get pushed, it reports what it passes
+through. Put it on its own entity, usually under a `BoneAttachment` so it
+follows a bone.
+
+Each frame while active, the hitbox is **swept** from where it was to
+where it is now, in steps turning at most 15°, so a fast swing's arc is
+followed at any frame rate instead of skipping through targets between
+frames. This runs in `Physics.Hitboxes`, in the `Animation` phase after
+bone attachments are placed, while the game plays.
+
+- It's **active** while `Enabled` and, if it names a `Window`, while the
+  nearest `Animator` at or above it has that animation window open (a
+  clip's "Swing" window from its wind-up to its follow-through). So
+  animators decide when attacks hit, at the exact moment within the frame.
+- Each entity is hit **once per activation**, triggers included.
+- It never hits its **owner** (that Animator's entity, or the top of its
+  hierarchy) or anything under the owner.
+
+```csharp
+Span<HitboxHit> hits = stackalloc HitboxHit[32];
+int n = Physics.HitboxHits(world, hits);
+for (int i = 0; i < n; ++i)
+{
+    HitboxHit h = hits[i];   // h.Hitbox, h.Owner, h.Target, h.Point, h.Normal, h.Timestamp
+}
+```
+
+`Timestamp` is when, on the input clock: the sweep covers the time from
+the last frame's start to this one's, so a hit partway along is that far
+between them. That's what lets parry windows be judged against input
+timestamps precisely, not to the nearest frame.
 
 <!-- reference: Crucible.Physics.Hitbox -->
 **`Crucible.Physics.Hitbox`** · Physics · from `Physics`
