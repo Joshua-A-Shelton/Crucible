@@ -193,6 +193,11 @@ public sealed class Cooker(AssetDatabase database)
         {
             roots.Add((database.Project.Input, "the project's input actions"));
         }
+        // The game's UI theme, loaded as its UI starts (ADR 0167).
+        if (!database.Project.UITheme.IsNone)
+        {
+            roots.Add((database.Project.UITheme, "the project's UI theme"));
+        }
         Pack(archive, walk, roots, build.Include, "the build settings' include list");
         return archive;
     }

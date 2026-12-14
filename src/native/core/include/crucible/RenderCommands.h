@@ -197,6 +197,7 @@ struct CRUCIBLE_EXPOSE StepFrameInfo
     uint64_t frame;               // counts the surface's frames from 1
     uint32_t frameDataDescriptor; // the frame data's ByteAddressBuffer slot
     uint32_t msaaSamples;         // SceneColor's and SceneDepth's
+    uint32_t surface;             // the surface drawn to (its SurfaceHandle's value)
 };
 
 enum class CRUCIBLE_EXPOSE PassQueue : uint32_t

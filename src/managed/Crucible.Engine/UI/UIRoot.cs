@@ -241,8 +241,19 @@ public sealed partial class UIRoot : IRenderStep
 
     void IRenderStep.Release() => ((IRenderStep)_canvas).Release();
 
+    /// <summary>
+    /// The one surface it draws on (ADR 0167): the game's root draws only on
+    /// the Game panel's image in the editor, not on the Scene views the same
+    /// schedule draws. Null for every surface the schedule draws.
+    /// </summary>
+    internal SurfaceHandle? DrawsOn { get; set; }
+
     void IRenderStep.AddPasses(RenderStepContext context)
     {
+        if (DrawsOn is { } only && only.Value != context.SurfaceValue)
+        {
+            return;
+        }
         UpdateLayout(new Vector2(context.Width, context.Height));
         if (_drawingDirty)
         {

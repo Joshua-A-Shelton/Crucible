@@ -454,6 +454,10 @@ internal sealed partial class Shell
         }
         _game?.RegisterSystems(builder);
         _playSchedule = builder.Build();
+        // The game's UI root (ADR 0167), started empty before its systems
+        // start; it draws on no surface until the Game panel's is known.
+        GameUI.Begin(Main.Window, default(Crucible.Render.SurfaceHandle));
+        UpdateGameUI();
         _playPhases = [];
         foreach (FramePhase phase in _playSchedule.Phases)
         {
@@ -481,6 +485,7 @@ internal sealed partial class Shell
             GameSystem system = systems[i];
             Guard(system, () => system.Stop(_context));
         }
+        GameUI.End(); // cleared: the next Play, or a reload's start, begins empty
         _playSchedule = null;
         _playPhases = [];
     }
@@ -613,6 +618,10 @@ internal sealed partial class Shell
     {
         bool game = IsPlaying && GameInput is { Root: not null };
         WindowHandle? window = game && WindowOf(GameInput!) is { } shown ? shown.Window : null;
+        if (mark)
+        {
+            UpdateGameUI();
+        }
         for (int i = 0; i < events.Length; ++i)
         {
             if (game && events[i].Type == InputEventType.KeyDown && events[i].Code == ScancodeEscape)
@@ -644,6 +653,29 @@ internal sealed partial class Shell
         {
             each.Root.TakesGamepad = !game;
             each.Root.TakesKeyboard = !game;
+        }
+    }
+
+    // The game's UI root follows the Game panel (ADR 0167): it draws only on
+    // the panel's image, takes the panel's window's input only while the
+    // panel has it, with pointer positions from the panel's top left.
+    private void UpdateGameUI()
+    {
+        if (!GameUI.IsActive)
+        {
+            return;
+        }
+        UIRoot game = GameUI.Root;
+        GameView? view = (_open.GetValueOrDefault("Game") as GamePanel)?.View;
+        game.DrawsOn = view?.Surface ?? default(Crucible.Render.SurfaceHandle);
+        game.TakesInput = IsPlaying && GameInput is { Root: not null } && GameInput == view;
+        if (view is { Root: { } root } && WindowOf(view) is { } window)
+        {
+            if (game.Window.Value != window.Window.Value)
+            {
+                game.Window = window.Window;
+            }
+            game.PointerOrigin = new Vector2(view.Bounds.X * root.Scale, view.Bounds.Y * root.Scale);
         }
     }
 

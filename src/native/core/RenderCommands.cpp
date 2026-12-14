@@ -917,7 +917,8 @@ StepFrameInfo stepFrameInfo(StepFrame& frame)
             .height = context.height,
             .frame = context.frame,
             .frameDataDescriptor = state.descriptorBase + frameDataDescriptor + state.frameSlot,
-            .msaaSamples = msaaSamples()};
+            .msaaSamples = msaaSamples(),
+            .surface = context.surface};
 }
 
 GraphTexture stepTexture(StepFrame& frame, BlackboardKey key)

@@ -35,6 +35,10 @@ public partial class ProjectFile
     [AssetKind(".crinp")]
     public AssetId Input;
 
+    /// <summary>The game's UI theme (ADR 0167), a style asset; none for the default theme alone.</summary>
+    [AssetKind(".crstyle")]
+    public AssetId UITheme;
+
     /// <summary>
     /// A mod project's mod kit (ADR 0144): its folder, relative to the
     /// project's or absolute. Empty for a game's own project.
@@ -170,9 +174,10 @@ public sealed class Project
 
     private Project(string projectFile, string name, IReadOnlyList<string>? physicsLayers = null,
         BuildSettings? build = null, IReadOnlyList<SortingLayer>? sortingLayers = null, IReadOnlyList<string>? official = null,
-        AssetId input = default, ModKit? modKit = null)
+        AssetId input = default, ModKit? modKit = null, AssetId uiTheme = default)
     {
         Input = input;
+        UITheme = uiTheme;
         ModKit = modKit;
         Official = official ?? [Crucible.Assets.OfficialPlugins.All];
         ProjectFilePath = Path.GetFullPath(projectFile);
@@ -211,11 +216,15 @@ public sealed class Project
     /// <summary>The game's input actions (ADR 0141), an input asset; none for none.</summary>
     public AssetId Input { get; }
 
+    /// <summary>The game's UI theme (ADR 0167), a style asset; none for the default theme alone. <see cref="SetUITheme"/> changes it.</summary>
+    public AssetId UITheme { get; private set; }
+
     /// <summary>What a running game needs of the project (ADR 0104, 0141): the sorting layers, the input actions.</summary>
     public RuntimeSettings RuntimeSettings => new()
     {
         SortingLayers = [.. SortingLayers],
         Input = Input,
+        UITheme = UITheme,
         AllowMods = Build.AllowMods,
         SteamAppId = Build.SteamAppId,
     };
@@ -386,7 +395,7 @@ public sealed class Project
             }
         }
         Project project = new(projectFile, file.Name, [.. file.PhysicsLayers.Take(32)], file.Build,
-            [.. file.SortingLayers.Take(32)], [.. file.Official], file.Input, kit);
+            [.. file.SortingLayers.Take(32)], [.. file.Official], file.Input, kit, file.UITheme);
         Directory.CreateDirectory(project.AssetsFolder);
         Directory.CreateDirectory(project.CacheFolder);
         project.RefreshPlugins();
@@ -447,6 +456,18 @@ public sealed class Project
         ProjectFile file = Json.Deserialize<ProjectFile>(File.ReadAllBytes(ProjectFilePath));
         file.Official = [.. names];
         Files.WriteAtomically(ProjectFilePath, Json.Serialize(file));
+    }
+
+    /// <summary>
+    /// Writes the game's UI theme (ADR 0167) into the project file, keeping
+    /// the rest of what it holds as it is; none for the default theme alone.
+    /// </summary>
+    public void SetUITheme(AssetId theme)
+    {
+        ProjectFile file = Json.Deserialize<ProjectFile>(File.ReadAllBytes(ProjectFilePath));
+        file.UITheme = theme;
+        Files.WriteAtomically(ProjectFilePath, Json.Serialize(file));
+        UITheme = theme;
     }
 
     /// <summary>

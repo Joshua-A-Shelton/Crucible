@@ -186,10 +186,16 @@ public static class Host
             Schedule schedule = builder.Build();
             ILoopDriver driver = game?.CreateLoopDriver(schedule) ??
                                  new FrameLoop(schedule) { FrameRate = options.FrameRate, FixedClock = options.FixedClock };
+            // The game's UI root (ADR 0167); the editor starts it with each Play.
+            if (!options.Editor)
+            {
+                UI.GameUI.Begin(window, null);
+            }
             frames = driver.Run(context, options.FrameLimit);
         }
         finally
         {
+            UI.GameUI.End();
             // Loads still on jobs finish while what they publish into is
             // still there (ADR 0099).
             Crucible.Assets.Api.WaitForLoads();

@@ -93,6 +93,10 @@ public sealed partial class UIRoot
     {
         HandledPointer = false;
         HandledKeyboard = false;
+        if (!TakesInput)
+        {
+            return;
+        }
         for (int index = 0; index < events.Length; ++index)
         {
             ref readonly InputEvent input = ref events[index];
@@ -128,6 +132,21 @@ public sealed partial class UIRoot
     /// </summary>
     public bool TakesKeyboard { get; set; } = true;
 
+    /// <summary>
+    /// Whether it takes any input (ADR 0167): the game's root in the editor
+    /// only while the Game panel has the input.
+    /// </summary>
+    internal bool TakesInput { get; set; } = true;
+
+    /// <summary>
+    /// Where its surface's top left is in its window, in pixels (ADR 0167):
+    /// the Game panel's place, for the game's root in the editor; zero when
+    /// the surface fills the window.
+    /// </summary>
+    internal Vector2 PointerOrigin { get; set; }
+
+    private Vector2 PointerAt(in InputEvent input) => (new Vector2(input.X, input.Y) - PointerOrigin) / Scale;
+
     private void ProcessEvent(in InputEvent input, ReadOnlySpan<byte> text)
     {
         bool gamepad = input.Type is >= InputEventType.GamepadAdded and <= InputEventType.GamepadAxis;
@@ -150,15 +169,15 @@ public sealed partial class UIRoot
         switch (input.Type)
         {
             case InputEventType.MouseMotion:
-                PointerMoved(new Vector2(input.X, input.Y) / Scale, (KeyModifiers)input.Modifiers);
+                PointerMoved(PointerAt(input), (KeyModifiers)input.Modifiers);
                 break;
             case InputEventType.MouseButtonDown:
             case InputEventType.MouseButtonUp:
-                PointerButtonChanged(new Vector2(input.X, input.Y) / Scale, (PointerButton)Math.Clamp(input.Code, 0, 5),
+                PointerButtonChanged(PointerAt(input), (PointerButton)Math.Clamp(input.Code, 0, 5),
                     input.Type == InputEventType.MouseButtonDown, (KeyModifiers)input.Modifiers);
                 break;
             case InputEventType.MouseWheel:
-                PointerWheeled(new Vector2(input.X, input.Y) / Scale, new Vector2(input.Dx, input.Dy),
+                PointerWheeled(PointerAt(input), new Vector2(input.Dx, input.Dy),
                     (KeyModifiers)input.Modifiers);
                 break;
             case InputEventType.KeyDown:

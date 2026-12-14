@@ -2736,3 +2736,19 @@ marked as added while building.
 | `CRUCIBLE_HINT_LIMITS(min, max)`, `[Limits(min, max)]` | Hint | Bounds without a slider |
 | Added while building: `AssetsPanel.RootFolders`, `NewScene`; `Shell.CreateScene`, `AbsentPanels`, `SetAside`, `BringBackAbsent`, `StateEntry`, `SaveAbsent`, `LoadAbsent`, `IsProvided` (`ResolvePending` now internal); `SerializedField.ShowsSlider`, `IsYawPitchRoll` (constructor `isLimits`, `isYawPitchRoll`); `FieldHints.Limits`, `YawPitchRoll`; `HintModel.IsLimits`, `IsYawPitchRoll`; `EditorSettings.Layouts`, `LayoutOf`, `SetLayout`, `RemoveRecentProject`; style class `axis-label`; JSON keys `Layouts` (editor.json), `Absent` (a layout) | Editor, engine, generators | |
 | Added while building: theme tokens `axis-x`, `axis-y`, `axis-z`, `on-axis`; style classes `axis-x`, `axis-y`, `axis-z`, `axis-w` | Editor theme | The axes' colours, shared by the transform handles and the Inspector's axis labels |
+
+## The game's UI root, data binding, and layout assets (2026-12-14)
+
+ADR 0167. Settled by the owner as drafted (2026-12-14), but those marked
+as added while building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `GameUI`, `GameUI.Root` | Engine API | The engine's UI root for the game |
+| `UITheme` (project file), "UI Theme" (Build Settings) | Setting | The game's theme asset |
+| `Bind(...)`, `UIBinding` | Engine API | A control's polled binding |
+| `ListBox.BindItems(count, bind)` | Engine API | A list bound to a count |
+| `.crui`, "UI Layout", `UILayout`, `UILayout.Load`, `Find<T>(name)` | File, asset kind, engine API | Layout assets |
+| `UIElement.Name` | Engine API | The name a layout gives an element |
+| "UI Layout Editor", Create > "UI Layout", "Edit UI Layout" | Workspace, menu items | The layout editor |
+| Added while building: `GameUISystem` (internal); `UIRoot.DrawsOn`, `TakesInput`, `PointerOrigin` (internal); `RenderStepContext.SurfaceValue` (internal), `StepFrameInfo.surface`; `Project.SetUITheme`; `GameUIChecks`, `launcher.jit.game-ui` | Engine, editor, checks | The game root's plumbing and its check |

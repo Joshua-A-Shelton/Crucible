@@ -39,6 +39,9 @@ public sealed partial class RuntimeSettings
     /// <summary>The game's input actions (ADR 0141), an input asset the Input phase loads; none for none.</summary>
     public AssetId Input;
 
+    /// <summary>The game's UI theme (ADR 0167), a style asset over the default theme; none for the default alone.</summary>
+    public AssetId UITheme;
+
     /// <summary>Whether the game takes players' mods (ADR 0144).</summary>
     public bool AllowMods;
 

@@ -72,6 +72,8 @@ public sealed class ScheduleBuilder
         // After the events are read (by insertion order: games may replace
         // InputSystem). Game systems in Input that read what the UI used
         // order themselves after it; those in later phases see it anyway.
+        // The game's UI root (ADR 0167): its theme and render step, before its input.
+        builder.AddSystem(Phases.Input, new UI.GameUISystem());
         builder.AddSystem(Phases.Input, new UI.UIInputSystem());
         // The game's input actions (ADR 0141), from what the UI didn't use.
         builder.AddSystem(Phases.Input, new Input.InputActionsSystem(), after: ["Crucible.UI.UIInputSystem"]);

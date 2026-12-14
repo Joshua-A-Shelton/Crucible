@@ -39,6 +39,9 @@ public sealed unsafe class RenderStepContext
 
     public uint Height => Active()._info.Height;
 
+    /// <summary>The surface drawn to: steps that draw on only one surface (the game's UI, ADR 0167) skip the rest.</summary>
+    internal uint SurfaceValue => Active()._info.Surface;
+
     /// <summary>The surface's frame number, counting from 1.</summary>
     public ulong Frame => Active()._info.Frame;
 

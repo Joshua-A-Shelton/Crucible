@@ -423,6 +423,19 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "InspectorChecks: all [0-9]+ checks passed")
 
+    # The game's UI root checking itself in Play (ADR 0167): a copy of the
+    # Diorama's project given a UI theme; the root drawn only on the Game
+    # panel, its pointer and input following the panel, the theme reloaded;
+    # the window saved as game-ui.png.
+    add_test(NAME launcher.jit.game-ui
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${dioramaWarm}/Diorama.crproject"
+            --game-arg "check-game-ui=${CMAKE_CURRENT_BINARY_DIR}/game-ui.png"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/game-ui-settings.json")
+    set_tests_properties(launcher.jit.game-ui PROPERTIES LABELS "integration;gpu" TIMEOUT 180
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "GameUIChecks: all [0-9]+ checks passed")
+
     # The asset browser checking itself (ADR 0071): a copy of the Diorama's
     # project (beside the capture, never the sources) browsed, a file added
     # and imported, models dragged into the viewport and the hierarchy; the
@@ -1268,6 +1281,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.start-screen
         launcher.jit.new-project
         launcher.jit.unregistered
+        launcher.jit.game-ui
         APPEND PROPERTY FIXTURES_REQUIRED diorama-warm)
     if(CRUCIBLE_BUILD_AOT)
         set_property(TEST samples.walker-package-aot samples.walker-package-aot-shipping

@@ -28,6 +28,8 @@ public sealed class BuildSettingsPanel : EditorPanel
     // The game's icon (ADR 0140): Crucible's, or one of the project's images.
     private readonly ComboBox _icon = new();
     private AssetId[] _iconChoices = [];
+    private readonly ComboBox _uiTheme = new();
+    private AssetId[] _uiThemeChoices = [];
     // Release (ADR 0143): the version, and the release an update patches.
     private readonly TextField _version = new() { MinWidth = 120 };
     private readonly Label _versionProblem = new() { Wrap = true };
@@ -94,6 +96,19 @@ public sealed class BuildSettingsPanel : EditorPanel
             {
                 AssetId icon = _iconChoices[box.SelectedIndex];
                 Change(build => build.Icon = icon);
+            }
+        };
+
+        // The game's UI theme (ADR 0167): in the project file, not the build
+        // settings, and installed at once so Play uses it.
+        _uiTheme.SelectionChanged += box =>
+        {
+            if (!_refreshing && box.SelectedIndex >= 0 && box.SelectedIndex < _uiThemeChoices.Length &&
+                _shell.Project is { } project)
+            {
+                project.SetUITheme(_uiThemeChoices[box.SelectedIndex]);
+                RuntimeSettings.Install(project.RuntimeSettings);
+                Refresh();
             }
         };
 
@@ -203,7 +218,7 @@ public sealed class BuildSettingsPanel : EditorPanel
         page.Add(ScenesCard);
         page.Add(IncludeCard);
         page.Add(new BuildCard("Build", "Builds the code, cooks, and packages the game with .NET for this platform.",
-            [ChoiceRow("Platforms", platforms), _remoteSection, ChoiceRow("Runtime", _runtime), ChoiceRow("Configuration", _configuration), ChoiceRow("Icon", _icon), _readyToRun, _allowMods, _where, _lastBuild,
+            [ChoiceRow("Platforms", platforms), _remoteSection, ChoiceRow("Runtime", _runtime), ChoiceRow("Configuration", _configuration), ChoiceRow("Icon", _icon), ChoiceRow("UI Theme", _uiTheme), _readyToRun, _allowMods, _where, _lastBuild,
                 BuildButton], null, null));
         page.Add(new BuildCard("Release", "Updates ship the release's Game.crpak as it was and a patch of what changed since.",
             [ChoiceRow("Version", _version), _versionProblem, ChoiceRow("Patch From", _patchFrom), MarkReleaseButton], null, null));
@@ -272,6 +287,19 @@ public sealed class BuildSettingsPanel : EditorPanel
             chosen = _iconChoices.Length - 1;
         }
         _icon.SelectedIndex = chosen;
+        // The default theme, then the project's styles by path.
+        AssetEntry[] styles = [.. (_shell.Database?.Assets ?? []).Where(asset => asset.Importer == "Style")
+            .OrderBy(asset => asset.Path, StringComparer.OrdinalIgnoreCase)];
+        _uiThemeChoices = [AssetId.None, .. styles.Select(style => style.Id)];
+        _uiTheme.Options = ["Default", .. styles.Select(style => style.Path)];
+        int theme = Array.IndexOf(_uiThemeChoices, project.UITheme);
+        if (theme < 0)
+        {
+            _uiThemeChoices = [.. _uiThemeChoices, project.UITheme];
+            _uiTheme.Options = [.. _uiTheme.Options, $"{project.UITheme} (missing)"];
+            theme = _uiThemeChoices.Length - 1;
+        }
+        _uiTheme.SelectedIndex = theme;
         _version.Text = build.Version;
         _versionProblem.Visibility = Visibility.Collapsed;
         _releases = Releases(project);

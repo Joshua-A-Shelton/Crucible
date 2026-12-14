@@ -193,6 +193,7 @@ internal sealed partial class Shell
             // Physics plugin a model's collision data (ADR 0086, 0156), the
             // Physics2D plugin a chain's points (ADR 0095, 0159).
             AssetReimported?.Invoke(result.Id);
+            GameUI.AssetChanged(result.Id); // the game's UI theme (ADR 0167)
             try
             {
                 if (RenderAssets.Reload(result.Id))
