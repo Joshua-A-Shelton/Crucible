@@ -274,6 +274,62 @@ plugin should cost what it cost in the core. The editor may pay a little
   ranges (a hitbox's active frames) as 3D clips have them come when a game
   needs them. → 0107
 
+## From the engine review (findings noted 2026-11-25)
+
+Findings from the engine review (`docs/review/findings.md`) the owner
+noted to come back to, copied here so they're tracked with the rest
+(2026-12-14). Each keeps the owner's timing, as the review's Order section
+gives it. Findings already listed
+elsewhere in this file aren't repeated.
+
+Before v1 or the first game:
+
+- **No UI data binding:** controls are filled and read by hand each
+  frame or on events, so an inventory list or a stat panel is all
+  wiring. A light binding (a property path, or an observable value)
+  would cut that down. [revisit before v1]
+- **UI layouts are code only:** themes are assets, but a screen's layout
+  (a HUD, a menu) is built in C#, so a designer can restyle it but not
+  arrange it. A layout asset, and later an editor for it. [revisit
+  before v1]
+- **UI composition bugs found late:** the tests cover controls one at a
+  time, not combined (a menu in a scroll view, a list in a dialog).
+  [revisit before v1]
+- **Joints have no motors, springs, or breaking,** though both physics
+  libraries support them. [sooner rather than later]
+- **Editor code can't ask an asset about itself** (a clip's length, a
+  mesh's bounds, a texture's size): an asset info API. [before the first
+  game]
+- **File watching is timing-sensitive:** watchers wait for quiet, and one
+  settled late on Windows during a package run. [before v1]
+- **No physics while editing:** the world isn't stepped and queries find
+  nothing; a simulate mode, physics only, for level building. [before v1]
+- **No ragdoll workflow:** bodies per bone, joints between them, and
+  blending from animation are all by hand. [before v1]
+- **No crash reporting:** no crash handler, minidump, or note in the log
+  (see also the profiler item above). [before the first game]
+
+Come back to:
+
+- **Running a world outside the loop** (a preview's) is hand work:
+  animation steps, missing world transforms, the world's version. A way
+  to run chosen systems on a world with its own clock.
+- **`World.UpdateWorldTransforms`** updates existing world transforms but
+  doesn't add missing ones, as the propagation system does.
+- **The editor doesn't show the schedule** (phases, systems, order,
+  timing), which ADR 0013 says it would.
+- **Systems run one at a time;** revisit if a game's frame is CPU-bound
+  on the main thread.
+- **Typed text and keys are separate streams;** only the UI library joins
+  them, so a game not using it would redo that.
+
+Revisit or address at some point:
+
+- **One camera, one image:** no rendering to a texture a game can use
+  (portraits, minimaps, mirrors), and no split screen. [revisit]
+- **Sorting layers are edited in the project file by hand:** no editor UI
+  for adding, ordering, or y-sorting them. [after v1, not critical]
+
 ## Revisit once there is a prototype to test against
 
 
