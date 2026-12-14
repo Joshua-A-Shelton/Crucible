@@ -49,8 +49,8 @@ public sealed class TransformHandles
     private const int RingSegments = 64;
     private const float MoveSnap = 0.5f, TurnSnap = MathF.PI / 12, ScaleSnap = 0.1f;
 
-    private static readonly Vector4 _red = new(0.92f, 0.27f, 0.25f, 1), _green = new(0.42f, 0.82f, 0.3f, 1);
-    private static readonly Vector4 _blue = new(0.32f, 0.52f, 0.98f, 1), _hot = new(1f, 0.85f, 0.2f, 1);
+    // The axes' colours are the theme's (axis-x, -y, -z), shared with the Inspector's labels.
+    private static readonly Vector4 _hot = new(1f, 0.85f, 0.2f, 1);
     private static readonly Vector4 _white = new(0.92f, 0.92f, 0.94f, 1);
 
     // The drag: what's dragged, and the start it's measured from.
@@ -249,7 +249,7 @@ public sealed class TransformHandles
             return;
         }
         float length = camera.WorldSize(origin, SizePixels, size.Y);
-        Vector4[] colors = [_red, _green, _blue];
+        Vector4[] colors = [Shell.ThemeColor("axis-x"), Shell.ThemeColor("axis-y"), Shell.ThemeColor("axis-z")];
         HandlePart active = _part != HandlePart.None ? _part : hot;
         switch (Mode)
         {

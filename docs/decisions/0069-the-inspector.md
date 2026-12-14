@@ -160,6 +160,12 @@ From the owner trying the installed editor (2026-12-12):
   the rig, so it stays X/Y/Z. The owner first chose the words Pitch, Yaw,
   Roll, then single letters once a narrow Inspector showed the words left
   the numbers too little room; the tooltip spells them out.
+- **Each label is a chip in its axis's colour** (the owner, 2026-12-14),
+  as other engines do: X red, Y green, Z blue, the transform handles'
+  colours, now the theme's tokens `axis-x`, `axis-y`, `axis-z` (with
+  `on-axis` for the letter), so the two can't drift apart. P, Y, R take
+  X, Y, Z's colours, the axes they turn about; W, which has no axis, is
+  neutral.
 - **`[Limits(min, max)]`** (`CRUCIBLE_HINT_LIMITS`) keeps a number between
   bounds like `[Range]` but shows it as a number alone. A slider suits a
   span to pick from (a cone angle, a volume); a mass (0 to 10000 kg) or an

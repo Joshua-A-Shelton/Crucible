@@ -30,6 +30,11 @@
     "warning": "#f0c060",
     "error": "#f07070",
     "override": "#5aa9ff",
+    // The axes' colours: the transform handles' and the Inspector's axis labels.
+    "axis-x": "#eb4540",
+    "axis-y": "#6bd14d",
+    "axis-z": "#5285fa",
+    "on-axis": "#141414",
     "icon": "@muted",
     "icon-selected": "@accent",
     "badge": "#101010d9",
@@ -129,7 +134,12 @@
     { "Selector": "MenuItem.open", "Set": { "Background": "@selection" } },
     { "Selector": "MenuSeparator", "Set": { "Margin": [6, 3, 6, 3], "Background": "@divider" } },
     { "Selector": "Label.shortcut", "Set": { "Foreground": "@muted" } },
-    { "Selector": "Label.axis-label", "Set": { "Foreground": "@muted", "Margin": [0, 0, 4, 0] } },
+    // A vector's numbers labelled by axis, in the handles' colours (W, which has none, neutral).
+    { "Selector": "Label.axis-label", "Set": { "Foreground": "@on-axis", "Margin": [0, 0, 1, 0], "Padding": [2, 1, 2, 1], "CornerRadii": "@small-radius" } },
+    { "Selector": "Label.axis-x", "Set": { "Background": "@axis-x" } },
+    { "Selector": "Label.axis-y", "Set": { "Background": "@axis-y" } },
+    { "Selector": "Label.axis-z", "Set": { "Background": "@axis-z" } },
+    { "Selector": "Label.axis-w", "Set": { "Background": "@control", "Foreground": "@muted" } },
 
     // The title bar glows orange at its top, fading into the strip (ADR 0133);
     // the menus and play buttons in it are clear, over the glow.

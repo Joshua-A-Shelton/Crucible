@@ -2108,6 +2108,7 @@ public sealed class FieldEditor : UIElement
 
     // Columns sharing the row's width evenly.
     private static readonly string[] VectorAxes = ["X", "Y", "Z", "W"];
+    private static readonly string[] AxisClasses = ["axis-x", "axis-y", "axis-z", "axis-w"];
     // One letter, like X/Y/Z, so the numbers keep their room in a narrow Inspector; the tooltip spells them out.
     private static readonly string[] RotationAxes = ["P", "Y", "R"];
     private const string RotationAxesTip = "Pitch: positive tips the nose down. Yaw: positive turns right. Roll: positive raises the right side.";
@@ -2118,6 +2119,8 @@ public sealed class FieldEditor : UIElement
         DockPanel cell = new();
         Label name = new(axis) { VerticalAlignment = VerticalAlignment.Center, ToolTip = tip ?? "" };
         name.Classes.Add("axis-label");
+        // Its axis's colour, the transform handles' (pitch, yaw, roll turn about X, Y, Z).
+        name.Classes.Add(AxisClasses[column]);
         DockPanel.SetDock(name, Dock.Left);
         cell.Add(name);
         cell.Add(field);
