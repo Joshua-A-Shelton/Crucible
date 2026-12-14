@@ -2755,3 +2755,13 @@ as added while building.
 | Added while building, not settled: `UIElement.Watch(value, apply)` (any element's property, on change; not `Bind`, which on inputs is two-way with the same shape), `UIElement.Unbind`, `UIBinding.Remove`, `UIBindings` (the controls' `Bind` methods), `UIRoot.UpdateBindings` | Engine API | Polled binding's other parts |
 | Added while building: `UILayout.Parse`, `RegisterType<T>(name)`, `Id`, `Kind`, `KindVersion`, `JsonSection`; `IUIElementRegistration`, `UIElementRegistrationAttribute` (generated, file-local `UIElementRegistration`); `UILayoutImporter` (importer "UILayout"), `.crlay`, `ULAY`; internal `UILayoutNode`, `LayoutProperty`, `LayoutProperties`, `LayoutValueKind`; file keys `Type`, `Name`, `Classes`, `Children`; layout properties `Anchors` (presets `Fill`, `TopLeft`, … or `Min`/`Max`/`OffsetMin`/`OffsetMax`), `Row`, `Column`, `RowSpan`, `ColumnSpan`, `Dock`, `Columns`, `Rows` (`"Auto"`, pixels, `"2*"`) | Engine API, file format | Layout assets' other parts |
 | Added while building: `UILayoutWorkspace` (workspace ID `UILayout`), `UILayoutDocument`, `UILayoutPreview`, `UILayoutWorkspaceChecks`, `launcher.jit.ui-layout`; `Shell.CreateUILayout`, `SaveUILayout`, `GameViewSize`; `GameUI.ReadTheme` (internal); `UILayout.Build(node, made)`, `LayoutProperties.Describe`, `Available` (internal); toolbar "Add Element" (More for the rest), "Duplicate", "Delete"; properties "Add Property…"; the new file "New UI Layout.crui"; asset icon `layout-template` | Editor | The layout editor's parts |
+
+## A new project's UI font (2026-12-14)
+
+ADR 0168. Settled by the owner (2026-12-14), but those marked as added
+while building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `Assets/UI/Theme.crstyle` | File | A new project's UI theme, giving every element its font |
+| Added while building: `Assets/Fonts/NotoSans-Regular.ttf`, `Assets/Fonts/OFL.txt` (the font's own file names); `Shell.AddStarterUI`, `Shell.StarterFont`; `Theme.References()`, `UIRoot.TextLacksFont`, `UILayoutPreview.LacksFont` (internal); the toolbar's "No font: …" and the Log's "…has text but no font…" | Files, editor, engine | The starter font and the missing-font messages |

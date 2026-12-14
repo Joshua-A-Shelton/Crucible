@@ -12,7 +12,8 @@ public partial class StyleImportSettings;
 /// GUID inside, like materials; the format is <see cref="Theme"/>'s), read
 /// as the runtime reads it so a mistake fails the import with where it is,
 /// then kept in a <c>.crsty</c>: a STYL file whose JSON section holds the
-/// file's text.
+/// file's text. The fonts its styles name are recorded, so cooking packs
+/// them (ADR 0168).
 /// </summary>
 public sealed class StyleImporter : Importer<StyleImportSettings>
 {
@@ -22,7 +23,7 @@ public sealed class StyleImporter : Importer<StyleImportSettings>
 
     public override bool IsText => true;
 
-    public override int Version => 1;
+    public override int Version => 2;
 
     public override IReadOnlyList<string> Extensions => [FileExtension];
 
@@ -31,7 +32,11 @@ public sealed class StyleImporter : Importer<StyleImportSettings>
     public override void Import(ImportContext context, StyleImportSettings settings)
     {
         byte[] json = context.ReadSource();
-        _ = Theme.Parse(json); // throws, saying where, if it's wrong
+        Theme theme = Theme.Parse(json); // throws, saying where, if it's wrong
+        foreach (AssetId reference in theme.References().Distinct())
+        {
+            context.Reference(reference);
+        }
         context.CreateOutput(Theme.Kind, Theme.KindVersion).Add(Theme.JsonSection, 1, json);
     }
 }

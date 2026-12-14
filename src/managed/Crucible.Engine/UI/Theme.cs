@@ -355,6 +355,25 @@ public sealed partial class Theme
     /// <summary>Counts changes, for the roots using it.</summary>
     public int Version { get; private set; }
 
+    /// <summary>
+    /// The assets its styles name (fonts, through tokens too), for the
+    /// importer to record so cooking packs them. A token that can't be read
+    /// throws, saying where.
+    /// </summary>
+    internal IEnumerable<Assets.AssetId> References()
+    {
+        foreach (Style style in _styles)
+        {
+            foreach ((StyledProperty property, object value) in style.Values)
+            {
+                if (property.ValueType == typeof(Assets.AssetId) && ValueFor(property, value) is Assets.AssetId id && !id.IsNone)
+                {
+                    yield return id;
+                }
+            }
+        }
+    }
+
     public Theme Add(Style style)
     {
         _styles.Add(style);

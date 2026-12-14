@@ -36,6 +36,12 @@ internal sealed class UILayoutPreview : UIElement, IDisposable
         _schedule.Add("UI", _root);
     }
 
+    /// <summary>
+    /// Whether text in it has no font, as it would have none in the game: the
+    /// preview has no font of its own (ADR 0168), so the theme must give one.
+    /// </summary>
+    internal bool LacksFont => _root.TextLacksFont;
+
     /// <summary>Its offscreen image (the checks read it).</summary>
     internal SurfaceHandle Surface => _surface;
 
@@ -75,6 +81,7 @@ internal sealed class UILayoutPreview : UIElement, IDisposable
             return _problem = exception.Message;
         }
         _root.Content = built;
+        _root.TextLacksFont = false; // the new elements say again
         _made.Clear();
         foreach ((UILayoutNode node, UIElement element) in made)
         {
@@ -116,7 +123,7 @@ internal sealed class UILayoutPreview : UIElement, IDisposable
 
     internal void Tick()
     {
-        if (Root is not { } editor || ActualSize.X < 1 || ActualSize.Y < 1)
+        if (Root is null || ActualSize.X < 1 || ActualSize.Y < 1)
         {
             return;
         }
@@ -126,14 +133,10 @@ internal sealed class UILayoutPreview : UIElement, IDisposable
             if (GameUI.ReadTheme(wanted) is { } theme)
             {
                 _root.Theme = theme;
+                _root.TextLacksFont = false; // every element measures again with the new theme
                 _theme = wanted;
                 _themeFor = _reimports;
             }
-        }
-        // No font of the game's own yet: the editor's, so text shows.
-        if (!_root.DefaultFont.Equals(editor.DefaultFont))
-        {
-            _root.DefaultFont = editor.DefaultFont;
         }
         Vector2 size = _workspace.ScreenSize;
         uint width = (uint)MathF.Max(size.X, 1), height = (uint)MathF.Max(size.Y, 1);

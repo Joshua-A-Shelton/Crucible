@@ -112,6 +112,21 @@ internal sealed partial class UILayoutWorkspace : Workspace
     /// <summary>What wouldn't build; empty if nothing.</summary>
     internal string Problem => _problem.Text;
 
+    private string? _buildProblem;
+
+    // What's wrong in the toolbar: a layout that won't build, or text the game would draw without a font.
+    private void ShowProblem()
+    {
+        string text = _buildProblem is { } problem ? $"Won't build: {problem}"
+            : Layout is not null && Preview.LacksFont ? "No font: text shows once the UI theme sets Font (a \"*\" rule does every element)"
+            : "";
+        if (_problem.Text != text)
+        {
+            _problem.Text = text;
+            _problem.ToolTip = text;
+        }
+    }
+
     /// <summary>The preview's screen size, in units.</summary>
     internal Vector2 ScreenSize => _size.SelectedIndex switch
     {
@@ -138,6 +153,7 @@ internal sealed partial class UILayoutWorkspace : Workspace
     public override void Tick()
     {
         Preview.Tick();
+        ShowProblem();
         // Changed on disk (by hand, or undone in Assets) while nothing here is unsaved: read again.
         if (Layout is { IsDirty: false } layout && _shell.Project is { } project)
         {
@@ -415,9 +431,8 @@ internal sealed partial class UILayoutWorkspace : Workspace
             {
                 Tree.SetSelection([]);
             }
-            string? problem = Preview.Show(document.Root);
-            _problem.Text = problem is null ? "" : $"Won't build: {problem}";
-            _problem.ToolTip = _problem.Text;
+            _buildProblem = Preview.Show(document.Root);
+            ShowProblem();
             string shown = document.Root.Write() + "|" + (Selected is null ? "-" : string.Join('.', Selected));
             if (shown != _shownFor)
             {

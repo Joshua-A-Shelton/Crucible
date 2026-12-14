@@ -117,7 +117,9 @@ A game is a **project**: a folder with a `.crproject` file. Its layout:
 | `Cache/` | Imported assets, built code, thumbnails, recovery copies; rebuilt when missing | No |
 | `Build/` | Packaged games, per platform | No |
 
-A new project gets a `.gitignore` that keeps `Cache/` and `Build/` out.
+A new project gets a `.gitignore` that keeps `Cache/` and `Build/` out,
+and a font and UI theme to start from (`Assets/Fonts/`, `Assets/UI/Theme.crstyle`;
+§10.8).
 
 ## 1.4 How a program starts
 

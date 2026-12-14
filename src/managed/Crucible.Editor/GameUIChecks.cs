@@ -130,6 +130,10 @@ internal sealed class GameUIChecks : GameSystem
         Check(pixel.X > 0.7f && pixel.Y < 0.35f && pixel.Z < 0.35f, "its button is drawn red on the Game panel's image",
             pixel.ToString());
         V.Save(shell.Main.Surface, _capture);
+        // The theme gives its "Press" no font and the engine has none (ADR 0168): said once in the Log.
+        string log = shell.LogPanel is { } panel ? string.Join("\n", panel.Lines) : "";
+        int said = log.Split('\n').Count(line => line.Contains("has text but no font", StringComparison.Ordinal));
+        Check(said == 1, "text without a font is said once in the Log", said.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         // A click in the panel, in the window's pixels, reaches the button.
         Check(view.HasInput, "the Game panel has the input after Play");

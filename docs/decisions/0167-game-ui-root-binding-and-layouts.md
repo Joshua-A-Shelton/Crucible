@@ -135,4 +135,5 @@ like the animation state machine editor (ADR 0165), opened from a `.crui`
   - The engine ships no font for game UI: a root's text needs a theme
     that sets `Font`, or a `DefaultFont` set in code. The preview falls
     back to the editor's font so text shows; the game doesn't (an open
-    item).
+    item). ADR 0168 resolves it: new projects start with a font, and the
+    preview no longer falls back.

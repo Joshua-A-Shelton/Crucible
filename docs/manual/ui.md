@@ -251,11 +251,22 @@ panel and scaled to the game's image, so clicks land where they look.
 The root takes input only while the Game panel has it (after a click in
 the panel). Saving the UI Theme's file reloads the theme while playing.
 
-**Fonts.** The engine ships no font for game UI. Text is drawn only if
-the theme sets `Font` (for example on `Label`) or code sets
-`GameUI.Root.DefaultFont`; without either, labels and buttons show no
-text. The layout editor's preview (§10.10) falls back to the editor's
-font, so check text in the Game panel too.
+**Fonts.** The engine has no font of its own. A new project starts with
+one: File > New Project copies Noto Sans and its licence (the SIL Open
+Font License, which lets a game ship it) into `Assets/Fonts`, and writes
+`Assets/UI/Theme.crstyle`, chosen as the UI Theme, whose one rule gives
+every element that font:
+
+```json
+{ "Selector": "*", "Set": { "Font": "<the font's ID>" } }
+```
+
+Change the font there, or delete both and use your own. Text with no
+font, from neither the theme nor `GameUI.Root.DefaultFont`, isn't drawn;
+the first time the game's UI has some, a warning in the Log says so.
+Noto Sans covers Latin, Greek and Cyrillic; other scripts need a font that
+has them, since there's no fallback from one font to another. Cooking
+packs the fonts a theme names.
 
 A game that wants a root of its own (a second window, or a root drawn on
 its own surface) still makes a `UIRoot` itself, as the **UiShowcase**
@@ -450,5 +461,7 @@ The tab has its own undo history (**Ctrl+Z**, **Ctrl+Y** while focus is
 in it, separate from the scene's), **Ctrl+S** saves, and its title is
 marked while there are unsaved changes. If the layout wouldn't build (a
 property its type doesn't have, say), the toolbar says why and the
-preview keeps its last good build. A file changed on disk while nothing
-is unsaved is read again.
+preview keeps its last good build. The preview has no font of its own,
+so text shows there only as it would in the game: if the theme gives
+some text no font, the toolbar says so. A file changed on disk while
+nothing is unsaved is read again.

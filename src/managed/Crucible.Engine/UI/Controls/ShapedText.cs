@@ -27,6 +27,10 @@ internal sealed class ShapedText
         FontHandle font = ResolveFont(element);
         if (font.Generation == 0)
         {
+            if (_fontId.IsNone && text.Length > 0 && element.Root is { } root)
+            {
+                root.TextLacksFont = true; // nothing gives it a font (a broken one was reported already)
+            }
             Drop();
             return null;
         }

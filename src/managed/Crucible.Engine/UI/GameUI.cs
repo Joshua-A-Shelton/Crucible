@@ -21,6 +21,7 @@ public static class GameUI
     private static bool _blocked;
     private static AssetId _themeLoaded;
     private static bool _themeStale;
+    private static bool _warnedFont;
 
     /// <summary>The game's root: set its <see cref="UIRoot.Content"/> to show UI.</summary>
     public static UIRoot Root { get; } = new();
@@ -42,6 +43,8 @@ public static class GameUI
         Root.TakesInput = true;
         _themeLoaded = AssetId.None;
         _themeStale = true;
+        _warnedFont = false;
+        Root.TextLacksFont = false;
         Update();
     }
 
@@ -96,6 +99,13 @@ public static class GameUI
         if (!_inserted && !_blocked && Root.Content is not null)
         {
             Insert();
+        }
+        if (Root.TextLacksFont && !_warnedFont)
+        {
+            // The engine has no font of its own (ADR 0168): new projects get one in their theme.
+            Diagnostics.Log.Warning("Crucible.UI: the game's UI has text but no font to draw it with: set Font in the " +
+                                    "UI theme (a \"*\" rule gives every element one) or GameUI.Root.DefaultFont");
+            _warnedFont = true;
         }
     }
 

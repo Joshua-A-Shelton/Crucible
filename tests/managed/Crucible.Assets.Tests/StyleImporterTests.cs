@@ -46,6 +46,28 @@ public class StyleImporterTests
     }
 
     [Test]
+    public async Task TheFontsAThemeNamesAreRecorded()
+    {
+        // Directly and through a token, so cooking packs them (ADR 0168).
+        using Scratch scratch = new();
+        scratch.Write("UI/Fonts.crstyle", """
+            {
+              "$guid": "6a1f0d2e-3c4b-4d5e-8f60-718293a4b5c8",
+              "Tokens": { "heading": "0b7c4e21-9a3d-4f58-b6e2-1c8d5a7f3e90" },
+              "Styles": [
+                { "Selector": "*", "Set": { "Font": "5e2a9c13-7d4b-4a61-8f05-3b9e6c1d2a47", "FontSize": 18 } },
+                { "Selector": "Label.title", "Set": { "Font": "@heading" } }
+              ]
+            }
+            """);
+        AssetDatabase database = scratch.Open();
+        ImportResult result = database.ImportAll().Single();
+        await Assert.That(result.Error).IsNull();
+        await Assert.That(string.Join(",", database.ReferencesOf(result.Id).Select(id => id.ToString()).Order()))
+            .IsEqualTo("0b7c4e21-9a3d-4f58-b6e2-1c8d5a7f3e90,5e2a9c13-7d4b-4a61-8f05-3b9e6c1d2a47");
+    }
+
+    [Test]
     public async Task AMistakeFailsTheImportSayingWhere()
     {
         using Scratch scratch = new();

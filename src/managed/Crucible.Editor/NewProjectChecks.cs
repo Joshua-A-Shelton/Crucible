@@ -127,6 +127,14 @@ internal sealed class NewProjectChecks : GameSystem
         // Loaded each after those it uses (CharacterController after Physics), not by name.
         Check(fresh.Official.SequenceEqual(chosen) && fresh.OfficialPlugins.Select(plugin => plugin.Name).Order().SequenceEqual(chosen.Order()),
             "with the plugins left ticked, by name", string.Join(", ", fresh.Official));
+        // Its UI starts with a font (ADR 0168): Noto Sans and its licence, and a theme giving every element it, chosen.
+        AssetEntry? starterFont = shell.Database?.Find("Fonts/" + Shell.StarterFont);
+        AssetEntry? starterTheme = shell.Database?.Find("UI/Theme.crstyle");
+        Check(starterFont is { Importer: "Font" } && File.Exists(fresh.FileOf("Fonts/OFL.txt")) &&
+              starterTheme is { Importer: "Style" } && fresh.UITheme == starterTheme.Id,
+            "it starts with Noto Sans, its licence, and Theme.crstyle as its UI theme", fresh.UITheme.ToString());
+        Check(starterFont is not null && starterTheme is not null && shell.Database!.ReferencesOf(starterTheme.Id).SequenceEqual([starterFont.Id]),
+            "the theme names the font, so cooking packs it");
         Check(shell.ScenePath is null && RootOrder.RootsOf(shell.SceneWorld).Count == 0 &&
               Log().Contains($"Made the project Fresh in {fresh.Root}", StringComparison.Ordinal),
             "on a new scene, saying so");

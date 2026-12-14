@@ -25,6 +25,7 @@ namespace Crucible.Editor;
 internal sealed class UILayoutWorkspaceChecks : GameSystem
 {
     private const string Red = "#e01010";
+    private const string FontGuid = "4c8e2a61-3f9d-4b07-a5e1-6d2c9b8f0a13";
     private IEnumerator<int>? _script;
     private int _wait;
     private int _checks;
@@ -121,12 +122,25 @@ internal sealed class UILayoutWorkspaceChecks : GameSystem
         tab.SetProperty([0], "Width", UILayoutWorkspace.Json(writer => writer.WriteNumberValue(300)));
         tab.SetProperty([0], "Height", UILayoutWorkspace.Json(writer => writer.WriteNumberValue(100)));
         yield return 4;
-        Check(tab.Problem.Length == 0 && document.IsDirty && tab.HasUnsavedChanges, "it builds, and the tab is marked", tab.Problem);
+        Check(tab.Problem.StartsWith("No font", StringComparison.Ordinal) && document.IsDirty && tab.HasUnsavedChanges,
+            "it builds, and the tab is marked; the theme gives its text no font, as the game would have none, and the toolbar says so",
+            tab.Problem);
+
+        // The theme given a font for every element (as a new project's is, ADR 0168): nothing more to say.
+        string fonts = Path.Combine(project.AssetsFolder, "Fonts");
+        Directory.CreateDirectory(fonts);
+        File.Copy(Path.Combine(Shell.FontsFolder(), Shell.StarterFont), Path.Combine(fonts, Shell.StarterFont), overwrite: true);
+        File.WriteAllText(Path.Combine(fonts, Shell.StarterFont + ".crmeta"), $$"""{ "Guid": "{{FontGuid}}", "Importer": "Font" }""");
+        File.WriteAllText(Path.Combine(project.AssetsFolder, "GameTheme.crstyle"),
+            $$"""{ "$guid": "9d2e41b7-5c3a-4e6f-8b10-7a4c2e9f1d35", "Styles": [ { "Selector": "*", "Set": { "Font": "{{FontGuid}}" } }, { "Selector": "Button.game", "Set": { "Background": "{{Red}}" } } ] }""");
+        shell.RefreshAssets();
+        yield return 4;
+        Check(tab.Problem.Length == 0, "given a font by the theme, the toolbar says nothing", tab.Problem);
         Check(shell.History.UndoCount == sceneUndos + 1, "the tab's edits aren't in the editor's undo history (only Create is)",
             shell.History.UndoCount.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Check(tab.Preview.ElementOf(document.Root.Children[0]) is Button { Text: "Button" } built && built.Classes.Contains("game"),
             "the preview builds it");
-        Vector4 pixel = PixelAt(tab.Preview.Surface, new Vector2(640, 360));
+        Vector4 pixel = PixelAt(tab.Preview.Surface, new Vector2(520, 330)); // inside it, clear of its text
         Check(pixel.X > 0.7f && pixel.Y < 0.2f && pixel.Z < 0.2f, "the preview draws it with the project's UI theme", pixel.ToString());
 
         // Clicks in the preview select: the button, then the panel around it.

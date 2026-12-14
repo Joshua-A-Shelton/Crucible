@@ -69,6 +69,14 @@ public sealed partial class UIRoot : IRenderStep
 
     private Text.FontHandle _defaultFont;
 
+    /// <summary>
+    /// Set when text had nothing to draw it with: no style gave it a font
+    /// and there's no <see cref="DefaultFont"/> (ADR 0168). The game's root
+    /// reports it in the Log, the layout editor's preview in its toolbar;
+    /// whoever reads it clears it.
+    /// </summary>
+    internal bool TextLacksFont { get; set; }
+
     /// <summary>Physical pixels per logical unit: the DPI scale. Changing it lays everything out again.</summary>
     public float Scale
     {

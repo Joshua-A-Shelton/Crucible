@@ -134,7 +134,9 @@ internal sealed partial class Shell
         string file;
         try
         {
-            file = Project.Create(root, name, official).ProjectFilePath;
+            Project project = Project.Create(root, name, official);
+            file = project.ProjectFilePath;
+            AddStarterUI(project);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -150,6 +152,45 @@ internal sealed partial class Shell
             }
         }));
         return file;
+    }
+
+    /// <summary>File name of the font a new project starts with, from the editor's Fonts folder.</summary>
+    internal const string StarterFont = "NotoSans-Regular.ttf";
+
+    /// <summary>
+    /// What a new project's UI starts with (ADR 0168), since the engine has
+    /// no font of its own: the editor's Noto Sans and its licence in
+    /// Assets/Fonts, and Assets/UI/Theme.crstyle giving every element that
+    /// font, chosen as the project's UI theme. Ordinary assets the project
+    /// can change or delete.
+    /// </summary>
+    private static void AddStarterUI(Project project)
+    {
+        string fonts = Path.Combine(project.AssetsFolder, "Fonts");
+        string ui = Path.Combine(project.AssetsFolder, "UI");
+        Directory.CreateDirectory(fonts);
+        Directory.CreateDirectory(ui);
+        string source = FontsFolder();
+        File.Copy(Path.Combine(source, StarterFont), Path.Combine(fonts, StarterFont));
+        File.Copy(Path.Combine(source, "OFL.txt"), Path.Combine(fonts, "OFL.txt"));
+        AssetId font = AssetId.New(), theme = AssetId.New();
+        File.WriteAllText(Path.Combine(fonts, StarterFont + ".crmeta"), $$"""
+            {
+              "Guid": "{{font}}",
+              "Importer": "Font"
+            }
+
+            """);
+        File.WriteAllText(Path.Combine(ui, "Theme.crstyle"), $$"""
+            {
+              "$guid": "{{theme}}",
+              "Styles": [
+                { "Selector": "*", "Set": { "Font": "{{font}}" } }
+              ]
+            }
+
+            """);
+        project.SetUITheme(theme);
     }
 
     internal PluginsDialog? ShowPlugins()
