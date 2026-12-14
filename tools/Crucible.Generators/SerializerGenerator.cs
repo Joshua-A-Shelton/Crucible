@@ -24,6 +24,8 @@ public sealed class SerializerGenerator : IIncrementalGenerator
     private const string NotSerializedName = "Crucible.Serialization.NotSerializedAttribute";
     private const string FormerlyNamedName = "Crucible.Serialization.FormerlyNamedAttribute";
     private const string RangeName = "Crucible.Serialization.RangeAttribute";
+    private const string LimitsName = "Crucible.Serialization.LimitsAttribute";
+    private const string YawPitchRollName = "Crucible.Serialization.YawPitchRollAttribute";
     private const string TooltipName = "Crucible.Serialization.TooltipAttribute";
     private const string HeaderName = "Crucible.Serialization.HeaderAttribute";
     private const string LabelName = "Crucible.Serialization.LabelAttribute";
@@ -250,24 +252,28 @@ public sealed class SerializerGenerator : IIncrementalGenerator
         float min = float.NaN, max = float.NaN;
         string? tooltip = null, header = null, label = null, meshOf = null, drawer = null;
         bool color = false, layers = false, skinned = false, boneName = false, windowName = false, sortingLayer = false;
+        bool limits = false, yawPitchRoll = false;
         string[] assetKinds = [], entityWith = [], shownWhenValues = [];
         string? shownWhen = null;
         foreach (AttributeData attribute in member.GetAttributes())
         {
             switch (attribute.AttributeClass?.ToDisplayString())
             {
-                case RangeName when attribute.ConstructorArguments.Length == 2:
+                case RangeName or LimitsName when attribute.ConstructorArguments.Length == 2:
+                    // [Limits] is [Range] without the slider.
+                    limits = attribute.AttributeClass?.ToDisplayString() == LimitsName;
+                    string bounds = limits ? "Limits" : "Range";
                     min = Convert.ToSingle(attribute.ConstructorArguments[0].Value, System.Globalization.CultureInfo.InvariantCulture);
                     max = Convert.ToSingle(attribute.ConstructorArguments[1].Value, System.Globalization.CultureInfo.InvariantCulture);
                     if (shape.Kind is not (ShapeKind.Byte or ShapeKind.SByte or ShapeKind.Int16 or ShapeKind.UInt16
                         or ShapeKind.Int32 or ShapeKind.UInt32 or ShapeKind.Int64 or ShapeKind.UInt64 or ShapeKind.Single
                         or ShapeKind.Double or ShapeKind.Vector2 or ShapeKind.Vector3 or ShapeKind.Vector4))
                     {
-                        report(Diagnostics.MisplacedAttribute, location, [display, "[Range] applies to numbers and vectors"]);
+                        report(Diagnostics.MisplacedAttribute, location, [display, $"[{bounds}] applies to numbers and vectors"]);
                     }
                     else if (!(min <= max))
                     {
-                        report(Diagnostics.MisplacedAttribute, location, [display, $"[Range({min}, {max})] has its minimum above its maximum"]);
+                        report(Diagnostics.MisplacedAttribute, location, [display, $"[{bounds}({min}, {max})] has its minimum above its maximum"]);
                     }
                     break;
                 case TooltipName when attribute.ConstructorArguments.Length == 1:
@@ -326,6 +332,13 @@ public sealed class SerializerGenerator : IIncrementalGenerator
                         report(Diagnostics.MisplacedAttribute, location, [display, "[WindowName] applies to a uint"]);
                     }
                     break;
+                case YawPitchRollName:
+                    yawPitchRoll = true;
+                    if (shape.Kind is not ShapeKind.Quaternion)
+                    {
+                        report(Diagnostics.MisplacedAttribute, location, [display, "[YawPitchRoll] applies to a Quaternion"]);
+                    }
+                    break;
                 case SortingLayerName:
                     sortingLayer = true;
                     if (shape.Kind is not ShapeKind.UInt32)
@@ -344,6 +357,8 @@ public sealed class SerializerGenerator : IIncrementalGenerator
             IsBoneName = boneName,
             IsWindowName = windowName,
             IsSortingLayer = sortingLayer,
+            IsLimits = limits,
+            IsYawPitchRoll = yawPitchRoll,
             Drawer = drawer,
             ShownWhen = shownWhen,
             ShownWhenValues = new EquatableArray<string>(shownWhenValues),
@@ -717,6 +732,14 @@ public sealed class SerializerGenerator : IIncrementalGenerator
             {
                 arguments.Add("isSortingLayer: true");
             }
+            if (hints.IsLimits)
+            {
+                arguments.Add("isLimits: true");
+            }
+            if (hints.IsYawPitchRoll)
+            {
+                arguments.Add("isYawPitchRoll: true");
+            }
             if (hints.Drawer is { } drawer)
             {
                 arguments.Add($"drawer: {Literal(drawer)}");
@@ -1003,6 +1026,8 @@ internal sealed record HintModel(float Min, float Max, string? Tooltip, string? 
     public bool IsBoneName { get; init; }
     public bool IsWindowName { get; init; }
     public bool IsSortingLayer { get; init; }
+    public bool IsLimits { get; init; }
+    public bool IsYawPitchRoll { get; init; }
     public string? Drawer { get; init; }
     public string? ShownWhen { get; init; }
     public EquatableArray<string> ShownWhenValues { get; init; } = new([]);

@@ -76,7 +76,8 @@ internal sealed partial class Shell
         RegisterTools();
         RegisterCommands();
         BuildMenus();
-        RestoreLayout(Settings.Layout);
+        // Layouts are per project: until one opens, the default.
+        RestoreLayout(null);
         Crucible.Log.Api.Received += EngineMessage;
         Status("No project open");
         Log($"{EngineInfo.Name} editor started (window drags: {Platform.Api.WindowDragSupport()})");
@@ -311,10 +312,10 @@ internal sealed partial class Shell
         {
             StopSystems();
         }
-        // Quit from the start screen, the layout is as it was saved.
-        if (StartScreen is null)
+        // The project's layout, as it is (quit from the start screen, there's none).
+        if (StartScreen is null && Project is { } open)
         {
-            Settings.Layout = SaveLayout();
+            Settings.SetLayout(open.ProjectFilePath, SaveLayout());
         }
         SaveSettings();
         ClosePlugins();
@@ -338,6 +339,11 @@ internal sealed partial class Shell
     /// <summary>Opens a project; false (saying why) if it can't be read.</summary>
     public bool OpenProject(string projectFile)
     {
+        // The project open now keeps its layout as it is.
+        if (Project is { } before && StartScreen is null)
+        {
+            Settings.SetLayout(before.ProjectFilePath, SaveLayout());
+        }
         try
         {
             Project = Project.Open(projectFile);
@@ -360,11 +366,8 @@ internal sealed partial class Shell
         Main.Instead = null; // the start screen gives way to the panels
         _startScreen?.Dispose();
         _startScreen = null;
-        if (_layoutAfterStart is { } layout)
-        {
-            _layoutAfterStart = null;
-            RestoreLayout(layout);
-        }
+        // The project's own layout (or the default): another's panels don't carry over.
+        RestoreLayout(Settings.LayoutOf(Project.ProjectFilePath));
         Status($"{Project.Name} — {Project.ProjectFilePath}");
         UpdateTitle();
         Log($"Opened {Project.Name}");
@@ -992,21 +995,15 @@ internal sealed partial class Shell
     /// <summary>Shows the start screen in place of the panels until a project opens (ADR 0166).</summary>
     public void ShowStartScreen()
     {
-        // Floating panel windows would stand around the small window: they
-        // wait, with the rest of the layout, until a project opens.
-        if (_windows.Any(window => !window.IsMain) && Settings.Layout is { } layout)
+        // Floating panel windows would stand around the small window: the
+        // default layout until a project opens and brings its own.
+        if (_windows.Any(window => !window.IsMain))
         {
-            _layoutAfterStart = layout;
-            JsonObject mainOnly = (JsonObject)layout.DeepClone();
-            mainOnly["Floating"] = new JsonArray();
-            RestoreLayout(mainOnly);
+            RestoreLayout(null);
         }
         _startScreen = new StartScreen(this);
         Main.Instead = _startScreen.Page;
     }
-
-    // The layout set aside while the start screen shows, floating windows and all.
-    private JsonObject? _layoutAfterStart;
 
     /// <summary>Opens a project and the scene open in it last, as Recent does.</summary>
     internal void OpenProjectAndScene(string projectFile)
@@ -1020,7 +1017,7 @@ internal sealed partial class Shell
     /// <summary>Takes a project off the recent list (the start screen's Remove).</summary>
     internal void RemoveRecentProject(string projectFile)
     {
-        Settings.RecentProjects.Remove(projectFile);
+        Settings.RemoveRecentProject(projectFile);
         SaveSettings();
         RebuildRecent();
     }
@@ -1070,6 +1067,11 @@ internal sealed partial class Shell
     {
         if (_open.TryGetValue(id, out EditorPanel? panel))
         {
+            return panel;
+        }
+        if (_reusable.Remove(id, out panel))
+        {
+            _open[id] = panel;
             return panel;
         }
         panel = Panels.Create(id);
@@ -1436,6 +1438,7 @@ internal sealed partial class Shell
             ["Main"] = Main.DockSpace.Node is { } main ? Save(main) : null,
             ["Floating"] = floating,
             ["PanelStates"] = SavePanelStates(),
+            ["Absent"] = SaveAbsent(),
         };
     }
 
@@ -1473,17 +1476,32 @@ internal sealed partial class Shell
         {
             Main.DockSpace.Take(panel);
         }
+        // The editor's own panels are placed again rather than made anew: the
+        // Log keeps its messages. Extensions' and workspaces' come from the layout.
+        _reusable.Clear();
+        foreach ((string id, EditorPanel panel) in _open)
+        {
+            if (panel is not (PendingPanel or Workspace) && !_extensionPanels.ContainsKey(id))
+            {
+                _reusable[id] = panel;
+            }
+        }
         _open.Clear();
         _layoutStates = layout?["PanelStates"] as JsonObject;
         try
         {
+            LoadAbsent(layout);
             Restore(layout);
         }
         finally
         {
             _layoutStates = null;
+            _reusable.Clear();
         }
     }
+
+    // The editor's own panels while a layout is restored, to place again.
+    private readonly Dictionary<string, EditorPanel> _reusable = new(StringComparer.Ordinal);
 
     private void Restore(JsonObject? layout)
     {
@@ -1549,13 +1567,28 @@ internal sealed partial class Shell
         if (saved["Panels"] is JsonArray ids)
         {
             DockGroup group = new();
-            foreach (JsonNode? id in ids)
+            List<(string Id, int Index)> absent = [];
+            for (int i = 0; i < ids.Count; ++i)
             {
-                if (id?.GetValueKind() == System.Text.Json.JsonValueKind.String && !_open.ContainsKey(id.GetValue<string>()) &&
-                    RestorePanel(id.GetValue<string>()) is { } panel)
+                if (ids[i]?.GetValueKind() != System.Text.Json.JsonValueKind.String || _open.ContainsKey(ids[i]!.GetValue<string>()))
+                {
+                    continue;
+                }
+                string id = ids[i]!.GetValue<string>();
+                if (RestorePanel(id, out bool isAbsent) is { } panel)
                 {
                     group.Add(panel);
                 }
+                else if (isAbsent && _layoutStates?[id] is JsonObject)
+                {
+                    absent.Add((id, i));
+                }
+            }
+            // Panels nothing provides are kept beside the group's first, not shown.
+            string? beside = group.Panels.Count > 0 ? group.Panels[0].Id : null;
+            foreach ((string id, int index) in absent)
+            {
+                _absent.Add(new AbsentPanel(id, (JsonObject)_layoutStates![id]!.DeepClone(), beside, index));
             }
             if (group.Panels.Count == 0)
             {

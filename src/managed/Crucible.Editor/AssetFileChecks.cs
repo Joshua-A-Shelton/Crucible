@@ -218,7 +218,8 @@ internal sealed class AssetFileChecks : GameSystem
         ContextMenu rootMenu = assets.ShowFolderMenu("", default, assets.Folders);
         Check(Titles(rootMenu) is ["Create", "Refresh"], "the Assets row's menu has no Rename or Delete", string.Join(", ", Titles(rootMenu)));
         Menu? rootCreate = rootMenu.Items.OfType<MenuItem>().FirstOrDefault(item => item.Title == "Create")?.Submenu;
-        Check(rootCreate is not null && Titles(rootCreate).FirstOrDefault() == "Folder", "Create's first item is Folder");
+        Check(rootCreate is not null && Titles(rootCreate).Take(2).SequenceEqual(["Folder", "Scene"]), "Create's first items are Folder and Scene",
+            rootCreate is null ? "no Create" : string.Join(", ", Titles(rootCreate)));
         rootMenu.Close();
         rowMenu = assets.ShowFolderMenu("Textures", default, assets.Folders);
         yield return 1;
@@ -263,6 +264,26 @@ internal sealed class AssetFileChecks : GameSystem
         yield return 3;
         Check(!Directory.Exists(project.FileOf("Textures/Decals")) && !Directory.Exists(project.FileOf("Textures/New Folder")) &&
               !Directory.Exists(project.FileOf("Textures/New Folder 2")), "undo removes the folders made");
+
+        // Create > Scene: an empty "New Scene.crscene", its name open, the scene being edited left open.
+        string? editing = shell.ScenePath;
+        assets.NewScene("Textures");
+        yield return 5;
+        AssetTile? newScene = Tile("Textures/New Scene.crscene");
+        Check(File.Exists(project.FileOf("Textures/New Scene.crscene")) && newScene is { IsRenaming: true } && root.FocusedElement is TextField &&
+              shell.ScenePath == editing,
+            "Create > Scene makes New Scene.crscene, its name open to edit, without opening it", shell.ScenePath ?? "untitled");
+        H.Send(root, H.KeyDown(ScancodeEscape, Keycode.Escape));
+        yield return 2;
+        using (World loaded = new())
+        {
+            Scene.Load(loaded, File.ReadAllBytes(project.FileOf("Textures/New Scene.crscene")));
+            Check(database.Find("Textures/New Scene.crscene") is not null && loaded.EntityCount == 0, "it's an empty scene the database knows",
+                $"{loaded.EntityCount} entities");
+        }
+        Run("Edit.Undo");
+        yield return 3;
+        Check(!File.Exists(project.FileOf("Textures/New Scene.crscene")), "undo removes it");
         assets.Focus();
         yield return 1;
 

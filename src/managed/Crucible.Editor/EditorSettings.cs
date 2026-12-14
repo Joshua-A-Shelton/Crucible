@@ -24,7 +24,17 @@ public sealed class EditorSettings
     /// </summary>
     public Dictionary<string, string> LastScenes { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>The windows' layout as last saved (<see cref="Layout"/>'s format); null for the default.</summary>
+    /// <summary>
+    /// Each project's windows' layout as last saved, by project file (the
+    /// shell's layout format), in the user's settings, never in the project:
+    /// a project without one starts from the default layout.
+    /// </summary>
+    public Dictionary<string, JsonObject> Layouts { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The one layout of settings from before layouts were per project:
+    /// given to the first project opened without one of its own, then gone.
+    /// </summary>
     public JsonObject? Layout { get; set; }
 
     /// <summary>
@@ -102,6 +112,16 @@ public sealed class EditorSettings
                     if (scene?.GetValueKind() == JsonValueKind.String)
                     {
                         settings.LastScenes[project] = scene.GetValue<string>();
+                    }
+                }
+            }
+            if (root["Layouts"] is JsonObject layouts)
+            {
+                foreach ((string project, JsonNode? layout) in layouts)
+                {
+                    if (layout is JsonObject saved)
+                    {
+                        settings.Layouts[project] = (JsonObject)saved.DeepClone();
                     }
                 }
             }
@@ -183,6 +203,15 @@ public sealed class EditorSettings
             }
             root["LastScenes"] = lastScenes;
         }
+        if (Layouts.Count > 0)
+        {
+            JsonObject layouts = [];
+            foreach ((string project, JsonObject layout) in Layouts.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            {
+                layouts[project] = layout.DeepClone();
+            }
+            root["Layouts"] = layouts;
+        }
         if (Layout is not null)
         {
             root["Layout"] = Layout.DeepClone();
@@ -230,6 +259,24 @@ public sealed class EditorSettings
     /// <summary>Records a project's scene open now (its path under Assets).</summary>
     public void SetLastScene(string projectFile, string scene) => LastScenes[Path.GetFullPath(projectFile)] = scene;
 
+    /// <summary>
+    /// A project's layout: its own, else the one from before layouts were per
+    /// project (taken: no other project gets it), else null for the default.
+    /// </summary>
+    public JsonObject? LayoutOf(string projectFile)
+    {
+        if (Layouts.TryGetValue(Path.GetFullPath(projectFile), out JsonObject? layout))
+        {
+            return layout;
+        }
+        layout = Layout;
+        Layout = null;
+        return layout;
+    }
+
+    /// <summary>Records a project's layout as it is now.</summary>
+    public void SetLayout(string projectFile, JsonObject layout) => Layouts[Path.GetFullPath(projectFile)] = layout;
+
     /// <summary>Puts a project first in the recent list (once), keeping at most <see cref="MaxRecentProjects"/>.</summary>
     public void AddRecentProject(string projectFile)
     {
@@ -238,8 +285,19 @@ public sealed class EditorSettings
         RecentProjects.Insert(0, full);
         if (RecentProjects.Count > MaxRecentProjects)
         {
+            foreach (string dropped in RecentProjects.Skip(MaxRecentProjects))
+            {
+                Layouts.Remove(dropped);
+            }
             RecentProjects.RemoveRange(MaxRecentProjects, RecentProjects.Count - MaxRecentProjects);
         }
+    }
+
+    /// <summary>Takes a project off the recent list, forgetting its layout.</summary>
+    public void RemoveRecentProject(string projectFile)
+    {
+        RecentProjects.Remove(projectFile);
+        Layouts.Remove(Path.GetFullPath(projectFile));
     }
 }
 

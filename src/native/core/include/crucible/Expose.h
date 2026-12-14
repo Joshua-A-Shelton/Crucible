@@ -24,12 +24,14 @@
 // (ADR 0024's amendment): the math storage types cross as System.Numerics.
 //
 // Editor hints on an exposed struct's fields (ADR 0070) become the C#
-// mirror's [Color], [Range], [Tooltip], [Header], and [Layers] (ADR 0069,
-// 0075), which the inspector reads. A field's comment (after it on its line, or the comment
+// mirror's [Color], [Range], [Limits], [Tooltip], [Header], [Layers], and
+// [YawPitchRoll] (ADR 0069, 0075), which the inspector reads. A field's comment (after it on its line, or the comment
 // lines just above it) is its tooltip unless CRUCIBLE_HINT_TOOLTIP gives one.
 //
 //     CRUCIBLE_HINT_COLOR Vector3 color; // linear
-//     CRUCIBLE_HINT_RANGE(0, 3.14159f) float innerConeAngle;
+//     CRUCIBLE_HINT_RANGE(0, 3.14159f) float innerConeAngle;     // a slider
+//     CRUCIBLE_HINT_LIMITS(0, 10000) float mass;                   // kept between, without a slider
+//     CRUCIBLE_HINT_YAW_PITCH_ROLL math::Quaternion rotation;      // angles labelled P, Y, R (pitch, yaw, roll)
 //     CRUCIBLE_HINT_LAYERS uint32_t mask; // a layer mask, shown by layer name
 //
 // Pickers (ADR 0089) offer only valid choices: an asset field names the
@@ -74,6 +76,8 @@
 #define CRUCIBLE_EXPOSE_INTERNAL __attribute__((annotate("crucible_expose"), annotate("crucible_internal")))
 #define CRUCIBLE_HINT_COLOR __attribute__((annotate("crucible_hint_color")))
 #define CRUCIBLE_HINT_RANGE(min, max) __attribute__((annotate("crucible_hint_range:" #min ":" #max)))
+#define CRUCIBLE_HINT_LIMITS(min, max) __attribute__((annotate("crucible_hint_limits:" #min ":" #max)))
+#define CRUCIBLE_HINT_YAW_PITCH_ROLL __attribute__((annotate("crucible_hint_yaw_pitch_roll")))
 #define CRUCIBLE_HINT_TOOLTIP(text) __attribute__((annotate("crucible_hint_tooltip:" text)))
 #define CRUCIBLE_HINT_HEADER(text) __attribute__((annotate("crucible_hint_header:" text)))
 #define CRUCIBLE_HINT_LAYERS __attribute__((annotate("crucible_hint_layers")))
@@ -97,6 +101,8 @@
 #define CRUCIBLE_EXPOSE_INTERNAL
 #define CRUCIBLE_HINT_COLOR
 #define CRUCIBLE_HINT_RANGE(min, max)
+#define CRUCIBLE_HINT_LIMITS(min, max)
+#define CRUCIBLE_HINT_YAW_PITCH_ROLL
 #define CRUCIBLE_HINT_TOOLTIP(text)
 #define CRUCIBLE_HINT_HEADER(text)
 #define CRUCIBLE_HINT_LAYERS

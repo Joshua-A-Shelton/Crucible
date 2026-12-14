@@ -1439,7 +1439,7 @@ public sealed class FieldEditor : UIElement
                     }
                     NumberField number = Number(whole ? 1 : 0.01, min, max, value => Commit(Number(value, whole)));
                     Slider? slider = null;
-                    if (Field.HasRange)
+                    if (Field.ShowsSlider)
                     {
                         slider = new Slider
                         {
@@ -2017,8 +2017,7 @@ public sealed class FieldEditor : UIElement
                 floats[component] = (float)value;
                 Commit(Floats(floats));
             });
-            Grid.SetColumn(fields[i], i);
-            row.Add(fields[i]);
+            AddAxis(row, i, fields[i], VectorAxes[i], null);
         }
         Add(row);
         _show = value =>
@@ -2069,8 +2068,9 @@ public sealed class FieldEditor : UIElement
                 _shownRotation = rotation;
                 Commit(Floats([rotation.X, rotation.Y, rotation.Z, rotation.W]));
             });
-            Grid.SetColumn(fields[i], i);
-            row.Add(fields[i]);
+            // P, Y, R (pitch, yaw, roll) only where those are true (a hint), with which way is positive.
+            AddAxis(row, i, fields[i], Field.IsYawPitchRoll ? RotationAxes[i] : VectorAxes[i],
+                Field.IsYawPitchRoll ? RotationAxesTip : null);
         }
         Add(row);
         _show = value =>
@@ -2107,6 +2107,24 @@ public sealed class FieldEditor : UIElement
     }
 
     // Columns sharing the row's width evenly.
+    private static readonly string[] VectorAxes = ["X", "Y", "Z", "W"];
+    // One letter, like X/Y/Z, so the numbers keep their room in a narrow Inspector; the tooltip spells them out.
+    private static readonly string[] RotationAxes = ["P", "Y", "R"];
+    private const string RotationAxesTip = "Pitch: positive tips the nose down. Yaw: positive turns right. Roll: positive raises the right side.";
+
+    // One number of a vector or rotation in its column, its axis named before it.
+    private static void AddAxis(Grid row, int column, NumberField field, string axis, string? tip)
+    {
+        DockPanel cell = new();
+        Label name = new(axis) { VerticalAlignment = VerticalAlignment.Center, ToolTip = tip ?? "" };
+        name.Classes.Add("axis-label");
+        DockPanel.SetDock(name, Dock.Left);
+        cell.Add(name);
+        cell.Add(field);
+        Grid.SetColumn(cell, column);
+        row.Add(cell);
+    }
+
     private static Grid EvenRow(int count)
     {
         Grid row = new() { ColumnSpacing = 3 };

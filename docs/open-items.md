@@ -142,44 +142,6 @@ plugin should cost what it cost in the core. The editor may pay a little
   console are missing too. The manual (debugging-and-profiling.md §14.9)
   says so.
 
-- Findings from the owner trying the installed editor (2026-12-12):
-  - The Assets panel lists the project's plugins (under Assets), where
-    they do nothing; they shouldn't appear there.
-  - Each project should remember its own last layout, or at least a new
-    project shouldn't open tabs for panels that don't exist in it (a
-    plugin's, from the last project). The layout is one per user today
-    (`editor.json`). Planned with the owner (2026-12-12), both:
-    - A layout per project, in the user's `editor.json` keyed by project
-      as last scenes are (ADR 0152), never in the project. A project with
-      none starts from the default layout; Reset Layout resets just its
-      own. The single layout there today becomes the first opened
-      project's; a project's is forgotten when it's removed from the
-      recent list.
-    - Restoring skips panels nothing provides (a plugin unticked or
-      renamed) instead of opening empty tabs, but remembers where they
-      were, so they come back in place when the plugin does.
-    - Later, only if missed: named layouts, or one's own layout as the
-      default for new projects.
-  - Right-clicking empty space in the Assets panel should offer a new
-    scene.
-  - Nearly every field editing a 3-vector needs X/Y/Z labels, or
-    Pitch/Yaw/Roll for rotations. Rotations are quaternion fields, shown
-    as three angles in degrees, which `CreateFromYawPitchRoll` composes
-    yaw about Y, then pitch about X, then roll about Z (Unity's Euler
-    order). In Transform's space (left-handed, Y up, Z forward, ADR 0024)
-    those really are yaw, pitch, and roll: positive pitch tips the nose
-    down, positive yaw turns right, positive roll raises the right side.
-    `BoneAttachment.rotation` is in the bone's space, whose axes depend on
-    the rig, so its angles are only turns about X, Y, Z. Decided by the
-    owner (2026-12-12): Pitch/
-    Yaw/Roll only where a field opts in (a hint; Transform's rotation),
-    with a tooltip giving which way is positive; other rotations X/Y/Z;
-    3-vectors X/Y/Z, 2-vectors X/Y, 4-vectors X/Y/Z/W; colours keep their
-    picker.
-  - `RigidBody.mass` shouldn't be a slider: it has a minimum and maximum,
-    but it isn't really a range. (Its `CRUCIBLE_HINT_RANGE(0, 10000)`;
-    others may be the same, such as `gravityScale`'s.)
-
 - Choosing the GPU and backend, and a software fallback (owner,
   2026-12-12; before the game's vertical slice): a player or developer
   can pick which GPU and which backend Crucible runs on, and with no

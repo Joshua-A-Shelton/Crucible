@@ -82,7 +82,13 @@ toolTip)` make icon controls from Lucide icon names.
 ## 8.2 Panels
 
 A panel is a dockable window: listed in the Window menu, docked,
-floated, and saved in the layout like the editor's own.
+floated, and saved in the layout like the editor's own. Each project has
+its own layout, kept in the user's settings (never in the project), so
+a plugin's panels open only in projects that use it. A panel the layout
+names but nothing provides now (its plugin turned off, or its code
+failing to build) isn't left as an empty tab: the layout remembers it,
+with its state and the panel it sat beside, and it comes back there
+when something provides it again.
 
 ```csharp
 using Crucible.Ecs;

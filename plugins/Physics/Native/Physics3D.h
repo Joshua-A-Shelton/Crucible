@@ -75,7 +75,7 @@ enum class CRUCIBLE_EXPOSE ShapeKind : uint32_t
 struct CRUCIBLE_EXPOSE RigidBody
 {
     BodyKind kind;
-    CRUCIBLE_HINT_SHOWN_WHEN(kind, Dynamic) CRUCIBLE_HINT_RANGE(0, 10000) float mass; // kilograms
+    CRUCIBLE_HINT_SHOWN_WHEN(kind, Dynamic) CRUCIBLE_HINT_LIMITS(0, 10000) float mass; // kilograms
     Vector3 linearVelocity;                                                           // meters per second
     Vector3 angularVelocity; // radians per second, around each axis
     CRUCIBLE_HINT_SHOWN_WHEN(kind, Dynamic) CRUCIBLE_HINT_RANGE(-2, 2) float gravityScale;

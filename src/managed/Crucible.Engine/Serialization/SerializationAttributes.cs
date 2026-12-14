@@ -52,6 +52,30 @@ public sealed class RangeAttribute(float min, float max) : Attribute
     public float Max { get; } = max;
 }
 
+/// <summary>
+/// Editor hint: a number is kept between <paramref name="min"/> and
+/// <paramref name="max"/> when edited in the inspector, like
+/// <see cref="RangeAttribute"/>, but shown as a number alone, without a
+/// slider: for bounds that only keep a value sensible (a mass, a distance)
+/// rather than a span to pick from. Saved data isn't checked.
+/// </summary>
+[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, Inherited = false)]
+public sealed class LimitsAttribute(float min, float max) : Attribute
+{
+    public float Min { get; } = min;
+
+    public float Max { get; } = max;
+}
+
+/// <summary>
+/// Editor hint: a <c>Quaternion</c>'s three angles are labelled P, Y, and R
+/// (pitch, yaw, roll) in the inspector, a tooltip saying which way each
+/// turns, rather than X, Y, Z. Only where those are true: a rotation in an entity's own space
+/// (left-handed, Y up, Z forward), as <c>LocalTransform</c>'s is.
+/// </summary>
+[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, Inherited = false)]
+public sealed class YawPitchRollAttribute : Attribute;
+
 /// <summary>Editor hint (ADR 0069): text shown when the pointer rests on the member in the inspector.</summary>
 [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, Inherited = false)]
 public sealed class TooltipAttribute(string text) : Attribute

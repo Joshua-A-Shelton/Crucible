@@ -129,6 +129,7 @@
     { "Selector": "MenuItem.open", "Set": { "Background": "@selection" } },
     { "Selector": "MenuSeparator", "Set": { "Margin": [6, 3, 6, 3], "Background": "@divider" } },
     { "Selector": "Label.shortcut", "Set": { "Foreground": "@muted" } },
+    { "Selector": "Label.axis-label", "Set": { "Foreground": "@muted", "Margin": [0, 0, 4, 0] } },
 
     // The title bar glows orange at its top, fading into the strip (ADR 0133);
     // the menus and play buttons in it are clear, over the glow.

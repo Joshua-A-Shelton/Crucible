@@ -108,6 +108,12 @@ internal sealed record FieldHints(string? Tooltip, string? Header, string? Min, 
     /// <summary>CRUCIBLE_HINT_SORTING_LAYER: a sorting layer's index (ADR 0104).</summary>
     public bool SortingLayer { get; init; }
 
+    /// <summary>The bounds came from CRUCIBLE_HINT_LIMITS: kept between them, without a slider.</summary>
+    public bool Limits { get; init; }
+
+    /// <summary>CRUCIBLE_HINT_YAW_PITCH_ROLL: a rotation's angles labelled P, Y, R (pitch, yaw, roll).</summary>
+    public bool YawPitchRoll { get; init; }
+
     /// <summary>CRUCIBLE_HINT_SHOWN_WHEN's field, as C++ names it (ADR 0157).</summary>
     public string? ShownWhen { get; init; }
 

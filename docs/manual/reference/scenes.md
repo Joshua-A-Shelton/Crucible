@@ -50,8 +50,9 @@ the right, a turn about X (pitch) tips forward downward, and a turn
 about Z (roll) raises the right side.
 
 **Rotation is a quaternion.** The Inspector shows it as three angles in
-degrees (pitch about X, yaw about Y, roll about Z, applied yaw first,
-then pitch, then roll), and keeps the angles you typed until the
+degrees, labelled P, Y, R (pitch about X, yaw about Y, roll about Z,
+applied yaw first, then pitch, then roll; resting on a label says which
+way each turns), and keeps the angles you typed until the
 rotation changes elsewhere, so editing one angle doesn't make the others
 jump to an equivalent set. In code, use `System.Numerics.Quaternion`:
 

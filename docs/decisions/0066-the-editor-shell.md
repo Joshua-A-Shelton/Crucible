@@ -349,3 +349,31 @@ owner meant to do anyway.
   edges and corners, and every window button all work.
 - **Tried by the owner on Windows (2026-11-04):** it all looks good.
 
+
+## Amendment: a layout per project (2026-12-14)
+
+Planned with the owner (2026-12-12) after trying the installed editor:
+one layout for every project meant a new project opened tabs for another
+project's plugin panels, which it doesn't have.
+
+- **Each project has its own layout,** in the user's `editor.json` under
+  `Layouts`, keyed by project file as the last scenes are (ADR 0152),
+  never in the project: a layout is a person's arrangement, not the
+  project's. A project with none starts from the default; Reset Layout
+  resets the open project's alone. The single layout from before becomes
+  the first opened project's. A project's layout is forgotten when it
+  leaves the recent list (removed, or pushed past ten).
+- **Opening a project** saves the open one's layout and restores the new
+  one's. The editor's own panels are placed again rather than made anew,
+  so the Log keeps its messages. Until a project opens, the default.
+- **Panels nothing provides are set aside, not shown.** A layout's panel
+  whose official plugin the project doesn't use, whose extension isn't
+  registered once the project's code has loaded, or whose workspace kind
+  nothing registers, leaves the dock tree for the layout's `Absent` list,
+  with its saved state and the panel it was beside. When something
+  provides it again (the plugin ticked, the code fixed), it comes back
+  beside that panel, at its old tab index, or docked in the main window
+  if that panel is gone. Before, such panels either closed and were lost,
+  or stayed as empty placeholder tabs.
+- **Not done, unless missed:** named layouts, or one's own layout as the
+  default for new projects.

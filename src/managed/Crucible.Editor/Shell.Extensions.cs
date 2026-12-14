@@ -214,17 +214,30 @@ internal sealed partial class Shell
     }
 
     // Placeholders whose panels are registered now are made again, with
-    // their state; the rest close (an extension that no longer has them).
-    private void ResolvePending()
+    // their state; the rest are set aside (an extension that no longer has
+    // them), and set-aside ones provided again come back first.
+    internal void ResolvePending()
     {
+        BringBackAbsent();
         foreach (EditorPanel panel in _open.Values.ToArray())
         {
-            if (panel is not PendingPanel pending || pending.Workspace is not null)
+            if (panel is not PendingPanel pending)
             {
+                continue;
+            }
+            if (pending.Workspace is not null)
+            {
+                // A workspace whose kind nothing registers now is set aside; the rest wait for what they work on.
+                if (Text(pending.Workspace["Id"]) is not { } type || !_workspaceTypes.ContainsKey(type))
+                {
+                    SetAside(pending);
+                    ClosePanel(pending);
+                }
                 continue;
             }
             if (!Panels.Contains(pending.Id) || Panels.Create(pending.Id) is not { } made)
             {
+                SetAside(pending);
                 ClosePanel(pending);
                 continue;
             }
@@ -295,37 +308,163 @@ internal sealed partial class Shell
         JsonObject states = [];
         foreach ((string id, EditorPanel panel) in _open)
         {
-            bool extension = panel is PendingPanel || _extensionPanels.ContainsKey(id);
-            PanelState state = StateOf(panel);
-            // A workspace's tab (ADR 0119): which it is and what it works on.
-            JsonObject? workspace = panel is Workspace open ? WorkspaceInfo(open)
-                : (panel as PendingPanel)?.Workspace?.DeepClone().AsObject();
-            // An official plugin's (ADR 0123): left out when the project doesn't use it.
-            string? official = panel is PendingPanel pending ? pending.OfficialPlugin
-                : panel is Workspace shown && _workspaceTypes.TryGetValue(shown.WorkspaceId, out var type) ? type.Owner?.OfficialPlugin
-                : _extensionPanels.GetValueOrDefault(id)?.OfficialPlugin;
-            if (extension || workspace is not null || !state.IsEmpty)
+            if (StateEntry(id, panel) is { } entry)
             {
-                states[id] = new JsonObject
-                {
-                    ["Title"] = panel.Title,
-                    ["Extension"] = extension,
-                    ["Values"] = state.ToJson(),
-                    ["Workspace"] = workspace,
-                    ["Official"] = official,
-                };
+                states[id] = entry;
             }
         }
         return states;
     }
 
+    // A panel's entry in the layout's states; null for one with nothing to keep.
+    private JsonObject? StateEntry(string id, EditorPanel panel)
+    {
+        bool extension = panel is PendingPanel || _extensionPanels.ContainsKey(id);
+        PanelState state = StateOf(panel);
+        // A workspace's tab (ADR 0119): which it is and what it works on.
+        JsonObject? workspace = panel is Workspace open ? WorkspaceInfo(open)
+            : (panel as PendingPanel)?.Workspace?.DeepClone().AsObject();
+        // An official plugin's (ADR 0123): left out when the project doesn't use it.
+        string? official = panel is PendingPanel pending ? pending.OfficialPlugin
+            : panel is Workspace shown && _workspaceTypes.TryGetValue(shown.WorkspaceId, out var type) ? type.Owner?.OfficialPlugin
+            : _extensionPanels.GetValueOrDefault(id)?.OfficialPlugin;
+        return extension || workspace is not null || !state.IsEmpty
+            ? new JsonObject
+            {
+                ["Title"] = panel.Title,
+                ["Extension"] = extension,
+                ["Values"] = state.ToJson(),
+                ["Workspace"] = workspace,
+                ["Official"] = official,
+            }
+            : null;
+    }
+
+    // -----------------------------------------------------------------------
+    // Absent panels: a layout's panels nothing provides now (a plugin
+    // unticked or renamed, its code gone). They aren't shown as empty tabs;
+    // the layout keeps them, with their state and the panel they were
+    // beside, and they come back there when something provides them again.
+    // -----------------------------------------------------------------------
+
+    private sealed record AbsentPanel(string Id, JsonObject Entry, string? Beside, int Index);
+
+    private readonly List<AbsentPanel> _absent = [];
+
+    /// <summary>The layout's panels nothing provides now, by ID (for the checks).</summary>
+    internal IEnumerable<string> AbsentPanels => _absent.Select(absent => absent.Id);
+
+    // Set aside an open placeholder nothing will fill, where it was.
+    private void SetAside(PendingPanel pending)
+    {
+        if (StateEntry(pending.Id, pending) is not { } entry)
+        {
+            return;
+        }
+        DockGroup? group = pending.Group;
+        string? beside = group?.Panels.FirstOrDefault(panel => panel != pending && panel is not PendingPanel)?.Id;
+        int index = group is null ? 0 : group.Panels.ToList().IndexOf(pending);
+        _absent.RemoveAll(absent => absent.Id == pending.Id);
+        _absent.Add(new AbsentPanel(pending.Id, entry, beside, Math.Max(index, 0)));
+    }
+
+    // Whether what an absent panel needs is here: its official plugin used,
+    // its workspace's type or its panel registered.
+    private bool IsProvided(JsonObject entry, string id)
+    {
+        if (Text(entry["Official"]) is { } official && Project?.OfficialPlugins.Any(plugin => plugin.Name == official) != true)
+        {
+            return false;
+        }
+        return entry["Workspace"] is JsonObject workspace
+            ? Text(workspace["Id"]) is { } type && _workspaceTypes.ContainsKey(type)
+            : Panels.Contains(id);
+    }
+
+    // Absent panels provided again, put back beside the panel they were with
+    // (or docked in the main window if it's gone), as placeholders the
+    // usual resolving fills.
+    private void BringBackAbsent()
+    {
+        foreach (AbsentPanel absent in _absent.ToArray())
+        {
+            if (_open.ContainsKey(absent.Id) || !IsProvided(absent.Entry, absent.Id))
+            {
+                continue;
+            }
+            _absent.Remove(absent);
+            _layoutStates = new JsonObject { [absent.Id] = absent.Entry.DeepClone() };
+            EditorPanel? panel;
+            try
+            {
+                panel = RestorePanel(absent.Id, out _);
+            }
+            finally
+            {
+                _layoutStates = null;
+            }
+            if (panel is null)
+            {
+                continue;
+            }
+            if (absent.Beside is { } beside && _open.GetValueOrDefault(beside)?.Group is { } group)
+            {
+                EditorPanel? shown = group.ActivePanel;
+                group.Add(panel, Math.Min(absent.Index, group.Panels.Count));
+                if (shown is not null)
+                {
+                    group.Activate(shown);
+                }
+            }
+            else
+            {
+                Main.DockSpace.Dock(panel, null, DockTarget.Center);
+            }
+        }
+    }
+
+    // The layout's absent panels, saved with it.
+    private JsonArray SaveAbsent() => new([.. _absent.Select(absent => (JsonNode)new JsonObject
+    {
+        ["Id"] = absent.Id,
+        ["Entry"] = absent.Entry.DeepClone(),
+        ["Beside"] = absent.Beside,
+        ["Index"] = absent.Index,
+    })]);
+
+    // A saved layout's absent panels, read back.
+    private void LoadAbsent(JsonObject? layout)
+    {
+        _absent.Clear();
+        if (layout?["Absent"] is not JsonArray saved)
+        {
+            return;
+        }
+        foreach (JsonNode? node in saved)
+        {
+            if (node is JsonObject absent && Text(absent["Id"]) is { } id && absent["Entry"] is JsonObject entry)
+            {
+                int index = absent["Index"] is JsonValue value && value.TryGetValue(out int i) ? i : 0;
+                _absent.Add(new AbsentPanel(id, (JsonObject)entry.DeepClone(), Text(absent["Beside"]), index));
+            }
+        }
+    }
+
     // A panel the restored layout names: made, with its saved state; a
     // extension's not registered yet, a placeholder; null for neither.
-    private EditorPanel? RestorePanel(string id)
+    // <paramref name="absent"/>: it's one nothing provides now (an official
+    // plugin the project doesn't use), to be set aside, not shown.
+    private EditorPanel? RestorePanel(string id, out bool absent)
     {
+        absent = false;
         JsonObject? saved = _layoutStates?[id] as JsonObject;
         PanelState? state = saved?["Values"] is JsonObject values ? new PanelState(values) : null;
         string? official = saved?["Official"]?.GetValueKind() == JsonValueKind.String ? saved["Official"]!.GetValue<string>() : null;
+        if (official is not null && Project?.OfficialPlugins.Any(plugin => plugin.Name == official) != true)
+        {
+            absent = true;
+            return null;
+        }
         // A workspace's tab (ADR 0119) waits until what it works on is open.
         if (saved?["Workspace"] is JsonObject workspace)
         {

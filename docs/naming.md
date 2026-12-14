@@ -2718,3 +2718,20 @@ aren't settled.
 | `<!-- reference: Name -->`*, `<!-- /reference -->`* | Markers | Where a component's generated table goes |
 | `input.md`*, `ui.md`*, `materials-and-rendering.md`*, `packaging-and-shipping.md`*, `mods.md`*, `debugging-and-profiling.md`* | Manual pages | Chapters 9 to 14, in that order |
 | `scripts/make_manual_pdf.py` (settled 2026-12-14); `build/manual/`*, `CrucibleManual.html`*, `CrucibleManual.pdf`*, `--browser`* | Script, output | Makes the manual into one PDF |
+
+## The installed editor's findings (2026-12-14)
+
+Fixes for what the owner found trying the installed editor (ADRs 0066,
+0069 amendments). Settled by the owner as drafted (2026-12-14), but those
+marked as added while building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| "Scene" | Menu item, Assets panel > Create | Makes an empty scene in that folder |
+| `New Scene.crscene` (numbered if taken) | File | The new scene's file |
+| "Create Scene" | Undo step | What Edit > Undo shows |
+| `CRUCIBLE_HINT_YAW_PITCH_ROLL`, `[YawPitchRoll]` | Hint | A rotation's angles labelled P, Y, R |
+| "Pitch: positive tips the nose down. Yaw: positive turns right. Roll: positive raises the right side." | Tooltip | Which way each angle turns |
+| "P", "Y", "R" (the owner's change from "Pitch", "Yaw", "Roll"); "X", "Y", "Z", "W" | Labels | A rotation's and a vector's numbers |
+| `CRUCIBLE_HINT_LIMITS(min, max)`, `[Limits(min, max)]` | Hint | Bounds without a slider |
+| Added while building: `AssetsPanel.RootFolders`, `NewScene`; `Shell.CreateScene`, `AbsentPanels`, `SetAside`, `BringBackAbsent`, `StateEntry`, `SaveAbsent`, `LoadAbsent`, `IsProvided` (`ResolvePending` now internal); `SerializedField.ShowsSlider`, `IsYawPitchRoll` (constructor `isLimits`, `isYawPitchRoll`); `FieldHints.Limits`, `YawPitchRoll`; `HintModel.IsLimits`, `IsYawPitchRoll`; `EditorSettings.Layouts`, `LayoutOf`, `SetLayout`, `RemoveRecentProject`; style class `axis-label`; JSON keys `Layouts` (editor.json), `Absent` (a layout) | Editor, engine, generators | |

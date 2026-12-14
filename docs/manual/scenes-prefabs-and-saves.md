@@ -302,6 +302,12 @@ How it works:
 
 ## 4.5 In the editor
 
+- **Making a scene:** File > New Scene clears the editor for a scene not
+  yet saved, which Save names. Or right-click a folder in the Assets panel
+  (or the empty space beside its files) and choose Create > Scene: that
+  writes an empty `New Scene.crscene` into the folder (numbered if the
+  name's taken) as one undo step, with its name ready to type. It doesn't
+  open it, so the scene you're editing stays; double-click to open it.
 - Every edit is an undo step, recorded as JSON before and after, so undo
   works the same for every component.
 - **Autosave and recovery:** the editor keeps recovery copies of unsaved

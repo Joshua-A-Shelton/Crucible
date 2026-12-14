@@ -142,3 +142,28 @@ the JSON. The owner chose color and header hints and override marks too.
 - **Tried by the owner on KWin (2026-11-05):** typed and scrubbed numbers
   (each one undo step), rotations in degrees, a house's part overridden
   and reverted, and components added, edited, and removed all work.
+
+## Amendment: axis labels, and limits without a slider (2026-12-14)
+
+From the owner trying the installed editor (2026-12-12):
+
+- **Every vector's numbers are labelled:** X/Y for 2-vectors, X/Y/Z for
+  3-vectors, X/Y/Z/W for 4-vectors; colours keep their picker. A
+  rotation's three angles are X/Y/Z, or **P/Y/R** where the field opts in
+  with `[YawPitchRoll]` (`CRUCIBLE_HINT_YAW_PITCH_ROLL`), with a tooltip on
+  the labels: "Pitch: positive tips the nose down. Yaw: positive turns
+  right. Roll: positive raises the right side." Only Transform's rotation
+  opts in: in an entity's own space (left-handed, Y up, Z forward, ADR
+  0024) those names and directions are true, and `CreateFromYawPitchRoll`
+  composes yaw about Y, then pitch about X, then roll about Z. A
+  `BoneAttachment`'s rotation is in the bone's space, whose axes depend on
+  the rig, so it stays X/Y/Z. The owner first chose the words Pitch, Yaw,
+  Roll, then single letters once a narrow Inspector showed the words left
+  the numbers too little room; the tooltip spells them out.
+- **`[Limits(min, max)]`** (`CRUCIBLE_HINT_LIMITS`) keeps a number between
+  bounds like `[Range]` but shows it as a number alone. A slider suits a
+  span to pick from (a cone angle, a volume); a mass (0 to 10000 kg) or an
+  audio distance has bounds only to keep it sensible, and a slider across
+  them is useless for the values people use. Mass (3D and 2D) and
+  `AudioSource`'s min and max distance use it; gravity scale and the toon
+  bands keep their sliders (the owner's choice).

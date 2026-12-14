@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Crucible.Assets;
 using Crucible.Loop;
 using Crucible.Scenes;
@@ -109,7 +110,67 @@ internal sealed class LastSceneChecks : GameSystem
         yield return 2;
         Check(shell.ScenePath is null && Log().Contains("Scenes/Town.crscene, open last time, is gone", StringComparison.Ordinal),
             "a last scene gone since opens nothing, saying so");
+
+        // Layouts are per project: each keeps its own, another's panels don't carry over, and the Log keeps its messages.
+        bool Shows(string id) => shell.Main.DockSpace.Panels.Any(panel => panel.Id == id);
+        string other = Path.Combine(Path.GetFullPath(_folder), "last-scene-other");
+        foreach (string earlier in shell.Settings.Layouts.Keys.Where(key => key.StartsWith(other, StringComparison.Ordinal)).ToList())
+        {
+            shell.Settings.Layouts.Remove(earlier); // an earlier run's, in the settings file kept in the build tree
+        }
+        shell.Settings.Layout = null;
+        if (!Shows("BuildSettings"))
+        {
+            shell.TogglePanel("BuildSettings");
+        }
+        yield return 2;
+        AssetChecks.OpenCopy(shell, other, null);
+        yield return 3;
+        Check(!Shows("BuildSettings") && Shows("Inspector"), "a project without a layout of its own gets the default, not the last project's");
+        Check(Log().Contains("Reopened Scenes/Village.crscene", StringComparison.Ordinal), "the Log keeps its messages across projects");
+        Check(shell.OpenProject(projectFile), "the first project opens again");
+        yield return 3;
+        Check(Shows("BuildSettings"), "and brings back its own layout");
+        Check(_settings is null || EditorSettings.Load(_settings).Layouts.Keys.Any(key => key.StartsWith(other, StringComparison.Ordinal)),
+            "the layouts are in the user's settings, by project");
+
+        // A panel nothing provides is set aside, not left as an empty tab, and comes back beside the panel it was with.
+        JsonObject layout = shell.SaveLayout();
+        ((JsonObject)layout["PanelStates"]!)["Check.Panel"] = new JsonObject { ["Title"] = "Check", ["Extension"] = true, ["Values"] = new JsonObject() };
+        Check(GroupWith(layout["Main"], "Inspector") is not null, "the layout has the Inspector's group");
+        GroupWith(layout["Main"], "Inspector")?.Add((JsonNode)"Check.Panel");
+        shell.RestoreLayout(layout);
+        yield return 2;
+        Check(Shows("Check.Panel"), "an extension's panel waits as a placeholder while code loads");
+        shell.ResolvePending();
+        yield return 2;
+        Check(!Shows("Check.Panel") && shell.AbsentPanels.Contains("Check.Panel"), "nothing providing it, it's set aside, not shown");
+        JsonArray? absent = shell.SaveLayout()["Absent"] as JsonArray;
+        Check(absent?.OfType<JsonObject>().Any(entry => entry["Id"]?.GetValue<string>() == "Check.Panel" &&
+                                                       entry["Beside"]?.GetValue<string>() == "Inspector") == true,
+            "the layout remembers it, beside the Inspector", absent?.ToJsonString() ?? "none");
+        shell.Panels.Register("Check.Panel", "Check", () => new CheckPanel());
+        shell.ResolvePending();
+        yield return 2;
+        EditorPanel? back = shell.Main.DockSpace.Panels.FirstOrDefault(panel => panel.Id == "Check.Panel");
+        EditorPanel? inspector = shell.Main.DockSpace.Panels.FirstOrDefault(panel => panel.Id == "Inspector");
+        Check(back is CheckPanel && back.Group is not null && back.Group == inspector?.Group && !shell.AbsentPanels.Any(),
+            "provided again, it comes back beside the Inspector");
+        shell.Panels.Unregister("Check.Panel");
+        shell.RestoreLayout(null);
     }
+
+    // The saved group holding a panel, as its Panels array.
+    private static JsonArray? GroupWith(JsonNode? node, string id) => node switch
+    {
+        JsonObject { } group when group["Panels"] is JsonArray panels =>
+            panels.Any(panel => panel?.GetValue<string>() == id) ? panels : null,
+        JsonObject { } split when split["Children"] is JsonArray children =>
+            children.Select(child => GroupWith(child, id)).FirstOrDefault(found => found is not null),
+        _ => null,
+    };
+
+    private sealed class CheckPanel() : EditorPanel("Check.Panel", "Check");
 
     private void Check(bool passed, string what, string detail = "")
     {

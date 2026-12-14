@@ -4,6 +4,7 @@ using Crucible.Ecs;
 using Crucible.Loop;
 using Crucible.Platform;
 using Crucible.Scenes;
+using Crucible.Serialization;
 using Crucible.UI;
 using H = Crucible.Editor.HierarchyChecks;
 using V = Crucible.Editor.ViewportChecks;
@@ -172,6 +173,17 @@ internal sealed class InspectorChecks : GameSystem
         Check(!transform.Editors[0].IsOverridden &&
               Vector3.Distance(world.Read<LocalTransform>(part).Position, partStart) < 1e-4f, "Revert puts the prefab's back");
 
+        // A vector's numbers are labelled by axis; Transform's rotation P, Y, R, the tooltip saying which way is positive.
+        static Label[] Axes(FieldEditor editor) =>
+            [.. editor.Controls.SelectMany(control => H.Descendants(control)).OfType<Label>().Where(label => label.Classes.Contains("axis-label"))];
+        Label[] positionAxes = Axes(transform.Editors.First(editor => editor.Field.Name == "Position"));
+        Label[] rotation = Axes(transform.Editors.First(editor => editor.Field.Name == "Rotation"));
+        Check(positionAxes.Select(label => label.Text).SequenceEqual(["X", "Y", "Z"]), "a position's numbers are labelled X, Y, Z",
+            string.Join(", ", positionAxes.Select(label => label.Text)));
+        Check(rotation.Select(label => label.Text).SequenceEqual(["P", "Y", "R"]) &&
+              rotation.All(label => label.ToolTip.StartsWith("Pitch: positive tips the nose down", StringComparison.Ordinal)),
+            "Transform's rotation is labelled P, Y, R, the tooltip saying which way each turns", string.Join(", ", rotation.Select(label => label.Text)));
+
         // Long field names stay in their column: none reaches the controls beside it.
         Entity spot = SceneIds.Of(world).Entities.FirstOrDefault(entity => world.Has(entity, Components.Of<Crucible.Render.SpotLight>()));
         Check(!spot.IsNull, "the village has a spot light");
@@ -193,6 +205,16 @@ internal sealed class InspectorChecks : GameSystem
                 }
             }
         }
+        // [Range] is a slider; [Limits] (a mass, an audio distance) keeps its bounds without one.
+        Check(inspector.Sections.SelectMany(section => section.Editors).FirstOrDefault(editor => editor.Field.Name == "InnerConeAngle") is { } cone &&
+              cone.Controls.SelectMany(control => H.Descendants(control).Prepend(control)).OfType<Slider>().Any(),
+            "a [Range] field has a slider");
+        SerializedField? Saved(string component, string field) =>
+            SavedComponents.Find(component)?.Fields.FirstOrDefault(each => each.Name == field);
+        Check(Saved("Crucible.Audio.AudioSource", "MinDistance") is { HasRange: true, ShowsSlider: false } &&
+              Saved("Crucible.Audio.AudioSource", "MaxDistance") is { HasRange: true, ShowsSlider: false, Max: 1000 } &&
+              Saved("Crucible.Render.SpotLight", "InnerConeAngle") is { ShowsSlider: true },
+            "the audio distances are limited without sliders; a [Range] field keeps its slider");
         V.Save(shell.Main.Surface, Path.ChangeExtension(_capture, ".spot.png"));
 
         // Components added and removed, each undoable; an enum set from its drop-down.

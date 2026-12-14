@@ -483,7 +483,7 @@ internal static class CSharpWriter
         }
         if (hints.Min is { } min && hints.Max is { } max)
         {
-            attributes.Add($"global::Crucible.Serialization.Range({min}, {max})");
+            attributes.Add($"global::Crucible.Serialization.{(hints.Limits ? "Limits" : "Range")}({min}, {max})");
         }
         if (hints.Tooltip is { } tooltip)
         {
@@ -524,6 +524,10 @@ internal static class CSharpWriter
         if (hints.SortingLayer)
         {
             attributes.Add("global::Crucible.Serialization.SortingLayer");
+        }
+        if (hints.YawPitchRoll)
+        {
+            attributes.Add("global::Crucible.Serialization.YawPitchRoll");
         }
         return $"[{string.Join(", ", attributes)}]";
     }

@@ -213,6 +213,9 @@ public sealed class AssetsPanel : EditorPanel
 
     public TreeView Folders => _folders;
 
+    /// <summary>The tree's roots, as paths: "" for Assets, "Dialogue:" for a plugin's.</summary>
+    internal IReadOnlyList<string> RootFolders => [.. FolderChildren(null).Select(id => _folderPaths[id])];
+
     internal Shell Shell => _shell;
 
     protected override void OnAttached(UIRoot root)
@@ -381,6 +384,7 @@ public sealed class AssetsPanel : EditorPanel
         if (_shell.Project?.IsReadOnly(folder) == false)
         {
             create.Add("Folder", () => NewFolder(folder));
+            create.Add("Scene", () => NewScene(folder));
             create.Add("Animation State Machine", () => _shell.CreateAnimationStateMachine(folder));
         }
         _shell.AddAssetCreateItems(create, folder, beside);
@@ -416,6 +420,19 @@ public sealed class AssetsPanel : EditorPanel
     internal void NewFolder(string folder)
     {
         if (_shell.CreateAssetFolder(folder) is not { } made)
+        {
+            return;
+        }
+        ExpandTo(folder);
+        ShowFolder(folder, made);
+        _tiles.Children.OfType<AssetTile>().FirstOrDefault(tile => tile.Path == made)?.BeginRename();
+    }
+
+    // Create > Scene: an empty scene, shown and its name open for editing.
+    // It isn't opened, so the scene being edited stays (double-click opens it).
+    internal void NewScene(string folder)
+    {
+        if (_shell.CreateScene(folder) is not { } made)
         {
             return;
         }
@@ -479,10 +496,13 @@ public sealed class AssetsPanel : EditorPanel
     {
         if (node is null)
         {
-            // Assets, the game's in a mod project (ADR 0144), then each plugin's (ADR 0118).
+            // Assets, the game's in a mod project (ADR 0144), then each plugin's
+            // with assets (ADR 0118): one without, every official plugin so far,
+            // would only be an empty root.
             return _shell.Project is not { } open ? []
                 : [1, .. open.IsMod ? [FolderId(Project.GameRoot)] : Array.Empty<ulong>(),
-                    .. open.Plugins.Where(plugin => !plugin.IsGames).Select(plugin => FolderId(plugin.AssetRoot))];
+                    .. open.Plugins.Where(plugin => !plugin.IsGames && Directory.Exists(plugin.AssetsFolder))
+                        .Select(plugin => FolderId(plugin.AssetRoot))];
         }
         if (_shell.Project is not { } project || !_folderPaths.TryGetValue(node.Value, out string? folder))
         {

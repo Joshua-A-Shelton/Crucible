@@ -18,6 +18,8 @@ internal sealed class Parser
     private const string HintColor = "crucible_hint_color";
     private const string HintLayers = "crucible_hint_layers";
     private const string HintRangePrefix = "crucible_hint_range:";
+    private const string HintLimitsPrefix = "crucible_hint_limits:";
+    private const string HintYawPitchRoll = "crucible_hint_yaw_pitch_roll";
     private const string HintTooltipPrefix = "crucible_hint_tooltip:";
     private const string HintHeaderPrefix = "crucible_hint_header:";
     private const string HintAssetPrefix = "crucible_hint_asset:";
@@ -279,6 +281,7 @@ internal sealed class Parser
         string? tooltip = null, header = null, min = null, max = null, meshOf = null, shownWhen = null;
         string[] shownWhenValues = [];
         bool color = false, layers = false, skinned = false, bone = false, window = false, sortingLayer = false;
+        bool limits = false, yawPitchRoll = false;
         List<string> assetKinds = [], entityWith = [];
         foreach (string annotation in Libclang.Children(field).Where(child => child.Kind == CursorKind.AnnotateAttr)
                      .Select(Libclang.Spelling))
@@ -303,12 +306,19 @@ internal sealed class Parser
             {
                 sortingLayer = true;
             }
-            else if (annotation.StartsWith(HintRangePrefix, StringComparison.Ordinal))
+            else if (annotation == HintYawPitchRoll)
             {
-                string[] bounds = annotation[HintRangePrefix.Length..].Split(':');
+                yawPitchRoll = true;
+            }
+            else if (annotation.StartsWith(HintRangePrefix, StringComparison.Ordinal) ||
+                     annotation.StartsWith(HintLimitsPrefix, StringComparison.Ordinal))
+            {
+                // The same bounds; LIMITS draws no slider.
+                limits = annotation.StartsWith(HintLimitsPrefix, StringComparison.Ordinal);
+                string[] bounds = annotation[(limits ? HintLimitsPrefix : HintRangePrefix).Length..].Split(':');
                 if (bounds.Length != 2 || !TryNumber(bounds[0], out min) || !TryNumber(bounds[1], out max))
                 {
-                    Error(field, $"{display}: CRUCIBLE_HINT_RANGE takes two numbers");
+                    Error(field, $"{display}: CRUCIBLE_HINT_{(limits ? "LIMITS" : "RANGE")} takes two numbers");
                 }
             }
             else if (annotation.StartsWith(HintTooltipPrefix, StringComparison.Ordinal))
@@ -364,7 +374,7 @@ internal sealed class Parser
         tooltip ??= CommentOf(field);
         return tooltip is null && header is null && min is null && !color && !layers && !skinned &&
                assetKinds.Count == 0 && entityWith.Count == 0 && meshOf is null && !bone && !window &&
-               !sortingLayer && shownWhen is null
+               !sortingLayer && !yawPitchRoll && shownWhen is null
             ? null
             : new FieldHints(tooltip, header, min, max, color, layers)
             {
@@ -375,6 +385,8 @@ internal sealed class Parser
                 Bone = bone,
                 Window = window,
                 SortingLayer = sortingLayer,
+                Limits = limits,
+                YawPitchRoll = yawPitchRoll,
                 ShownWhen = shownWhen,
                 ShownWhenValues = shownWhenValues,
             };

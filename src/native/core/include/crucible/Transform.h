@@ -23,7 +23,7 @@ namespace crucible::scenes {
 struct CRUCIBLE_EXPOSE LocalTransform
 {
     Vector3 position;
-    Quaternion rotation;
+    CRUCIBLE_HINT_YAW_PITCH_ROLL Quaternion rotation;
     Vector3 scale;
 };
 

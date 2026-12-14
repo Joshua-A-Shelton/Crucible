@@ -258,11 +258,36 @@ public class DockingTests
         await Assert.That(broken.RecentProjects.Count).IsEqualTo(0);
         await Assert.That(broken.Layout).IsNull();
 
-        // The shell saves its layout on stop, and starts from it.
+        // Layouts are per project (ADR 0066's amendment): saved and read back by project file.
+        string first = Path.Combine(rig.Folder, "A", "A.crproject"), second = Path.Combine(rig.Folder, "B", "B.crproject");
+        EditorSettings each = new() { Layout = rig.Shell.SaveLayout() };
+        JsonObject? old = each.Layout;
+        await Assert.That(each.LayoutOf(first)).IsSameReferenceAs(old);     // the one from before goes to the first project opened
+        await Assert.That(each.Layout).IsNull();
+        await Assert.That(each.LayoutOf(second)).IsNull();                  // the next gets the default
+        each.SetLayout(first, old!);
+        each.Save(path);
+        EditorSettings read = EditorSettings.Load(path);
+        await Assert.That(Same(read.LayoutOf(first), old)).IsTrue();
+        await Assert.That(read.LayoutOf(second)).IsNull();
+
+        // Forgotten when the project leaves the recent list, removed or pushed past the end.
+        read.AddRecentProject(first);
+        read.RemoveRecentProject(Path.GetFullPath(first));
+        await Assert.That(read.Layouts.Count).IsEqualTo(0);
+        read.AddRecentProject(first);
+        read.SetLayout(first, old!);
+        for (int i = 0; i < EditorSettings.MaxRecentProjects; ++i)
+        {
+            read.AddRecentProject(Path.Combine(rig.Folder, $"Q{i}.crproject"));
+        }
+        await Assert.That(read.Layouts.Count).IsEqualTo(0);
+
+        // With no project open, the shell starts from the default and saves no layout on stop.
         rig.Shell.TogglePanel("Inspector");
         rig.Shell.Shutdown();
         Shell again = new(new FrameContext(), rig.SettingsPath);
-        await Assert.That(again.Main.DockSpace.Panels.Any(panel => panel.Id == "Inspector")).IsFalse();
+        await Assert.That(again.Main.DockSpace.Panels.Any(panel => panel.Id == "Inspector")).IsTrue();
         again.Shutdown();
     }
 

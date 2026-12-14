@@ -110,6 +110,10 @@ internal sealed class PluginChecks : GameSystem
                   .Any(item => item.Title == "Waypoints") == true, "its command under Tools > Waypoints");
         Check(shell.Database?.Find(ChainPath) is { } chain && shell.Database.ImportedFile(chain.Id) is not null,
             "its asset found by its plugin's name, and imported");
+        // Its assets are a root of the Assets panel; the official plugins', with none, aren't.
+        IReadOnlyList<string> roots = shell.Main.DockSpace.Panels.OfType<AssetsPanel>().Single().RootFolders;
+        Check(roots.SequenceEqual(["", "Waypoints:"]), "the Assets panel's roots are Assets and the plugin with assets",
+            string.Join(", ", roots));
 
         // Its system runs with the game's.
         shell.Commands.Find("Play.Toggle")!.Execute();

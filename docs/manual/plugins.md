@@ -102,7 +102,8 @@ The parts:
 - **`Assets/`** are the plugin's assets, named by the plugin and a colon:
   `Dialogue:Icons/Talk.png`. They keep their IDs wherever the folder
   goes, show in the Assets panel as a folder of their own beside the
-  project's, and are packed like the game's when reachable. Assets game
+  project's (a plugin without assets, as the official ones are so far,
+  has none), and are packed like the game's when reachable. Assets game
   code loads by ID go in the build settings' include list as
   `Dialogue:Icons`.
 

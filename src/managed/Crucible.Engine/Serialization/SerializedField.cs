@@ -44,6 +44,7 @@ public enum FieldKind
 public sealed class SerializedField
 {
     private readonly Func<IReadOnlyList<SerializedField>>? _fields;
+    private readonly bool _limits;
 
     /// <summary>For generated code: <paramref name="fields"/> gives a nested type's table, read when first asked for.</summary>
     public SerializedField(string name, FieldKind kind, SerializedField? element = null, string[]? enumNames = null,
@@ -52,7 +53,7 @@ public sealed class SerializedField
         string? label = null, string[]? assetKinds = null, bool needsSkeleton = false,
         string[]? entityComponents = null, string? meshOf = null, int fixedLength = 0, bool isBoneName = false,
         bool isWindowName = false, bool isSortingLayer = false, string? drawer = null, string? shownWhen = null,
-        string[]? shownWhenValues = null)
+        string[]? shownWhenValues = null, bool isLimits = false, bool isYawPitchRoll = false)
     {
         Name = name;
         Kind = kind;
@@ -78,6 +79,8 @@ public sealed class SerializedField
         Drawer = drawer;
         ShownWhen = shownWhen;
         ShownWhenValues = shownWhenValues ?? [];
+        _limits = isLimits;
+        IsYawPitchRoll = isYawPitchRoll;
     }
 
     /// <summary>The member's name and JSON key; empty for a list's or dictionary's items.</summary>
@@ -94,12 +97,18 @@ public sealed class SerializedField
     /// <summary>A nested <see cref="FieldKind.Serialized"/> type's members; empty for other kinds.</summary>
     public IReadOnlyList<SerializedField> Fields => _fields?.Invoke() ?? [];
 
-    /// <summary>From <see cref="RangeAttribute"/>; NaN without one.</summary>
+    /// <summary>From <see cref="RangeAttribute"/> or <see cref="LimitsAttribute"/>; NaN without one.</summary>
     public float Min { get; }
 
     public float Max { get; }
 
     public bool HasRange => !float.IsNaN(Min) && !float.IsNaN(Max);
+
+    /// <summary>Whether a range is shown as a slider: from <see cref="RangeAttribute"/>, not <see cref="LimitsAttribute"/>.</summary>
+    public bool ShowsSlider => HasRange && !_limits;
+
+    /// <summary>From <see cref="YawPitchRollAttribute"/>: a rotation's angles labelled P, Y, R (pitch, yaw, roll).</summary>
+    public bool IsYawPitchRoll { get; }
 
     /// <summary>From <see cref="TooltipAttribute"/>.</summary>
     public string? Tooltip { get; }

@@ -82,8 +82,8 @@ struct CRUCIBLE_EXPOSE AudioSource
     bool playOnStart; // starts when the game starts, or when the source appears
     uint32_t bus;
     bool spatial;
-    CRUCIBLE_HINT_RANGE(0, 100) float minDistance; // meters
-    CRUCIBLE_HINT_RANGE(0, 1000) float maxDistance;
+    CRUCIBLE_HINT_LIMITS(0, 100) float minDistance; // meters
+    CRUCIBLE_HINT_LIMITS(0, 1000) float maxDistance;
     Rolloff rolloff;
     CRUCIBLE_HINT_RANGE(0, 1) float occlusion; // how much is in the way: 0 none, 1 all; a backend may use it
 };
