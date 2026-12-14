@@ -93,9 +93,9 @@ struct CRUCIBLE_EXPOSE BoxCollider
 {
     Vector3 size;   // its full extents
     Vector3 offset; // from the entity's origin
-    CRUCIBLE_HINT_RANGE(0, 2) float friction;
-    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
-    bool isTrigger;                              // reports contacts but doesn't collide
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+    bool isTrigger; // reports contacts but doesn't collide
 };
 
 // A sphere.
@@ -103,9 +103,9 @@ struct CRUCIBLE_EXPOSE SphereCollider
 {
     float radius;
     Vector3 offset; // from the entity's origin
-    CRUCIBLE_HINT_RANGE(0, 2) float friction;
-    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
-    bool isTrigger;                              // reports contacts but doesn't collide
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+    bool isTrigger; // reports contacts but doesn't collide
 };
 
 // A capsule, upright along Y.
@@ -114,9 +114,9 @@ struct CRUCIBLE_EXPOSE CapsuleCollider
     float radius;
     float height;   // from end to end, its rounded ends included (at least twice its radius)
     Vector3 offset; // from the entity's origin to its middle
-    CRUCIBLE_HINT_RANGE(0, 2) float friction;
-    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
-    bool isTrigger;                              // reports contacts but doesn't collide
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+    bool isTrigger; // reports contacts but doesn't collide
 };
 
 // The convex hull of a model's mesh's vertices (ADR 0086): imported (its
@@ -128,9 +128,9 @@ struct CRUCIBLE_EXPOSE ConvexCollider
     CRUCIBLE_HINT_TOOLTIP("Generate the collision data at load if the model has none generated")
     bool generateIfMissing; // build from the model's triangles when not imported (ADR 0086)
     Vector3 offset;         // from the entity's origin
-    CRUCIBLE_HINT_RANGE(0, 2) float friction;
-    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
-    bool isTrigger;                              // reports contacts but doesn't collide
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+    bool isTrigger; // reports contacts but doesn't collide
 };
 
 // A model's triangles (ADR 0086): imported, built at load, or made at run
@@ -141,9 +141,9 @@ struct CRUCIBLE_EXPOSE MeshCollider
     CRUCIBLE_HINT_MESH_OF(mesh) int32_t meshIndex;       // which of its meshes
     CRUCIBLE_HINT_TOOLTIP("Generate the collision data at load if the model has none generated")
     bool generateIfMissing; // build from the model's triangles when not imported (ADR 0086)
-    CRUCIBLE_HINT_RANGE(0, 2) float friction;
-    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
-    bool isTrigger;                              // reports contacts but doesn't collide
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+    bool isTrigger; // reports contacts but doesn't collide
 };
 
 enum class CRUCIBLE_EXPOSE JointKind : uint32_t

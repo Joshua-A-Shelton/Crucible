@@ -85,6 +85,19 @@ public class PhysicsContractTests
         await Assert.That(mass.ShownWhen).IsEqualTo("Kind");
         await Assert.That(string.Join(",", mass.ShownWhenValues)).IsEqualTo("Dynamic");
         await Assert.That(mass.ShownFor(System.Text.Json.Nodes.JsonValue.Create("Kinematic"))).IsFalse();
+        // A trigger makes no contacts, so its friction and restitution are hidden (the owner, 2026-12-12).
+        foreach (Crucible.Serialization.SerializedField[] fields in (Crucible.Serialization.SerializedField[][])
+                 [[.. BoxCollider.SerializedFields], [.. SphereCollider.SerializedFields], [.. CapsuleCollider.SerializedFields],
+                  [.. ConvexCollider.SerializedFields], [.. MeshCollider.SerializedFields]])
+        {
+            foreach (string name in (string[])["Friction", "Restitution"])
+            {
+                Crucible.Serialization.SerializedField field = fields.Single(each => each.Name == name);
+                await Assert.That(field.ShownWhen).IsEqualTo("IsTrigger");
+                await Assert.That(field.ShownFor(System.Text.Json.Nodes.JsonValue.Create(true))).IsFalse();
+                await Assert.That(field.ShownFor(System.Text.Json.Nodes.JsonValue.Create(false))).IsTrue();
+            }
+        }
         Type[] required = [.. typeof(CharacterController).GetCustomAttributes(typeof(RequiresComponentsAttribute), false)
             .Cast<RequiresComponentsAttribute>().Single().Components];
         await Assert.That(required.SequenceEqual([typeof(RigidBody), typeof(CapsuleCollider)])).IsTrue();

@@ -148,18 +148,6 @@ plugin should cost what it cost in the core. The editor may pay a little
   hosted Windows CI. Software means WARP on D3D12 for now; lavapipe lacks
   `VK_EXT_descriptor_heap` (Slag's CLAUDE.md §12). → 0008 (Slag)
 
-- Hide friction and restitution on triggers (owner, 2026-12-12; to do
-  when the week's budget refreshes): a trigger makes no contacts, so both
-  fields do nothing there. Mark them `CRUCIBLE_HINT_SHOWN_WHEN(isTrigger,
-  false)` on every collider that has `isTrigger` (the 3D and 2D shapes;
-  check chains and the tilemap collider), and check that `ShownWhen`
-  matches a bool. Decided against a separate trigger component: it would
-  duplicate every shape and everything that handles colliders, and make
-  switching between solid and trigger an archetype change. Regions that
-  do more than detect (water, gravity, reverb zones) get components of
-  their own that require a trigger collider, as `CharacterController`
-  requires its capsule (ADR 0157). → 0157, 0159
-
 - The installed editor (ADR 0166), once it has been used for a while:
   whether to add Close Project (back to the start screen), versions side
   by side, or an installer or package to hand to others. The Windows Start

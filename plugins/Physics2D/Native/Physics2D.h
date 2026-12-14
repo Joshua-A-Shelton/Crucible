@@ -94,9 +94,9 @@ struct CRUCIBLE_EXPOSE BoxCollider2D
 {
     Vector2 size;   // its full extents
     Vector2 offset; // from the entity's origin
-    CRUCIBLE_HINT_RANGE(0, 2) float friction;
-    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
-    bool isTrigger;                              // reports contacts but doesn't collide
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+    bool isTrigger; // reports contacts but doesn't collide
 };
 
 // A circle.
@@ -104,9 +104,9 @@ struct CRUCIBLE_EXPOSE CircleCollider2D
 {
     float radius;
     Vector2 offset; // from the entity's origin
-    CRUCIBLE_HINT_RANGE(0, 2) float friction;
-    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
-    bool isTrigger;                              // reports contacts but doesn't collide
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+    bool isTrigger; // reports contacts but doesn't collide
 };
 
 // A capsule, upright along Y.
@@ -115,9 +115,9 @@ struct CRUCIBLE_EXPOSE CapsuleCollider2D
     float radius;
     float height;   // from end to end, its rounded ends included (at least twice its radius)
     Vector2 offset; // from the entity's origin to its middle
-    CRUCIBLE_HINT_RANGE(0, 2) float friction;
-    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
-    bool isTrigger;                              // reports contacts but doesn't collide
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+    bool isTrigger; // reports contacts but doesn't collide
 };
 
 // The convex hull of its points (3 to 8), in the entity's space.
@@ -125,9 +125,9 @@ struct CRUCIBLE_EXPOSE PolygonCollider2D
 {
     Vector2 points[maxPolygonPoints];
     CRUCIBLE_HINT_RANGE(0, 8) int32_t pointCount;
-    CRUCIBLE_HINT_RANGE(0, 2) float friction;
-    CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
-    bool isTrigger;                              // reports contacts but doesn't collide
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 2) float friction;
+    CRUCIBLE_HINT_SHOWN_WHEN(isTrigger, false) CRUCIBLE_HINT_RANGE(0, 1) float restitution; // bounciness
+    bool isTrigger; // reports contacts but doesn't collide
 };
 
 // An imported .crchain's segments (ADR 0095), solid on the right of the

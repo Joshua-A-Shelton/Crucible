@@ -17,6 +17,25 @@ public class Physics2DTests
     public static void Register() => PluginSetup.Start();
 
     [Test]
+    public async Task ATriggersFrictionAndRestitutionAreHidden()
+    {
+        // A trigger makes no contacts (the owner, 2026-12-12). Chains can't be triggers, so theirs show.
+        foreach (SerializedField[] fields in (SerializedField[][])
+                 [[.. BoxCollider2D.SerializedFields], [.. CircleCollider2D.SerializedFields],
+                  [.. CapsuleCollider2D.SerializedFields], [.. PolygonCollider2D.SerializedFields]])
+        {
+            foreach (string name in (string[])["Friction", "Restitution"])
+            {
+                SerializedField field = fields.Single(each => each.Name == name);
+                await Assert.That(field.ShownWhen).IsEqualTo("IsTrigger");
+                await Assert.That(field.ShownFor(System.Text.Json.Nodes.JsonValue.Create(true))).IsFalse();
+                await Assert.That(field.ShownFor(System.Text.Json.Nodes.JsonValue.Create(false))).IsTrue();
+            }
+        }
+        await Assert.That(ChainCollider2D.SerializedFields.Single(each => each.Name == "Friction").ShownWhen).IsNull();
+    }
+
+    [Test]
     public async Task ComponentsStartUsable()
     {
         await Assert.That(new Transform2D().Scale).IsEqualTo(Vector2.One);
