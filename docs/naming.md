@@ -2716,3 +2716,5 @@ aren't settled.
 | `reference/`*: `scenes.md`*, `rendering.md`*, `animation.md`*, `audio.md`*, `physics.md`*, `physics-2d.md`*, `rendering-2d.md`*, `tilemaps.md`* | Manual pages | The component reference, by area |
 | `ManualReference`* (`write-manual-reference`*, `check-manual-reference`*, `manual-project`*, `manual-dump`*), `manual.reference`* | Editor, checks | Writes and checks the reference's property tables |
 | `<!-- reference: Name -->`*, `<!-- /reference -->`* | Markers | Where a component's generated table goes |
+| `input.md`*, `ui.md`*, `materials-and-rendering.md`*, `packaging-and-shipping.md`*, `mods.md`*, `debugging-and-profiling.md`* | Manual pages | Chapters 9 to 14, in that order |
+| `scripts/make_manual_pdf.py` (settled 2026-12-14); `build/manual/`*, `CrucibleManual.html`*, `CrucibleManual.pdf`*, `--browser`* | Script, output | Makes the manual into one PDF |
