@@ -87,7 +87,7 @@ day:
 - **An image's texture follows the UI tree.** A layout's `Texture` called
   `AcquireTexture` and nothing released it: every rebuild acquired it
   again, and a dropped layout, or the editor's preview, kept it for good.
-  Now `Image.TextureAsset` (placeholder name) names the asset; the image
+  Now `Image.TextureAsset` (name settled by the owner) names the asset; the image
   acquires it while it's in a root's tree and releases it when it leaves,
   as `ShapedText` does a font. `Image.Texture` stays for a handle the
   caller owns; setting it lets go of a `TextureAsset`. Chosen over
