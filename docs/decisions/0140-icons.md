@@ -37,6 +37,8 @@ approved as drafted.
      over the grey, which holds whatever grey is behind. The crucible inside
      its outline was kept solid.
    - The file was replaced with the clean one.
+   - Replaced by the owner's new art (2026-12-14, 1024 px, its
+     transparency already clean); the icon files were made again from it.
 2. **The editor's icon files** come from `scripts/make_icons.py` (Pillow, run
    by hand when the art changes) and are checked in, in
    `src/native/launcher/icons`:
