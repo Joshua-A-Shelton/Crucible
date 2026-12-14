@@ -511,6 +511,11 @@ public partial class UIElement
             StopAllAnimations();
             _styled = false;
         }
+        if (_bindings is not null && before != root)
+        {
+            before?.RemoveBound(this);
+            root?.AddBound(this);
+        }
         Root = root;
         root?.Restyle(this);
         foreach (UIElement child in _children)

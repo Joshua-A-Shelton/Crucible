@@ -2752,3 +2752,4 @@ as added while building.
 | `UIElement.Name` | Engine API | The name a layout gives an element |
 | "UI Layout Editor", Create > "UI Layout", "Edit UI Layout" | Workspace, menu items | The layout editor |
 | Added while building: `GameUISystem` (internal); `UIRoot.DrawsOn`, `TakesInput`, `PointerOrigin` (internal); `RenderStepContext.SurfaceValue` (internal), `StepFrameInfo.surface`; `Project.SetUITheme`; `GameUIChecks`, `launcher.jit.game-ui` | Engine, editor, checks | The game root's plumbing and its check |
+| Added while building, not settled: `UIElement.Watch(value, apply)` (any element's property, on change; not `Bind`, which on inputs is two-way with the same shape), `UIElement.Unbind`, `UIBinding.Remove`, `UIBindings` (the controls' `Bind` methods), `UIRoot.UpdateBindings` | Engine API | Polled binding's other parts |

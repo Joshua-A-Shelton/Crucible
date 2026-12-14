@@ -107,6 +107,15 @@ public class ListBox : UIElement
     /// <summary>The rows that exist now, for tests and tools.</summary>
     public int RealizedCount => _panel.Realized.Count;
 
+    // A list's binding (ADR 0167): the visible rows filled again.
+    internal void RebindRealized(Action<UIElement, int> bind)
+    {
+        foreach ((int index, ListItem row) in _panel.Realized)
+        {
+            bind(row.Content, index);
+        }
+    }
+
     /// <summary>Items changed: every row is bound again and heights measured anew.</summary>
     public void ItemsChanged()
     {

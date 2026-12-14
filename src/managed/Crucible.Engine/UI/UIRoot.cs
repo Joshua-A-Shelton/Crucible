@@ -23,6 +23,7 @@ public sealed partial class UIRoot : IRenderStep
     private int _themeVersion;
     private readonly HashSet<UIElement> _restyle = [];
     private readonly HashSet<UIElement> _animating = [];
+    private readonly List<UIElement> _bound = [];
     private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
 
     /// <summary>The top element, laid out to fill the surface.</summary>
@@ -119,6 +120,7 @@ public sealed partial class UIRoot : IRenderStep
     /// </summary>
     public void UpdateLayout(Vector2 physicalSize)
     {
+        UpdateBindings();
         UpdateStyles();
         Vector2 size = physicalSize / _scale;
         if (size != _size)
@@ -146,6 +148,24 @@ public sealed partial class UIRoot : IRenderStep
 
     /// <summary>The topmost element at a point in logical units, as last laid out; null if none.</summary>
     public UIElement? HitTest(Vector2 point) => HitLayers(point);
+
+    /// <summary>
+    /// Reads every binding in the tree (ADR 0167) and applies the values that
+    /// changed. <see cref="UpdateLayout"/> does it first, so the UI shows the
+    /// frame's values.
+    /// </summary>
+    public void UpdateBindings()
+    {
+        // By index: a binding's change can add or remove bound elements.
+        for (int i = 0; i < _bound.Count; ++i)
+        {
+            _bound[i].UpdateBindings();
+        }
+    }
+
+    internal void AddBound(UIElement element) => _bound.Add(element);
+
+    internal void RemoveBound(UIElement element) => _bound.Remove(element);
 
     internal void InvalidateLayout()
     {
