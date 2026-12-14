@@ -101,34 +101,49 @@ public static class GameUI
 
     private static void LoadTheme(AssetId wanted)
     {
-        Theme theme = Theme.CreateDefault();
-        if (!wanted.IsNone)
+        if (ReadTheme(wanted) is not { } theme)
         {
-            if (AssetSource.Read(wanted) is not { } bytes)
-            {
-                return; // not yet: the asset source isn't installed, or the asset isn't imported
-            }
-            try
-            {
-                // Its tokens first, then its styles, which may name them (as the editor's theme does).
-                Theme read = Theme.Load(bytes);
-                foreach ((string name, object value) in read.Tokens)
-                {
-                    theme.SetToken(name, value);
-                }
-                foreach (Style rule in read.Styles)
-                {
-                    theme.Add(rule);
-                }
-            }
-            catch (InvalidDataException exception)
-            {
-                Diagnostics.Log.Error($"Crucible.UI: the UI theme {wanted} can't be read ({exception.Message}): the default theme is used");
-            }
+            return; // not yet: the asset source isn't installed, or the asset isn't imported
         }
         Root.Theme = theme;
         _themeLoaded = wanted;
         _themeStale = false;
+    }
+
+    /// <summary>
+    /// The game's theme from a style asset over the default one (the layout
+    /// editor's preview too); the default alone for none, or if it can't be
+    /// read (logged). Null while the asset isn't there yet.
+    /// </summary>
+    internal static Theme? ReadTheme(AssetId wanted)
+    {
+        Theme theme = Theme.CreateDefault();
+        if (wanted.IsNone)
+        {
+            return theme;
+        }
+        if (AssetSource.Read(wanted) is not { } bytes)
+        {
+            return null;
+        }
+        try
+        {
+            // Its tokens first, then its styles, which may name them (as the editor's theme does).
+            Theme read = Theme.Load(bytes);
+            foreach ((string name, object value) in read.Tokens)
+            {
+                theme.SetToken(name, value);
+            }
+            foreach (Style rule in read.Styles)
+            {
+                theme.Add(rule);
+            }
+        }
+        catch (InvalidDataException exception)
+        {
+            Diagnostics.Log.Error($"Crucible.UI: the UI theme {wanted} can't be read ({exception.Message}): the default theme is used");
+        }
+        return theme;
     }
 
     private static void Insert()

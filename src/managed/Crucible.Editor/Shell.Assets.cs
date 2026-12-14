@@ -195,6 +195,7 @@ internal sealed partial class Shell
             AssetReimported?.Invoke(result.Id);
             GameUI.AssetChanged(result.Id); // the game's UI theme (ADR 0167)
             UILayout.AssetChanged(result.Id); // and its layouts, built again
+            UILayoutPreview.AssetReimported(); // and the layout editor's previews
             try
             {
                 if (RenderAssets.Reload(result.Id))

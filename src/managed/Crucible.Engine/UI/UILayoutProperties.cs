@@ -140,6 +140,70 @@ internal static class LayoutProperties
         return all;
     }
 
+    /// <summary>
+    /// What a property of an element of <paramref name="type"/> holds, for
+    /// the layout editor: the table's, else a styled property's by its value
+    /// type. Null if it has no property of that name.
+    /// </summary>
+    public static (LayoutValueKind Kind, string[] Choices, string AssetKind)? Describe(string name, Type type)
+    {
+        if (Find(name, type) is { } property)
+        {
+            return (property.Kind, property.Choices, property.AssetKind);
+        }
+        if (StyledProperty.Find(name) is not { } styled || !styled.AppliesTo(type))
+        {
+            return null;
+        }
+        Type value = styled.ValueType;
+        return value == typeof(float) ? (LayoutValueKind.Number, [], "")
+            : value == typeof(bool) ? (LayoutValueKind.Bool, [], "")
+            : value == typeof(Thickness) ? (LayoutValueKind.Thickness, [], "")
+            : value == typeof(Vector2) ? (LayoutValueKind.Vector2, [], "")
+            : value == typeof(Vector4) ? (name == "CornerRadii" ? LayoutValueKind.Vector4 : LayoutValueKind.Color, [], "")
+            : value == typeof(AssetId) ? (LayoutValueKind.Asset, [], name == "Font" ? "Font" : "")
+            : value.IsEnum ? (LayoutValueKind.Enum, Enum.GetNames(value), "")
+            : (LayoutValueKind.Text, [], "");
+    }
+
+    /// <summary>
+    /// The properties an element of <paramref name="type"/> can have in a
+    /// parent of <paramref name="parent"/> (null at the top), by name: its
+    /// place in that parent, the table's, then the styled ones.
+    /// </summary>
+    public static IReadOnlyList<string> Available(Type type, Type? parent)
+    {
+        List<string> names = [];
+        foreach (LayoutProperty property in All.Where(property => property.IsPlacement))
+        {
+            bool fits = property.Name switch
+            {
+                "Anchors" => parent is not null && typeof(AnchorPanel).IsAssignableFrom(parent),
+                "Dock" => parent is not null && typeof(DockPanel).IsAssignableFrom(parent),
+                _ => parent is not null && typeof(Grid).IsAssignableFrom(parent),
+            };
+            if (fits)
+            {
+                names.Add(property.Name);
+            }
+        }
+        foreach (LayoutProperty property in All.Where(property => !property.IsPlacement && property.AppliesTo(type)))
+        {
+            if (!names.Contains(property.Name))
+            {
+                names.Add(property.Name);
+            }
+        }
+        foreach (StyledProperty styled in StyledProperty.All.Where(styled => styled.AppliesTo(type)).OrderBy(styled => styled.Name, StringComparer.Ordinal))
+        {
+            if (!names.Contains(styled.Name))
+            {
+                names.Add(styled.Name);
+            }
+        }
+        return names;
+    }
+
     /// <summary>The order properties are applied in: the table's order (ranges before values), styled ones after.</summary>
     public static int Order(string name) =>
         _byName.TryGetValue(name, out List<LayoutProperty>? named) ? All.IndexOf(named[0]) : int.MaxValue;

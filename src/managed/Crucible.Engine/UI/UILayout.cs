@@ -170,7 +170,7 @@ public sealed class UILayout
     {
         EnsureEngineTypes();
         Dictionary<string, UIElement> named = new(StringComparer.Ordinal);
-        UIElement root = Create(node, named, reuse, isRoot: true, "");
+        UIElement root = Create(node, named, reuse, isRoot: true, "", null);
         UILayout layout = new(id, root);
         foreach ((string name, UIElement element) in named)
         {
@@ -179,8 +179,16 @@ public sealed class UILayout
         return layout;
     }
 
+    /// <summary>A file's elements, built, with which node made which (the layout editor's preview).</summary>
+    internal static UIElement Build(UILayoutNode node, Dictionary<UILayoutNode, UIElement> made)
+    {
+        EnsureEngineTypes();
+        return Create(node, new Dictionary<string, UIElement>(StringComparer.Ordinal), null, isRoot: true, "", made);
+    }
+
     private static UIElement Create(UILayoutNode node, Dictionary<string, UIElement> named,
-        (Dictionary<string, UIElement> Named, UIElement Root)? reuse, bool isRoot, string path)
+        (Dictionary<string, UIElement> Named, UIElement Root)? reuse, bool isRoot, string path,
+        Dictionary<UILayoutNode, UIElement>? made)
     {
         string where = node.Name.Length > 0 ? node.Name : path.Length > 0 ? path : "the top element";
         Type? type = TypeNamed(node.Type) ??
@@ -202,6 +210,7 @@ public sealed class UILayout
                 element = _types[node.Type].Create();
             }
         }
+        made?.Add(node, element);
         if (node.Name.Length > 0)
         {
             if (!named.TryAdd(node.Name, element))
@@ -227,7 +236,7 @@ public sealed class UILayout
         }
         for (int i = 0; i < node.Children.Count; ++i)
         {
-            UIElement child = Create(node.Children[i], named, reuse, isRoot: false, $"{where} > {node.Children[i].Type} {i + 1}");
+            UIElement child = Create(node.Children[i], named, reuse, isRoot: false, $"{where} > {node.Children[i].Type} {i + 1}", made);
             AddChild(element, child, where);
         }
         return element;

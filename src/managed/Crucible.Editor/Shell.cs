@@ -834,6 +834,7 @@ internal sealed partial class Shell
         RegisterPrefabCommands();
         RegisterPrefabWorkspace();
         RegisterAnimationStateMachineWorkspace();
+        RegisterUILayoutWorkspace();
         RegisterAssetCommands();
         RegisterPlayCommands();
         RegisterStandaloneCommands();

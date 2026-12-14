@@ -386,6 +386,7 @@ public sealed class AssetsPanel : EditorPanel
             create.Add("Folder", () => NewFolder(folder));
             create.Add("Scene", () => NewScene(folder));
             create.Add("Animation State Machine", () => _shell.CreateAnimationStateMachine(folder));
+            create.Add("UI Layout", () => _shell.CreateUILayout(folder));
         }
         _shell.AddAssetCreateItems(create, folder, beside);
         return create;
@@ -672,7 +673,7 @@ public sealed class AssetTile : UIElement
 
     /// <summary>
     /// Its kind, as its picture shows it: Folder, Model, Prefab, Texture,
-    /// Scene, Shader, Font, Style, Material, Sound, AnimationStateMachine, Chain, a
+    /// Scene, Shader, Font, Style, Material, Sound, AnimationStateMachine, Chain, UILayout, a
     /// plugin importer's name (Tilemap, Tileset), or File.
     /// </summary>
     public string Kind =>
@@ -682,7 +683,7 @@ public sealed class AssetTile : UIElement
         : Asset?.Importer switch
         {
             "Mesh" or "Fbx" => "Model",
-            "Texture" or "Shader" or "Font" or "Style" or "Material" or "Sound" or "AnimationStateMachine" or "Chain" => Asset.Importer,
+            "Texture" or "Shader" or "Font" or "Style" or "Material" or "Sound" or "AnimationStateMachine" or "Chain" or "UILayout" => Asset.Importer,
             // A plugin's importer with an icon (ADR 0138): Tilemap, Tileset.
             { } importer when ImporterIcons.ContainsKey(importer) => importer,
             _ => "File",
@@ -974,6 +975,7 @@ public sealed class AssetTile : UIElement
         "Style" => "palette",
         "Sound" => "audio-lines",
         "AnimationStateMachine" => "workflow",
+        "UILayout" => "layout-template",
         "Chain" => "spline",
         _ => ImporterIcons.GetValueOrDefault(kind, "file"),
     };
