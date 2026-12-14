@@ -6,3 +6,6 @@
 # Windows batch files need CRLF line endings to run reliably.
 *.cmd text eol=crlf
 *.bat text eol=crlf
+
+# The manual's PDF (scripts/make_manual_pdf.py) is binary.
+*.pdf binary

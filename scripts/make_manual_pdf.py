@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Makes the manual into one PDF: build/manual/CrucibleManual.pdf.
+"""Makes the manual into one PDF: docs/manual/CrucibleManual.pdf.
 
 Stitches docs/manual's pages, in reading order, into one HTML file
 (build/manual/CrucibleManual.html), with links between pages kept as links
 inside the document, then prints it to PDF with a Chromium-based browser
 (Edge, Chrome, or Chromium) without a window. Without one, it writes the
 HTML only: print that from any browser, or copy it to a machine that has
-one. Run it by hand:
+one. The PDF is checked in, beside the pages, for readers without the
+tools: run this again after changing the manual. Run it by hand:
 
     python3 scripts/make_manual_pdf.py [--browser <path>]
 
@@ -271,7 +272,7 @@ def main():
     if not browser:
         print("No Edge, Chrome, or Chromium found (or give --browser): print the HTML to PDF from a browser")
         return
-    pdf = OUT / "CrucibleManual.pdf"
+    pdf = MANUAL / "CrucibleManual.pdf"
     subprocess.run([browser, "--headless", "--disable-gpu", "--no-pdf-header-footer",
                     f"--print-to-pdf={pdf}", page.resolve().as_uri()],
                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
