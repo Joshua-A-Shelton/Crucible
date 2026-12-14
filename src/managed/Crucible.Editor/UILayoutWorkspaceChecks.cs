@@ -26,6 +26,7 @@ internal sealed class UILayoutWorkspaceChecks : GameSystem
 {
     private const string Red = "#e01010";
     private const string FontGuid = "4c8e2a61-3f9d-4b07-a5e1-6d2c9b8f0a13";
+    private const string TextureGuid = "7a3f5c19-2e8b-4d60-91c4-b5e7d2a8f036";
     private IEnumerator<int>? _script;
     private int _wait;
     private int _checks;
@@ -239,6 +240,40 @@ internal sealed class UILayoutWorkspaceChecks : GameSystem
         yield return 3;
         UILayoutWorkspace? again = Tab(shell, id);
         Check(again?.Layout?.Root.Children.FirstOrDefault()?.Name == "Play" && again.Problem.Length == 0, "opened again, it reads back");
+
+        // A layout's image holds its texture only while it's shown (ADR 0168), and a
+        // changed file that drops it lets go: a texture nothing else uses, so its
+        // handle goes stale once released.
+        string textures = Path.Combine(project.AssetsFolder, "Textures");
+        File.Copy(Path.Combine(textures, "Grass.png"), Path.Combine(textures, "UIGrass.png"), overwrite: true);
+        File.WriteAllText(Path.Combine(textures, "UIGrass.png.crmeta"), $$"""{ "Guid": "{{TextureGuid}}", "Importer": "Texture" }""");
+        shell.RefreshAssets();
+        yield return 2;
+        UILayout pictured = UILayout.Parse($$"""
+            { "Type": "StackPanel", "Children": [ { "Type": "Image", "Name": "Picture", "Texture": "{{TextureGuid}}", "Stretch": "Fill" } ] }
+            """);
+        Image picture = pictured.Find<Image>("Picture");
+        Check(picture.Texture.Generation == 0, "built but not shown, the image holds no texture");
+        UIRoot shown = new() { Content = pictured.Root };
+        TextureHandle held = picture.Texture;
+        for (int wait = 0; wait < 120 && !held.IsReady; ++wait)
+        {
+            yield return 1;
+        }
+        Check(held.IsReady, "shown, it acquires its texture");
+        pictured.Reload("""{ "Type": "StackPanel", "Children": [ { "Type": "Image", "Name": "Picture" } ] }""");
+        yield return 4;
+        Check(pictured.Find<Image>("Picture") == picture && picture.TextureAsset.IsNone && picture.Stretch == Stretch.Uniform && !held.IsReady,
+            "a changed file without the texture releases it, and Stretch goes back to its default");
+        pictured.Reload($$"""{ "Type": "StackPanel", "Children": [ { "Type": "Image", "Name": "Picture", "Texture": "{{TextureGuid}}" } ] }""");
+        held = picture.Texture;
+        for (int wait = 0; wait < 120 && !held.IsReady; ++wait)
+        {
+            yield return 1;
+        }
+        shown.Content = null;
+        yield return 4;
+        Check(held.Generation != 0 && !held.IsReady && picture.Texture.Generation == 0, "taken off the screen, it releases it");
     }
 
     private static UILayoutWorkspace? Tab(Shell shell, AssetId id) =>

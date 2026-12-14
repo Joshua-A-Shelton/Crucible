@@ -2765,3 +2765,4 @@ while building.
 |---|---|---|
 | `Assets/UI/Theme.crstyle` | File | A new project's UI theme, giving every element its font |
 | Added while building: `Assets/Fonts/NotoSans-Regular.ttf`, `Assets/Fonts/OFL.txt` (the font's own file names); `Shell.AddStarterUI`, `Shell.StarterFont`; `Theme.References()`, `UIRoot.TextLacksFont`, `UILayoutPreview.LacksFont` (internal); the toolbar's "No font: …" and the Log's "…has text but no font…" | Files, editor, engine | The starter font and the missing-font messages |
+| Added while building, not settled: `Image.TextureAsset` (the texture asset an image acquires while in a UI tree); internal `LayoutProperty.Reset` | Engine API | What a layout reload releases and resets (ADR 0168 addendum) |

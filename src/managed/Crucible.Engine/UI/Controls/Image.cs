@@ -25,13 +25,92 @@ public class Image : UIElement
     private Vector4 _tint = Vector4.One;
     private bool _pixelated;
 
+    private Assets.AssetId _textureAsset;
+    private bool _acquired;
+
+    /// <summary>
+    /// A texture the caller owns: set it, and release it when done. Setting
+    /// it lets go of a <see cref="TextureAsset"/>.
+    /// </summary>
     public TextureHandle Texture
     {
         get => _texture;
         set
         {
+            if (!_textureAsset.IsNone)
+            {
+                ReleaseTexture();
+                _textureAsset = default;
+            }
             _texture = value;
             InvalidateMeasure();
+        }
+    }
+
+    /// <summary>
+    /// A texture asset the image acquires while it's in a UI tree and
+    /// releases when it leaves, as text does its font (ADR 0168): what a
+    /// layout's <c>Texture</c> sets. None for <see cref="Texture"/> alone.
+    /// </summary>
+    public Assets.AssetId TextureAsset
+    {
+        get => _textureAsset;
+        set
+        {
+            if (value == _textureAsset)
+            {
+                return;
+            }
+            ReleaseTexture();
+            _texture = default;
+            _textureAsset = value;
+            if (Root is not null)
+            {
+                AcquireTexture();
+            }
+            InvalidateMeasure();
+        }
+    }
+
+    protected override void OnAttached(UIRoot root)
+    {
+        base.OnAttached(root);
+        AcquireTexture();
+    }
+
+    protected override void OnDetached(UIRoot root)
+    {
+        ReleaseTexture();
+        base.OnDetached(root);
+    }
+
+    private void AcquireTexture()
+    {
+        if (_textureAsset.IsNone || _acquired)
+        {
+            return;
+        }
+        // A missing texture draws nothing rather than failing the frame; it's reported.
+        try
+        {
+            _texture = RenderAssets.AcquireTexture(_textureAsset);
+            _acquired = true;
+        }
+        catch (CrucibleException exception)
+        {
+            Diagnostics.Log.Warning($"Crucible.UI: texture {_textureAsset} can't be used: {exception.Message}");
+            _texture = default;
+        }
+        InvalidateMeasure();
+    }
+
+    private void ReleaseTexture()
+    {
+        if (_acquired)
+        {
+            RenderAssets.ReleaseTexture(_texture);
+            _acquired = false;
+            _texture = default;
         }
     }
 

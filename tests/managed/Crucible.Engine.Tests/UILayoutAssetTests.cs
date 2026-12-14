@@ -110,6 +110,7 @@ public class UILayoutAssetTests
         Button play = layout.Find<Button>("Play");
         int gold = 5;
         title.Bind(() => gold, value => $"{value} G");
+        play.ToolTip = "Starts the game"; // set in code, and no file sets it
         // Play moves to the top, the title loses its class, the volume goes.
         layout.Reload("""
             {
@@ -128,6 +129,10 @@ public class UILayoutAssetTests
         await Assert.That(title.Classes.Contains("title")).IsFalse();
         await Assert.That(() => layout.Find<Slider>("Volume")).Throws<InvalidOperationException>();
         await Assert.That(layout.Find<StackPanel>("Menu").Background).IsEqualTo(Vector4.Zero); // set in code before, cleared
+        // What the old file set and the new one doesn't goes back to a new element's (ADR 0168); what code set stays.
+        await Assert.That(layout.Find<StackPanel>("Menu").Spacing).IsEqualTo(new StackPanel().Spacing);
+        await Assert.That(title.Text).IsEqualTo(""); // until its binding runs
+        await Assert.That(play.ToolTip).IsEqualTo("Starts the game");
         gold = 9;
         root.UpdateLayout(new Vector2(800, 600));
         await Assert.That(title.Text).IsEqualTo("9 G"); // its binding carried on (and handlers, on the same element)

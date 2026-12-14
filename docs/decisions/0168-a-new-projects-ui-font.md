@@ -70,3 +70,34 @@ Decided with the owner (2026-12-14): **a starter font in new projects.**
   font recorded), `GameUIChecks` (the warning, once),
   `UILayoutWorkspaceChecks` (the toolbar without a font, then quiet with
   one); `StyleImporterTests.TheFontsAThemeNamesAreRecorded`.
+
+## Addendum: what a layout reload leaves behind (2026-12-14)
+
+Two leftovers from ADR 0167 (open items), decided with the owner the same
+day:
+
+- **A table property a changed file drops goes back to its default.**
+  When a layout is built again, a kept element's styled values were
+  already cleared, but a layout-table property (`Text`, a slider's
+  `Minimum`, a spinner's `Options`) that the old file set and the new one
+  doesn't kept its old value. Now it's copied from a new element of the
+  same type. Only what the old file set is reset: a value that game code
+  set and no file did (a tooltip set in code) stays. Chosen over
+  resetting every table property, which would also wipe what code set.
+- **An image's texture follows the UI tree.** A layout's `Texture` called
+  `AcquireTexture` and nothing released it: every rebuild acquired it
+  again, and a dropped layout, or the editor's preview, kept it for good.
+  Now `Image.TextureAsset` (placeholder name) names the asset; the image
+  acquires it while it's in a root's tree and releases it when it leaves,
+  as `ShapedText` does a font. `Image.Texture` stays for a handle the
+  caller owns; setting it lets go of a `TextureAsset`. Chosen over
+  `UILayout` owning its textures with a `Release()` a game must
+  remember to call.
+
+As built: `LayoutProperty.Reset` (each table property copies its value
+from a fresh element), `UILayout` keeping the file it was built from;
+`Image.TextureAsset`, acquired in `OnAttached`, released in
+`OnDetached`. Checks: `UILayoutAssetTests` (dropped values reset, code's
+kept), `UILayoutWorkspaceChecks` (a texture not held before it's shown,
+released when a changed file drops it and when it's taken off the
+screen).

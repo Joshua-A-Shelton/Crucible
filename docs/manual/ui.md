@@ -412,11 +412,18 @@ again in place. Named elements of the same type, and the top element,
 are kept rather than made again, so code holding them, their bindings,
 and their handlers carry on. A kept element is emptied first: its
 children, classes, and styled values set on it go, and the file's are
-applied again. Two things stay as they were until the game restarts: a
-table property (a label's `Text`, a slider's range) the new file no
-longer sets keeps its last value, and textures the old layout acquired
-are released only when it's built again. A file that won't build is
-logged, and the layout is left as it was.
+applied again. A table property (a label's `Text`, a slider's range)
+that the old file set and the new one doesn't goes back to what a new
+element has; one that game code set and no file did, such as a tooltip
+set in code, is kept. A file that won't build is logged, and the layout
+is left as it was.
+
+An image's `Texture` in a layout names an asset, which the image
+acquires while it's in a UI tree and releases when it leaves, as text
+does its font: a layout you stop showing holds no textures, and one built
+but not yet shown holds none either. In code that's
+`Image.TextureAsset`; `Image.Texture` takes a texture handle that your
+code acquired and releases itself.
 
 #### Your own element types
 

@@ -27,7 +27,8 @@ internal enum LayoutValueKind
 /// can set, by its name), or one of the table's own, for what styles don't
 /// set: text, ranges, options, and an element's place in its parent.
 /// </summary>
-internal sealed class LayoutProperty(string name, Type owner, LayoutValueKind kind, Action<UIElement, JsonElement> apply)
+internal sealed class LayoutProperty(string name, Type owner, LayoutValueKind kind, Action<UIElement, JsonElement> apply,
+    Action<UIElement, UIElement> reset)
 {
     public string Name { get; } = name;
 
@@ -47,6 +48,9 @@ internal sealed class LayoutProperty(string name, Type owner, LayoutValueKind ki
 
     /// <summary>Applies a value; throws InvalidDataException naming what it expected.</summary>
     public void Apply(UIElement element, JsonElement value) => apply(element, value);
+
+    /// <summary>Back to what a new element has, copied from <paramref name="fresh"/>: a file stopped setting it (ADR 0168).</summary>
+    public void Reset(UIElement element, UIElement fresh) => reset(element, fresh);
 
     public bool AppliesTo(Type type) => Owner.IsAssignableFrom(type);
 }
@@ -69,65 +73,65 @@ internal static class LayoutProperties
         List<LayoutProperty> all =
         [
             // Every element.
-            new("ToolTip", typeof(UIElement), LayoutValueKind.Text, (e, v) => e.ToolTip = Text(v)),
-            new("IsFocusable", typeof(UIElement), LayoutValueKind.Bool, (e, v) => e.IsFocusable = Bool(v)),
-            new("TabIndex", typeof(UIElement), LayoutValueKind.Integer, (e, v) => e.TabIndex = Int(v)),
-            new("IsHitTestVisible", typeof(UIElement), LayoutValueKind.Bool, (e, v) => e.IsHitTestVisible = Bool(v)),
+            new("ToolTip", typeof(UIElement), LayoutValueKind.Text, (e, v) => e.ToolTip = Text(v), (e, f) => e.ToolTip = f.ToolTip),
+            new("IsFocusable", typeof(UIElement), LayoutValueKind.Bool, (e, v) => e.IsFocusable = Bool(v), (e, f) => e.IsFocusable = f.IsFocusable),
+            new("TabIndex", typeof(UIElement), LayoutValueKind.Integer, (e, v) => e.TabIndex = Int(v), (e, f) => e.TabIndex = f.TabIndex),
+            new("IsHitTestVisible", typeof(UIElement), LayoutValueKind.Bool, (e, v) => e.IsHitTestVisible = Bool(v), (e, f) => e.IsHitTestVisible = f.IsHitTestVisible),
             // Its place in its parent.
-            new("Anchors", typeof(UIElement), LayoutValueKind.Anchors, (e, v) => e.Anchors = ReadAnchors(v)) { IsPlacement = true },
-            new("Row", typeof(UIElement), LayoutValueKind.Integer, (e, v) => Grid.SetRow(e, Int(v))) { IsPlacement = true },
-            new("Column", typeof(UIElement), LayoutValueKind.Integer, (e, v) => Grid.SetColumn(e, Int(v))) { IsPlacement = true },
-            new("RowSpan", typeof(UIElement), LayoutValueKind.Integer, (e, v) => Grid.SetRowSpan(e, Int(v))) { IsPlacement = true },
-            new("ColumnSpan", typeof(UIElement), LayoutValueKind.Integer, (e, v) => Grid.SetColumnSpan(e, Int(v))) { IsPlacement = true },
-            new("Dock", typeof(UIElement), LayoutValueKind.Enum, (e, v) => DockPanel.SetDock(e, StyleValues.ReadEnum<Dock>(v)))
+            new("Anchors", typeof(UIElement), LayoutValueKind.Anchors, (e, v) => e.Anchors = ReadAnchors(v), (e, f) => e.Anchors = f.Anchors) { IsPlacement = true },
+            new("Row", typeof(UIElement), LayoutValueKind.Integer, (e, v) => Grid.SetRow(e, Int(v)), (e, f) => Grid.SetRow(e, f.GridRow)) { IsPlacement = true },
+            new("Column", typeof(UIElement), LayoutValueKind.Integer, (e, v) => Grid.SetColumn(e, Int(v)), (e, f) => Grid.SetColumn(e, f.GridColumn)) { IsPlacement = true },
+            new("RowSpan", typeof(UIElement), LayoutValueKind.Integer, (e, v) => Grid.SetRowSpan(e, Int(v)), (e, f) => Grid.SetRowSpan(e, f.GridRowSpan)) { IsPlacement = true },
+            new("ColumnSpan", typeof(UIElement), LayoutValueKind.Integer, (e, v) => Grid.SetColumnSpan(e, Int(v)), (e, f) => Grid.SetColumnSpan(e, f.GridColumnSpan)) { IsPlacement = true },
+            new("Dock", typeof(UIElement), LayoutValueKind.Enum, (e, v) => DockPanel.SetDock(e, StyleValues.ReadEnum<Dock>(v)), (e, f) => DockPanel.SetDock(e, f.DockSide))
             {
                 IsPlacement = true, Choices = Enum.GetNames<Dock>(),
             },
             // Panels.
-            new("Orientation", typeof(StackPanel), LayoutValueKind.Enum, (e, v) => ((StackPanel)e).Orientation = StyleValues.ReadEnum<Orientation>(v))
+            new("Orientation", typeof(StackPanel), LayoutValueKind.Enum, (e, v) => ((StackPanel)e).Orientation = StyleValues.ReadEnum<Orientation>(v), (e, f) => ((StackPanel)e).Orientation = ((StackPanel)f).Orientation)
             {
                 Choices = Enum.GetNames<Orientation>(),
             },
-            new("Spacing", typeof(StackPanel), LayoutValueKind.Number, (e, v) => ((StackPanel)e).Spacing = StyleValues.ReadFloat(v)),
-            new("Columns", typeof(Grid), LayoutValueKind.GridLengths, (e, v) => Lengths(((Grid)e).Columns, v)),
-            new("Rows", typeof(Grid), LayoutValueKind.GridLengths, (e, v) => Lengths(((Grid)e).Rows, v)),
-            new("ColumnSpacing", typeof(Grid), LayoutValueKind.Number, (e, v) => ((Grid)e).ColumnSpacing = StyleValues.ReadFloat(v)),
-            new("RowSpacing", typeof(Grid), LayoutValueKind.Number, (e, v) => ((Grid)e).RowSpacing = StyleValues.ReadFloat(v)),
+            new("Spacing", typeof(StackPanel), LayoutValueKind.Number, (e, v) => ((StackPanel)e).Spacing = StyleValues.ReadFloat(v), (e, f) => ((StackPanel)e).Spacing = ((StackPanel)f).Spacing),
+            new("Columns", typeof(Grid), LayoutValueKind.GridLengths, (e, v) => Lengths(((Grid)e).Columns, v), (e, _) => ((Grid)e).Columns.Clear()),
+            new("Rows", typeof(Grid), LayoutValueKind.GridLengths, (e, v) => Lengths(((Grid)e).Rows, v), (e, _) => ((Grid)e).Rows.Clear()),
+            new("ColumnSpacing", typeof(Grid), LayoutValueKind.Number, (e, v) => ((Grid)e).ColumnSpacing = StyleValues.ReadFloat(v), (e, f) => ((Grid)e).ColumnSpacing = ((Grid)f).ColumnSpacing),
+            new("RowSpacing", typeof(Grid), LayoutValueKind.Number, (e, v) => ((Grid)e).RowSpacing = StyleValues.ReadFloat(v), (e, f) => ((Grid)e).RowSpacing = ((Grid)f).RowSpacing),
             // Text.
-            new("Text", typeof(Label), LayoutValueKind.Text, (e, v) => ((Label)e).Text = Text(v)),
-            new("Wrap", typeof(Label), LayoutValueKind.Bool, (e, v) => ((Label)e).Wrap = Bool(v)),
-            new("Text", typeof(ButtonBase), LayoutValueKind.Text, (e, v) => ((ButtonBase)e).Text = Text(v)),
-            new("IsOn", typeof(Toggle), LayoutValueKind.Bool, (e, v) => ((Toggle)e).IsOn = Bool(v)),
-            new("Text", typeof(TextField), LayoutValueKind.Text, (e, v) => ((TextField)e).Text = Text(v)),
-            new("Multiline", typeof(TextField), LayoutValueKind.Bool, (e, v) => ((TextField)e).Multiline = Bool(v)),
-            new("IsReadOnly", typeof(TextField), LayoutValueKind.Bool, (e, v) => ((TextField)e).IsReadOnly = Bool(v)),
+            new("Text", typeof(Label), LayoutValueKind.Text, (e, v) => ((Label)e).Text = Text(v), (e, f) => ((Label)e).Text = ((Label)f).Text),
+            new("Wrap", typeof(Label), LayoutValueKind.Bool, (e, v) => ((Label)e).Wrap = Bool(v), (e, f) => ((Label)e).Wrap = ((Label)f).Wrap),
+            new("Text", typeof(ButtonBase), LayoutValueKind.Text, (e, v) => ((ButtonBase)e).Text = Text(v), (e, f) => ((ButtonBase)e).Text = ((ButtonBase)f).Text),
+            new("IsOn", typeof(Toggle), LayoutValueKind.Bool, (e, v) => ((Toggle)e).IsOn = Bool(v), (e, f) => ((Toggle)e).IsOn = ((Toggle)f).IsOn),
+            new("Text", typeof(TextField), LayoutValueKind.Text, (e, v) => ((TextField)e).Text = Text(v), (e, f) => ((TextField)e).Text = ((TextField)f).Text),
+            new("Multiline", typeof(TextField), LayoutValueKind.Bool, (e, v) => ((TextField)e).Multiline = Bool(v), (e, f) => ((TextField)e).Multiline = ((TextField)f).Multiline),
+            new("IsReadOnly", typeof(TextField), LayoutValueKind.Bool, (e, v) => ((TextField)e).IsReadOnly = Bool(v), (e, f) => ((TextField)e).IsReadOnly = ((TextField)f).IsReadOnly),
             // Ranges: the range first, so the value isn't clamped to the old one.
-            new("Minimum", typeof(Slider), LayoutValueKind.Number, (e, v) => ((Slider)e).Minimum = StyleValues.ReadFloat(v)),
-            new("Maximum", typeof(Slider), LayoutValueKind.Number, (e, v) => ((Slider)e).Maximum = StyleValues.ReadFloat(v)),
-            new("Step", typeof(Slider), LayoutValueKind.Number, (e, v) => ((Slider)e).Step = StyleValues.ReadFloat(v)),
-            new("Value", typeof(Slider), LayoutValueKind.Number, (e, v) => ((Slider)e).Value = StyleValues.ReadFloat(v)),
-            new("Minimum", typeof(NumberField), LayoutValueKind.Number, (e, v) => ((NumberField)e).Minimum = Double(v)),
-            new("Maximum", typeof(NumberField), LayoutValueKind.Number, (e, v) => ((NumberField)e).Maximum = Double(v)),
-            new("Step", typeof(NumberField), LayoutValueKind.Number, (e, v) => ((NumberField)e).Step = Double(v)),
-            new("Value", typeof(NumberField), LayoutValueKind.Number, (e, v) => ((NumberField)e).Value = Double(v)),
+            new("Minimum", typeof(Slider), LayoutValueKind.Number, (e, v) => ((Slider)e).Minimum = StyleValues.ReadFloat(v), (e, f) => ((Slider)e).Minimum = ((Slider)f).Minimum),
+            new("Maximum", typeof(Slider), LayoutValueKind.Number, (e, v) => ((Slider)e).Maximum = StyleValues.ReadFloat(v), (e, f) => ((Slider)e).Maximum = ((Slider)f).Maximum),
+            new("Step", typeof(Slider), LayoutValueKind.Number, (e, v) => ((Slider)e).Step = StyleValues.ReadFloat(v), (e, f) => ((Slider)e).Step = ((Slider)f).Step),
+            new("Value", typeof(Slider), LayoutValueKind.Number, (e, v) => ((Slider)e).Value = StyleValues.ReadFloat(v), (e, f) => ((Slider)e).Value = ((Slider)f).Value),
+            new("Minimum", typeof(NumberField), LayoutValueKind.Number, (e, v) => ((NumberField)e).Minimum = Double(v), (e, f) => ((NumberField)e).Minimum = ((NumberField)f).Minimum),
+            new("Maximum", typeof(NumberField), LayoutValueKind.Number, (e, v) => ((NumberField)e).Maximum = Double(v), (e, f) => ((NumberField)e).Maximum = ((NumberField)f).Maximum),
+            new("Step", typeof(NumberField), LayoutValueKind.Number, (e, v) => ((NumberField)e).Step = Double(v), (e, f) => ((NumberField)e).Step = ((NumberField)f).Step),
+            new("Value", typeof(NumberField), LayoutValueKind.Number, (e, v) => ((NumberField)e).Value = Double(v), (e, f) => ((NumberField)e).Value = ((NumberField)f).Value),
             // Choices: the options first, so the index is in range.
-            new("Options", typeof(Spinner), LayoutValueKind.TextList, (e, v) => ((Spinner)e).Options = TextList(v)),
-            new("SelectedIndex", typeof(Spinner), LayoutValueKind.Integer, (e, v) => ((Spinner)e).SelectedIndex = Int(v)),
-            new("Wraps", typeof(Spinner), LayoutValueKind.Bool, (e, v) => ((Spinner)e).Wraps = Bool(v)),
-            new("Options", typeof(ComboBox), LayoutValueKind.TextList, (e, v) => ((ComboBox)e).Options = TextList(v)),
-            new("SelectedIndex", typeof(ComboBox), LayoutValueKind.Integer, (e, v) => ((ComboBox)e).SelectedIndex = Int(v)),
-            new("EstimatedItemHeight", typeof(ListBox), LayoutValueKind.Number, (e, v) => ((ListBox)e).EstimatedItemHeight = StyleValues.ReadFloat(v)),
+            new("Options", typeof(Spinner), LayoutValueKind.TextList, (e, v) => ((Spinner)e).Options = TextList(v), (e, f) => ((Spinner)e).Options = ((Spinner)f).Options),
+            new("SelectedIndex", typeof(Spinner), LayoutValueKind.Integer, (e, v) => ((Spinner)e).SelectedIndex = Int(v), (e, f) => ((Spinner)e).SelectedIndex = ((Spinner)f).SelectedIndex),
+            new("Wraps", typeof(Spinner), LayoutValueKind.Bool, (e, v) => ((Spinner)e).Wraps = Bool(v), (e, f) => ((Spinner)e).Wraps = ((Spinner)f).Wraps),
+            new("Options", typeof(ComboBox), LayoutValueKind.TextList, (e, v) => ((ComboBox)e).Options = TextList(v), (e, f) => ((ComboBox)e).Options = ((ComboBox)f).Options),
+            new("SelectedIndex", typeof(ComboBox), LayoutValueKind.Integer, (e, v) => ((ComboBox)e).SelectedIndex = Int(v), (e, f) => ((ComboBox)e).SelectedIndex = ((ComboBox)f).SelectedIndex),
+            new("EstimatedItemHeight", typeof(ListBox), LayoutValueKind.Number, (e, v) => ((ListBox)e).EstimatedItemHeight = StyleValues.ReadFloat(v), (e, f) => ((ListBox)e).EstimatedItemHeight = ((ListBox)f).EstimatedItemHeight),
             // Images.
-            new("Texture", typeof(Image), LayoutValueKind.Asset, (e, v) => ((Image)e).Texture = Render.RenderAssets.AcquireTexture(StyleValues.ReadAssetId(v)))
+            new("Texture", typeof(Image), LayoutValueKind.Asset, (e, v) => ((Image)e).TextureAsset = StyleValues.ReadAssetId(v), (e, _) => ((Image)e).TextureAsset = AssetId.None)
             {
                 AssetKind = "Texture",
             },
-            new("Stretch", typeof(Image), LayoutValueKind.Enum, (e, v) => ((Image)e).Stretch = StyleValues.ReadEnum<Stretch>(v))
+            new("Stretch", typeof(Image), LayoutValueKind.Enum, (e, v) => ((Image)e).Stretch = StyleValues.ReadEnum<Stretch>(v), (e, f) => ((Image)e).Stretch = ((Image)f).Stretch)
             {
                 Choices = Enum.GetNames<Stretch>(),
             },
-            new("SliceInsets", typeof(Image), LayoutValueKind.Thickness, (e, v) => ((Image)e).SliceInsets = StyleValues.ReadThickness(v)),
-            new("Pixelated", typeof(Image), LayoutValueKind.Bool, (e, v) => ((Image)e).Pixelated = Bool(v)),
+            new("SliceInsets", typeof(Image), LayoutValueKind.Thickness, (e, v) => ((Image)e).SliceInsets = StyleValues.ReadThickness(v), (e, f) => ((Image)e).SliceInsets = ((Image)f).SliceInsets),
+            new("Pixelated", typeof(Image), LayoutValueKind.Bool, (e, v) => ((Image)e).Pixelated = Bool(v), (e, f) => ((Image)e).Pixelated = ((Image)f).Pixelated),
         ];
         foreach (LayoutProperty property in all)
         {

@@ -130,7 +130,8 @@ like the animation state machine editor (ADR 0165), opened from a `.crui`
     type, and the top element, are kept, so code holding them, their
     bindings, and their handlers carry on. Values set on them in code
     through styled properties are cleared; others (a label's text set in
-    code) stay until the file sets them.
+    code) stay until the file sets them. ADR 0168 resets the table
+    properties a changed file drops, and releases images' textures.
   - The preview also offers 2560×1440 and 1080×1920 (portrait).
   - The engine ships no font for game UI: a root's text needs a theme
     that sets `Font`, or a `DefaultFont` set in code. The preview falls

@@ -26,10 +26,14 @@ public sealed class UILayout
 
     private readonly Dictionary<string, UIElement> _named = new(StringComparer.Ordinal);
 
-    private UILayout(AssetId id, UIElement root)
+    // The file it was last built from: what a kept element had, so what a changed file drops goes back.
+    private UILayoutNode _node;
+
+    private UILayout(AssetId id, UIElement root, UILayoutNode node)
     {
         Id = id;
         Root = root;
+        _node = node;
     }
 
     /// <summary>The asset it was loaded from; none for one parsed from text.</summary>
@@ -153,11 +157,22 @@ public sealed class UILayout
 
     // Built again from a changed file: named elements of the same type, and
     // the top element, are kept (emptied, then filled from the file), so code
-    // holding them, their bindings, and their handlers carry on.
+    // holding them, their bindings, and their handlers carry on. What the
+    // old file set and the new one doesn't goes back to its default (ADR
+    // 0168); what code set and no file did stays.
     private void Rebuild(UILayoutNode node)
     {
         Dictionary<string, UIElement> keep = new(_named, StringComparer.Ordinal);
-        UILayout built = Build(Id, node, (keep, Root));
+        Dictionary<string, UILayoutNode> was = new(StringComparer.Ordinal);
+        foreach ((UILayoutNode each, _) in _node.Walk())
+        {
+            if (each.Name.Length > 0)
+            {
+                was.TryAdd(each.Name, each);
+            }
+        }
+        UILayout built = Build(Id, node, new Reuse(keep, Root, was, _node));
+        _node = node;
         _named.Clear();
         foreach ((string name, UIElement element) in built._named)
         {
@@ -166,12 +181,16 @@ public sealed class UILayout
         Root = built.Root;
     }
 
-    private static UILayout Build(AssetId id, UILayoutNode node, (Dictionary<string, UIElement> Named, UIElement Root)? reuse)
+    // What a rebuild keeps: the elements, and the file nodes they were built from.
+    private sealed record Reuse(Dictionary<string, UIElement> Named, UIElement Root,
+        Dictionary<string, UILayoutNode> Nodes, UILayoutNode RootNode);
+
+    private static UILayout Build(AssetId id, UILayoutNode node, Reuse? reuse)
     {
         EnsureEngineTypes();
         Dictionary<string, UIElement> named = new(StringComparer.Ordinal);
         UIElement root = Create(node, named, reuse, isRoot: true, "", null);
-        UILayout layout = new(id, root);
+        UILayout layout = new(id, root, node);
         foreach ((string name, UIElement element) in named)
         {
             layout._named[name] = element;
@@ -187,7 +206,7 @@ public sealed class UILayout
     }
 
     private static UIElement Create(UILayoutNode node, Dictionary<string, UIElement> named,
-        (Dictionary<string, UIElement> Named, UIElement Root)? reuse, bool isRoot, string path,
+        Reuse? reuse, bool isRoot, string path,
         Dictionary<UILayoutNode, UIElement>? made)
     {
         string where = node.Name.Length > 0 ? node.Name : path.Length > 0 ? path : "the top element";
@@ -201,6 +220,11 @@ public sealed class UILayout
             {
                 element = candidate;
                 Detach(element);
+                UILayoutNode? before = isRoot ? old.RootNode : old.Nodes.GetValueOrDefault(node.Name);
+                if (before is not null)
+                {
+                    ResetDropped(element, before, node);
+                }
             }
         }
         if (element is null)
@@ -240,6 +264,29 @@ public sealed class UILayout
             AddChild(element, child, where);
         }
         return element;
+    }
+
+    // The layout table's properties the old node set and the new one doesn't,
+    // back to a new element's values. Styled ones were cleared already.
+    private static void ResetDropped(UIElement element, UILayoutNode before, UILayoutNode after)
+    {
+        UIElement? fresh = null;
+        foreach ((string name, _) in before.Properties)
+        {
+            if (after.Properties.Any(property => property.Key == name) ||
+                LayoutProperties.Find(name, element.GetType()) is not { } property)
+            {
+                continue;
+            }
+            if (fresh is null)
+            {
+                lock (_types)
+                {
+                    fresh = _types[after.Type].Create();
+                }
+            }
+            property.Reset(element, fresh);
+        }
     }
 
     /// <summary>A property by name: the layout table's, else a styled property the element has.</summary>

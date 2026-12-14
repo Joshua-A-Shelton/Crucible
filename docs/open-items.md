@@ -128,13 +128,6 @@ plugin should cost what it cost in the core. The editor may pay a little
   systems. Needs a hook (an attribute or a generated partial method) and
   names; the manual (systems-and-the-frame.md §3.5) says it's missing.
 
-- UI layout reloads leave some values (ADR 0167, 2026-12-14): an element
-  kept on reload has its styled values cleared, but properties from the
-  layout table that the new file no longer sets (a label's `Text`, a
-  slider's range) keep their old values until restarted; and textures a
-  layout's images acquire are released only when it's built again, not
-  when the layout is dropped.
-
 - No profiler (found writing the manual, 2026-12-14): nothing shows
   per-system or per-pass CPU or GPU timings, or frame times, in the
   editor or a game; the GPU's finishing time is stamped per frame only
