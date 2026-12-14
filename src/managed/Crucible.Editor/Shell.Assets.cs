@@ -194,6 +194,7 @@ internal sealed partial class Shell
             // Physics2D plugin a chain's points (ADR 0095, 0159).
             AssetReimported?.Invoke(result.Id);
             GameUI.AssetChanged(result.Id); // the game's UI theme (ADR 0167)
+            UILayout.AssetChanged(result.Id); // and its layouts, built again
             try
             {
                 if (RenderAssets.Reload(result.Id))

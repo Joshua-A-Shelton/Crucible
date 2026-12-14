@@ -34,6 +34,8 @@
     <InternalsVisibleTo Include="Crucible.Engine.Tests" />
     <!-- The editor's undo reads and writes saved components as JSON (ADR 0068). -->
     <InternalsVisibleTo Include="Crucible.Editor" />
+    <!-- The UI layout importer reads layouts as the runtime does (ADR 0167). -->
+    <InternalsVisibleTo Include="Crucible.Assets" />
     <InternalsVisibleTo Include="Crucible.Engine.HotReloadTests" />
     <!-- The Physics plugins' tests moved out of Crucible.Engine.Tests with them (ADR 0156, 0159). -->
     <InternalsVisibleTo Include="Physics.Tests" />

@@ -51,6 +51,18 @@ public abstract class StyledProperty
 
     internal static int Count => _all.Count;
 
+    /// <summary>Every property registered so far (a type's register as it's first used).</summary>
+    internal static StyledProperty[] All
+    {
+        get
+        {
+            lock (_all)
+            {
+                return [.. _all];
+            }
+        }
+    }
+
     /// <summary>A registered property by name, or null.</summary>
     public static StyledProperty? Find(string name)
     {
@@ -66,6 +78,12 @@ public abstract class StyledProperty
 
     // The type of value it holds.
     internal abstract Type ValueType { get; }
+
+    // A layout's value (ADR 0167), read from JSON as a theme's is, set on an element as code sets it.
+    internal abstract void SetFromJson(UIElement element, JsonElement value);
+
+    // Whether an element of this type has it.
+    internal bool AppliesTo(Type type) => Owner.IsAssignableFrom(type);
 
     internal abstract ValueSlot CreateSlot();
 }
@@ -101,6 +119,8 @@ public sealed class StyledProperty<T> : StyledProperty
 
     internal override Type ValueType => typeof(T);
 
+    internal override void SetFromJson(UIElement element, JsonElement value) => element.SetValue(this, _readJson(value));
+
     internal override ValueSlot CreateSlot() => new ValueSlot<T>(this);
 }
 
@@ -118,6 +138,9 @@ internal abstract class ValueSlot
         double now);
 
     public abstract void SetLocal(object value);
+
+    // Forgets the value set in code, as ClearValue does.
+    public abstract void ClearLocal(UIElement element);
 }
 
 internal sealed class ValueSlot<T>(StyledProperty<T> property) : ValueSlot
@@ -150,6 +173,8 @@ internal sealed class ValueSlot<T>(StyledProperty<T> property) : ValueSlot
         Local = (T)value;
         HasLocal = true;
     }
+
+    public override void ClearLocal(UIElement element) => element.ClearValue(property);
 }
 
 /// <summary>JSON readers and blends for the standard styled-property types (ADR 0061).</summary>

@@ -238,7 +238,8 @@ public static class GameLoader
     internal static Registrations CreateRegistrations(Assembly assembly) => new(
         Create<ISystemRegistration>(assembly.GetCustomAttribute<SystemRegistrationAttribute>()?.RegistrationType),
         Create<IComponentRegistration>(assembly.GetCustomAttribute<ComponentRegistrationAttribute>()?.RegistrationType),
-        Create<IServiceRegistration>(assembly.GetCustomAttribute<ServiceRegistrationAttribute>()?.RegistrationType));
+        Create<IServiceRegistration>(assembly.GetCustomAttribute<ServiceRegistrationAttribute>()?.RegistrationType),
+        Create<UI.IUIElementRegistration>(assembly.GetCustomAttribute<UI.UIElementRegistrationAttribute>()?.RegistrationType));
 
     // The game's own loop driver (ADR 0076), if it names one.
     [return: DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)]
@@ -351,6 +352,8 @@ public sealed class LoadedGame
         foreach (Registrations registrations in Live)
         {
             registrations.Components?.Register();
+            // Its UI element types, for layouts (ADR 0167).
+            registrations.UIElements?.Register();
         }
     }
 
@@ -403,6 +406,8 @@ public sealed class LoadedGame
         RenderSchedule.Forget(context);
         // And the scene-loaded handlers (ADR 0144).
         Scenes.Scene.Forget(context);
+        // And the UI layouts' element types (ADR 0167).
+        UI.UILayout.Forget(context);
         context.Unload();
         return weak;
     }
@@ -412,7 +417,8 @@ public sealed class LoadedGame
 internal sealed record Registrations(
     ISystemRegistration? Systems,
     IComponentRegistration? Components,
-    IServiceRegistration? Services);
+    IServiceRegistration? Services,
+    UI.IUIElementRegistration? UIElements);
 
 /// <summary>
 /// What <see cref="GameLoader.Load(GameFiles)"/> loads (ADR 0118): the game's
@@ -464,6 +470,8 @@ public sealed class LoadedPlugins
         RenderSchedule.Forget(context);
         // And the scene-loaded handlers (ADR 0144).
         Scenes.Scene.Forget(context);
+        // And the UI layouts' element types (ADR 0167).
+        UI.UILayout.Forget(context);
         context.Unload();
         return weak;
     }

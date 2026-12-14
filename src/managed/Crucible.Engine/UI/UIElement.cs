@@ -90,6 +90,9 @@ public partial class UIElement
 
     public UIElement? Parent { get; private set; }
 
+    /// <summary>The name a layout gives it (ADR 0167), which <see cref="UILayout.Find{T}"/> looks up; empty for none.</summary>
+    public string Name { get; set => field = value ?? ""; } = "";
+
     /// <summary>The root whose tree (or popup layer) it is in, or null.</summary>
     public UIRoot? Root { get; private set; }
 
@@ -734,6 +737,18 @@ public partial class UIElement
         slot.HasLocal = true;
         StopAnimation(slot);
         Changed(property, before, value);
+    }
+
+    // Every value set in code forgotten (a layout element built again, ADR 0167).
+    internal void ClearLocalValues()
+    {
+        foreach (ValueSlot? slot in _slots)
+        {
+            if (slot is { HasLocal: true })
+            {
+                slot.ClearLocal(this);
+            }
+        }
     }
 
     /// <summary>Forgets the value set in code: the style's (or the default) shows again.</summary>

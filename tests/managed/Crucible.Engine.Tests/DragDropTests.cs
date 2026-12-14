@@ -26,8 +26,6 @@ public class DragDropTests
             Height = 40;
         }
 
-        public string Name { get; }
-
         protected override void OnDragEnter(DragEvent e) => Log.Add($"enter {e.Payload}");
 
         protected override void OnDragOver(DragEvent e)
