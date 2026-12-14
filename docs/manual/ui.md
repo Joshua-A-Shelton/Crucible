@@ -4,7 +4,8 @@ Crucible has one UI system, used by games and by the editor alike: the
 editor's every panel, menu, and field is built from the same elements a
 game's menus and HUD are. This chapter covers how it's designed, the
 elements and layout, styling with themes, input and gamepad navigation,
-animation, custom drawing, and putting UI in a game.
+animation, custom drawing, putting UI in a game, binding values to
+controls, layout files, and the layout editor.
 
 ## 10.1 Design
 
@@ -212,44 +213,242 @@ instead.
 
 ## 10.8 UI in a game
 
-A **`UIRoot`** puts a tree on a window: it's a render step, drawn after
-the scene's image is finished.
+### The game's root
+
+The engine keeps one **`UIRoot`** for the game, **`GameUI.Root`**. A
+game sets its `Content`; the engine does the rest:
+
+- it gives the root the game's window (its input and display scale);
+- it adds the root to the render schedule as a step named "UI", right
+  after Tonemap, so UI is drawn over the finished image with its colours
+  exactly as styled. The step is added the first time the root has
+  content;
+- it themes the root from the project's **UI Theme** (Build Settings): a
+  `.crstyle` asset whose tokens and styles are layered over the default
+  theme. With none set, the default theme alone is used;
+- it clears the root's content when the game stops, so the editor's next
+  Play starts empty.
 
 ```csharp
 [System(Phases.Update)]
-public sealed class GameUi : GameSystem
+public sealed class Hud : GameSystem
 {
-    private readonly UIRoot _root = new();
-    private readonly Label _score = new("Score 0");
-
     public override void Start(FrameContext context)
     {
-        AnchorPanel hud = new();
-        AnchorPanel.SetAnchors(_score, Anchors.At(new Vector2(1, 0), new Vector2(-24, 24)));
-        hud.Add(_score);
-        _root.Content = hud;
-        _root.Window = context.Window;                                  // its input, and its display scale
-        if (AssetSource.Read(MyStyles.Hud) is { } style)                // a .crstyle's imported bytes
-        {
-            Theme theme = Theme.CreateDefault();
-            foreach (Style rule in Theme.Load(style).Styles) theme.Add(rule);
-            _root.Theme = theme;
-        }
-        RenderSchedule.Default.InsertAfter("Tonemap", "UI", _root);    // drawn over the finished image
+        Label score = new();
+        score.Bind(() => Score, value => $"Score {value}");   // §10.9
+        AnchorPanel page = new();
+        AnchorPanel.SetAnchors(score, Anchors.At(new Vector2(1, 0), new Vector2(-24, 24)));
+        page.Add(score);
+        GameUI.Root.Content = page;
     }
-
-    public override void Update(FrameContext context) => _score.Text = $"Score {Score}";
-
-    public override void Stop(FrameContext context) => RenderSchedule.Default.Remove("UI");
 }
 ```
 
-Once a root has a window, the engine's `UIInputSystem` feeds it that
-window's events each frame. UI is drawn after tonemapping, so its
-colours are exactly as styled. The **UiShowcase** sample builds a full
-menu this way (screens, options with every kind of control, a quit
-dialog, gamepad navigation) and checks it headlessly at several display
-scales.
+In the editor's Play the root is drawn only on the Game panel's image,
+not on the Scene views, and pointer positions are taken relative to the
+panel and scaled to the game's image, so clicks land where they look.
+The root takes input only while the Game panel has it (after a click in
+the panel). Saving the UI Theme's file reloads the theme while playing.
 
-Every game repeats this wiring for now; the engine doesn't yet provide a
-game UI root of its own, which is an open item.
+**Fonts.** The engine ships no font for game UI. Text is drawn only if
+the theme sets `Font` (for example on `Label`) or code sets
+`GameUI.Root.DefaultFont`; without either, labels and buttons show no
+text. The layout editor's preview (§10.10) falls back to the editor's
+font, so check text in the Game panel too.
+
+A game that wants a root of its own (a second window, or a root drawn on
+its own surface) still makes a `UIRoot` itself, as the **UiShowcase**
+sample does. If the render schedule already has a step named "UI" (a
+game written before `GameUI` existed), `GameUI.Root` isn't added and a
+warning says so.
+
+### 10.9 Binding values
+
+A **binding** keeps a control showing a value: a function the UI calls
+once a frame, touching the control only when the value changed.
+
+```csharp
+health.Bind(() => world.Get<Health>(player).Current, value => $"HP {value}");
+title.Bind(() => quest.Title);                                   // text as is
+volume.Bind(() => settings.Volume, value => settings.Volume = value);   // two-way
+difficulty.Bind(() => settings.Difficulty, index => settings.Difficulty = index);
+```
+
+- **Labels** bind text, or any value with a format function; **buttons**
+  bind their text.
+- **Inputs** (`Toggle`, `Slider`, `NumberField`, `Spinner`, `ComboBox`,
+  `TextField`) take a second function that writes the user's change
+  back. A text field isn't overwritten while it has focus,
+  so typing isn't interrupted.
+- **Any element** can watch a value and apply it however it likes:
+  `panel.Watch(() => player.IsDead, dead => panel.Visibility = dead ?
+  Visibility.Visible : Visibility.Collapsed)`.
+- **Lists** bind a count and a function that fills one item:
+  `inventory.BindItems(() => items.Count, (item, index) => ...)`. When
+  the count changes the list's rows are made again; otherwise only the
+  rows on screen are refilled each frame.
+
+`Bind` and `Watch` return a `UIBinding`; `binding.Remove()` stops it,
+and `element.Unbind()` removes all of an element's. Bindings run in
+`UIRoot.UpdateBindings`, which the root calls at the start of each
+layout pass, so they only run while the element is in a root.
+
+**Cost.** A binding is polled: its function runs every frame even when
+nothing changed. Values are compared without boxing, and text is
+formatted again only when the value changed, so an unchanged binding
+allocates nothing. A HUD with tens of bindings costs nothing you'll see;
+a screen with thousands should bind only what's visible. Polling is
+deliberate: game state lives in plain struct components, which can't
+raise change events, and a polled function reads them where they are.
+
+### 10.10 Layout files
+
+A screen's arrangement can live in a **UI Layout** asset, a `.crui`
+file, instead of code. The file holds the elements; code finds the named
+ones and gives them behaviour:
+
+```csharp
+UILayout menu = UILayout.Load(MyUi.MainMenu);
+menu.Find<Button>("Play").Clicked += _ => StartGame();
+menu.Find<Slider>("Volume").Bind(() => settings.Volume, value => settings.Volume = value);
+GameUI.Root.Content = menu.Root;
+```
+
+`Find<T>` throws if there's no element of that name, or it isn't a `T`,
+so a renamed element fails loudly where it's used. A layout loads under
+NativeAOT: the element types it can name are registered by generated
+code (§10.10.3).
+
+#### The file
+
+A `.crui` is JSON: one element, with its children inside it.
+
+```json
+{
+  "Type": "AnchorPanel",
+  "Children": [
+    {
+      "Type": "StackPanel", "Name": "Menu", "Classes": ["panel"],
+      "Anchors": "Center", "Width": 320, "Spacing": 12,
+      "Children": [
+        { "Type": "Label", "Text": "Crucible", "Classes": ["title"] },
+        { "Type": "Button", "Name": "Play", "Text": "Play" },
+        { "Type": "Slider", "Name": "Volume", "Minimum": 0, "Maximum": 100, "Value": 70 },
+        {
+          "Type": "Grid", "Columns": [120, "*"], "Rows": ["Auto"], "ColumnSpacing": 8,
+          "Children": [
+            { "Type": "Label", "Text": "Name" },
+            { "Type": "TextField", "Name": "PlayerName", "Column": 1 }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- **`Type`** is required: an engine control by its class name
+  (`Button`), or a game's own by its full name (`MyGame.UI.HealthBar`).
+- **`Name`** is optional, and unique in the file: what `Find` looks for.
+- **`Classes`** are the theme's classes it has (§10.4).
+- **`Children`**: panels hold any number; a button or scroll view holds
+  one (its content); other elements hold none.
+- **Every other key is a property**, set as code sets it, applied in a
+  fixed order so a slider's range is set before its value and a list of
+  options before the selected index, whatever the file's order.
+
+Properties come from two places:
+
+- **Styled properties**, anything a theme can set by name (`Margin`,
+  `Padding`, `Width`, `Background`, `Foreground`, `Font`, ...), written
+  as in a `.crstyle`: numbers, colours as `"#rrggbb"` or `"#rrggbbaa"`
+  (sRGB), thicknesses as one number or `[horizontal, vertical]` or
+  `[left, top, right, bottom]`, enums by name. A value set in a layout
+  overrides the theme, as one set in code does.
+- **The layout table**, for what styles don't set:
+
+| Property | On | Value |
+|---|---|---|
+| `ToolTip`, `IsFocusable`, `TabIndex`, `IsHitTestVisible` | any element | text, true/false, a whole number |
+| `Anchors` | an element in an `AnchorPanel` | a preset (`"Fill"`, `"Center"`, `"TopLeft"`, `"Top"`, `"TopRight"`, `"Left"`, `"Right"`, `"BottomLeft"`, `"Bottom"`, `"BottomRight"`), or `{ "Min": [x, y], "Max": [x, y], "OffsetMin": [x, y], "OffsetMax": [x, y] }` |
+| `Row`, `Column`, `RowSpan`, `ColumnSpan` | an element in a `Grid` | whole numbers |
+| `Dock` | an element in a `DockPanel` | `"Left"`, `"Top"`, `"Right"`, `"Bottom"` |
+| `Orientation`, `Spacing` | `StackPanel` | `"Vertical"` or `"Horizontal"`; units |
+| `Columns`, `Rows`, `ColumnSpacing`, `RowSpacing` | `Grid` | lists of units, `"Auto"`, or shares (`"*"`, `"2*"`); units |
+| `Text`, `Wrap` | `Label` | text; true/false |
+| `Text` | buttons, `TextField` | text |
+| `IsOn` | `Toggle` | true/false |
+| `Multiline`, `IsReadOnly` | `TextField` | true/false |
+| `Minimum`, `Maximum`, `Step`, `Value` | `Slider`, `NumberField` | numbers |
+| `Options`, `SelectedIndex` | `Spinner`, `ComboBox` | a list of text; a whole number |
+| `Wraps` | `Spinner` | true/false |
+| `EstimatedItemHeight` | `ListBox` | units |
+| `Texture`, `Stretch`, `SliceInsets`, `Pixelated` | `Image` | an asset ID; `"Fill"`, `"Uniform"`, ...; a thickness; true/false |
+
+A mistake is reported with where it is: `Menu > Label 2's Spacing: a
+Label has no property Spacing`. The import checks only that the file is
+well formed; types and property names are checked when the layout is
+built, since a game's own types are only known to the running game.
+
+Importing records the textures and fonts a layout names, so cooking a
+package includes them.
+
+#### Changes while playing
+
+In the editor's Play, saving a layout builds every loaded copy of it
+again in place. Named elements of the same type, and the top element,
+are kept rather than made again, so code holding them, their bindings,
+and their handlers carry on. A kept element is emptied first: its
+children, classes, and styled values set on it go, and the file's are
+applied again. Two things stay as they were until the game restarts: a
+table property (a label's `Text`, a slider's range) the new file no
+longer sets keeps its last value, and textures the old layout acquired
+are released only when it's built again. A file that won't build is
+logged, and the layout is left as it was.
+
+#### Your own element types
+
+Every public, non-abstract `UIElement` type with a public parameterless
+constructor, in the engine or a game, is registered for layouts by
+generated code; there's no attribute. A game's types are registered when
+its code loads and forgotten when it unloads (hot reload, Stop).
+`UILayout.RegisterType<T>(name)` registers one made another way. Their
+properties in a file are their styled properties
+(`StyledProperty<T>.Register`, §10.4); the layout table is the
+engine's.
+
+### 10.11 The layout editor
+
+Double-click a `.crui` in the Assets panel (or **Edit UI Layout**) to
+open it in a tab of its own; **Create > UI Layout** makes a new one, an
+anchor panel filling the screen.
+
+- **Left, the element tree.** Drag an element onto another to move it
+  inside, or between two to move it there. **F2** renames, **Delete**
+  deletes, **Ctrl+D** duplicates (names numbered: `Play2`), and the
+  context menu adds any element type. **Add Element** in the toolbar puts
+  a new element inside the selected one if it holds more, otherwise after
+  it; the common panels and controls come first, the rest under More.
+- **Middle, the preview:** the layout built and drawn with the project's
+  UI Theme, at the screen size chosen in the toolbar (1280×720,
+  1920×1080, 2560×1440, portrait 1080×1920, or the Game panel's current
+  size), fitted to the tab. A click selects the deepest element under
+  it. An element in an anchor panel can be dragged to move it: the drag
+  changes its anchors' offsets, in whole units, as one undo step.
+  Elements in stacks, grids, and dock panels are placed by their parent,
+  so rearrange them in the tree.
+- **Right, the properties:** the selected element's type, its `Name` and
+  `Classes`, then each property it sets with a field for what it holds
+  (a colour picker for colours, a choice of assets for textures and
+  fonts, number fields for thicknesses and vectors, one option a line
+  for options, `120, *, Auto` for grid sizes), and **Add Property**,
+  listing what it can have and doesn't yet: its place in its parent
+  first, then its own, then the styled ones.
+
+The tab has its own undo history (**Ctrl+Z**, **Ctrl+Y** while focus is
+in it, separate from the scene's), **Ctrl+S** saves, and its title is
+marked while there are unsaved changes. If the layout wouldn't build (a
+property its type doesn't have, say), the toolbar says why and the
+preview keeps its last good build. A file changed on disk while nothing
+is unsaved is read again.

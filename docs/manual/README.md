@@ -68,7 +68,8 @@ works as a whole. These chapters cover the rest:
    when input is read, rebinding, button prompts, Steam Input, raw
    events.
 10. [UI](ui.md): the design, elements, layout, themes and styles, input
-    and gamepad navigation, animation, custom drawing, UI in a game.
+    and gamepad navigation, animation, custom drawing, UI in a game,
+    binding values, layout files, and the layout editor.
 11. [Materials, shaders, and the render pipeline](materials-and-rendering.md):
     shading models, a model's own materials, authored materials, writing
     material shaders and shading models, materials from code, the render

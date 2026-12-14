@@ -2,7 +2,8 @@
 
 **Status:** Accepted (2026-12-14), the owner's choice of what to build
 before the vertical slice. Names settled as drafted (2026-12-14;
-docs/naming.md). Being built.
+docs/naming.md). Built (2026-12-14): the root (c223bf9), binding
+(354ecee), layout assets (b3ded02), and the layout editor (d58e812).
 
 ## Context
 
@@ -113,5 +114,25 @@ like the animation state machine editor (ADR 0165), opened from a `.crui`
 - A binding runs every frame even when nothing changed; a game with
   thousands of bound values should bind only what's visible.
 - A layout's properties are only those with names, so a game's control
-  type exposes its own by registering styled properties or entries in
-  the layout table.
+  type exposes its own by registering styled properties
+  (`StyledProperty<T>.Register`); the layout table is the engine's.
+- **As built:**
+  - A game's element types need no attribute: every public,
+    non-abstract element type with a public parameterless constructor is
+    registered, the engine's by class name ("Button"), a game's by full
+    name ("MyGame.UI.HealthBar").
+  - A `.crui` keeps its GUID in its sidecar, as ADR 0165's state
+    machines do; it imports into a `.crlay` holding the file's text.
+    Element types and property names are checked when the layout is
+    built, not on import, since a game's own types are only known to the
+    running game.
+  - A changed layout is built again in place: named elements of the same
+    type, and the top element, are kept, so code holding them, their
+    bindings, and their handlers carry on. Values set on them in code
+    through styled properties are cleared; others (a label's text set in
+    code) stay until the file sets them.
+  - The preview also offers 2560×1440 and 1080×1920 (portrait).
+  - The engine ships no font for game UI: a root's text needs a theme
+    that sets `Font`, or a `DefaultFont` set in code. The preview falls
+    back to the editor's font so text shows; the game doesn't (an open
+    item).

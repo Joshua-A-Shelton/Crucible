@@ -128,12 +128,23 @@ plugin should cost what it cost in the core. The editor may pay a little
   systems. Needs a hook (an attribute or a generated partial method) and
   names; the manual (systems-and-the-frame.md §3.5) says it's missing.
 
-- A game has no UI root of its own (found writing the manual,
-  2026-12-14): to show UI, game code makes a `UIRoot`, sets its window,
-  loads its theme from the style's bytes, and inserts it into the render
-  schedule after Tonemap itself (ui.md §10.8, as the UiShowcase sample
-  does). An engine-provided root (themed from a project setting, removed
-  on stop) would save every game that wiring. Needs a design and names.
+- Game UI has no default font (found building ADR 0167, 2026-12-14):
+  `GameUI.Root` draws text only if the project's UI theme sets `Font` or
+  game code sets `DefaultFont`; the engine ships no font for games. The
+  layout editor's preview falls back to the editor's font, so a layout
+  can look right there and show no text in the game. Ship a default
+  (which font, its licence) or make the theme name one. Needs the owner.
+
+- UI layout reloads leave some values (ADR 0167, 2026-12-14): an element
+  kept on reload has its styled values cleared, but properties from the
+  layout table that the new file no longer sets (a label's `Text`, a
+  slider's range) keep their old values until restarted; and textures a
+  layout's images acquire are released only when it's built again, not
+  when the layout is dropped.
+
+- The style importer doesn't record a theme's `Font` as a reference (found
+  building ADR 0167, 2026-12-14), so cooking may leave out a font only a
+  theme names; layouts record theirs.
 
 - No profiler (found writing the manual, 2026-12-14): nothing shows
   per-system or per-pass CPU or GPU timings, or frame times, in the
@@ -284,14 +295,6 @@ elsewhere in this file aren't repeated.
 
 Before v1 or the first game:
 
-- **No UI data binding:** controls are filled and read by hand each
-  frame or on events, so an inventory list or a stat panel is all
-  wiring. A light binding (a property path, or an observable value)
-  would cut that down. [revisit before v1]
-- **UI layouts are code only:** themes are assets, but a screen's layout
-  (a HUD, a menu) is built in C#, so a designer can restyle it but not
-  arrange it. A layout asset, and later an editor for it. [revisit
-  before v1]
 - **UI composition bugs found late:** the tests cover controls one at a
   time, not combined (a menu in a scroll view, a list in a dialog).
   [revisit before v1]
