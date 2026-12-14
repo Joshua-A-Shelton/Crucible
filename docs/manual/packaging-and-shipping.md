@@ -1,0 +1,172 @@
+# 12. Packaging and shipping
+
+This chapter covers turning a project into a game players run: what a
+package is, the choices Build Settings offers, building for both
+platforms, versions, updates and DLC, and stores. Chapter 5 (§5.5)
+covers how assets are cooked into archives; chapter 4 (§4.4) where saves
+go.
+
+## 12.1 What Build does
+
+**Build > Build** (or the editor's `--build <folder>` without a window,
+for build machines) does everything at once:
+
+1. builds the game's code (and its native module) for shipping;
+2. **cooks** the assets reachable from the build settings' scenes and
+   include list into `Game.crpak`;
+3. **packages** it all into a folder in the project's `Build/`.
+
+The result is a folder a player can run with **nothing installed**: no
+.NET, no runtime libraries. Zip it, or upload it to a store.
+
+## 12.2 The two runtimes
+
+Build Settings' **Runtime** chooses how the game's C# runs:
+
+| | JIT (the default) | NativeAOT |
+|---|---|---|
+| What ships | The launcher, the engine's core library, and `Data/` with the game's and engine's assemblies, the .NET runtime (self-contained), the game's native module, and `Game.crpak` | **One executable** holding the launcher, core, engine, game, and its C++; beside it only `Data/Game.crpak` |
+| Start-up | Fast with **ReadyToRun** (the assemblies precompiled, on by default); the JIT tiers code up while playing | Fastest: everything is machine code already |
+| Mods with code | Yes | No: there's no JIT to load new code. Data mods still work |
+| Folder | `Build/<Platform>/JIT` | `Build/<Platform>/AOT` |
+
+Both are real shipping options. NativeAOT is why engine and game code
+must be trim- and AOT-safe (chapter 1, §1.5): the analyzers make anything
+that isn't an error at compile time, rather than a crash in a shipped
+game. NativeAOT's debug information (`<Game>.debug` on Linux, `<Game>.pdb`
+on Windows) stays out of the package, in `Cache/Build/Aot/Link/bin`, so
+crash reports can be read later.
+
+**The executable is named after the game** (`Walker`, `Walker.exe`) and
+finds its files by that name: beside `Data/`, `Walker` runs
+`Data/Walker.dll` and loads `Data/Walker.Core` if it's there. There's no
+launch file to get wrong. On Windows the D3D12 Agility SDK's
+`D3D12/D3D12Core.dll` sits beside the executable, where D3D12 requires
+it.
+
+## 12.3 Shipping and Development packages
+
+Build Settings' **Configuration**:
+
+- **Shipping** (the default): built from the engine's shipping build, with
+  information messages compiled out of the engine and game (warnings and
+  errors stay). What players get.
+- **Development**: every message kept. For testers and for chasing a
+  problem in a real package. Goes to `JIT-Development` or
+  `AOT-Development`, so all four kinds can sit side by side.
+
+Shipping packages need the engine's shipping build (`cmake --preset
+shipping`); Build says how to make it if it's missing.
+
+## 12.4 Both platforms
+
+A package is built for one platform at a time, because it needs that
+platform's launcher and C++ compiler. To build the other platform's from
+one machine, Build Settings' **Platforms** row ticks both, and its
+**Other Machine** section names a machine of the other platform:
+
+- an SSH host, as your OpenSSH config knows it;
+- `wsl`, for WSL on this Windows PC (so any Windows PC can build Linux
+  packages);
+- with the Crucible editor there, and a folder for projects.
+
+Build then sends the project there (only what changed since last time,
+by content hash, as a `tar` stream; never `Cache/` or `Build/`), runs
+Build there **without a GPU**, and brings the package back. Its output
+joins the Log, marked with the host. Both machines must have **the same
+Crucible build**: a hash of the engine's sources made at every engine
+build, checked before anything is sent. **Check Connection** tests it
+all.
+
+A Linux package copied to Windows loses its files' executable bits:
+ship Linux packages from Linux, or set the bits in the store's upload
+tool.
+
+## 12.5 The game's identity
+
+| Setting | Does |
+|---|---|
+| Name | The project's name: the executable's, the window's title, the player data folder's |
+| **Icon** | An image of the project (square, 256 px or more is best): the executable's icon and its windows'. None: Crucible's |
+| **Version** | major.minor.patch, written into its archives: releases are kept under it, DLC requires at least it, mods name it |
+| Scenes, Always Include | What's cooked (chapter 5, §5.5); the first scene is the start |
+
+The **player data folder** is `~/.local/share/<Game>/` on Linux (or
+`$XDG_DATA_HOME`) and `%LOCALAPPDATA%\<Game>\` on Windows. It holds the
+log (`<Game>.log` and the run before's), saves (`Saves/`), input
+bindings (`Input.json`), and mods (`Mods/`, `Mods.json`).
+
+## 12.6 Releases, updates, and DLC
+
+**Mark as Release** (Build Settings' Release card) keeps the last full
+build's `Game.crpak` exactly as shipped, in `Releases/<Version>/`, with
+a record of every asset's checksum. Keep `Releases/` in version control
+(with Git LFS), so any machine can build an update against it.
+
+An **update**: set **Patch From** to a kept release and a newer version,
+and Build copies that release's `Game.crpak` into the package unchanged
+and writes `Patch.crpak`: every asset whose bytes differ from the
+release's, or that's new. Each update's patch holds everything since the
+release, so a player who skipped an update loses nothing, and there are
+only ever two layers. A store's delta patching then downloads little,
+since `Game.crpak` never changes. A patch is only used over the exact
+release it was built against; otherwise it's refused (logged) and the
+game runs as released.
+
+**DLC**: the DLC card lists each DLC's name, scenes, and Always Include.
+Each cooks into `Data/DLC/<Name>.crpak`, holding what its roots reach that
+the game's don't (the game's archive leaves out what only DLC reaches).
+The game mounts it when it chooses:
+
+```csharp
+foreach (string name in GameArchives.AvailableDlc)
+{
+    MountResult result = GameArchives.MountDlc(name);   // refused if missing, damaged, or needing a newer game
+}
+```
+
+DLC is assets only; code a DLC needs ships in the game's own update, so
+JIT and NativeAOT games work the same way.
+
+## 12.7 Stores
+
+Store features are **store-neutral** in the engine (`Crucible.Store`), so
+game code doesn't change between stores, and works in the editor:
+
+```csharp
+using Crucible.Store;
+
+Achievements.Unlock("FirstBlood");
+Achievements.ShowProgress("Collector", current: 12, max: 50);
+Stats.SetInt("Deaths", Stats.GetInt("Deaths") + 1);
+Stats.Save();
+Presence.Set("steam_display", "#InDungeon");
+Overlay.Changed += open => paused = open;          // pause while the store's overlay is up
+TextureHandle glyph = InputGlyphs.For(jumpAction); // the store's picture of the button
+```
+
+Without a store (the editor's Play, a game outside Steam), these are
+quiet: achievements and stats are kept in memory, and unlocks are logged,
+so you can see them fire. `Store.IsAvailable` says whether a real store
+is running.
+
+**Steam** is an official plugin. With it and a Steam app ID in Build
+Settings:
+
+- Build needs the **Steamworks SDK** (your own copy; its folder is set in
+  the same card, per machine; nothing of Valve's is in Crucible). The
+  package gets Steam's library beside the executable, and with input
+  actions, Steam Input's actions file to upload.
+- Shipping packages restart through Steam when launched outside it;
+  Development packages get `steam_appid.txt`, so they run directly.
+- Each frame the plugin takes Steam's callbacks and reads Steam Input
+  (chapter 9, §9.8). Text fields focused with a gamepad open Steam's
+  on-screen keyboard (on Steam Deck and in Big Picture).
+- **Cloud saves** need no code: set up Steam Auto-Cloud on the Steamworks
+  site to sync the player data folder's `Saves/`.
+- If Steam isn't running or its library won't load, the game runs
+  without a store, saying why in the log.
+
+A different store is a `StoreBackend` subclass (every member does nothing
+by default, so implement what the store has), installed with
+`Store.Install`.

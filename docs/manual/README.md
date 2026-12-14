@@ -7,8 +7,6 @@ manual reads in order without needing the design records
 (`docs/decisions/`) or the source; it names a record only for anyone who
 wants the history.
 
-The manual is being written. Chapters not yet written are listed in
-italics.
 
 ## Foundations
 
@@ -62,8 +60,27 @@ themselves (see below); the text around them is written by hand.
 
 ## Subsystems
 
-*Rendering, animation, physics, audio, input, UI, 2D, packaging and
-shipping, mods, debugging and profiling.*
+Rendering, animation, physics, audio, and 2D are explained in their
+component reference pages above, each opening with how the subsystem
+works as a whole. These chapters cover the rest:
+
+9. [Input](input.md): actions and the input asset, reading actions,
+   when input is read, rebinding, button prompts, Steam Input, raw
+   events.
+10. [UI](ui.md): the design, elements, layout, themes and styles, input
+    and gamepad navigation, animation, custom drawing, UI in a game.
+11. [Materials, shaders, and the render pipeline](materials-and-rendering.md):
+    shading models, a model's own materials, authored materials, writing
+    material shaders and shading models, materials from code, the render
+    steps and adding your own.
+12. [Packaging and shipping](packaging-and-shipping.md): Build, JIT and
+    NativeAOT, Shipping and Development, both platforms, the game's
+    identity, releases, updates and DLC, stores and Steam.
+13. [Mods](mods.md): what mods can do, taking them, how they load, a mod
+    menu, mod kits and mod projects.
+14. [Debugging and profiling](debugging-and-profiling.md): logging,
+    errors, debug drawing, graphics validation, debuggers, reproducible
+    runs, latency and audio timing, and what's missing.
 
 ## The generated tables
 

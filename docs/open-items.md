@@ -128,6 +128,20 @@ plugin should cost what it cost in the core. The editor may pay a little
   systems. Needs a hook (an attribute or a generated partial method) and
   names; the manual (systems-and-the-frame.md §3.5) says it's missing.
 
+- A game has no UI root of its own (found writing the manual,
+  2026-12-14): to show UI, game code makes a `UIRoot`, sets its window,
+  loads its theme from the style's bytes, and inserts it into the render
+  schedule after Tonemap itself (ui.md §10.8, as the UiShowcase sample
+  does). An engine-provided root (themed from a project setting, removed
+  on stop) would save every game that wiring. Needs a design and names.
+
+- No profiler (found writing the manual, 2026-12-14): nothing shows
+  per-system or per-pass CPU or GPU timings, or frame times, in the
+  editor or a game; the GPU's finishing time is stamped per frame only
+  for the latency harness. Crash collection from players and an in-game
+  console are missing too. The manual (debugging-and-profiling.md §14.9)
+  says so.
+
 - Findings from the owner trying the installed editor (2026-12-12):
   - The Assets panel lists the project's plugins (under Assets), where
     they do nothing; they shouldn't appear there.

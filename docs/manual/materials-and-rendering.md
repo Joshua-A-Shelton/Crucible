@@ -1,0 +1,276 @@
+# 11. Materials, shaders, and the render pipeline
+
+The rendering reference (reference/rendering.md) covers the components
+you place: meshes, cameras, lights, the sky. This chapter covers how
+surfaces get their look (materials and the shaders behind them), how to
+write your own, and how the frame is drawn, step by step, so a game or
+plugin can add steps of its own.
+
+## 11.1 Materials and shaders
+
+A **material shader** is Slang code that says what a surface computes: its
+colour, normal, roughness, and so on, from its parameters and textures.
+A **material** is one set of values for one of those shaders: "red
+brick", "mossy brick". Many materials share one shader.
+
+Shaders are written as **surface functions**: a material fills in a
+`SurfaceData`, and the engine supplies everything else (vertex
+processing, skinning, the lighting loop, shadows, and the shading
+model). So a material shader is short, and can't get lighting wrong.
+
+**Shading models** are separate again: how a surface responds to light.
+Crucible has two, and games can add their own (§11.4):
+
+| Model | Looks |
+|---|---|
+| `ToonShading` (the default) | Light in a few flat **bands** (2 by default) with softened edges; shadowed areas **tinted** (toward a shadow colour, not black); a **rim light** on lit edges. Shadows band like faces turned away from the light. The target art style's look |
+| `PbrShading` | Physically based, metallic-roughness as glTF defines it (GGX, Smith visibility, Schlick Fresnel, Lambert diffuse). For realistic surfaces. Ambient light is diffuse only, until image-based lighting exists |
+
+**Why Slang, and why these interfaces?** Slang compiles one source to
+both GPU bytecodes Crucible needs (DXIL for D3D12, SPIR-V for Vulkan),
+and its interfaces and generics let the engine's lighting loop be written
+once against `IShadingModel` and then **specialized** for each model at
+compile time: no runtime branching on the model, no copy of the loop per
+model. **Shaders are compiled at import**, never by a shipped game:
+every variant a material needs exists before the game runs, and pipelines
+are created while loading, on background jobs, never mid-frame.
+
+**Variants are few on purpose.** A separate compiled variant exists only
+where the GPU needs one: different pipeline state (opaque, alpha-tested,
+blended; one- or two-sided), static or skinned vertices, the shading
+model, or the pass (depth only, shadow, the main pass). Everything else is
+material data read in the shader.
+
+**Bindless parameters.** Every material's parameters sit in one big GPU
+buffer; each draw passes the material's index, and textures are
+**descriptor slot numbers** inside the parameters. So the renderer never
+binds per-material resources, and switching materials between draws
+costs nothing.
+
+## 11.2 A model's own materials
+
+Importing a model makes a material for each of its **slots** (the
+materials the modelling tool assigned), filled from the file's material:
+base colour, metallic, roughness, normal, occlusion and emissive maps,
+with glTF's meaning. These **generated materials** use the engine's
+`DefaultToon` or `DefaultPbr` shader, chosen by the model's import
+setting **Shading** (toon by default), and live inside the model's
+`.crmesh`, not as separate files.
+
+The model's import settings also hold its **outline** (width in pixels,
+colour, and how much the surface colour tints it), drawn as an inverted
+hull: a slightly larger copy of the mesh drawn inside out behind it,
+which reads as a clean ink line, thinning with distance past 10 m.
+
+To give a slot a material of your own, set it in the model's import
+settings' **Materials** list, by slot. A slot left empty keeps its
+generated material. To swap one entity's material at run time, use a
+`MaterialOverride` component.
+
+## 11.3 Authored materials
+
+An authored material is a `.crmaterial` file (JSON, its ID inside):
+
+```json
+{
+  "$guid": "4b7f2c11-…",
+  "Shader": "8e3d9a02-…",
+  "Type": "Brick",
+  "AlphaMode": "Opaque",
+  "DoubleSided": false,
+  "AlphaCutoff": 0.5,
+  "Values": { "roughness": 0.8, "tint": [1, 0.55, 0.4, 1], "mortarWidth": 0.06 },
+  "Textures": { "albedo": "c1a0f6e4-…" }
+}
+```
+
+- `Shader` is the material shader's asset, and `Type` which of its
+  materials (one `.slang` file can define several).
+- `AlphaMode`: `Opaque`; `Mask` (alpha-tested against `AlphaCutoff`:
+  foliage, fences); or `Blend` (drawn in the transparent pass, sorted back
+  to front: glass, smoke).
+- `Values` and `Textures` set parameters **by name**; parameters left out
+  keep the shader's defaults.
+
+The importer lays the values out exactly as the shader reads them, using
+the shader's own reflection, so a material can never disagree with its
+shader's layout. A material depends on its shader: changing the shader
+reimports its materials.
+
+## 11.4 Writing a material shader
+
+A material shader is a `.slang` file in `Assets/`. Each struct in it that
+implements `IMaterial` is a material type; its fields are its
+parameters, and its field initializers their defaults.
+
+```slang
+import crucible.material;
+
+// Bricks: a tinted texture with procedural mortar lines, toon-shaded.
+public struct Brick : IMaterial
+{
+    public float4 tint = float4(1, 1, 1, 1);
+    public float roughness = 0.8;
+    public float mortarWidth = 0.05;
+    public float3 mortarColor = float3(0.35, 0.33, 0.3);
+    public TextureSlot albedo;                       // a texture: its descriptor slot
+
+    public typealias Shading = ToonShading;
+
+    public SurfaceData surface(SurfaceInput input)
+    {
+        SurfaceData s = SurfaceData.defaults(input);
+        float4 colour = tint * sampleTexture(albedo, input.uv0, float4(1, 1, 1, 1));
+        float2 cell = frac(input.uv0 * float2(4, 8));
+        bool mortar = any(cell < mortarWidth);
+        s.albedo = mortar ? mortarColor : colour.rgb;
+        s.roughness = roughness;
+        s.alpha = colour.a;
+        return s;
+    }
+
+    public ToonData shading(SurfaceInput input)
+    {
+        ToonData d = ToonData.defaults();
+        d.bands = 3;
+        return d;
+    }
+}
+```
+
+What a material gets, in `SurfaceInput`:
+
+| Field | Is |
+|---|---|
+| `position` | World position |
+| `normal`, `tangent` | The interpolated vertex normal, and tangent (bitangent sign in w); `toWorld(n)` maps a normal-map normal to world space |
+| `uv0`, `uv1` | Two UV sets |
+| `color` | The vertex colour, linear |
+| `view` | Toward the camera, normalized |
+| `screenPosition` | Pixel coordinates and depth |
+| `time` | Seconds since the renderer started (animated materials) |
+| `entity` | The instance's entity index (per-instance variation) |
+
+And what it fills, in `SurfaceData`: `albedo`, `normal` (world space),
+`roughness`, `metallic`, `emissive`, `alpha`, `occlusion`. These are the
+same for every shading model, so a material can switch models by
+changing its `Shading` alone. `sampleTexture(slot, uv, fallback)` samples a
+texture, or returns the fallback for an unset slot (0).
+
+**What the import makes:** the shader compiles for every variant its
+materials need, and each material type gets a generated C# struct of its
+parameters, in `Code/Generated/Materials/<Type>.g.cs` (namespace
+`Crucible.Materials`, laid out at the shader's offsets, with the shader's
+defaults as `Defaults`), so code can set them (§11.5). Modules it imports from `Assets/` are dependencies. A compile
+error fails the import, with Slang's message on the asset. **Saving the
+shader** in the editor recompiles it and swaps the pipelines in place:
+materials and models using it update without reloading.
+
+### A shading model of your own
+
+A shading model implements `IShadingModel`: its own inputs (`Data`, which
+the material fills), its running state across lights (`Accumulator`),
+and four hooks the engine's lighting loop calls, in order:
+
+```slang
+public struct HalftoneShading : IShadingModel
+{
+    public struct Data { public float dotScale; }
+    public struct Accumulator { public float3 albedo; public float3 normal; public float light; public float3 ambient; public float dotScale; }
+
+    public static Accumulator begin(SurfaceData s, Data d, SurfaceInput input)
+    {
+        Accumulator a;
+        a.albedo = s.albedo; a.normal = s.normal; a.light = 0; a.ambient = 0; a.dotScale = d.dotScale;
+        return a;
+    }
+
+    // Once per light reaching the pixel: its direction, colour (attenuation
+    // applied), and shadow (0 shadowed to 1 lit).
+    public static void light(inout Accumulator a, LightSample light)
+    {
+        a.light += saturate(dot(a.normal, light.direction)) * light.shadow * dot(light.color, float3(0.3, 0.6, 0.1));
+    }
+
+    public static void ambient(inout Accumulator a, AmbientSample ambient) { a.ambient = ambient.color; }
+
+    // Everything at once: what needs every light together goes here.
+    public static float4 finish(Accumulator a, SurfaceData s, Data d, SurfaceInput input)
+    {
+        float2 cell = frac(input.screenPosition.xy / a.dotScale) - 0.5;
+        float lit = length(cell) < sqrt(saturate(a.light)) * 0.7 ? 1 : 0;
+        return float4(a.albedo * (lit + a.ambient), s.alpha);
+    }
+}
+```
+
+The lighting loop never shows a model its internals (clusters, shadow
+maps): it hands over one light at a time. Effects needing every light
+together (quantizing the total, a dominant light) go in `finish`.
+
+## 11.5 Materials from code
+
+```csharp
+using Crucible.Materials;   // the generated structs
+using Crucible.Render;
+
+MaterialHandle brick = RenderAssets.AcquireMaterial(brickMaterial);   // loads it, counted
+Brick values = Brick.Defaults;                                        // the shader's field initializers
+values.Tint = new Vector4(1, 0.2f, 0.2f, 1);                          // fields are PascalCased
+RenderAssets.SetMaterial(brick, values);
+RenderAssets.ReleaseMaterial(brick);
+```
+
+`SetMaterial` replaces the material's parameters for every instance using
+it (frames already submitted keep the old values) and throws if the
+struct is for another type. For one entity's look, give it a
+`MaterialOverride` naming a different material instead. `RenderAssets`
+also acquires meshes and textures by hand (`AcquireMesh`,
+`AcquireTexture`), counted the same way, for code that draws them
+itself.
+
+## 11.6 The render pipeline
+
+A frame is drawn by a **render schedule**: named steps in order, edited
+by name the way frame phases are (chapter 3). The default steps:
+
+| Step | Does |
+|---|---|
+| `Skinning` | Deforms skinned meshes by their poses, once, for every pass that draws them |
+| `Clear` | Clears the targets |
+| `DepthPrepass` | Draws opaque depth first, so the main pass shades each pixel once |
+| `LightClustering` | Lists the lights touching each cluster of the view (compute) |
+| `Shadows` | Draws the sun's cascades and the shadow atlas's changed tiles |
+| `Opaque` | Opaque and alpha-tested surfaces, lit |
+| `Outlines` | Inverted-hull outlines |
+| `Sky` | The sky, wherever nothing was drawn |
+| `Transparent` | Blended surfaces, sorted back to front |
+| `Bloom` | Blurs what's past the threshold |
+| `Tonemap` | Exposure, bloom, white balance, the tonemapper, grading; writes the final image |
+| `DebugLines` | Debug lines over the finished image |
+
+After `Tonemap`, 2D sprites and UI draw (their colours aren't
+tonemapped), and in the editor, `Grid`, `Pick`, and `SelectionOutline`.
+
+**Adding a step.** A step is a C# class implementing `IRenderStep`:
+`Prepare()` creates its pipelines (when it joins, or the renderer
+restarts), `AddPasses(context)` adds its passes each frame, and
+`Release()` destroys what it made. Steps share textures and buffers
+through a **blackboard** of named keys (`BlackboardKey`; plugins register
+their own names): a step reads what earlier steps published
+(`context.Texture(BlackboardKey.SceneColor)`, `SceneDepth`, the lights)
+and publishes its own. Each pass declares what it reads and writes, and
+the render graph places barriers and ordering from that, so steps never
+synchronize by hand.
+
+```csharp
+RenderSchedule.Default.InsertAfter("Tonemap", "Vignette", new VignetteStep());
+RenderSchedule.Default.Replace("Outlines", "InkOutlines", new InkOutlineStep());
+RenderSchedule.Default.Remove("Bloom");
+```
+
+Steps a game adds run on the GPU in the same frame as the engine's, with
+the same per-frame upload buffer (`context.Upload<T>(count)`) and
+transient textures (`CreateTexture`), and the native renderer calls them
+through one trampoline, so it never holds a pointer into game code that
+hot reload could unload.
