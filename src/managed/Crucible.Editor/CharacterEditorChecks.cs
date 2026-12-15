@@ -129,7 +129,10 @@ internal sealed class CharacterEditorChecks : GameSystem
         yield return 10;
         float following = scrub?.Value ?? 0;
         yield return 10;
-        Check(scrub is not null && scrub.Value > following && Labels(workspace).Any(text => text.EndsWith(" s", StringComparison.Ordinal) && !text.EndsWith("/ 0.00 s", StringComparison.Ordinal)),
+        // On a software GPU (WARP, ADR 0172) ten frames are longer than the
+        // clip, so the slider can wrap past its end: there it only has to move.
+        bool follows = scrub is not null && (Crucible.Render.Graphics.IsSoftware ? scrub.Value != following : scrub.Value > following);
+        Check(follows && Labels(workspace).Any(text => text.EndsWith(" s", StringComparison.Ordinal) && !text.EndsWith("/ 0.00 s", StringComparison.Ordinal)),
             "a clip played before it has loaded: the slider follows it once it has", $"{following} then {scrub?.Value}");
 
         // Paused, then scrubbed.

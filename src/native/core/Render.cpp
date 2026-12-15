@@ -608,7 +608,8 @@ bool start(slag::GraphicsDevice* device)
     const slag::GraphicsDeviceInfo& info = device->info();
     if (failingHardware() && info.deviceType != slag::GraphicsDeviceType::Software)
     {
-        log::warning("%s fails to start (CRUCIBLE_TEST_FAIL_GPUS)", info.name);
+        // Information, not a warning: asked for, and a clean Shipping run logs nothing.
+        log::info("%s fails to start (CRUCIBLE_TEST_FAIL_GPUS)", info.name);
         return false;
     }
     if (slag::Result<void> initialized = device->initialize({}); !initialized)

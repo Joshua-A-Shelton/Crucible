@@ -52,11 +52,40 @@ Decided with the owner (2026-12-14):
   WARP, and a developer's machine runs them as before.
 - `CRUCIBLE_TEST_FAIL_GPUS` makes every hardware GPU fail to start, so
   tests walk the chain (to WARP on Windows, to the error on Linux), and a
-  Windows machine with a GPU can rehearse hosted CI.
+  Windows machine with a GPU can rehearse hosted CI. Each GPU it fails is
+  logged as information, not a warning, so a clean Shipping run still
+  writes no log.
 - Restarting: Linux `execv`s, keeping the process ID and its parent;
   Windows starts a new process inheriting the standard handles, and the
   first exits. Either happens after the engine, renderer and platform have
   shut down, so the new one finds the GPU and window free.
+
+## Real-time checks on a software GPU (2026-12-15)
+
+The owner chose to loosen, not skip, the checks that measure real-time
+behaviour, and only on a software GPU (`Graphics.IsSoftware`); on
+hardware they are unchanged. A WARP frame takes about 100 ms, so every
+frame of a 30 or 144 fps run is clamped (ADR 0036) and drops time.
+
+- `samples.walker`: 21 s runs, not 7, for enough steps, with no reruns for
+  clamped frames, since every one is. Each step starts within 250 ms of its
+  time, not one audio frame, and late starts are allowed: a frame that
+  plays a step comes after its time and the 50 ms scheduling delay. The 30
+  and 144 fps runs compare the gaps between steps within 500 ms, not the
+  times within 1 ms, since each run drops time its own way and the times
+  drift apart (by 575 ms in a rehearsal); the gaps drifted by at most
+  about 200 ms.
+- `samples.walker-level`: the 240 fps run lasts 3 s, past the hit, not
+  45 s (some 18 minutes on WARP); the route is checked at 30 fps only. The
+  clock is fixed, so the hit is still compared within 0.5 ms.
+- `launcher.jit.character-editor`: ten WARP frames outlast the Swing clip,
+  so its slider only has to move, not move forward.
+- `launcher.jit.assets` was a real bug, fixed for every GPU: a viewport
+  asked to pick every frame (placing a model) never read an answer when
+  the GPU ran behind the CPU, since each frame slot's readback was
+  replaced before its frame was seen to finish, and the model froze. A
+  slot's answer is now read when the slot is reused, which the render
+  graph allows only once its frame has finished.
 
 ## Consequences
 
@@ -68,6 +97,6 @@ Decided with the owner (2026-12-14):
   on.
 - Linux has no software fallback until lavapipe supports descriptor heaps
   (open items).
-- Hosted CI on WARP isn't green yet: rehearsed on a GPU machine, the GPU
-  tests pass one at a time but for four real-time checks, and editor
-  checks time out six at once (open items).
+- Hosted CI on WARP: rehearsed on a GPU machine, the GPU tests pass one
+  at a time, the real-time checks loosened as above, in about an hour;
+  six at once, editor checks time out (open items).

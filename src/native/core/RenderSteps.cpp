@@ -1160,6 +1160,25 @@ EditorView* editorView(uint32_t surface)
     return surface >= 1 && surface <= editorSurfaces ? &editorViews[surface - 1] : nullptr;
 }
 
+// A slot's pixel, read into the result if it's newer, freeing the slot. Its
+// frame must have finished on the GPU.
+void readPick(EditorView& editor, uint32_t slot)
+{
+    EditorView::Pending& pending = editor.pending[slot];
+    if (pending.frame > editor.result.frame && editor.readback[slot] != nullptr)
+    {
+        uint32_t id = 0;
+        float depth = 0;
+        const auto* data = static_cast<const std::byte*>(editor.readback[slot]->mappedData());
+        std::memcpy(&id, data, sizeof(id));
+        std::memcpy(&depth, data + readbackDepthOffset, sizeof(depth));
+        const ecs::Entity entity =
+            id != 0 && pending.world != nullptr ? ecs::entityAtIndex(*pending.world, id - 1) : ecs::nullEntity;
+        editor.result = {pending.frame, entity, entity != ecs::nullEntity, entity != ecs::nullEntity ? depth : 0.0f};
+    }
+    pending = {};
+}
+
 BlackboardKey entityIdsKey()
 {
     static const BlackboardKey key = registerBlackboardKey("EntityIds");
@@ -1343,6 +1362,13 @@ void addPick(RenderStepContext& context, void*)
         return;
     }
     const uint32_t slot = frameSlotOf(context);
+    // The slot is free, so its last pixel is done: read before it's replaced.
+    // Asked every frame on a GPU slower than the CPU (WARP), a slot is
+    // otherwise always replaced before pickResult sees its frame finish.
+    if (editor->pending[slot].frame != 0)
+    {
+        readPick(*editor, slot);
+    }
     if (editor->readback[slot] == nullptr)
     {
         slag::Result<slag::Buffer*> buffer =
@@ -1574,24 +1600,12 @@ PickResult pickResult(SurfaceHandle surface)
     const uint64_t done = surfaceFramesDone(surface.value);
     for (uint32_t slot = 0; slot < framesInFlight; ++slot)
     {
-        EditorView::Pending& pending = editor->pending[slot];
+        const EditorView::Pending& pending = editor->pending[slot];
         if (pending.frame == 0 || pending.frame > done || editor->readback[slot] == nullptr)
         {
             continue;
         }
-        if (pending.frame > editor->result.frame)
-        {
-            uint32_t id = 0;
-            float depth = 0;
-            const auto* data = static_cast<const std::byte*>(editor->readback[slot]->mappedData());
-            std::memcpy(&id, data, sizeof(id));
-            std::memcpy(&depth, data + readbackDepthOffset, sizeof(depth));
-            const ecs::Entity entity =
-                id != 0 && pending.world != nullptr ? ecs::entityAtIndex(*pending.world, id - 1) : ecs::nullEntity;
-            editor->result = {pending.frame, entity, entity != ecs::nullEntity,
-                              entity != ecs::nullEntity ? depth : 0.0f};
-        }
-        pending = {};
+        readPick(*editor, slot);
     }
     return editor->result;
 }

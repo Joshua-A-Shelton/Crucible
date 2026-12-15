@@ -150,15 +150,11 @@ plugin should cost what it cost in the core. The editor may pay a little
   lavapipe (or another software Vulkan driver) supports
   `VK_EXT_descriptor_heap`; re-check with Slag's lavapipe item. A settings
   menu lists only the running backend's GPUs. Hosted CI on WARP
-  (rehearsed 2026-12-14 on the Windows machine with
-  `CRUCIBLE_TEST_FAIL_GPUS=1`): 121 of 125 GPU tests pass one at a time,
-  but six at once, editor checks time out, so the hosted job runs them
-  serially or with longer timeouts. Four fail even then, because they
-  measure real-time behaviour WARP can't keep: `samples.walker` (footsteps
-  at 30 and 144 fps), `samples.walker-level` (the 240 fps run),
-  `launcher.jit.assets` (a camera following within a frame) and
-  `launcher.jit.character-editor` (a clip played before it loads). To
-  decide: skip them on a software GPU, or loosen them there. → 0172
+  (rehearsed 2026-12-15 on the Windows machine with
+  `CRUCIBLE_TEST_FAIL_GPUS=1`): all 125 GPU tests pass one at a time, the
+  real-time checks loosened there (ADR 0172), taking about an hour; six at
+  once, editor checks time out. To decide when the job is set up: run the
+  GPU tests serially, or with longer timeouts. → 0172
 
 - The installed editor (ADR 0166), once it has been used for a while:
   whether to add Close Project (back to the start screen), versions side

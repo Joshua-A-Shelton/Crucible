@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Crucible.Loop;
+using Crucible.Render;
 using Crucible.UI;
 using H = Crucible.Editor.HierarchyChecks;
 
@@ -29,6 +30,12 @@ internal sealed partial class LevelChecks : GameSystem
 {
     // The route takes about 35 s.
     private const int Seconds = 45;
+
+    // On a software GPU (WARP, ADR 0172) a frame takes about 100 ms, so 45 s
+    // at 240 fps would take some 18 minutes: there the 240 fps run lasts
+    // past the hit only, and the route is checked at 30 fps alone. The clock
+    // is fixed, so the hit is still compared exactly.
+    private const int SoftwareHighRateSeconds = 3;
     private const double WindowMs = 250;
 
     private IEnumerator<int>? _script;
@@ -180,10 +187,18 @@ internal sealed partial class LevelChecks : GameSystem
 
         double[] into = new double[2];
         int[] rates = [30, 240];
+        bool software = Graphics.IsSoftware;
         for (int r = 0; r < rates.Length; ++r)
         {
             int rate = rates[r];
-            foreach (int wait in Run(shell, $"at {rate} fps", () => shell.RunStandalone(RunOptions(rate))))
+            bool hitOnly = software && r > 0;
+            if (hitOnly)
+            {
+                Console.WriteLine($"LevelChecks: on a software GPU, the run at {rate} fps lasts " +
+                                  $"{SoftwareHighRateSeconds} s, for the hit only");
+            }
+            int seconds = hitOnly ? SoftwareHighRateSeconds : Seconds;
+            foreach (int wait in Run(shell, $"at {rate} fps", () => shell.RunStandalone(RunOptions(rate, seconds)), route: !hitOnly))
             {
                 yield return wait;
             }
@@ -204,9 +219,9 @@ internal sealed partial class LevelChecks : GameSystem
     // to finish the one before; beside this editor's own frames, on Windows,
     // that wait more than doubled a frame's cost (ADR 0111). The clock is
     // fixed, so the run plays out the same either way.
-    private static string[] RunOptions(int rate) =>
+    private static string[] RunOptions(int rate, int seconds = Seconds) =>
         ["--headless", "--fixed-clock", "--no-pacing", "--frame-rate", rate.ToString(CultureInfo.InvariantCulture),
-            "--game-arg", $"seconds={Seconds}"];
+            "--game-arg", $"seconds={seconds}"];
 
     // The latest run against the one from the Cache: the hit within half a
     // millisecond, and the arrival within a frame, since the route times it
@@ -226,7 +241,7 @@ internal sealed partial class LevelChecks : GameSystem
     // A frame the loop clamped (longer than four ticks, ADR 0036) drops time
     // by design, moving the swing: such a run, as a loaded machine can make,
     // is run again, up to three times.
-    private IEnumerable<int> Run(Shell shell, string what, Func<bool> start)
+    private IEnumerable<int> Run(Shell shell, string what, Func<bool> start, bool route = true)
     {
         _run = "";
         _route = Match.Empty;
@@ -259,8 +274,8 @@ internal sealed partial class LevelChecks : GameSystem
             Console.WriteLine($"LevelChecks: {what} the post is hit {_into:0.000} ms into the Strike window");
             Check(_into >= 0 && _into <= WindowMs, $"{what} the hit is inside the Strike window", hits[0].Value);
         }
-        Check(_route.Success, $"{what} the game reports the route", Tail(_run));
-        if (_route.Success)
+        Check(_route.Success || !route, $"{what} the game reports the route", Tail(_run));
+        if (_route.Success && route)
         {
             int reached = int.Parse(_route.Groups["reached"].Value, CultureInfo.InvariantCulture);
             int count = int.Parse(_route.Groups["count"].Value, CultureInfo.InvariantCulture);

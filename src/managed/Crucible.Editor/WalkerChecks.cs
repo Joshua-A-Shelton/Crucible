@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Crucible.Audio;
 using Crucible.Loop;
+using Crucible.Render;
 using Crucible.UI;
 using H = Crucible.Editor.HierarchyChecks;
 
@@ -19,6 +21,18 @@ namespace Crucible.Editor;
 internal sealed partial class WalkerChecks : GameSystem
 {
     private const int Seconds = 7;
+
+    // On a software GPU (WARP, ADR 0172) a frame takes about 100 ms, longer
+    // than four ticks, so every frame is clamped and drops time: the run is
+    // longer, for its steps, and a step's time is only checked to within a
+    // few frames, not one audio frame. No step can start on time when the
+    // frame that plays it comes after its time and the scheduling delay.
+    private const int SoftwareSeconds = 21;
+    private const double SoftwareMs = 250;
+    // The gaps between steps there, 0.7 and 3.7 s, drift by up to about
+    // 200 ms between runs (WARP on the Windows machine): enough to catch a
+    // step missed or added.
+    private const double SoftwareGapMs = 500;
 
     private IEnumerator<int>? _script;
     private int _wait;
@@ -77,6 +91,12 @@ internal sealed partial class WalkerChecks : GameSystem
         shell.OpenScene(Path.Combine(copy, "Assets", "Scenes", "Walk.crscene"));
         yield return 3;
 
+        bool software = Graphics.IsSoftware;
+        int seconds = software ? SoftwareSeconds : Seconds;
+        if (software)
+        {
+            Console.WriteLine($"WalkerChecks: on a software GPU, {seconds} s runs, steps checked within {SoftwareMs} ms");
+        }
         List<double>[] runs = new List<double>[2];
         int[] rates = [30, 144];
         for (int r = 0; r < rates.Length; ++r)
@@ -90,7 +110,7 @@ internal sealed partial class WalkerChecks : GameSystem
                 int ended = Count(Log(shell), "The standalone run ended");
                 Check(shell.RunStandalone("--headless", "--frame-rate",
                     rates[r].ToString(CultureInfo.InvariantCulture), "--game-arg", "check=1", "--game-arg",
-                    $"seconds={Seconds}"), $"the run at {rates[r]} fps starts");
+                    $"seconds={seconds}"), $"the run at {rates[r]} fps starts");
                 long started = Environment.TickCount64;
                 while (Count(Log(shell), "The standalone run ended") == ended &&
                        Environment.TickCount64 - started < 120000)
@@ -99,7 +119,7 @@ internal sealed partial class WalkerChecks : GameSystem
                 }
                 report = Report().Matches(Log(shell)).LastOrDefault() ?? Match.Empty;
                 int clamped = report.Success ? int.Parse(report.Groups["clamped"].Value, CultureInfo.InvariantCulture) : 0;
-                if (clamped == 0)
+                if (clamped == 0 || software)
                 {
                     break;
                 }
@@ -122,24 +142,46 @@ internal sealed partial class WalkerChecks : GameSystem
             // steps) by turns: at least four steps.
             Check(steps >= 4, $"at {rates[r]} fps it takes its steps", report.Value);
             Check(heard == steps, $"at {rates[r]} fps every step is heard", report.Value);
-            Check(worst <= 1, $"at {rates[r]} fps every step starts within a frame of its time", report.Value);
-            Check(late == 0, $"at {rates[r]} fps no step starts late", report.Value);
+            if (software)
+            {
+                Check(worst <= SoftwareMs / 1000 * AudioMixer.MixRate,
+                    $"at {rates[r]} fps every step starts within {SoftwareMs} ms of its time", report.Value);
+            }
+            else
+            {
+                Check(worst <= 1, $"at {rates[r]} fps every step starts within a frame of its time", report.Value);
+                Check(late == 0, $"at {rates[r]} fps no step starts late", report.Value);
+            }
             Check(log.Contains("The standalone run ended (exit code 0)", StringComparison.Ordinal),
                 $"the run at {rates[r]} fps ends cleanly", Tail(log));
             runs[r] = [.. report.Groups["times"].Value.Split(',').Select(t => double.Parse(t, CultureInfo.InvariantCulture))];
         }
 
         // The same steps at the same times at either rate (from the first).
+        // On a software GPU every frame is clamped, each run dropping time
+        // its own way, so times drift apart over the run: there the gaps
+        // between steps are compared instead.
         int both = Math.Min(runs[0].Count, runs[1].Count);
         double apart = 0;
-        for (int i = 0; i < both; ++i)
+        for (int i = software ? 1 : 0; i < both; ++i)
         {
-            apart = Math.Max(apart, Math.Abs(runs[0][i] - runs[1][i]));
+            double a = software ? runs[0][i] - runs[0][i - 1] : runs[0][i];
+            double b = software ? runs[1][i] - runs[1][i - 1] : runs[1][i];
+            apart = Math.Max(apart, Math.Abs(a - b));
         }
-        Console.WriteLine($"WalkerChecks: 30 and 144 fps steps at most {apart:0.000} ms apart");
+        Console.WriteLine($"WalkerChecks: 30 and 144 fps steps at most {apart:0.000} ms apart" +
+                          (software ? ", gap by gap" : ""));
         Check(both >= 4, "both runs take their steps");
-        Check(apart < 1.0, "the steps fall at the same times at 30 and 144 fps, within a millisecond",
-            $"{apart:0.000} ms");
+        if (software)
+        {
+            Check(apart < SoftwareGapMs,
+                $"the gaps between steps are the same at 30 and 144 fps, within {SoftwareGapMs} ms", $"{apart:0.000} ms");
+        }
+        else
+        {
+            Check(apart < 1.0, "the steps fall at the same times at 30 and 144 fps, within a millisecond",
+                $"{apart:0.000} ms");
+        }
     }
 
     [GeneratedRegex(@"Crucible\.Walker: (?<heard>\d+) of (?<steps>\d+) footsteps heard, at most (?<worst>\d+) frames from their times, (?<late>\d+) late; steps at ms (?<times>[0-9.,]+); (?<clamped>\d+) frames clamped")]
