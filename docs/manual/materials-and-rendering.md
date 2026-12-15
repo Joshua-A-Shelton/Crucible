@@ -69,7 +69,28 @@ generated material. To swap one entity's material at run time, use a
 
 ## 11.3 Authored materials
 
-An authored material is a `.crmaterial` file (JSON, its ID inside):
+**Making one.** In the Assets panel, **Create > Material** lists every
+material type the project's shaders declare, as "Brick (Bricks.slang)";
+right-clicking a material shader offers **Create Material** for its own
+types. Either makes `New Material.crmaterial` naming the shader and type,
+its name open for typing, with every parameter at the shader's default.
+
+**Editing one.** Selecting a material shows it in the Inspector:
+- first its own settings: the shader and type, the alpha mode (with the
+  cutoff for `Mask`), and whether it's double-sided;
+- then a row for each of its type's parameters, in the shader's order:
+  numbers, vectors, colours, and a texture picker for each `TextureSlot`,
+  drawn as component fields are, with the hints the shader gives (§11.4).
+
+A parameter the file doesn't set shows the shader's default. Once it's
+changed, its name is marked, and **Revert** in its right-click menu takes
+it back to the default. Each edit saves the file as one undo step, and
+the material reimports. While a number is dragged, the material changes
+in the scene as it moves, and the file is saved (and the thumbnail
+redrawn) when the drag ends. Changing the shader or type keeps the values the new type has;
+the Log names the ones dropped.
+
+The file is plain JSON, so it can also be written by hand:
 
 ```json
 {
@@ -103,16 +124,33 @@ A material shader is a `.slang` file in `Assets/`. Each struct in it that
 implements `IMaterial` is a material type; its fields are its
 parameters, and its field initializers their defaults.
 
+**Hints for the Inspector.** Attributes on a parameter, declared by
+`crucible.material`, shape its row, as the same hints do on components:
+
+| Attribute | Does |
+|---|---|
+| `[Color]` | A `float3` or `float4` shown as a colour (RGB or RGBA) |
+| `[Range(min, max)]` | A number shown with a slider; values outside can still be typed |
+| `[Limits(min, max)]` | A number kept within the bounds, without a slider |
+| `[Tooltip("...")]` | Help shown in the status bar when the pointer is over the row |
+| `[Header("...")]` | A heading above the row, starting a group |
+| `[Label("...")]` | The name shown, in place of the field's own |
+| `[ShownWhen("field", "values")]` | The row shown only while another parameter is one of the comma-separated values |
+
+A hint that doesn't fit its parameter (`[Color]` on a `float`, a range
+whose least isn't below its most, a `[ShownWhen]` naming no other
+parameter) fails the shader's import, saying which.
+
 ```slang
 import crucible.material;
 
 // Bricks: a tinted texture with procedural mortar lines, toon-shaded.
 public struct Brick : IMaterial
 {
-    public float4 tint = float4(1, 1, 1, 1);
-    public float roughness = 0.8;
-    public float mortarWidth = 0.05;
-    public float3 mortarColor = float3(0.35, 0.33, 0.3);
+    [Color] public float4 tint = float4(1, 1, 1, 1);
+    [Range(0, 1)] public float roughness = 0.8;
+    [Header("Mortar")] [Range(0, 0.5)] [Tooltip("As a share of a brick")] public float mortarWidth = 0.05;
+    [Color] public float3 mortarColor = float3(0.35, 0.33, 0.3);
     public TextureSlot albedo;                       // a texture: its descriptor slot
 
     public typealias Shading = ToonShading;

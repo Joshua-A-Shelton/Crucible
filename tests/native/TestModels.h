@@ -561,7 +561,7 @@ struct TypeLayout
 
 inline TypeLayout typeNamed(const std::vector<uint8_t>& shader, std::string_view name)
 {
-    Result<binary::File*> file = binary::parseFile(shader, render::shaderFileKind, 1);
+    Result<binary::File*> file = binary::parseFile(shader, render::shaderFileKind, render::shaderFileVersion);
     REQUIRE(file);
     const int32_t section = binary::findSection(*file.value(), assets::shaderMaterialTypesTag);
     REQUIRE(section >= 0);

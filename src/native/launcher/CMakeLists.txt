@@ -1109,6 +1109,19 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "ThumbnailChecks: all [0-9]+ checks passed")
 
+    # Material editing checking itself (ADR 0170): on a copy of the
+    # Diorama's project with a material shader added: Create > Material,
+    # the Inspector's rows and hints, edits as undo steps, a drag changing
+    # the loaded material live, Revert, and a type changed.
+    add_test(NAME launcher.jit.materials
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${dioramaWarm}/Diorama.crproject"
+            --game-arg "check-materials=${CMAKE_CURRENT_BINARY_DIR}"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/materials-settings.json")
+    set_tests_properties(launcher.jit.materials PROPERTIES LABELS "integration;gpu" TIMEOUT 600
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "MaterialChecks: all [0-9]+ checks passed")
+
     # Plugins checking themselves (ADR 0118): on a copy of the Walker's
     # project, a source plugin built, loaded, run, and reloaded with the
     # game, packaged without its editor code, and built to share; a second

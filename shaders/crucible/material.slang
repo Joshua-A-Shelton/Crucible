@@ -30,6 +30,55 @@ public struct TextureSlot
     }
 }
 
+// The Inspector's hints on a material's parameters (ADR 0170), as
+// components' are: [Color] on a float3 or float4; [Range(min, max)], a
+// slider; [Limits(min, max)], clamped; [Tooltip("...")], [Header("...")],
+// [Label("...")]; [ShownWhen("field", "values")], shown only while that
+// parameter is one of the comma-separated values.
+[__AttributeUsage(_AttributeTargets.Var)]
+public struct ColorAttribute
+{
+};
+
+[__AttributeUsage(_AttributeTargets.Var)]
+public struct RangeAttribute
+{
+    float min;
+    float max;
+};
+
+[__AttributeUsage(_AttributeTargets.Var)]
+public struct LimitsAttribute
+{
+    float min;
+    float max;
+};
+
+[__AttributeUsage(_AttributeTargets.Var)]
+public struct TooltipAttribute
+{
+    string text;
+};
+
+[__AttributeUsage(_AttributeTargets.Var)]
+public struct HeaderAttribute
+{
+    string text;
+};
+
+[__AttributeUsage(_AttributeTargets.Var)]
+public struct LabelAttribute
+{
+    string text;
+};
+
+[__AttributeUsage(_AttributeTargets.Var)]
+public struct ShownWhenAttribute
+{
+    string field;
+    string values;
+};
+
 // The samplers the renderer makes at start-up (ADR 0049).
 public static const uint linearRepeatSampler = 1;
 public static const uint linearClampSampler = 2;

@@ -210,7 +210,7 @@ public sealed class MaterialImporter : Importer<MaterialImportSettings>
 
     // A value as the parameter's type: a number for a scalar, an array for a
     // vector or matrix (row by row), and an array of those for an array.
-    private static void WriteValue(byte[] parameters, MaterialTypes.Parameter parameter, JsonElement value)
+    internal static void WriteValue(Span<byte> parameters, MaterialTypes.Parameter parameter, JsonElement value)
     {
         JsonElement[] elements = parameter.ArrayLength > 0 ? Elements(value, parameter.ArrayLength, parameter.Name) : [value];
         uint components = parameter.Rows * parameter.Columns;
@@ -223,7 +223,7 @@ public sealed class MaterialImporter : Importer<MaterialImportSettings>
                 {
                     throw new InvalidDataException($"{parameter.Name} takes numbers");
                 }
-                Span<byte> at = parameters.AsSpan((int)(parameter.Offset + e * parameter.ArrayStride + c * 4), 4);
+                Span<byte> at = parameters.Slice((int)(parameter.Offset + e * parameter.ArrayStride + c * 4), 4);
                 switch (parameter.Kind)
                 {
                     case MaterialParameterKind.Int:

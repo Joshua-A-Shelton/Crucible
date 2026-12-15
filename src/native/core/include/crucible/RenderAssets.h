@@ -96,6 +96,11 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void releaseMaterial(MaterialHandle material);
 // InvalidData if the size differs from the type's.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE Result<void> setMaterialParameters(MaterialHandle material,
                                                                    std::span<const uint8_t> parameters);
+// A material's parameters as drawn now, texture slots filled in, copied
+// into `into` as far as they fit; returns their size (0 for a stale
+// handle). For the editor's live edits (ADR 0170), which change one
+// parameter and set them all back.
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL uint32_t materialParameters(MaterialHandle material, std::span<uint8_t> into);
 // What a material is, for C#'s check that a struct matches: its shader's
 // asset ID (zero for the engine's) and its type's name.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL assets::AssetId materialShader(MaterialHandle material);

@@ -255,6 +255,39 @@ public sealed class AssetDatabase
         return [.. names];
     }
 
+    // A shader's imported file's material types (ADR 0170), by the file's path.
+    private readonly Dictionary<string, IReadOnlyList<Importers.MaterialTypes.Type>> _materialTypes = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The material types a shader declares, with their parameters, defaults,
+    /// and hints (ADR 0052, 0170), as last imported; empty if it isn't a
+    /// material shader or isn't imported.
+    /// </summary>
+    internal IReadOnlyList<Importers.MaterialTypes.Type> MaterialTypesOf(AssetId shader)
+    {
+        if (KindOf(shader) != Importers.ShaderImporter.FileExtension || ImportedFile(shader) is not { } path)
+        {
+            return [];
+        }
+        if (_materialTypes.TryGetValue(path, out IReadOnlyList<Importers.MaterialTypes.Type>? known))
+        {
+            return known;
+        }
+        IReadOnlyList<Importers.MaterialTypes.Type> read = [];
+        try
+        {
+            using ImportedFile file = Binary.ImportedFile.Open(path, Importers.ShaderImporter.Kind, Importers.ShaderImporter.KindVersion);
+            int section = file.Find(Importers.MaterialTypes.Tag);
+            read = section < 0 ? [] : Importers.MaterialTypes.Read(file.Read(section));
+        }
+        catch (Exception exception) when (exception is CrucibleException or InvalidDataException)
+        {
+            // Unreadable: nothing known.
+        }
+        _materialTypes[path] = read;
+        return read;
+    }
+
     private ModelContents ModelOf(AssetId id)
     {
         if (KindOf(id) != Importers.MeshImporter.FileExtension || ImportedFile(id) is not { } path)

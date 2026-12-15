@@ -72,6 +72,7 @@ struct CompiledShader
         uint32_t columns;
         uint32_t arrayLength;
         uint32_t arrayStride;
+        uint32_t hints = UINT32_MAX; // a string: the hints' JSON (ADR 0170); none
     };
     struct Section
     {
@@ -532,6 +533,174 @@ Status describeParameter(CompiledShader& shader, std::string_view typeName, slan
     return Status::Ok;
 }
 
+// The Inspector's hints on a parameter (ADR 0170): its field's attributes
+// from crucible.material as a JSON object, in the order written; other
+// attributes are the shader's own and left alone.
+void appendJsonString(Vector<char>& out, std::string_view text)
+{
+    out.pushBack('"');
+    for (char c : text)
+    {
+        if (c == '"' || c == '\\')
+        {
+            out.pushBack('\\');
+            out.pushBack(c);
+        }
+        else if (static_cast<unsigned char>(c) < 0x20)
+        {
+            char escaped[8];
+            std::snprintf(escaped, sizeof(escaped), "\\u%04x", c);
+            for (const char* e = escaped; *e != 0; ++e)
+            {
+                out.pushBack(*e);
+            }
+        }
+        else
+        {
+            out.pushBack(c);
+        }
+    }
+    out.pushBack('"');
+}
+
+void appendText(Vector<char>& out, std::string_view text)
+{
+    for (char c : text)
+    {
+        out.pushBack(c);
+    }
+}
+
+// A string argument, its quotes dropped if Slang kept them.
+bool stringArgument(slang::UserAttribute* attribute, uint32_t index, std::string_view& out)
+{
+    size_t size = 0;
+    const char* text = attribute->getArgumentValueString(index, &size);
+    if (text == nullptr)
+    {
+        return false;
+    }
+    out = std::string_view(text, size);
+    if (out.size() >= 2 && out.front() == '"' && out.back() == '"')
+    {
+        out = out.substr(1, out.size() - 2);
+    }
+    return true;
+}
+
+bool numberArgument(slang::UserAttribute* attribute, uint32_t index, float& out)
+{
+    if (SLANG_SUCCEEDED(attribute->getArgumentValueFloat(index, &out)))
+    {
+        return true;
+    }
+    int whole = 0;
+    if (SLANG_SUCCEEDED(attribute->getArgumentValueInt(index, &whole)))
+    {
+        out = static_cast<float>(whole);
+        return true;
+    }
+    return false;
+}
+
+Status describeHints(CompiledShader& shader, std::string_view typeName, CompiledShader::Parameter& parameter,
+                     slang::VariableReflection* variable)
+{
+    Vector<char> json(MemoryTag::Assets);
+    const std::string_view name = shader.string(parameter.name);
+    auto refuse = [&](const char* attribute, const char* why) {
+        return fail("%.*s.%.*s: [%s] %s", static_cast<int>(typeName.size()), typeName.data(),
+                    static_cast<int>(name.size()), name.data(), attribute, why);
+    };
+    const bool number =
+        parameter.kind != assets::MaterialParameterKind::Texture && parameter.rows == 1 && parameter.columns == 1;
+    for (unsigned int i = 0; i < variable->getUserAttributeCount(); ++i)
+    {
+        slang::UserAttribute* attribute = variable->getUserAttributeByIndex(i);
+        const std::string_view kind = attribute->getName();
+        const uint32_t arguments = attribute->getArgumentCount();
+        appendText(json, json.empty() ? "{" : ",");
+        if (kind == "Color")
+        {
+            if (parameter.kind != assets::MaterialParameterKind::Float || parameter.rows != 1 ||
+                (parameter.columns != 3 && parameter.columns != 4))
+            {
+                return refuse("Color", "needs a float3 or float4");
+            }
+            appendText(json, "\"Color\":true");
+        }
+        else if (kind == "Range" || kind == "Limits")
+        {
+            float bounds[2] = {};
+            if (arguments != 2 || !numberArgument(attribute, 0, bounds[0]) || !numberArgument(attribute, 1, bounds[1]))
+            {
+                return refuse(attribute->getName(), "takes two numbers, the least and the most");
+            }
+            if (!number)
+            {
+                return refuse(attribute->getName(), "needs a number (a scalar or an array of them)");
+            }
+            if (!(bounds[0] < bounds[1]))
+            {
+                return refuse(attribute->getName(), "needs the least below the most");
+            }
+            char text[96];
+            std::snprintf(text, sizeof(text), "\"%s\":[%.9g,%.9g]", kind == "Range" ? "Range" : "Limits",
+                          static_cast<double>(bounds[0]), static_cast<double>(bounds[1]));
+            appendText(json, text);
+        }
+        else if (kind == "Tooltip" || kind == "Header" || kind == "Label")
+        {
+            std::string_view text;
+            if (arguments != 1 || !stringArgument(attribute, 0, text))
+            {
+                return refuse(attribute->getName(), "takes one string");
+            }
+            appendJsonString(json, kind);
+            appendText(json, ":");
+            appendJsonString(json, text);
+        }
+        else if (kind == "ShownWhen")
+        {
+            std::string_view field;
+            std::string_view values;
+            if (arguments != 2 || !stringArgument(attribute, 0, field) || !stringArgument(attribute, 1, values))
+            {
+                return refuse("ShownWhen", "takes a parameter's name and its values, separated by commas");
+            }
+            appendText(json, "\"ShownWhen\":[");
+            appendJsonString(json, field);
+            while (!values.empty())
+            {
+                const size_t comma = values.find(',');
+                std::string_view value = values.substr(0, comma);
+                values = comma == std::string_view::npos ? std::string_view() : values.substr(comma + 1);
+                while (!value.empty() && value.front() == ' ')
+                {
+                    value.remove_prefix(1);
+                }
+                while (!value.empty() && value.back() == ' ')
+                {
+                    value.remove_suffix(1);
+                }
+                appendText(json, ",");
+                appendJsonString(json, value);
+            }
+            appendText(json, "]");
+        }
+        else
+        {
+            json.popBack(); // the shader's own attribute: not a hint
+        }
+    }
+    if (!json.empty())
+    {
+        appendText(json, "}");
+        parameter.hints = shader.addString(std::string_view(json.data(), json.size()));
+    }
+    return Status::Ok;
+}
+
 // A field's initializer, placed at its offset (each array element at its
 // stride). Slang packs it with no padding: scalars, vectors, then matrices
 // row by row, array elements one after another.
@@ -683,7 +852,8 @@ Status compileMaterials(CompiledShader& shader, slang::ISession* session, slang:
                 return status;
             }
         }
-        // Defaults: the fields' initializers, by name.
+        // Defaults, the fields' initializers, and hints, their attributes
+        // (ADR 0170): by name.
         for (unsigned int c = 0; c < materials[m]->getChildrenCount(); ++c)
         {
             slang::DeclReflection* child = materials[m]->getChild(c);
@@ -692,17 +862,50 @@ Status compileMaterials(CompiledShader& shader, slang::ISession* session, slang:
                 continue;
             }
             slang::VariableReflection* variable = child->asVariable();
-            ComPtr<ISlangBlob> value;
-            if (SLANG_FAILED(variable->getDefaultValueBlob(value.writeRef())) || !value)
-            {
-                continue;
-            }
             for (uint32_t p = type.firstParameter; p < type.firstParameter + type.parameterCount; ++p)
             {
-                if (shader.string(shader.parameters[p].name) == variable->getName())
+                if (shader.string(shader.parameters[p].name) != variable->getName())
+                {
+                    continue;
+                }
+                if (const Status status = describeHints(shader, name, shader.parameters[p], variable);
+                    status != Status::Ok)
+                {
+                    return status;
+                }
+                ComPtr<ISlangBlob> value;
+                if (SLANG_SUCCEEDED(variable->getDefaultValueBlob(value.writeRef())) && value)
                 {
                     placeDefault(shader.defaults.data() + type.defaultsStart, shader.parameters[p], value.get());
                 }
+            }
+        }
+        // A ShownWhen names another of its parameters.
+        for (uint32_t p = type.firstParameter; p < type.firstParameter + type.parameterCount; ++p)
+        {
+            const CompiledShader::Parameter& parameter = shader.parameters[p];
+            if (parameter.hints == UINT32_MAX)
+            {
+                continue;
+            }
+            const std::string_view hints = shader.string(parameter.hints);
+            const size_t at = hints.find("\"ShownWhen\":[\"");
+            if (at == std::string_view::npos)
+            {
+                continue;
+            }
+            const std::string_view rest = hints.substr(at + 14);
+            const std::string_view field = rest.substr(0, rest.find('"'));
+            bool found = false;
+            for (uint32_t q = type.firstParameter; q < type.firstParameter + type.parameterCount && !found; ++q)
+            {
+                found = q != p && shader.string(shader.parameters[q].name) == field;
+            }
+            if (!found)
+            {
+                const std::string_view own = shader.string(parameter.name);
+                return fail("%s.%.*s: [ShownWhen] names %.*s, which isn't another of its parameters", name,
+                            static_cast<int>(own.size()), own.data(), static_cast<int>(field.size()), field.data());
             }
         }
         shader.materialTypes.pushBack(type);
@@ -823,6 +1026,10 @@ void buildSections(CompiledShader& shader)
         out.columns = parameter.columns;
         out.arrayLength = parameter.arrayLength;
         out.arrayStride = parameter.arrayStride;
+        if (parameter.hints != UINT32_MAX)
+        {
+            addName(parameter.hints, out.hintsOffset, out.hintsLength);
+        }
         parameters.pushBack(out);
     }
     std::memcpy(types.data() + 8, infos.data(), infos.size() * sizeof(assets::MaterialTypeInfo));

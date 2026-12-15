@@ -891,6 +891,19 @@ Result<void> setMaterialParameters(MaterialHandle handle, std::span<const uint8_
     return {};
 }
 
+uint32_t materialParameters(MaterialHandle handle, std::span<uint8_t> into)
+{
+    const LoadedMaterial* material = find(handle);
+    if (material == nullptr)
+    {
+        return 0;
+    }
+    // Upload memory: slow to read, but a material is a few dozen bytes.
+    std::memcpy(into.data(), static_cast<const uint8_t*>(state.buffer->mappedData()) + material->offset,
+                std::min<size_t>(into.size(), material->size));
+    return material->size;
+}
+
 assets::AssetId materialShader(MaterialHandle handle)
 {
     const LoadedMaterial* material = find(handle);

@@ -399,7 +399,12 @@ Revisit or address at some point:
   (`Crucible.Materials`), so two shaders can't both declare a `Brick`;
   arrays whose elements are padded can't be mirrored in C#. → 0052
 - Materials after 6a (ADR 0052): materials choose samplers (the built-in
-  ones use linear repeat). → 0052
+  ones use linear repeat); ADR 0170 left it for Slag 2.0's sampler
+  accessors. → 0052, 0170
+- Material editing after A1 (ADR 0170): the Inspector leaves an authored
+  material's `Outline` alone (edited in the file); Create > Material can't
+  make materials of the engine's `DefaultToon` and `DefaultPbr`, which
+  aren't assets. → 0170
 - Transparency after 9a (ADR 0055): one draw per transparent instance
   costs about 0.1 ms of CPU per 1,000 (measured with 4,000); particle
   systems will want their own path (GPU-sorted, or weighted blended OIT

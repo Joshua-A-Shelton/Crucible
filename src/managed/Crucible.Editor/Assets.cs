@@ -363,6 +363,12 @@ public sealed class AssetsPanel : EditorPanel
                 menu.Add("Import Settings…", () => Select(tile));
             }
         }
+        // A material shader's Create Material (ADR 0170), beside it.
+        if (tile.Asset is { } shaderAsset && _shell.Project?.IsReadOnly(AssetPaths.FolderOf(tile.Path)) == false)
+        {
+            _shell.AddCreateMaterialItem(menu, shaderAsset,
+                (shader, type) => NewMaterial(AssetPaths.FolderOf(tile.Path), shader, type));
+        }
         // Extensions' items for it (ADR 0156): the Physics plugin's Generate Collision.
         if (tile.Asset is { } extended)
         {
@@ -387,6 +393,7 @@ public sealed class AssetsPanel : EditorPanel
             create.Add("Scene", () => NewScene(folder));
             create.Add("Animation State Machine", () => _shell.CreateAnimationStateMachine(folder));
             create.Add("UI Layout", () => _shell.CreateUILayout(folder));
+            create.Add(new MenuItem("Material") { Submenu = _shell.MaterialCreateMenu((shader, type) => NewMaterial(folder, shader, type)) });
         }
         _shell.AddAssetCreateItems(create, folder, beside);
         return create;
@@ -431,6 +438,18 @@ public sealed class AssetsPanel : EditorPanel
 
     // Create > Scene: an empty scene, shown and its name open for editing.
     // It isn't opened, so the scene being edited stays (double-click opens it).
+    /// <summary>A new material of a shader's type (ADR 0170), shown, selected, and its name open to edit.</summary>
+    internal void NewMaterial(string folder, AssetId shader, string type)
+    {
+        if (_shell.CreateMaterial(folder, shader, type) is not { } made)
+        {
+            return;
+        }
+        ExpandTo(folder);
+        ShowFolder(folder, made);
+        _tiles.Children.OfType<AssetTile>().FirstOrDefault(tile => tile.Path == made)?.BeginRename();
+    }
+
     internal void NewScene(string folder)
     {
         if (_shell.CreateScene(folder) is not { } made)

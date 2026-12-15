@@ -193,6 +193,7 @@ public sealed class InspectorPanel : EditorPanel
             {
                 settings.Reload(_shell.Database!.SettingsOf(asset.Id));
             }
+            Material?.Reload();
         }
         _stale = false;
         _add.Visibility = selected.IsNull ? Visibility.Collapsed : Visibility.Visible;
@@ -204,7 +205,11 @@ public sealed class InspectorPanel : EditorPanel
             section.Update();
         }
         ImportSettings?.Update();
+        Material?.Update();
     }
+
+    /// <summary>The inspected material's section (ADR 0170), if one is shown.</summary>
+    public MaterialSection? Material => _sections.Children.OfType<MaterialSection>().FirstOrDefault();
 
     /// <summary>The inspected asset's import settings section, if one is shown.</summary>
     public ImportSettingsSection? ImportSettings => _sections.Children.OfType<ImportSettingsSection>().FirstOrDefault();
@@ -241,6 +246,11 @@ public sealed class InspectorPanel : EditorPanel
             if (asset is null)
             {
                 _sections.Add(_empty);
+            }
+            else if (asset.Path.EndsWith(Crucible.Assets.Importers.MaterialImporter.FileExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                // A material's own file, edited in place (ADR 0170).
+                _sections.Add(new MaterialSection(this, asset));
             }
             else if (_shell.Database!.SettingsOf(asset.Id) is { } settings)
             {

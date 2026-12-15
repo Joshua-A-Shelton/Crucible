@@ -94,6 +94,12 @@ struct CRUCIBLE_EXPOSE MaterialParameter
     uint32_t columns;     // 1 for a scalar, 2-4 for a vector, 4 for a float4x4
     uint32_t arrayLength; // 0: not an array
     uint32_t arrayStride; // bytes between elements
+    // The Inspector's hints (ADR 0170), from the field's attributes: a JSON
+    // object ("Color": true, "Range" or "Limits": [min, max], "Tooltip",
+    // "Header", "Label": text, "ShownWhen": [field, values...]); 0 long
+    // for none.
+    uint32_t hintsOffset;
+    uint32_t hintsLength;
 };
 
 // The engine's material types, MaterialInfo::type when shader is all zero.

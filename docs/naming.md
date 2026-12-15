@@ -2780,3 +2780,16 @@ as added while building.
 | `breakForce`, `breakTorque`, `broken` (header "Breaking") | `Joint`, `Joint2D` fields | Breaking |
 | `brokenJoints(world, into)`; C# `Physics.BrokenJoints`, `Physics2D.BrokenJoints` | Plugin API | The joints that broke this frame |
 | Added while building: `breakThreshold`, `PhysicsWorld::broken`, `brokenJointsBox2D` (internal); `JointDriveTests.cpp` | Plugins, tests | Plumbing and tests |
+
+## Editing materials (2026-12-14)
+
+ADR 0170. Settled by the owner as drafted (2026-12-14), but those marked
+as added while building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `[Color]`, `[Range(min, max)]`, `[Limits(min, max)]`, `[Tooltip("...")]`, `[Header("...")]`, `[Label("...")]`, `[ShownWhen("field", "values")]` | Slang attributes in `crucible.material` | A material parameter's Inspector hints |
+| **Create > Material** | Assets panel menu | A material of one of the project's types |
+| **Create Material** | A material shader's context menu | A material of its type |
+| `New Material.crmaterial` | File | The new material's name |
+| Added while building: `MaterialSection`, `InspectorPanel.Material`, `Shell.CreateMaterial`, `MaterialTypeChoices`, `MaterialCreateMenu`, `AddCreateMaterialItem`, `AssetsPanel.NewMaterial`, `AssetDatabase.MaterialTypesOf`, `materialParameters`, `MaterialParameter::hintsOffset`/`hintsLength`, `describeHints`; `MaterialChecks`, `launcher.jit.materials` | Editor, assets, renderer, tests | Plumbing and checks |

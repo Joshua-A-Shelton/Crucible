@@ -23,12 +23,12 @@ public partial class ShaderImportSettings;
 public sealed class ShaderImporter : Importer<ShaderImportSettings>
 {
     public static readonly uint Kind = Tag.Of("SHDR");
-    public const uint KindVersion = 1;
+    public const uint KindVersion = 2; // 2: parameters' hints (ADR 0170), as shaderFileVersion
     public const string FileExtension = ".crshader";
 
     public override string Name => "Shader";
 
-    public override int Version => 1;
+    public override int Version => 2;
 
     public override IReadOnlyList<string> Extensions => [".slang"];
 
@@ -204,8 +204,9 @@ internal static class MaterialTypes
 {
     public static readonly uint Tag = Crucible.Binary.Tag.Of("MTYP");
 
+    /// <summary>A parameter; <paramref name="Hints"/> is its Inspector hints' JSON (ADR 0170), empty for none.</summary>
     public sealed record Parameter(string Name, uint Offset, MaterialParameterKind Kind, uint Rows, uint Columns,
-        uint ArrayLength, uint ArrayStride);
+        uint ArrayLength, uint ArrayStride, string Hints = "");
 
     public sealed record Type(string Name, uint Size, Parameter[] Parameters, byte[] Defaults);
 
@@ -231,7 +232,8 @@ internal static class MaterialTypes
             {
                 MaterialParameter parameter = parameters[(int)info.FirstParameter + p];
                 fields[p] = new Parameter(Name(section, parameter.NameOffset, parameter.NameLength), parameter.Offset,
-                    parameter.Kind, parameter.Rows, parameter.Columns, parameter.ArrayLength, parameter.ArrayStride);
+                    parameter.Kind, parameter.Rows, parameter.Columns, parameter.ArrayLength, parameter.ArrayStride,
+                    Name(section, parameter.HintsOffset, parameter.HintsLength));
             }
             types.Add(new Type(Name(section, info.NameOffset, info.NameLength), info.Size, fields,
                 section.Slice((int)info.DefaultsOffset, (int)info.Size).ToArray()));

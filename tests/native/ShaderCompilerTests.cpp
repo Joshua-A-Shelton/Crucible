@@ -240,3 +240,78 @@ TEST_CASE("Material parameters refuse what they can't hold")
     CHECK(shader.status() == Status::InvalidData);
     CHECK(error().find("Bad.on") != std::string::npos);
 }
+
+TEST_CASE("Material parameters carry the Inspector's hints from their attributes")
+{
+    // ADR 0170: crucible.material's attributes become a JSON object per
+    // parameter; a shader's own attributes are left out.
+    Result<CompiledShader*> shader = compileMaterialShader("Hinted.slang", R"(
+        import crucible.material;
+        [__AttributeUsage(_AttributeTargets.Var)]
+        public struct MineAttribute {};
+        public struct Hinted : IMaterial
+        {
+            [Color] public float4 tint = float4(1, 1, 1, 1);
+            [Range(0, 1)] [Tooltip("How \"rough\" it is")] public float roughness = 0.5;
+            [Header("Mortar")] [Limits(0.5, 8)] [Label("Lines")] public uint lines = 2;
+            [ShownWhen("lines", "1, 2")] [Mine] public float width;
+            public float plain;
+            public typealias Shading = PbrShading;
+            public SurfaceData surface(SurfaceInput input) { return SurfaceData.defaults(input); }
+            public PbrData shading(SurfaceInput input) { return PbrData.defaults(); }
+        }
+    )",
+                                                           CRUCIBLE_SHADER_LIBRARY_DIR, "spirv");
+    REQUIRE_MESSAGE(shader, error());
+    const std::vector<uint8_t> types = materialTypes(*shader.value());
+    const size_t parametersAt = 8 + sizeof(assets::MaterialTypeInfo);
+    auto hints = [&](uint32_t i) {
+        const auto parameter =
+            at<assets::MaterialParameter>(types, parametersAt + i * sizeof(assets::MaterialParameter));
+        return nameAt(types, parameter.hintsOffset, parameter.hintsLength);
+    };
+    // Outside the macros: MSVC misreads a raw string with \" in a macro's argument.
+    static constexpr std::string_view expected[] = {
+        R"({"Color":true})",
+        R"({"Range":[0,1],"Tooltip":"How \"rough\" it is"})",
+        R"({"Header":"Mortar","Limits":[0.5,8],"Label":"Lines"})",
+        R"({"ShownWhen":["lines","1","2"]})",
+    };
+    for (uint32_t i = 0; i < 4; ++i)
+    {
+        CAPTURE(i);
+        CHECK(hints(i) == expected[i]);
+    }
+    CHECK(hints(4).empty());
+    destroyCompiledShader(shader.value());
+}
+
+TEST_CASE("Material hints refuse what doesn't fit their parameter")
+{
+    const char* const cases[][2] = {
+        {"[Color] public float tint;", "needs a float3 or float4"},
+        {"[Range(0, 1)] public float2 uv;", "needs a number"},
+        {"[Range(1, 0)] public float r;", "the least below the most"},
+        {"[ShownWhen(\"missing\", \"1\")] public float r;", "isn't another of its parameters"},
+    };
+    for (const auto& [field, why] : cases)
+    {
+        CAPTURE(field);
+        std::string source = R"(
+            import crucible.material;
+            public struct Bad : IMaterial
+            {
+                )";
+        source += field;
+        source += R"(
+                public typealias Shading = PbrShading;
+                public SurfaceData surface(SurfaceInput input) { return SurfaceData.defaults(input); }
+                public PbrData shading(SurfaceInput input) { return PbrData.defaults(); }
+            }
+        )";
+        Result<CompiledShader*> shader =
+            compileMaterialShader("Bad.slang", source, CRUCIBLE_SHADER_LIBRARY_DIR, "spirv");
+        CHECK(shader.status() == Status::InvalidData);
+        CHECK(error().find(why) != std::string::npos);
+    }
+}
