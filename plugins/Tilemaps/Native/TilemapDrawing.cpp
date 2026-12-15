@@ -391,13 +391,15 @@ void gatherTilemaps(render2d::SpriteGather& gather, void*)
                                 .entity = ecs::indexOf(one.entity),
                                 .placing = {},
                                 .instances = nullptr,
-                                .count = 0};
+                                .count = 0,
+                                .material = one.tilemap.material};
         SpriteInstance& placing = run.placing;
         placing.axisX = {one.matrix.rows[0].x, one.matrix.rows[0].y};
         placing.axisY = {one.matrix.rows[1].x, one.matrix.rows[1].y};
         placing.origin = {one.matrix.rows[3].x, one.matrix.rows[3].y, one.matrix.rows[3].z};
         placing.tint = one.tilemap.tint;
         placing.lit = render2d::isLit(layer, one.tilemap.unlit) ? 1 : 0;
+        placing.data = one.tilemap.materialData;
         if (layer < 32 && (ySort >> layer & 1) != 0)
         {
             for (uint32_t r = drawn->firstRow; r < drawn->firstRow + drawn->rowCount; ++r)

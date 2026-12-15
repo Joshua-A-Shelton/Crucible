@@ -23,12 +23,12 @@ public partial class ShaderImportSettings;
 public sealed class ShaderImporter : Importer<ShaderImportSettings>
 {
     public static readonly uint Kind = Tag.Of("SHDR");
-    public const uint KindVersion = 2; // 2: parameters' hints (ADR 0170), as shaderFileVersion
+    public const uint KindVersion = 3; // 2: parameters' hints (ADR 0170); 3: sprite materials (ADR 0171); as shaderFileVersion
     public const string FileExtension = ".crshader";
 
     public override string Name => "Shader";
 
-    public override int Version => 2;
+    public override int Version => 3;
 
     public override IReadOnlyList<string> Extensions => [".slang"];
 
@@ -208,7 +208,8 @@ internal static class MaterialTypes
     public sealed record Parameter(string Name, uint Offset, MaterialParameterKind Kind, uint Rows, uint Columns,
         uint ArrayLength, uint ArrayStride, string Hints = "");
 
-    public sealed record Type(string Name, uint Size, Parameter[] Parameters, byte[] Defaults);
+    public sealed record Type(string Name, uint Size, Parameter[] Parameters, byte[] Defaults,
+        MaterialKind Kind = MaterialKind.Mesh);
 
     public static unsafe List<Type> Read(ReadOnlySpan<byte> section)
     {
@@ -236,7 +237,7 @@ internal static class MaterialTypes
                     Name(section, parameter.HintsOffset, parameter.HintsLength));
             }
             types.Add(new Type(Name(section, info.NameOffset, info.NameLength), info.Size, fields,
-                section.Slice((int)info.DefaultsOffset, (int)info.Size).ToArray()));
+                section.Slice((int)info.DefaultsOffset, (int)info.Size).ToArray(), info.Kind));
         }
         return types;
     }

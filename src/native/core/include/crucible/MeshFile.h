@@ -43,8 +43,9 @@ namespace crucible::assets {
 
 inline constexpr uint32_t meshFileKind = binary::tag("MESH");
 // 2: ONRM, MaterialInfo outlines (ADR 0055); 3: skins (ADR 0078); 4: the skin
-// sections renamed from joints to bones (BONE, BIDX, BWGT).
-inline constexpr uint32_t meshFileVersion = 4;
+// sections renamed from joints to bones (BONE, BIDX, BWGT); 5: MaterialInfo's
+// blend mode (ADR 0171).
+inline constexpr uint32_t meshFileVersion = 5;
 
 // Bits of MeshEntry::attributes and MeshFileInfo::streams.
 enum class CRUCIBLE_EXPOSE MeshAttribute : uint32_t

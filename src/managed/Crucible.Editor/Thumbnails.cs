@@ -15,7 +15,8 @@ namespace Crucible.Editor;
 
 /// <summary>
 /// The Assets panel's rendered thumbnails (ADR 0132): models, prefabs,
-/// materials (on a sphere, through a MaterialOverride), and tilemaps, drawn
+/// materials (on a sphere, through a MaterialOverride; a sprite material on
+/// the editor's test sprite, ADR 0171), and tilemaps, drawn
 /// once in a hidden preview world, from the front-left and a little above,
 /// on a clear background. Each is cached in the project's
 /// <c>Cache/Thumbnails/</c> by a key made from its import and those of what it
@@ -30,6 +31,9 @@ internal sealed partial class Thumbnails : IDisposable
 
     /// <summary>The editor's sphere materials are shown on (EditorAssets/Sphere.gltf, from scripts/make-sphere.py).</summary>
     public static readonly AssetId Sphere = AssetId.Parse("04983ea0-f255-40c3-9cbb-c56692dee376");
+
+    /// <summary>The editor's sprite that sprite materials are shown on (EditorAssets/Sprite.png, ADR 0171).</summary>
+    public static readonly AssetId TestSprite = AssetId.Parse("ffab1011-456e-42cc-be73-9d12f3d386bb");
 
     // Changes whenever thumbnails would look different, so old ones render again.
     private const string Look = "1";
@@ -239,13 +243,20 @@ internal sealed partial class Thumbnails : IDisposable
     {
         PreviewView preview = new(_shell, listed: false) { IsRunning = false };
         World world = preview.World;
-        Entity root = preview.Load(thumbnail.Kind == "Material" ? Sphere : thumbnail.Asset);
+        bool sprite = thumbnail.Kind == "Material" && _shell.IsSpriteMaterial(thumbnail.Asset);
+        Entity root = preview.Load(thumbnail.Kind == "Material" ? sprite ? TestSprite : Sphere : thumbnail.Asset);
         if (root.Value == Entity.Null.Value)
         {
             preview.Dispose();
             return null;
         }
-        if (thumbnail.Kind == "Material")
+        if (sprite)
+        {
+            Sprite shown = world.Read<Sprite>(root);
+            shown.Material = thumbnail.Asset;
+            world.Set(root, shown);
+        }
+        else if (thumbnail.Kind == "Material")
         {
             foreach (Entity entity in With<MeshInstance>(world))
             {

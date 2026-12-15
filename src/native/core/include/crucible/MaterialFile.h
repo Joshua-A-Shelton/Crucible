@@ -24,13 +24,21 @@ inline constexpr uint32_t meshMaterialsTag = binary::tag("MTLS");
 inline constexpr uint32_t meshRemappedMaterialsTag = binary::tag("MRMP");
 // A .crmat file: kind MATR, one record in an MTLS section.
 inline constexpr uint32_t materialFileKind = binary::tag("MATR");
-inline constexpr uint32_t materialFileVersion = 2; // 2: outlines (ADR 0055)
+inline constexpr uint32_t materialFileVersion = 3; // 2: outlines (ADR 0055); 3: sprite blend modes (ADR 0171)
 
 enum class CRUCIBLE_EXPOSE AlphaMode : uint32_t
 {
     Opaque,
     Mask,  // alpha-tested against alphaCutoff
     Blend, // drawn in the transparent pass, sorted (ADR 0055)
+};
+
+// How a sprite material is drawn over what's there (ADR 0171).
+enum class CRUCIBLE_EXPOSE SpriteBlendMode : uint32_t
+{
+    Alpha,    // over it, by the color's alpha
+    Additive, // added to it, weighed by alpha: glows, fire, magic
+    Multiply, // multiplied with it (white leaves it): shadows, darkening
 };
 
 struct CRUCIBLE_EXPOSE MaterialInfo
@@ -50,6 +58,7 @@ struct CRUCIBLE_EXPOSE MaterialInfo
     float outlineWidth;
     float outlineColor[3];
     float outlineTint;
+    SpriteBlendMode blendMode; // a sprite material's (ADR 0171); Alpha for a 3D one
 };
 
 struct CRUCIBLE_EXPOSE MaterialTexture
@@ -74,6 +83,15 @@ enum class CRUCIBLE_EXPOSE MaterialParameterKind : uint32_t
     Texture, // a TextureSlot: the texture's resource-heap slot
 };
 
+// What a material type draws (ADR 0171): meshes (IMaterial) or sprites
+// and tilemaps (ISpriteMaterial). A sprite type's entry points are
+// "<name>_spriteVertex", "<name>_spritePixel", and "<name>_spritePick".
+enum class CRUCIBLE_EXPOSE MaterialKind : uint32_t
+{
+    Mesh,
+    Sprite,
+};
+
 struct CRUCIBLE_EXPOSE MaterialTypeInfo
 {
     uint32_t nameOffset;
@@ -82,6 +100,7 @@ struct CRUCIBLE_EXPOSE MaterialTypeInfo
     uint32_t firstParameter;
     uint32_t parameterCount;
     uint32_t defaultsOffset; // `size` bytes: field initializers, zero elsewhere
+    MaterialKind kind;
 };
 
 struct CRUCIBLE_EXPOSE MaterialParameter

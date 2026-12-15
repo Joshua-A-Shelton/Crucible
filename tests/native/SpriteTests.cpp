@@ -595,6 +595,172 @@ TEST_SUITE("gpu")
         platform::shutdown();
     }
 
+    TEST_CASE("Sprite materials draw with their data offsets blend modes and own light on every backend")
+    {
+        tilemaps::startDrawing();
+        scenes::registerTransforms();
+        render::registerCamera();
+        render2d::registerSprite();
+        library[60] = spriteTexture(1, 1, {255, 255, 255, 255}, 1); // white, 1 m
+        library[61] = spriteTexture(1, 1, {255, 0, 0, 255}, 1);     // red, 1 m
+        const std::vector<uint8_t> shader = test::readFile(CRUCIBLE_SHADER_DIR "/TestSpriteMaterials.crshader");
+        const test::TypeLayout paint = test::typeNamed(shader, "Paint");
+        const test::TypeLayout shift = test::typeNamed(shader, "Shift");
+        const test::TypeLayout glow = test::typeNamed(shader, "Glow");
+        library[62] = shader;
+        using assets::SpriteBlendMode;
+        library[63] = test::materialFile(test::idOf(62), paint.index, paint.defaults);
+        library[64] = test::materialFile(test::idOf(62), paint.index, paint.defaults, assets::AlphaMode::Opaque, false,
+                                         {}, SpriteBlendMode::Additive);
+        library[65] = test::materialFile(test::idOf(62), paint.index, paint.defaults, assets::AlphaMode::Opaque, false,
+                                         {}, SpriteBlendMode::Multiply);
+        library[66] = test::materialFile(test::idOf(62), shift.index, shift.defaults);
+        library[67] = test::materialFile(test::idOf(62), glow.index, glow.defaults);
+        // A tilemap layer of one cell: tile 0, red then green.
+        library[41] = spriteTexture(4, 2, grid, 8);
+        library[68] = tilemapFile({test::idOf(41)}, {{0, 0, 1, 0, 0, 0}}, {{0, 0, 0, 0, 0, 0}});
+        assets::setAssetReader(reinterpret_cast<uint64_t>(&readTestAsset));
+        REQUIRE(platform::initialize());
+        for (slag::Backend backend : {slag::Backend::D3D12, slag::Backend::Vulkan})
+        {
+            if (!slag::isBackendAvailable(backend) || !render::initialize(backend))
+            {
+                continue;
+            }
+            CAPTURE(static_cast<int>(backend));
+            Result<render::SurfaceHandle> created = render::createOffscreenSurface(width, height);
+            REQUIRE(created);
+            const render::SurfaceHandle surface = created.value();
+            {
+                Scene scene;
+                camera(scene);
+                auto with = [](uint8_t texture, uint8_t material, Vector4 data = {}, int32_t order = 0) {
+                    Sprite value = showing(texture);
+                    value.material = test::idOf(material);
+                    value.materialData = data;
+                    value.orderInLayer = order;
+                    return value;
+                };
+                // One material, two sprites' data: full green, then half
+                // (in linear light, sRGB-encoded), in one draw.
+                sprite(scene, with(60, 63, {1, 0, 0, 0}), {-4, 0});
+                sprite(scene, with(60, 63, {0.5f, 0, 0, 0}), {-2, 0});
+                // Moved a meter right by offset(): 8 pixels.
+                sprite(scene, with(60, 66), {0, -4});
+                // Additive green over red: yellow. Multiply green over white: green.
+                sprite(scene, showing(61), {2, 0});
+                sprite(scene, with(60, 64, {1, 0, 0, 0}, 1), {2, 0});
+                sprite(scene, showing(60), {2, -2});
+                sprite(scene, with(60, 65, {1, 0, 0, 0}, 1), {2, -2});
+                // The layer painted green: each tile's own texels, times green.
+                const ComponentId mapSet[] = {componentIdOf<tilemaps::Tilemap>, componentIdOf<scenes::Transform2D>,
+                                              componentIdOf<scenes::WorldTransform>};
+                const Entity map = createEntity(*scene.world, mapSet);
+                *get<tilemaps::Tilemap>(*scene.world, map) = {.map = test::idOf(68),
+                                                              .tint = {1, 1, 1, 1},
+                                                              .material = test::idOf(63),
+                                                              .materialData = {1, 0, 0, 0}};
+                *get<scenes::Transform2D>(*scene.world, map) = {{0, 0}, 0, {1, 1}, 0};
+                std::vector<uint8_t> pixels = renderSettled(scene, surface);
+                CHECK(at(pixels, 33, 31) == std::array<uint8_t, 4>{0, 190, 0, 255});
+                CHECK(at(pixels, 32, 31) == std::array<uint8_t, 4>{0, 10, 0, 255});
+                CHECK(at(pixels, 4, 28) == std::array<uint8_t, 4>{0, 255, 0, 255});
+                const std::array<uint8_t, 4> half = at(pixels, 20, 28);
+                CHECK((half[0] == 0 && half[1] > 180 && half[1] < 200));
+                CHECK(at(pixels, 44, 60) == std::array<uint8_t, 4>{255, 255, 255, 255});
+                CHECK(at(pixels, 36, 60) != std::array<uint8_t, 4>{255, 255, 255, 255});
+                CHECK(at(pixels, 52, 28) == std::array<uint8_t, 4>{255, 255, 0, 255});
+                CHECK(at(pixels, 52, 44) == std::array<uint8_t, 4>{0, 255, 0, 255});
+
+                // Under a dim ambient: the engine's look darkens, a material
+                // taking the light itself doesn't.
+                sprite(scene, showing(60), {-4, -2});
+                sprite(scene, with(60, 67), {-2, -2});
+                const ComponentId ambientSet[] = {componentIdOf<render2d::AmbientLight2D>};
+                *get<render2d::AmbientLight2D>(*scene.world,
+                                               createEntity(*scene.world, ambientSet)) = {{0.25f, 0.25f, 0.25f}, 1};
+                pixels = renderSettled(scene, surface);
+                CHECK(at(pixels, 4, 44)[0] < 200);
+                CHECK(at(pixels, 20, 44) == std::array<uint8_t, 4>{255, 255, 255, 255});
+            }
+            render::destroySurface(surface);
+            render::shutdown();
+        }
+        assets::setAssetReader(0);
+        library.clear();
+        platform::shutdown();
+    }
+
+    TEST_CASE("The SpriteEffects plugin's flash outline and dissolve draw as they should on every backend")
+    {
+        scenes::registerTransforms();
+        render::registerCamera();
+        render2d::registerSprite();
+        // 4x4 texels at 4 a meter: a red 2x2 middle in a clear border.
+        std::vector<uint8_t> picture(4 * 4 * 4, 0);
+        for (uint32_t y = 1; y < 3; ++y)
+        {
+            for (uint32_t x = 1; x < 3; ++x)
+            {
+                const size_t i = (size_t{y} * 4 + x) * 4;
+                picture[i] = 255;
+                picture[i + 3] = 255;
+            }
+        }
+        library[70] = spriteTexture(4, 4, picture, 4);
+        const std::vector<uint8_t> shader = test::readFile(CRUCIBLE_SHADER_DIR "/SpriteEffects.crshader");
+        const test::TypeLayout flash = test::typeNamed(shader, "SpriteFlash");
+        const test::TypeLayout outline = test::typeNamed(shader, "SpriteOutline");
+        const test::TypeLayout dissolve = test::typeNamed(shader, "SpriteDissolve");
+        library[71] = shader;
+        library[72] = test::materialFile(test::idOf(71), flash.index, flash.defaults);
+        library[73] = test::materialFile(test::idOf(71), outline.index, outline.defaults);
+        library[74] = test::materialFile(test::idOf(71), dissolve.index, dissolve.defaults);
+        assets::setAssetReader(reinterpret_cast<uint64_t>(&readTestAsset));
+        REQUIRE(platform::initialize());
+        for (slag::Backend backend : {slag::Backend::D3D12, slag::Backend::Vulkan})
+        {
+            if (!slag::isBackendAvailable(backend) || !render::initialize(backend))
+            {
+                continue;
+            }
+            CAPTURE(static_cast<int>(backend));
+            Result<render::SurfaceHandle> created = render::createOffscreenSurface(width, height);
+            REQUIRE(created);
+            const render::SurfaceHandle surface = created.value();
+            {
+                Scene scene;
+                camera(scene);
+                auto with = [](uint8_t material, float amount) {
+                    Sprite value = showing(70);
+                    value.material = test::idOf(material);
+                    value.materialData = {amount, 0, 0, 0};
+                    return value;
+                };
+                // Each 1 m square is 8x8 pixels, a texel 2x2: the middle
+                // from 2 to 6, the border around it.
+                sprite(scene, with(72, 0), {-4, 0}); // no flash: red
+                sprite(scene, with(72, 1), {-2, 0}); // a full flash: white
+                sprite(scene, with(73, 0), {0, 0});  // outlined in white
+                sprite(scene, with(74, 0), {2, 0});  // not dissolved: red
+                sprite(scene, with(74, 1), {2, -2}); // all gone
+                const std::vector<uint8_t> pixels = renderSettled(scene, surface);
+                CHECK(at(pixels, 4, 28) == std::array<uint8_t, 4>{255, 0, 0, 255});
+                CHECK(at(pixels, 20, 28) == std::array<uint8_t, 4>{255, 255, 255, 255});
+                CHECK(at(pixels, 36, 28) == std::array<uint8_t, 4>{255, 0, 0, 255});
+                CHECK(at(pixels, 33, 28) == std::array<uint8_t, 4>{255, 255, 255, 255}); // beside the middle
+                CHECK(at(pixels, 33, 25) != std::array<uint8_t, 4>{255, 255, 255, 255}); // a corner: past its reach
+                CHECK(at(pixels, 52, 28) == std::array<uint8_t, 4>{255, 0, 0, 255});
+                CHECK(at(pixels, 52, 44) != std::array<uint8_t, 4>{255, 0, 0, 255});
+            }
+            render::destroySurface(surface);
+            render::shutdown();
+        }
+        assets::setAssetReader(0);
+        library.clear();
+        platform::shutdown();
+    }
+
     TEST_CASE("The editor picks a sprite where it shows over the meshes behind it on every backend")
     {
         scenes::registerTransforms();

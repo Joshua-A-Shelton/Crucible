@@ -34,16 +34,18 @@ struct SpriteInstance
     Vector2 uvMin;
     Vector2 uvMax;
     Vector4 tint;
-    uint32_t texture; // its descriptor (SpriteTexture::descriptor)
-    uint32_t entity;  // index + 1, for picking
-    uint32_t lit;     // 1: multiplied by the light buffer (ADR 0113)
-    uint32_t pad2;
+    uint32_t texture;  // its descriptor (SpriteTexture::descriptor)
+    uint32_t entity;   // index + 1, for picking
+    uint32_t lit;      // 1: lit by the light buffer (ADR 0113)
+    uint32_t material; // set by the Sprites step: its material's parameters, a byte offset (ADR 0171)
+    Vector4 data;      // the material's per-instance value (Sprite::materialData)
 };
-static_assert(sizeof(SpriteInstance) == 96);
+static_assert(sizeof(SpriteInstance) == 112);
 
 // One sortable item of quads. `placing` gives every quad its axes, origin,
-// tint, and lit; each instance keeps only its local corners, UVs, and
-// texture. The Sprites step snaps the origin to a pixel camera's grid,
+// tint, lit, and material data; each instance keeps only its local
+// corners, UVs, and texture. Every quad draws with `material`, a sprite
+// material (ADR 0171), or the engine's look when it's zero. The Sprites step snaps the origin to a pixel camera's grid,
 // sets the entity, and puts the run behind the 3D where its layer is.
 struct SpriteRun
 {
@@ -54,6 +56,7 @@ struct SpriteRun
     SpriteInstance placing;
     const SpriteInstance* instances; // valid until the frame's sprites are uploaded
     uint32_t count;
+    assets::AssetId material;
 };
 
 // The frame being gathered, as a source sees it.

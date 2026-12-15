@@ -405,6 +405,10 @@ Revisit or address at some point:
   material's `Outline` alone (edited in the file); Create > Material can't
   make materials of the engine's `DefaultToon` and `DefaultPbr`, which
   aren't assets. → 0170
+- Sprite materials after B2 (ADR 0171): `Multiply` through a pixel
+  camera darkens only sprites in its image, not the 3D; the 2D light has
+  no direction (no normal-mapped sprites); `offset` doesn't move picking
+  or sorting. → 0171
 - Transparency after 9a (ADR 0055): one draw per transparent instance
   costs about 0.1 ms of CPU per 1,000 (measured with 4,000); particle
   systems will want their own path (GPU-sorted, or weighted blended OIT

@@ -158,4 +158,46 @@ public class MaterialImporterTests
         ImportResult result = database.ImportAll().Single(r => r.Path == "Materials/wall.crmaterial");
         await Assert.That(result.Error!).Contains("no material Stone; it has Brick");
     }
+
+    private const string Glints = """
+        import crucible.sprite;
+
+        public struct Glint : ISpriteMaterial
+        {
+            [Color] public float4 shine = float4(1, 1, 1, 1);
+            public float4 color(SpriteInput input) { return input.sampleSprite(input.uv) * shine; }
+        }
+        """;
+
+    // A sprite material (ADR 0171): its blend mode read, and either kind's
+    // settings refused on the other.
+    [Test]
+    public async Task ASpriteMaterialHasABlendModeAndNoThreeDSettings()
+    {
+        using Scratch scratch = new();
+        File.WriteAllText(scratch.PathOf("Materials/Glints.slang"), Glints);
+        File.WriteAllText(scratch.PathOf("Materials/Bricks.slang"), Bricks);
+        AssetDatabase database = scratch.Open();
+        AssetId glints = database.Find("Materials/Glints.slang")!.Id;
+        AssetId bricks = database.Find("Materials/Bricks.slang")!.Id;
+        File.WriteAllText(scratch.PathOf("Materials/glow.crmaterial"),
+            $$"""{ "$guid": "{{AssetId.New()}}", "Shader": "{{glints}}", "Type": "Glint", "BlendMode": "Additive" }""");
+        File.WriteAllText(scratch.PathOf("Materials/masked.crmaterial"),
+            $$"""{ "$guid": "{{AssetId.New()}}", "Shader": "{{glints}}", "Type": "Glint", "AlphaMode": "Mask" }""");
+        File.WriteAllText(scratch.PathOf("Materials/blended.crmaterial"),
+            $$"""{ "$guid": "{{AssetId.New()}}", "Shader": "{{bricks}}", "Type": "Brick", "BlendMode": "Additive" }""");
+        database.Refresh();
+        List<ImportResult> results = [.. database.ImportAll()];
+        await Assert.That(database.MaterialTypesOf(glints).Single().Kind).IsEqualTo(MaterialKind.Sprite);
+
+        ImportResult glow = results.Single(r => r.Path == "Materials/glow.crmaterial");
+        await Assert.That(glow.Error).IsNull();
+        using ImportedFile file = ImportedFile.Open(glow.OutputPath!, MaterialImporter.Kind, MaterialImporter.KindVersion);
+        MaterialInfo info = MemoryMarshal.Read<MaterialInfo>(file.Read(file.Find(MaterialImporter.RecordSection)));
+        await Assert.That(info.BlendMode).IsEqualTo(SpriteBlendMode.Additive);
+        await Assert.That(results.Single(r => r.Path == "Materials/masked.crmaterial").Error)
+            .Contains("AlphaMode is a 3D material's, and Glint is a sprite material");
+        await Assert.That(results.Single(r => r.Path == "Materials/blended.crmaterial").Error)
+            .Contains("BlendMode is a sprite material's, and Brick is a 3D material");
+    }
 }

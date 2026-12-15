@@ -603,9 +603,11 @@ inline std::vector<uint8_t> materialFile(const assets::AssetId& shader, uint32_t
                                          const std::vector<uint8_t>& parameters,
                                          assets::AlphaMode alphaMode = assets::AlphaMode::Opaque,
                                          bool doubleSided = false,
-                                         const std::vector<assets::MaterialTexture>& textures = {})
+                                         const std::vector<assets::MaterialTexture>& textures = {},
+                                         assets::SpriteBlendMode blendMode = assets::SpriteBlendMode::Alpha)
 {
     assets::MaterialInfo info{};
+    info.blendMode = blendMode;
     std::memcpy(info.shader, shader.bytes, 16);
     info.type = type;
     info.alphaMode = alphaMode;

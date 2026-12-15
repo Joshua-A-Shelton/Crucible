@@ -107,6 +107,13 @@ bool isZero(const AssetId& id)
     return true;
 }
 
+// A sprite material acquired for sprites and tilemaps (ADR 0171).
+struct CachedMaterial
+{
+    MaterialHandle handle{}; // generation 0: it failed to load, tried again once expired
+    uint64_t lastUsed = 0;
+};
+
 // A texture acquired for sprites.
 struct CachedTexture
 {
@@ -154,6 +161,20 @@ struct Gathered
     bool behind; // through a pixel camera, in a layer behind the 3D
     SpriteInstance instance;
     uint32_t run = UINT32_MAX; // into State::runs; the instance is its placing
+    // Its material's pipelines (ADR 0171); null for the engine's look.
+    const MaterialPipelines* pipelines = nullptr;
+    assets::SpriteBlendMode blendMode = assets::SpriteBlendMode::Alpha;
+};
+
+// A draw: sorted sprites [first, first + count) sharing a material type and
+// blend mode (ADR 0171).
+struct SpriteDraw
+{
+    uint32_t first;
+    uint32_t count;
+    const MaterialPipelines* pipelines; // null: the engine's look
+    assets::SpriteBlendMode blendMode;
+    bool behind; // through a pixel camera, behind the 3D
 };
 
 // A run's quads, each placed by its gathered placing.
@@ -169,11 +190,15 @@ struct SpriteConstants
     uint32_t sprites;
     uint32_t first;
     uint32_t light; // the light buffer's slot; 0: none, `ambient` everywhere (ADR 0113)
-    uint32_t pad0;
+    uint32_t blend; // the draw's SpriteBlendMode (ADR 0171)
     Vector4 ambient;
     Matrix4x4 viewProjection;
+    uint32_t materials; // the material buffer's slot
+    float time;         // ViewConstants::time
+    uint32_t pad0;
+    uint32_t pad1;
 };
-static_assert(sizeof(SpriteConstants) == 96);
+static_assert(sizeof(SpriteConstants) == 112);
 
 // The light buffer's: light past 1 (up to 2) is kept, and it's smooth.
 constexpr slag::PixelFormat lightBufferFormat = slag::PixelFormat::R16G16B16A16Float;
@@ -234,6 +259,7 @@ struct SurfaceBuffers
 struct State
 {
     HashMap<AssetId, CachedTexture, AssetIdHash> textures{MemoryTag::Render};
+    HashMap<AssetId, CachedMaterial, AssetIdHash> materials{MemoryTag::Render};
     uint64_t gathers = 0;
     Vector<Gathered> gathered{MemoryTag::Render};
     Vector<AssetId> expired{MemoryTag::Render};
@@ -245,6 +271,11 @@ struct State
         Vector<SpriteInstance>(MemoryTag::Render), Vector<SpriteInstance>(MemoryTag::Render),
         Vector<SpriteInstance>(MemoryTag::Render), Vector<SpriteInstance>(MemoryTag::Render),
         Vector<SpriteInstance>(MemoryTag::Render), Vector<SpriteInstance>(MemoryTag::Render)};
+    std::array<Vector<SpriteDraw>, 8> draws{
+        Vector<SpriteDraw>(MemoryTag::Render), Vector<SpriteDraw>(MemoryTag::Render),
+        Vector<SpriteDraw>(MemoryTag::Render), Vector<SpriteDraw>(MemoryTag::Render),
+        Vector<SpriteDraw>(MemoryTag::Render), Vector<SpriteDraw>(MemoryTag::Render),
+        Vector<SpriteDraw>(MemoryTag::Render), Vector<SpriteDraw>(MemoryTag::Render)};
     std::array<SurfaceBuffers, 8> surfaces{};
     Vector<Run> runs{MemoryTag::Render};                          // this gather's
     Vector<render2d::SpriteRunSource> sources{MemoryTag::Render}; // ADR 0138
@@ -282,6 +313,66 @@ TextureHandle resolve(const AssetId& id)
     }
     state.textures.insertOrAssign(id, cached);
     return cached.handle;
+}
+
+// The material's handle, acquired on first use; generation 0 for none.
+MaterialHandle resolveMaterial(const AssetId& id)
+{
+    if (isZero(id))
+    {
+        return {};
+    }
+    if (CachedMaterial* found = state.materials.find(id))
+    {
+        found->lastUsed = state.gathers;
+        return found->handle;
+    }
+    CachedMaterial cached{.lastUsed = state.gathers};
+    if (Result<MaterialHandle> acquired = acquireMaterial(id))
+    {
+        cached.handle = acquired.value();
+        if (spriteMaterialDraw(cached.handle).pipelines == nullptr)
+        {
+            log::warning("a sprite names a material that isn't a sprite material; it draws as without one");
+        }
+    }
+    else
+    {
+        log::warning("a sprite's material couldn't be loaded (status %d)", static_cast<int>(acquired.status()));
+    }
+    state.materials.insertOrAssign(id, cached);
+    return cached.handle;
+}
+
+// A gathered item's material: its pipelines and blend mode, and the
+// instance's parameters offset and data.
+void applyMaterial(Gathered& gathered, const AssetId& id, Vector4 data)
+{
+    const SpriteMaterialDraw draw = spriteMaterialDraw(resolveMaterial(id));
+    gathered.pipelines = draw.pipelines;
+    gathered.blendMode = draw.pipelines != nullptr ? draw.blendMode : assets::SpriteBlendMode::Alpha;
+    gathered.instance.material = draw.pipelines != nullptr ? draw.offset : 0;
+    gathered.instance.data = data;
+}
+
+void expireMaterials()
+{
+    state.expired.clear();
+    for (auto& entry : state.materials)
+    {
+        if (state.gathers - entry.value.lastUsed > unusedTextureFrames)
+        {
+            state.expired.pushBack(entry.key);
+        }
+    }
+    for (const AssetId& id : state.expired)
+    {
+        if (const CachedMaterial* cached = state.materials.find(id); cached->handle.generation != 0)
+        {
+            releaseMaterial(cached->handle);
+        }
+        state.materials.erase(id);
+    }
 }
 
 void expireTextures()
@@ -502,6 +593,7 @@ const FrameSprites& frameSprites(const RenderStepContext& context)
                     continue;
                 }
                 gathered.instance.lit = litIn(layer, sprites[i].unlit) ? 1 : 0;
+                applyMaterial(gathered, sprites[i].material, sprites[i].materialData);
                 if (gathering.pixel)
                 {
                     // On the grid: the quad's first corner on a whole pixel
@@ -522,6 +614,7 @@ const FrameSprites& frameSprites(const RenderStepContext& context)
     ecs::destroyQuery(query);
     gatherRuns(*context.world, gathering.pixel, gathering.pixelsPerUnit, gathering.behind);
     expireTextures();
+    expireMaterials();
 
     // Behind the 3D first, then layer, then order in layer, then (where the
     // layer y-sorts) higher first, so lower on screen draws on top; the
@@ -546,16 +639,32 @@ const FrameSprites& frameSprites(const RenderStepContext& context)
         }
         return a.entity < b.entity;
     });
+    // A draw per run of one material type and blend mode, split where the
+    // sprites behind the 3D end (ADR 0171).
+    Vector<SpriteDraw>& draws = state.draws[surface];
+    draws.clear();
+    auto drawOf = [&](const Gathered& gathered, uint32_t count) {
+        if (!draws.empty() && draws.back().pipelines == gathered.pipelines &&
+            draws.back().blendMode == gathered.blendMode && draws.back().behind == gathered.behind)
+        {
+            draws.back().count += count;
+            return;
+        }
+        draws.pushBack(
+            {static_cast<uint32_t>(sorted.size()), count, gathered.pipelines, gathered.blendMode, gathered.behind});
+    };
     for (const Gathered& gathered : state.gathered)
     {
         if (gathered.run == UINT32_MAX)
         {
+            drawOf(gathered, 1);
             sorted.pushBack(gathered.instance);
             frame.behind += gathered.behind ? 1 : 0;
             continue;
         }
         // A run's quads, each placed as the run is.
         const Run& run = state.runs[gathered.run];
+        drawOf(gathered, run.count);
         for (uint32_t i = 0; i < run.count; ++i)
         {
             SpriteInstance tile = run.instances[i];
@@ -565,6 +674,8 @@ const FrameSprites& frameSprites(const RenderStepContext& context)
             tile.tint = gathered.instance.tint;
             tile.entity = gathered.instance.entity;
             tile.lit = gathered.instance.lit;
+            tile.material = gathered.instance.material;
+            tile.data = gathered.instance.data;
             sorted.pushBack(tile);
         }
         frame.behind += gathered.behind ? run.count : 0;
@@ -574,6 +685,7 @@ const FrameSprites& frameSprites(const RenderStepContext& context)
                       surfaceDescriptor(context, spritesDescriptor) + frameSlotOf(context), sorted) == nullptr)
     {
         sorted.clear();
+        draws.clear();
         frame.behind = 0;
     }
     frame.count = static_cast<uint32_t>(sorted.size());
@@ -860,6 +972,18 @@ void releaseSprites(slag::GraphicsDevice& device, void*)
         }
     }
     state.textures.clear();
+    for (auto& entry : state.materials)
+    {
+        if (entry.value.handle.generation != 0)
+        {
+            releaseMaterial(entry.value.handle);
+        }
+    }
+    state.materials.clear();
+    for (Vector<SpriteDraw>& draws : state.draws)
+    {
+        draws.clear();
+    }
     state.frames = {};
     for (const render2d::SpriteRunSource& source : state.sources)
     {
@@ -905,20 +1029,24 @@ slag::rendergraph::RenderGraphTexture addLightBuffer(RenderStepContext& context,
     return buffer;
 }
 
-// One pass drawing sprites [first, first + count) with `pipeline` and the
-// frame's view into `target` (cleared first if `clear`), lit by `light`
-// (the light buffer; none: the ambient).
+// One pass drawing the frame's sprites behind the 3D or in front of it
+// (all of them without a pixel camera) into `target` (cleared first if
+// `clear`), a draw per material type and blend mode (ADR 0171), lit by
+// `light` (the light buffer; none: the ambient). `pixel`: into a pixel
+// camera's image.
 void addSpritePass(RenderStepContext& context, const char* name, slag::rendergraph::RenderGraphTexture target,
-                   bool clear, slag::Pipeline* pipeline, const FrameSprites& frame, uint32_t first, uint32_t count,
+                   bool clear, bool pixel, bool behind, const FrameSprites& frame,
                    slag::rendergraph::RenderGraphTexture light)
 {
     const bool lit = light.index != UINT32_MAX;
     SpriteConstants constants{.sprites = surfaceDescriptor(context, spritesDescriptor) + frameSlotOf(context),
-                              .first = first,
                               .light =
                                   lit ? surfaceDescriptor(context, lightBufferDescriptor) + frameSlotOf(context) : 0,
                               .ambient = {frame.ambient.x, frame.ambient.y, frame.ambient.z, 1},
-                              .viewProjection = frame.viewProjection};
+                              .viewProjection = frame.viewProjection,
+                              .materials = materialBufferDescriptor,
+                              .time = context.view.time};
+    const Vector<SpriteDraw>* draws = &state.draws[context.surface - 1];
     slag::GraphicsDevice* device = &context.device;
     context.graph.addPass(
         name, slag::CommandQueueType::Graphics,
@@ -929,20 +1057,33 @@ void addSpritePass(RenderStepContext& context, const char* name, slag::rendergra
             }
             pass.renderTarget(target, clear ? slag::LoadOp::Clear : slag::LoadOp::Load, slag::StoreOp::Store, {});
         },
-        [constants, pipeline, count, lit, light, device](slag::rendergraph::PassContext& pass,
-                                                         slag::CommandBuffer* commands) {
-            if (count == 0)
-            {
-                return;
-            }
+        [constants, draws, pixel, behind, lit, light, device](slag::rendergraph::PassContext& pass,
+                                                              slag::CommandBuffer* commands) mutable {
             if (lit)
             {
                 // A transient image, so its slot is written while recording.
                 device->writeTexture(constants.light, {.texture = pass.texture(light)});
             }
-            commands->bindPipeline(pipeline);
-            commands->pushConstants(&constants, sizeof(constants));
-            commands->draw(6, count);
+            slag::Pipeline* bound = nullptr;
+            for (const SpriteDraw& draw : *draws)
+            {
+                if (draw.behind != behind)
+                {
+                    continue;
+                }
+                slag::Pipeline* pipeline = draw.pipelines != nullptr
+                                               ? (pixel ? draw.pipelines->spritePixel : draw.pipelines->sprite)
+                                               : (pixel ? state.pixelPipeline : state.pipeline);
+                if (pipeline != bound)
+                {
+                    commands->bindPipeline(pipeline);
+                    bound = pipeline;
+                }
+                constants.first = draw.first;
+                constants.blend = static_cast<uint32_t>(draw.blendMode);
+                commands->pushConstants(&constants, sizeof(constants));
+                commands->draw(6, draw.count);
+            }
         });
 }
 
@@ -1007,8 +1148,7 @@ void addSprites(RenderStepContext& context, void*)
         {
             const slag::rendergraph::RenderGraphTexture light =
                 addLightBuffer(context, frame, context.width, context.height);
-            addSpritePass(context, "Sprites", context.texture(backbufferKey()), false, state.pipeline, frame, 0,
-                          frame.count, light);
+            addSpritePass(context, "Sprites", context.texture(backbufferKey()), false, false, false, frame, light);
         }
         return;
     }
@@ -1028,13 +1168,12 @@ void addSprites(RenderStepContext& context, void*)
     if (frame.behind > 0)
     {
         const slag::rendergraph::RenderGraphTexture behind = small("PixelBehind");
-        addSpritePass(context, "PixelSpritesBehind", behind, true, state.pixelPipeline, frame, 0, frame.behind, light);
+        addSpritePass(context, "PixelSpritesBehind", behind, true, true, true, frame, light);
         addComposite(context, "PixelCompositeBehind", behind, pixelBehindDescriptor, context.texture(sceneDepthKey()),
                      false, frame);
     }
     const slag::rendergraph::RenderGraphTexture front = small("PixelFront");
-    addSpritePass(context, "PixelSprites", front, true, state.pixelPipeline, frame, frame.behind,
-                  frame.count - frame.behind, light);
+    addSpritePass(context, "PixelSprites", front, true, true, false, frame, light);
     addComposite(context, "PixelComposite", front, pixelFrontDescriptor, {},
                  frame.camera.fit == render2d::PixelFit::Exact, frame);
 }
@@ -1052,19 +1191,25 @@ void addSpritePicks(RenderStepContext& context, slag::rendergraph::RenderGraphTe
     {
         return;
     }
-    const SpriteConstants constants{.sprites = surfaceDescriptor(context, spritesDescriptor) + frameSlotOf(context),
-                                    .viewProjection = frame.viewProjection};
-    const uint32_t count = frame.count;
+    SpriteConstants constants{.sprites = surfaceDescriptor(context, spritesDescriptor) + frameSlotOf(context),
+                              .viewProjection = frame.viewProjection,
+                              .materials = materialBufferDescriptor,
+                              .time = context.view.time};
+    const Vector<SpriteDraw>* draws = &state.draws[context.surface - 1];
     context.graph.addPass(
         "SpritePick", slag::CommandQueueType::Graphics,
         [&](slag::rendergraph::PassBuilder& pass) {
             pass.renderTarget(ids, slag::LoadOp::Load, slag::StoreOp::Store);
             pass.renderTarget(depths, slag::LoadOp::Load, slag::StoreOp::Store);
         },
-        [constants, count](slag::rendergraph::PassContext&, slag::CommandBuffer* commands) {
-            commands->bindPipeline(state.pickPipeline);
-            commands->pushConstants(&constants, sizeof(constants));
-            commands->draw(6, count);
+        [constants, draws](slag::rendergraph::PassContext&, slag::CommandBuffer* commands) mutable {
+            for (const SpriteDraw& draw : *draws)
+            {
+                commands->bindPipeline(draw.pipelines != nullptr ? draw.pipelines->spritePick : state.pickPipeline);
+                constants.first = draw.first;
+                commands->pushConstants(&constants, sizeof(constants));
+                commands->draw(6, draw.count);
+            }
         });
 }
 
@@ -1086,6 +1231,8 @@ uint32_t startSpriteLoads(ecs::World& world)
             {
                 const TextureHandle handle = resolve(sprite.texture);
                 *static_cast<uint32_t*>(data) += handle.generation != 0 && isTextureLoading(handle) ? 1 : 0;
+                const MaterialHandle material = resolveMaterial(sprite.material);
+                *static_cast<uint32_t*>(data) += material.generation != 0 && !isMaterialReady(material) ? 1 : 0;
             }
         },
         &waiting);
@@ -1130,6 +1277,7 @@ void addSpriteRun(SpriteGather& gather, const SpriteRun& run)
                               .entity = run.entity,
                               .behind = gather.pixel && layer < 32 && (gathering.behindLayers >> layer & 1) != 0,
                               .instance = run.placing};
+    render::applyMaterial(gathered, run.material, run.placing.data);
     SpriteInstance& placing = gathered.instance;
     placing.entity = run.entity + 1;
     if (gather.pixel)

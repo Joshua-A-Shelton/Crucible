@@ -315,3 +315,53 @@ TEST_CASE("Material hints refuse what doesn't fit their parameter")
         CHECK(error().find(why) != std::string::npos);
     }
 }
+
+TEST_CASE("Sprite materials compile to their own entry points and kind")
+{
+    Result<CompiledShader*> shader = compileMaterialShader("Glow.slang", R"(
+        import crucible.sprite;
+        public struct Glow : ISpriteMaterial
+        {
+            [Color] public float4 shine = float4(1, 1, 1, 1);
+            public float4 color(SpriteInput input) { return input.sampleSprite(input.uv) + shine * input.data.x; }
+            public override float2 offset(SpriteInput input) { return float2(0, input.data.y); }
+        }
+    )",
+                                                           CRUCIBLE_SHADER_LIBRARY_DIR, "spirv");
+    INFO(error());
+    REQUIRE(shader);
+    std::vector<std::string_view> entries;
+    for (uint32_t i = 0; i < compiledEntryCount(*shader.value()); ++i)
+    {
+        entries.push_back(compiledEntryName(*shader.value(), i));
+    }
+    // Its three, and none of the engine's own from crucible.sprite.
+    CHECK(entries == std::vector<std::string_view>{"Glow_spriteVertex", "Glow_spritePixel", "Glow_spritePick"});
+    const std::vector<uint8_t> types = materialTypes(*shader.value());
+    REQUIRE(at<uint32_t>(types, 0) == 1);
+    const auto type = at<assets::MaterialTypeInfo>(types, 8);
+    CHECK(type.kind == assets::MaterialKind::Sprite);
+    CHECK(type.size == 16);
+    destroyCompiledShader(shader.value());
+}
+
+TEST_CASE("A shader file holds 3D materials or sprite materials but not both")
+{
+    Result<CompiledShader*> shader = compileMaterialShader("Both.slang", R"(
+        import crucible.material;
+        import crucible.sprite;
+        public struct Wall : IMaterial
+        {
+            public typealias Shading = PbrShading;
+            public SurfaceData surface(SurfaceInput input) { return SurfaceData.defaults(input); }
+            public PbrData shading(SurfaceInput input) { return PbrData.defaults(); }
+        }
+        public struct Glow : ISpriteMaterial
+        {
+            public float4 color(SpriteInput input) { return input.tint; }
+        }
+    )",
+                                                           CRUCIBLE_SHADER_LIBRARY_DIR, "spirv");
+    CHECK(shader.status() == Status::InvalidData);
+    CHECK(error().find("holds one kind or the other") != std::string::npos);
+}

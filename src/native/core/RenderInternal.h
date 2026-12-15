@@ -319,6 +319,11 @@ struct MaterialPipelines
     slag::Pipeline* shadow;      // Shadows: depth only, clamped and biased (ADR 0054)
     slag::Pipeline* transparent; // Transparent; blended materials have only this (ADR 0055)
     slag::Pipeline* outline;     // Outlines, when the material has a width (ADR 0055)
+    // A sprite material's (ADR 0171), which has only these: over the
+    // backbuffer, into a pixel camera's images, and the Pick step's.
+    slag::Pipeline* sprite;
+    slag::Pipeline* spritePixel;
+    slag::Pipeline* spritePick;
 };
 // A material's outline (MaterialInfo's), for DrawConstants.
 struct MaterialOutline
@@ -340,8 +345,22 @@ void stopMaterials();
 Result<MaterialHandle> createMaterial(const assets::MaterialInfo& info, std::span<const uint8_t> parameters,
                                       std::span<const assets::MaterialTexture> textures);
 void destroyMaterial(MaterialHandle material);
-// A stale or missing handle draws as the fallback (white toon).
+// A stale or missing handle, or a sprite material, draws as the fallback
+// (white toon).
 MaterialDraw materialDraw(MaterialHandle material);
+// A sprite material's (ADR 0171); null pipelines for anything else (a
+// stale handle, a 3D material), which sprites draw as the engine's look.
+struct SpriteMaterialDraw
+{
+    const MaterialPipelines* pipelines;
+    uint32_t offset; // the parameters' byte offset in the material buffer
+    assets::SpriteBlendMode blendMode;
+};
+SpriteMaterialDraw spriteMaterialDraw(MaterialHandle material);
+// The blend state sprites draw with (ADR 0104, 0171): straight alpha over
+// the backbuffer, or (`pixel`) into a pixel camera's images, whose alpha is
+// how much the sprites covered.
+void spriteBlend(slag::GraphicsPipelineDesc& desc, assets::SpriteBlendMode mode, bool pixel);
 // After the sample count or the shadow-map format changes.
 Result<void> rebuildMaterialPipelines();
 // Record `index` of an MTLS section (MaterialFile.h).

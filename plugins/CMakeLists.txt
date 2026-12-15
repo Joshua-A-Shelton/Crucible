@@ -96,3 +96,27 @@ crucible_add_official_module(Tilemaps USES Physics2D)
 crucible_add_official_module(CharacterController2D USES Physics2D)
 crucible_add_official_module(Physics LIBRARIES box3d)
 crucible_add_official_module(CharacterController USES Physics)
+
+# Official plugins of assets alone (ADR 0171): their manifest and Assets/
+# copied into the editor's Plugins/<Name>, where every project finds them.
+function(crucible_add_official_assets name)
+    set(source "${CMAKE_CURRENT_SOURCE_DIR}/${name}")
+    set(target "${CRUCIBLE_OFFICIAL_PLUGINS_DIR}/${name}")
+    file(GLOB_RECURSE assets CONFIGURE_DEPENDS RELATIVE "${source}" "${source}/Assets/*")
+    set(outputs "${target}/${name}.crplugin")
+    set(commands COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${source}/${name}.crplugin" "${target}/${name}.crplugin")
+    foreach(asset IN LISTS assets)
+        list(APPEND outputs "${target}/${asset}")
+        list(APPEND commands COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${source}/${asset}" "${target}/${asset}")
+    endforeach()
+    list(TRANSFORM assets PREPEND "${source}/" OUTPUT_VARIABLE inputs)
+    add_custom_command(OUTPUT ${outputs}
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${target}/Assets"
+        ${commands}
+        DEPENDS "${source}/${name}.crplugin" ${inputs}
+        COMMENT "Copying the official plugin ${name}")
+    add_custom_target(${name}_official_assets ALL DEPENDS ${outputs})
+endfunction()
+
+# Ready sprite materials (ADR 0171): a flash, an outline, a dissolve.
+crucible_add_official_assets(SpriteEffects)

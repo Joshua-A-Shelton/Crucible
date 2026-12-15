@@ -36,6 +36,7 @@ Crucible uses plugins the same way for its own optional features. The
 | Tilemaps | Map mode, the Palette, tilesets, tilemap drawing and collision | Physics2D |
 | Lights2D | Gizmos for 2D lights in the viewport | |
 | SpriteSheets | The Sprite Sheet Editor: slicing textures into sprites | |
+| SpriteEffects | Ready sprite materials: a flash, an outline, a dissolve (§11.6); assets only, no code | |
 | Steam | Steamworks: achievements, cloud saves, Steam Input, the overlay | |
 
 A game that doesn't use physics doesn't load Box3D; a 3D game doesn't

@@ -42,6 +42,8 @@ struct PipelineKey
     AlphaMode alphaMode;
     bool doubleSided;
     bool outlined; // an outline width above 0 (ADR 0055)
+    bool sprite;   // a sprite material (ADR 0171)
+    assets::SpriteBlendMode blendMode;
 
     bool operator==(const PipelineKey&) const = default;
 };
@@ -89,6 +91,8 @@ struct LoadedMaterial
     // Its shader was reloaded with a type of another size: it draws as the
     // fallback until it's reloaded too (ADR 0072).
     bool mismatched = false;
+    bool sprite = false; // a sprite material (ADR 0171)
+    assets::SpriteBlendMode blendMode = assets::SpriteBlendMode::Alpha;
 };
 
 struct Slot
@@ -221,7 +225,8 @@ void destroyPipelines(MaterialPipelines& pipelines)
     {
         state.device->destroy(pipelines.forward);
     }
-    for (slag::Pipeline* pipeline : {pipelines.shadow, pipelines.transparent, pipelines.outline})
+    for (slag::Pipeline* pipeline : {pipelines.shadow, pipelines.transparent, pipelines.outline, pipelines.sprite,
+                                     pipelines.spritePixel, pipelines.spritePick})
     {
         if (pipeline != nullptr)
         {
@@ -264,7 +269,8 @@ Result<slag::Pipeline*> createGamePipeline(const ShaderFile& file, const char* v
 }
 
 // The name of material type `type` in a game shader's MTYP section, or empty.
-std::string_view typeName(const GameShader& shader, uint32_t type, uint32_t* size = nullptr)
+std::string_view typeName(const GameShader& shader, uint32_t type, uint32_t* size = nullptr,
+                          assets::MaterialKind* kind = nullptr)
 {
     const Vector<uint8_t>& types = shader.types;
     uint32_t count = 0;
@@ -286,6 +292,10 @@ std::string_view typeName(const GameShader& shader, uint32_t type, uint32_t* siz
     if (size != nullptr)
     {
         *size = info.size;
+    }
+    if (kind != nullptr)
+    {
+        *kind = info.kind;
     }
     return {reinterpret_cast<const char*>(types.data()) + info.nameOffset, info.nameLength};
 }
@@ -357,9 +367,49 @@ bool keep(Result<slag::Pipeline*> made, slag::Pipeline*& out, Status& failed)
     return true;
 }
 
+// A sprite material's three (ADR 0171): its `<Type>_spriteVertex` with
+// `_spritePixel` over the backbuffer and into a pixel camera's images, and
+// with `_spritePick` into the Pick step's IDs and depths.
+Result<void> createSpritePipelines(const PipelineKey& key, MaterialPipelines& out)
+{
+    GameShader* const* found = state.shaders.find(key.shader);
+    if (found == nullptr)
+    {
+        return Status::InvalidData;
+    }
+    const std::string_view name = typeName(**found, key.type);
+    char vertex[256], pixel[256], pick[256];
+    std::snprintf(vertex, sizeof(vertex), "%.*s_spriteVertex", static_cast<int>(name.size()), name.data());
+    std::snprintf(pixel, sizeof(pixel), "%.*s_spritePixel", static_cast<int>(name.size()), name.data());
+    std::snprintf(pick, sizeof(pick), "%.*s_spritePick", static_cast<int>(name.size()), name.data());
+    const slag::PixelFormat formats[] = {backbufferFormat};
+    slag::GraphicsPipelineDesc direct{
+        .rasterizer = {.cullMode = slag::CullMode::None}, .colorFormats = formats, .debugName = "Sprites"};
+    spriteBlend(direct, key.blendMode, false);
+    slag::GraphicsPipelineDesc small = direct;
+    small.debugName = "PixelSprites";
+    spriteBlend(small, key.blendMode, true);
+    const slag::PixelFormat pickFormats[] = {slag::PixelFormat::R32Uint, slag::PixelFormat::R32Float};
+    const slag::GraphicsPipelineDesc picks{
+        .rasterizer = {.cullMode = slag::CullMode::None}, .colorFormats = pickFormats, .debugName = "SpritePick"};
+    Status failed = Status::Ok;
+    if (!keep(createGamePipeline(*(*found)->file, vertex, pixel, direct), out.sprite, failed) ||
+        !keep(createGamePipeline(*(*found)->file, vertex, pixel, small), out.spritePixel, failed) ||
+        !keep(createGamePipeline(*(*found)->file, vertex, pick, picks), out.spritePick, failed))
+    {
+        destroyPipelines(out);
+        return failed;
+    }
+    return {};
+}
+
 Result<void> createPipelines(const PipelineKey& key, MaterialPipelines& out)
 {
     out = {};
+    if (key.sprite)
+    {
+        return createSpritePipelines(key, out);
+    }
     const uint32_t samples = msaaSamples();
     // Clockwise front faces (ADR 0024); double-sided materials cull nothing.
     const slag::RasterizerState rasterizer{.cullMode = key.doubleSided ? slag::CullMode::None : slag::CullMode::Back,
@@ -643,6 +693,7 @@ Result<MaterialHandle> createMaterial(const MaterialInfo& info, std::span<const 
     }
     assets::AssetId shader;
     std::memcpy(shader.bytes, info.shader, 16);
+    assets::MaterialKind kind = assets::MaterialKind::Mesh;
     if (isZero(shader))
     {
         // The engine's two types.
@@ -660,14 +711,29 @@ Result<MaterialHandle> createMaterial(const MaterialInfo& info, std::span<const 
             return loaded.status();
         }
         uint32_t size = 0;
-        if (typeName(*loaded.value(), info.type, &size).empty() || parameters.size() != size)
+        if (typeName(*loaded.value(), info.type, &size, &kind).empty() || parameters.size() != size)
         {
             log::warning("a material doesn't match its shader's material type (reimport it)");
             return Status::InvalidData;
         }
     }
-    Result<MaterialPipelines*> pipelines = pipelinesFor({shader, info.type, info.alphaMode, info.doubleSided != 0,
-                                                         info.alphaMode != AlphaMode::Blend && info.outlineWidth > 0});
+    const bool sprite = kind == assets::MaterialKind::Sprite;
+    const PipelineKey key = sprite
+                                ? PipelineKey{.shader = shader,
+                                              .type = info.type,
+                                              .alphaMode = AlphaMode::Opaque,
+                                              .doubleSided = false,
+                                              .outlined = false,
+                                              .sprite = true,
+                                              .blendMode = info.blendMode}
+                                : PipelineKey{.shader = shader,
+                                              .type = info.type,
+                                              .alphaMode = info.alphaMode,
+                                              .doubleSided = info.doubleSided != 0,
+                                              .outlined = info.alphaMode != AlphaMode::Blend && info.outlineWidth > 0,
+                                              .sprite = false,
+                                              .blendMode = assets::SpriteBlendMode::Alpha};
+    Result<MaterialPipelines*> pipelines = pipelinesFor(key);
     if (!pipelines)
     {
         return pipelines.status();
@@ -682,6 +748,8 @@ Result<MaterialHandle> createMaterial(const MaterialInfo& info, std::span<const 
                          std::clamp(info.outlineTint, 0.0f, 1.0f)};
     material->shader = shader;
     material->type = info.type;
+    material->sprite = sprite;
+    material->blendMode = key.blendMode;
     material->offset = allocateRange(material->size);
     if (material->offset == UINT32_MAX)
     {
@@ -747,11 +815,49 @@ bool isMaterialReady(MaterialHandle handle)
 MaterialDraw materialDraw(MaterialHandle handle)
 {
     const LoadedMaterial* material = find(handle);
-    if (material == nullptr || material->mismatched)
+    if (material == nullptr || material->mismatched || material->sprite)
     {
         material = find(state.fallback);
     }
     return {material->pipelines, material->offset, material->alphaCutoff, material->outline};
+}
+
+SpriteMaterialDraw spriteMaterialDraw(MaterialHandle handle)
+{
+    const LoadedMaterial* material = find(handle);
+    if (material == nullptr || material->mismatched || !material->sprite)
+    {
+        return {nullptr, 0, assets::SpriteBlendMode::Alpha};
+    }
+    return {material->pipelines, material->offset, material->blendMode};
+}
+
+void spriteBlend(slag::GraphicsPipelineDesc& desc, assets::SpriteBlendMode mode, bool pixel)
+{
+    slag::ColorTargetBlend& target = desc.blend.targets[0];
+    target.blendEnable = true;
+    // Alpha is coverage in a pixel camera's images: Alpha adds to it,
+    // Additive and Multiply leave it (glow over nothing stays see-through).
+    target.srcAlphaFactor =
+        pixel && mode == assets::SpriteBlendMode::Alpha ? slag::BlendFactor::One : slag::BlendFactor::Zero;
+    target.destAlphaFactor =
+        pixel && mode == assets::SpriteBlendMode::Alpha ? slag::BlendFactor::InvSrcAlpha : slag::BlendFactor::One;
+    switch (mode)
+    {
+    case assets::SpriteBlendMode::Alpha:
+        target.srcColorFactor = slag::BlendFactor::SrcAlpha;
+        target.destColorFactor = slag::BlendFactor::InvSrcAlpha;
+        break;
+    case assets::SpriteBlendMode::Additive:
+        target.srcColorFactor = slag::BlendFactor::SrcAlpha;
+        target.destColorFactor = slag::BlendFactor::One;
+        break;
+    case assets::SpriteBlendMode::Multiply:
+        // The shader writes lerp(white, color, alpha) (sprite.slang).
+        target.srcColorFactor = slag::BlendFactor::Zero;
+        target.destColorFactor = slag::BlendFactor::SrcColor;
+        break;
+    }
 }
 
 Result<void> rebuildMaterialPipelines()

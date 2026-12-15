@@ -1,0 +1,9 @@
+{
+  "Guid": "ffab1011-456e-42cc-be73-9d12f3d386bb",
+  "Importer": "Texture",
+  "Settings": {
+    "Usage": "Sprite",
+    "Mipmaps": false,
+    "PixelsPerUnit": 16
+  }
+}

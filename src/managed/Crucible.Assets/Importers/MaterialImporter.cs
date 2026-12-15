@@ -22,10 +22,11 @@ public partial class MaterialImportSettings;
 /// {
 ///   "$guid": "…",
 ///   "Shader": "…",                       the material shader's asset ID
-///   "Type": "Brick",                     one of its IMaterial types
-///   "AlphaMode": "Opaque",               Opaque, Mask, or Blend
-///   "DoubleSided": false,
-///   "AlphaCutoff": 0.5,
+///   "Type": "Brick",                     one of its material types
+///   "AlphaMode": "Opaque",               a 3D material's: Opaque, Mask, or Blend
+///   "DoubleSided": false,                a 3D material's
+///   "AlphaCutoff": 0.5,                  a 3D material's
+///   "BlendMode": "Alpha",                a sprite material's (ADR 0171): Alpha, Additive, or Multiply
 ///   "Values": { "roughness": 0.25, "tint": [1, 0.5, 0.25, 1] },
 ///   "Textures": { "albedo": "…" }        texture asset IDs
 /// }
@@ -35,7 +36,7 @@ public partial class MaterialImportSettings;
 public sealed class MaterialImporter : Importer<MaterialImportSettings>
 {
     public static readonly uint Kind = Tag.Of("MATR");
-    public const uint KindVersion = 2;
+    public const uint KindVersion = 3; // as materialFileVersion
     public const string FileExtension = ".crmaterial";
     public static readonly uint RecordSection = Tag.Of("MTLS");
 
@@ -44,7 +45,7 @@ public sealed class MaterialImporter : Importer<MaterialImportSettings>
     public override bool IsText => true;
 
     // 3: its shader and textures recorded as references for cooking (ADR 0098).
-    public override int Version => 3;
+    public override int Version => 4;
 
     public override IReadOnlyList<string> Extensions => [FileExtension];
 
@@ -71,7 +72,7 @@ public sealed class MaterialImporter : Importer<MaterialImportSettings>
         if (typeIndex < 0)
         {
             throw new InvalidDataException(types.Count == 0
-                ? $"its shader declares no materials (structs implementing IMaterial)"
+                ? $"its shader declares no materials (structs implementing IMaterial or ISpriteMaterial)"
                 : $"its shader has no material {typeName}; it has {string.Join(", ", types.Select(t => t.Name))}");
         }
         MaterialTypes.Type type = types[typeIndex];
@@ -121,6 +122,23 @@ public sealed class MaterialImporter : Importer<MaterialImportSettings>
             }
         }
 
+        // Each kind's own settings (ADR 0171); the other kind's are refused,
+        // so a material changed to another kind doesn't keep them unseen.
+        bool sprite = type.Kind == MaterialKind.Sprite;
+        foreach (string key in sprite ? (string[])["AlphaMode", "DoubleSided", "AlphaCutoff", "Outline"] : ["BlendMode"])
+        {
+            if (root.TryGetProperty(key, out _))
+            {
+                throw new InvalidDataException(sprite
+                    ? $"{key} is a 3D material's, and {typeName} is a sprite material"
+                    : $"{key} is a sprite material's, and {typeName} is a 3D material");
+            }
+        }
+        SpriteBlendMode blendMode = root.TryGetProperty("BlendMode", out JsonElement blend)
+            ? Enum.TryParse(blend.GetString(), out SpriteBlendMode chosenBlend) && Enum.IsDefined(chosenBlend)
+                ? chosenBlend
+                : throw new InvalidDataException("BlendMode is Alpha, Additive, or Multiply")
+            : SpriteBlendMode.Alpha;
         AlphaMode alphaMode = root.TryGetProperty("AlphaMode", out JsonElement mode)
             ? Enum.TryParse(mode.GetString(), out AlphaMode chosen) && Enum.IsDefined(chosen)
                 ? chosen
@@ -132,6 +150,7 @@ public sealed class MaterialImporter : Importer<MaterialImportSettings>
             AlphaMode = alphaMode,
             DoubleSided = root.TryGetProperty("DoubleSided", out JsonElement sides) && sides.GetBoolean() ? 1u : 0u,
             AlphaCutoff = root.TryGetProperty("AlphaCutoff", out JsonElement cutoff) ? cutoff.GetSingle() : 0.5f,
+            BlendMode = blendMode,
         };
         if (root.TryGetProperty("Outline", out JsonElement outline))
         {

@@ -2793,3 +2793,24 @@ as added while building.
 | **Create Material** | A material shader's context menu | A material of its type |
 | `New Material.crmaterial` | File | The new material's name |
 | Added while building: `MaterialSection`, `InspectorPanel.Material`, `Shell.CreateMaterial`, `MaterialTypeChoices`, `MaterialCreateMenu`, `AddCreateMaterialItem`, `AssetsPanel.NewMaterial`, `AssetDatabase.MaterialTypesOf`, `materialParameters`, `MaterialParameter::hintsOffset`/`hintsLength`, `describeHints`; `MaterialChecks`, `launcher.jit.materials` | Editor, assets, renderer, tests | Plumbing and checks |
+
+## Sprite materials (2026-12-14)
+
+ADR 0171. Settled by the owner as drafted (2026-12-14), including those
+added while building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `ISpriteMaterial`, with `color`, `offset`, `shade` | `crucible.sprite` | A sprite material type and its functions |
+| `SpriteInput`: `uv`, `atlasUv`, `texelSize`, `tint`, `worldPosition`, `screenPosition`, `time`, `entity`, `data`, `sampleSprite` | `crucible.sprite` | What a sprite material is given |
+| `crucible.sprite`, `crucible.parameters` | Slang modules | Sprite materials; what both kinds share |
+| `material`, `materialData` (C#: `Material`, `MaterialData`) | `Sprite`, `Tilemap` fields | A sprite's or layer's material and its data |
+| `BlendMode` (`Alpha`, `Additive`, `Multiply`); `SpriteBlendMode`, `MaterialInfo.blendMode` | `.crmaterial` key; C++/C# | A sprite material's blending |
+| `MaterialKind` (`Mesh`, `Sprite`), `MaterialTypeInfo.kind` | `.crshader` | What a material type draws |
+| `DefaultSprite` | `crucible.sprite` | The engine's own sprite look |
+| `<Type>_spriteVertex`, `_spritePixel`, `_spritePick` | Compiled entry points | A sprite type's entries |
+| `SpriteEffects`; `SpriteFlash` (`flashColor`), `SpriteOutline` (`outlineColor`, `width`), `SpriteDissolve` (`edgeColor`, `edgeWidth`); `Flash`, `Outline`, `Dissolve.crmaterial` | Official plugin | Ready sprite materials |
+| `Editor:Sprite.png`, `Thumbnails.TestSprite` | Editor asset | The sprite thumbnails draw |
+| `crucible_add_official_assets` | CMake | An official plugin of assets alone |
+| Added while building: `spriteConstants`, `SpriteConstants.materials`/`time`, `spriteMaterialDraw`, `spriteBlend`, `Shell.IsSpriteMaterial` | Renderer, editor | Plumbing |
+

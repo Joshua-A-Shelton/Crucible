@@ -31,6 +31,32 @@ internal sealed partial class Shell
     }
 
     /// <summary>
+    /// Whether a material's type is a sprite material (ADR 0171), by its
+    /// file's shader and type; false when it can't be told.
+    /// </summary>
+    internal bool IsSpriteMaterial(AssetId material)
+    {
+        if (Database is not { } database || Project is not { } project || database.Find(material) is not { } entry)
+        {
+            return false;
+        }
+        try
+        {
+            if (JsonNode.Parse(File.ReadAllText(project.FileOf(entry.Path))) is not JsonObject document ||
+                !AssetId.TryParse(document["Shader"]?.GetValue<string>(), out AssetId shader))
+            {
+                return false;
+            }
+            string? type = document["Type"]?.GetValue<string>();
+            return database.MaterialTypesOf(shader).FirstOrDefault(each => each.Name == type)?.Kind == MaterialKind.Sprite;
+        }
+        catch (Exception exception) when (exception is IOException or JsonException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// A material of a shader's type made in <paramref name="folder"/>,
     /// "New Material.crmaterial" or the next free name, as one undo step.
     /// Its path; null if it can't be made.

@@ -110,6 +110,20 @@ internal sealed class MaterialChecks : GameSystem
         }
         """;
 
+    private const string SpriteShader = """
+        import crucible.sprite;
+
+        public struct Glint : ISpriteMaterial
+        {
+            [Color] public float4 shine = float4(1, 1, 0.6, 1);
+
+            public float4 color(SpriteInput input)
+            {
+                return input.sampleSprite(input.uv) * input.tint + shine * input.data.x;
+            }
+        }
+        """;
+
     private IEnumerable<int> Script()
     {
         Shell shell = Shell.Current ?? throw new InvalidOperationException("No editor shell");
@@ -261,6 +275,62 @@ internal sealed class MaterialChecks : GameSystem
         }
         Check(section.Parameters.Select(editor => editor.Field.Name).SequenceEqual(["tint"]), "and shows the new type's rows");
         RenderAssets.ReleaseMaterial(loaded);
+
+        // Sprite materials (ADR 0171): the SpriteEffects plugin's import and
+        // are offered; a sprite type shows its blend mode alone; a material
+        // changed to one loses the 3D settings; its thumbnail renders.
+        AssetId flash = AssetId.None;
+        foreach (int frame in Until(() => (flash = database.Find("SpriteEffects:Flash.crmaterial")?.Id ?? AssetId.None) != AssetId.None &&
+                                          database.ImportedFile(flash) is not null))
+        {
+            yield return frame;
+        }
+        Check(database.ImportedFile(flash) is not null && shell.IsSpriteMaterial(flash),
+            "the SpriteEffects plugin's materials import as sprite materials");
+        listed = [.. shell.MaterialCreateMenu((_, _) => { }).Items.OfType<MenuItem>().Select(item => item.Title)];
+        Check(listed.Contains("SpriteFlash (SpriteEffects:SpriteEffects.slang)") && listed.Contains("SpriteDissolve (SpriteEffects:SpriteEffects.slang)"),
+            "Create > Material offers its types", string.Join(", ", listed));
+        File.WriteAllText(Path.Combine(copy, "Assets", "Materials", "Glint.slang"), SpriteShader);
+        shell.RefreshAssets();
+        AssetId glint = AssetId.None;
+        foreach (int frame in Until(() => (glint = database.Find("Materials/Glint.slang")?.Id ?? AssetId.None) != AssetId.None &&
+                                          database.MaterialTypesOf(glint).Count == 1))
+        {
+            yield return frame;
+        }
+        section.EditSetting("AlphaMode", JsonValue.Create("Mask"));
+        section.EditSetting("Shader", JsonValue.Create(glint.ToString()));
+        yield return 2;
+        written = JsonNode.Parse(File.ReadAllText(file)) as JsonObject;
+        Check(written?["Type"]?.GetValue<string>() == "Glint" && written["AlphaMode"] is null,
+            "a material changed to a sprite type loses the 3D settings", written?.ToJsonString() ?? "");
+        foreach (int frame in Until(() => section.Settings.Count == 3))
+        {
+            yield return frame;
+        }
+        Check(section.Settings.Select(editor => editor.Field.Name).SequenceEqual(["Shader", "Type", "BlendMode"]),
+            "a sprite material shows its blend mode in place of them", string.Join(", ", section.Settings.Select(editor => editor.Field.Name)));
+        section.EditSetting("BlendMode", JsonValue.Create("Additive"));
+        yield return 1;
+        written = JsonNode.Parse(File.ReadAllText(file)) as JsonObject;
+        Check(written?["BlendMode"]?.GetValue<string>() == "Additive", "and writes it", written?.ToJsonString() ?? "");
+        shell.RefreshAssets();
+        long reimport = Environment.TickCount64;
+        while (Environment.TickCount64 - reimport < 2000)
+        {
+            yield return 1;
+        }
+        Check(database.ImportedFile(material) is not null && shell.IsSpriteMaterial(material), "it imports as a sprite material");
+        Thumbnail? thumbnail = shell.Thumbnails.Acquire(database.Find(material)!, "Material");
+        foreach (int frame in Until(() => thumbnail?.Texture.Generation is not (null or 0)))
+        {
+            yield return frame;
+        }
+        Check(thumbnail?.Texture.Generation is not (null or 0), "its thumbnail renders on the editor's sprite");
+        if (thumbnail is not null)
+        {
+            shell.Thumbnails.Release(thumbnail);
+        }
 
         // A material naming no shader says so.
         File.WriteAllText(Path.Combine(copy, "Assets", "Materials", "Empty.crmaterial"), $$"""{ "$guid": "{{AssetId.New()}}" }""");

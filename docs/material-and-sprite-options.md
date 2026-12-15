@@ -1,8 +1,8 @@
 # Options: material editing and sprite materials
 
-Draft for the owner (2026-12-14). Decided so far: A1 with M1–M4 (ADR
-0170, names settled there) and M5 for now (open items, before v1).
-Everything else here is still open, and every other name a placeholder.
+Draft for the owner (2026-12-14). Decided and built: A1 with M1–M4 (ADR
+0170) and B2 with B-D1 to B-D5 (ADR 0171), names settled there; M5 for
+now (open items, before v1). A2 and A3 are still open.
 Once the rest is decided, it becomes ADRs and this file is deleted.
 
 ## Where things stand
@@ -238,6 +238,29 @@ and amount as `Sprite` fields, the one effect nearly every action game
 needs per enemy. This is only worth it if B-D1 is answered (c).
 
 ### Decisions for B
+
+**Decided (owner, 2026-12-14):** B2; B-D1 (a), a per-instance `float4`;
+B-D2 (a), the vertex hook included; B-D3 (b), alpha, additive and
+multiply; B-D4 (b), tilemap layers name a sprite material too; B-D5 (b),
+the material may take the light itself. Names settled as drafted:
+`ISpriteMaterial`, `SpriteInput`, `color`, `offset`, `sampleSprite`,
+`input.data`, `Sprite.material`, `Sprite.materialData`, the
+`.crmaterial` key `BlendMode` (`Alpha`, `Additive`, `Multiply`), and the
+engine's `SpriteFlash`, `SpriteOutline` and `SpriteDissolve`.
+
+**Then (owner, 2026-12-14):**
+- The light: an optional `float4 shade(SpriteInput, float4 color, float3
+  light)`, by default today's `color * min(light, 2)`, called only for
+  lit sprites. The light buffer is colour only, so nothing depends on a
+  light's direction.
+- Tilemaps: `Tilemap` gains `material` and `materialData`, as `Sprite`
+  does, for every tile of its layer; `SpriteRun` carries them.
+- The engine's materials ship in an official plugin, `SpriteEffects`
+  (`SpriteEffects.slang`; `Flash`, `Outline`, `Dissolve.crmaterial`).
+- Thumbnails draw the editor's own test sprite, `Editor:Sprite.png`.
+- Names settled: `shade`, `SpriteInput`'s `uv`, `atlasUv`, `tint`,
+  `worldPosition`, `screenPosition`, `time`, `entity`, `data`, and the
+  module `crucible.sprite`.
 
 - **B-D1. Per-instance values.** A material is shared: `SetMaterial`
   changes every sprite using it, so flashing one enemy needs something

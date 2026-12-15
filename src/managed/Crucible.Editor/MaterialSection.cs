@@ -228,6 +228,16 @@ public sealed class MaterialSection : UIElement
             return;
         }
         List<string> dropped = [];
+        // The other kind's settings (ADR 0171), which the importer refuses.
+        foreach (string key in chosen.Kind == MaterialKind.Sprite
+                     ? (string[])["AlphaMode", "AlphaCutoff", "DoubleSided", "Outline"]
+                     : ["BlendMode"])
+        {
+            if (_document.Remove(key))
+            {
+                dropped.Add(key);
+            }
+        }
         foreach (string part in (string[])["Values", "Textures"])
         {
             if (_document[part] is not JsonObject values)
@@ -260,7 +270,7 @@ public sealed class MaterialSection : UIElement
         AssetId shader = ShaderId;
         IReadOnlyList<MaterialTypes.Type> types = TypesOf(shader);
         _type = types.FirstOrDefault(each => each.Name == TypeName);
-        string shape = $"{shader}:{string.Join(",", types.Select(each => each.Name))}:{TypeName}:" +
+        string shape = $"{shader}:{string.Join(",", types.Select(each => each.Name))}:{TypeName}:{_type?.Kind}:" +
                        (_type is null ? "" : string.Join(";", _type.Parameters.Select(Shape)));
         if (shape != _shape)
         {
@@ -269,7 +279,7 @@ public sealed class MaterialSection : UIElement
         }
         _problem.Text = shader.IsNone ? "Choose a material shader"
             : Shell.Database?.ImportedFile(shader) is null ? "Its shader hasn't imported"
-            : types.Count == 0 ? "Its shader declares no materials (structs implementing IMaterial)"
+            : types.Count == 0 ? "Its shader declares no materials (structs implementing IMaterial or ISpriteMaterial)"
             : _type is null ? $"Its shader has no material {TypeName}"
             : _type.Parameters.Length == 0 ? $"{_type.Name} has no parameters"
             : "";
@@ -311,10 +321,21 @@ public sealed class MaterialSection : UIElement
                 tooltip: "The material shader: a .slang file declaring materials"),
             new("Type", FieldKind.Enum, enumNames: [.. types.Select(type => type.Name)],
                 tooltip: "Which of the shader's materials it is"),
-            new("AlphaMode", FieldKind.Enum, enumNames: ["Opaque", "Mask", "Blend"],
-                tooltip: "Mask: cut out below Alpha Cutoff (foliage); Blend: see-through, sorted (glass)"),
-            new("AlphaCutoff", FieldKind.Single, min: 0, max: 1, shownWhen: "AlphaMode", shownWhenValues: ["Mask"]),
-            new("DoubleSided", FieldKind.Boolean, tooltip: "Drawn from behind too"),
+            // A sprite material's (ADR 0171), or a 3D material's.
+            .. _type?.Kind == MaterialKind.Sprite
+                ? (SerializedField[])
+                [
+                    new("BlendMode", FieldKind.Enum, enumNames: ["Alpha", "Additive", "Multiply"],
+                        tooltip: "Additive: added to what's behind (glows, fire); Multiply: darkens it (shadows)"),
+                ]
+                :
+                [
+                    new("AlphaMode", FieldKind.Enum, enumNames: ["Opaque", "Mask", "Blend"],
+                        tooltip: "Mask: cut out below Alpha Cutoff (foliage); Blend: see-through, sorted (glass)"),
+                    new("AlphaCutoff", FieldKind.Single, min: 0, max: 1, shownWhen: "AlphaMode",
+                        shownWhenValues: ["Mask"]),
+                    new("DoubleSided", FieldKind.Boolean, tooltip: "Drawn from behind too"),
+                ],
         ];
         foreach (SerializedField field in settings)
         {
@@ -467,7 +488,8 @@ public sealed class MaterialSection : UIElement
     // The two kinds of field
     // ---------------------------------------------------------------------
 
-    // Shader, Type, AlphaMode, AlphaCutoff, DoubleSided: top-level keys.
+    // Shader, Type, then AlphaMode, AlphaCutoff, DoubleSided, or a sprite
+    // material's BlendMode: top-level keys.
     private sealed class SettingsOwner(MaterialSection section) : IFieldOwner
     {
         public JsonNode? Shown(string name) => section._document[name]?.DeepClone() ?? name switch
@@ -475,6 +497,7 @@ public sealed class MaterialSection : UIElement
             "AlphaMode" => JsonValue.Create("Opaque"),
             "AlphaCutoff" => JsonValue.Create(0.5f),
             "DoubleSided" => JsonValue.Create(false),
+            "BlendMode" => JsonValue.Create("Alpha"),
             _ => null,
         };
 

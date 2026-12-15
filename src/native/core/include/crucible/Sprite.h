@@ -35,6 +35,12 @@ struct CRUCIBLE_EXPOSE Sprite
     // bottom-left corner, (1, 1) its top-right.
     Vector2 pivot;
     CRUCIBLE_HINT_COLOR Vector4 tint; // multiplied in; white leaves it as it is
+    // A sprite material (ADR 0171), drawing it in place of the engine's
+    // look; none draws as before.
+    CRUCIBLE_HINT_ASSET(".crmaterial") assets::AssetId material;
+    // The material's own per-sprite value, read as input.data: a flash's
+    // amount, a dissolve's progress, a palette's row.
+    Vector4 materialData;
     bool flipX;
     bool flipY;
     bool unlit; // left as drawn by 2D lights (ADR 0113)

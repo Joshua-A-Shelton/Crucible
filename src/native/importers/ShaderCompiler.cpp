@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <span>
 
 namespace crucible::importers {
 
@@ -62,6 +63,7 @@ struct CompiledShader
         uint32_t firstParameter;
         uint32_t parameterCount;
         uint32_t defaultsStart;
+        assets::MaterialKind kind;
     };
     struct Parameter
     {
@@ -720,7 +722,8 @@ void placeDefault(uint8_t* parameters, const CompiledShader::Parameter& paramete
     }
 }
 
-// Every struct the module declares that implements IMaterial: its
+// Every struct the module declares that implements IMaterial, or
+// ISpriteMaterial (ADR 0171), but not both kinds in one module: its
 // parameters' layout (a structured buffer element's, the same on Vulkan and
 // D3D12, as ByteAddressBuffer.Load reads it), defaults from its field
 // initializers, and its entry points, compiled from a module that
@@ -730,14 +733,18 @@ Status compileMaterials(CompiledShader& shader, slang::ISession* session, slang:
 {
     ComPtr<slang::IBlob> diagnostics;
     slang::ProgramLayout* moduleLayout = module->getLayout(Spirv, diagnostics.writeRef());
-    slang::TypeReflection* materialInterface =
+    slang::TypeReflection* meshInterface =
         moduleLayout != nullptr ? moduleLayout->findTypeByName("IMaterial") : nullptr;
-    if (materialInterface == nullptr)
+    slang::TypeReflection* spriteInterface =
+        moduleLayout != nullptr ? moduleLayout->findTypeByName("ISpriteMaterial") : nullptr;
+    if (meshInterface == nullptr && spriteInterface == nullptr)
     {
-        return Status::Ok; // it doesn't import crucible.material
+        return Status::Ok; // it imports neither crucible.material nor crucible.sprite
     }
     slang::DeclReflection* declarations = module->getModuleReflection();
     Vector<slang::DeclReflection*> materials(MemoryTag::Assets);
+    const char* meshMaterial = nullptr;
+    const char* spriteMaterial = nullptr;
     for (unsigned int i = 0; i < declarations->getChildrenCount(); ++i)
     {
         slang::DeclReflection* declaration = declarations->getChild(i);
@@ -746,8 +753,18 @@ Status compileMaterials(CompiledShader& shader, slang::ISession* session, slang:
             continue;
         }
         slang::TypeReflection* type = declaration->getType();
-        if (type != nullptr && moduleLayout->isSubType(type, materialInterface))
+        if (type == nullptr)
         {
+            continue;
+        }
+        if (meshInterface != nullptr && moduleLayout->isSubType(type, meshInterface))
+        {
+            meshMaterial = declaration->getName();
+            materials.pushBack(declaration);
+        }
+        else if (spriteInterface != nullptr && moduleLayout->isSubType(type, spriteInterface))
+        {
+            spriteMaterial = declaration->getName();
             materials.pushBack(declaration);
         }
     }
@@ -755,6 +772,13 @@ Status compileMaterials(CompiledShader& shader, slang::ISession* session, slang:
     {
         return Status::Ok;
     }
+    // Each kind brings its own push constants, and a program has one block.
+    if (meshMaterial != nullptr && spriteMaterial != nullptr)
+    {
+        return fail("%s is a 3D material and %s a sprite material: a shader file holds one kind or the other",
+                    meshMaterial, spriteMaterial);
+    }
+    const bool sprites = spriteMaterial != nullptr;
 
     Vector<char> probe(MemoryTag::Assets);
     Vector<char> entries(MemoryTag::Assets);
@@ -767,17 +791,26 @@ Status compileMaterials(CompiledShader& shader, slang::ISession* session, slang:
     append(probe, "import ");
     append(probe, moduleName);
     append(probe, ";\n");
-    append(entries, "import crucible.shared;\nimport crucible.material;\nimport ");
-    append(entries, moduleName);
-    append(entries, ";\n"
-                    "[shader(\"vertex\")]\n"
-                    "MaterialVertex materialVertex(uint vertex : SV_VertexID, uint instance : SV_InstanceID,\n"
-                    "                              uint firstInstance : SV_StartInstanceLocation)\n"
-                    "{\n    return materialVertexMain(vertex, firstInstance + instance);\n}\n"
-                    "[shader(\"vertex\")]\n"
-                    "MaterialVertex outlineVertex(uint vertex : SV_VertexID, uint instance : SV_InstanceID,\n"
-                    "                             uint firstInstance : SV_StartInstanceLocation)\n"
-                    "{\n    return outlineVertexMain(vertex, firstInstance + instance);\n}\n");
+    if (sprites)
+    {
+        append(entries, "import crucible.sprite;\nimport ");
+        append(entries, moduleName);
+        append(entries, ";\n");
+    }
+    else
+    {
+        append(entries, "import crucible.shared;\nimport crucible.material;\nimport ");
+        append(entries, moduleName);
+        append(entries, ";\n"
+                        "[shader(\"vertex\")]\n"
+                        "MaterialVertex materialVertex(uint vertex : SV_VertexID, uint instance : SV_InstanceID,\n"
+                        "                              uint firstInstance : SV_StartInstanceLocation)\n"
+                        "{\n    return materialVertexMain(vertex, firstInstance + instance);\n}\n"
+                        "[shader(\"vertex\")]\n"
+                        "MaterialVertex outlineVertex(uint vertex : SV_VertexID, uint instance : SV_InstanceID,\n"
+                        "                             uint firstInstance : SV_StartInstanceLocation)\n"
+                        "{\n    return outlineVertexMain(vertex, firstInstance + instance);\n}\n");
+    }
     for (uint32_t m = 0; m < materials.size(); ++m)
     {
         const char* name = materials[m]->getName();
@@ -800,7 +833,18 @@ Status compileMaterials(CompiledShader& shader, slang::ISession* session, slang:
             "[shader(\"fragment\")]\nfloat4 %s_outline(MaterialVertex v, bool frontFace : SV_IsFrontFace) "
             ": SV_Target\n{\n    return materialOutline<%s>(v, frontFace);\n}\n",
         };
-        for (const char* entryTemplate : entryTemplates)
+        // A sprite material's (ADR 0171): its own vertex shader, for
+        // offset(); the Sprites step's pixels; the Pick step's.
+        static constexpr const char* spriteTemplates[] = {
+            "[shader(\"vertex\")]\nSpriteVaryings %s_spriteVertex(uint vertex : SV_VertexID, uint instance : "
+            "SV_InstanceID)\n{\n    return spriteVertexMain<%s>(vertex, instance);\n}\n",
+            "[shader(\"fragment\")]\nfloat4 %s_spritePixel(SpriteVaryings v) : SV_Target\n"
+            "{\n    return spritePixelMain<%s>(v);\n}\n",
+            "[shader(\"fragment\")]\nSpritePickOutput %s_spritePick(SpriteVaryings v)\n"
+            "{\n    return spritePickMain<%s>(v);\n}\n",
+        };
+        for (const char* entryTemplate :
+             sprites ? std::span<const char* const>(spriteTemplates) : std::span<const char* const>(entryTemplates))
         {
             std::snprintf(line, sizeof(line), entryTemplate, name, name);
             append(entries, line);
@@ -844,6 +888,7 @@ Status compileMaterials(CompiledShader& shader, slang::ISession* session, slang:
         type.firstParameter = static_cast<uint32_t>(shader.parameters.size());
         type.parameterCount = vulkan->getFieldCount();
         type.defaultsStart = static_cast<uint32_t>(shader.defaults.size());
+        type.kind = sprites ? assets::MaterialKind::Sprite : assets::MaterialKind::Mesh;
         shader.defaults.resize(shader.defaults.size() + type.size);
         for (unsigned int f = 0; f < vulkan->getFieldCount(); ++f)
         {
@@ -1013,6 +1058,7 @@ void buildSections(CompiledShader& shader)
         info.firstParameter = type.firstParameter;
         info.parameterCount = type.parameterCount;
         info.defaultsOffset = defaultsStart + type.defaultsStart;
+        info.kind = type.kind;
         infos.pushBack(info);
     }
     Vector<assets::MaterialParameter> parameters(MemoryTag::Assets);
@@ -1061,10 +1107,29 @@ Result<CompiledShader*> compile(std::string_view path, std::string_view source, 
     }
 
     Vector<const char*> arguments(MemoryTag::Assets);
-    for (const char* argument : {"-target", "spirv", "-profile", "spirv_1_6", "-capability", "spvDescriptorHeapEXT",
-                                 "-spirv-unified-descriptor-heap-stride", "-fvk-b-shift", "0", "0",
-                                 "-fvk-use-entrypoint-name", "-fvk-use-dx-layout", "-matrix-layout-row-major",
-                                 "-target", "hlsl", "-profile", "sm_6_8", "-matrix-layout-row-major"})
+    // E41012, "profile implicitly upgraded": Slang adding a capability a
+    // texture call needs (sprite shaders' heap textures raise it, ADR 0171).
+    // It's done either way, and nothing a shader's author can act on.
+    for (const char* argument : {"-warnings-disable",
+                                 "41012",
+                                 "-target",
+                                 "spirv",
+                                 "-profile",
+                                 "spirv_1_6",
+                                 "-capability",
+                                 "spvDescriptorHeapEXT",
+                                 "-spirv-unified-descriptor-heap-stride",
+                                 "-fvk-b-shift",
+                                 "0",
+                                 "0",
+                                 "-fvk-use-entrypoint-name",
+                                 "-fvk-use-dx-layout",
+                                 "-matrix-layout-row-major",
+                                 "-target",
+                                 "hlsl",
+                                 "-profile",
+                                 "sm_6_8",
+                                 "-matrix-layout-row-major"})
     {
         arguments.pushBack(argument);
     }

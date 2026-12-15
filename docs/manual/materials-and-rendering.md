@@ -267,7 +267,117 @@ also acquires meshes and textures by hand (`AcquireMesh`,
 `AcquireTexture`), counted the same way, for code that draws them
 itself.
 
-## 11.6 The render pipeline
+## 11.6 Sprite materials
+
+A sprite material changes how a sprite, or a tilemap layer, is drawn:
+a flash when it's hit, an outline, a dissolve, water, swaying grass. It's
+an authored material (§11.3) whose shader declares sprite materials
+instead of 3D ones, and it's made, edited and previewed the same way. Its
+thumbnail shows it on the editor's own test sprite.
+
+**Using one.** A `Sprite` (or a `Tilemap` layer) has two fields for it:
+- `Material`: the sprite material; none draws the sprite as before.
+- `MaterialData`: a `Vector4` that the material reads per sprite, such
+  as how far a flash has gone or how much has dissolved. It's a
+  component field, so it can be animated or set from code without
+  touching the material, which every sprite using it shares.
+
+```csharp
+ref Sprite sprite = ref world.Get<Sprite>(enemy);
+sprite.Material = flash;                  // the SpriteEffects plugin's Flash.crmaterial
+sprite.MaterialData = new Vector4(1, 0, 0, 0);   // full flash; ease x back to 0
+```
+
+**Ready-made ones.** The official plugin **SpriteEffects** holds three,
+each with its material file, to use as they are or copy:
+
+| Material | Parameters | `MaterialData.x` |
+|---|---|---|
+| `Flash` (`SpriteFlash`) | Flash Color | how far toward it, 0 to 1; shows in the dark |
+| `Outline` (`SpriteOutline`) | Outline Color, Width (texels) | unused |
+| `Dissolve` (`SpriteDissolve`) | Edge Color, Edge Width | how much has gone, 0 to 1 |
+
+New projects use it. An older project turns it on in File > Plugins…
+(official plugins a project lists don't change by themselves, §7.7). An
+outline is drawn in the picture's clear texels, so give the picture a
+clear border at least as wide as the outline.
+
+**Blend mode.** A sprite material has a **Blend Mode** in place of a 3D
+material's alpha mode and sides (`"BlendMode"` in the file):
+- `Alpha` covers what's behind it by its alpha, as every sprite does.
+- `Additive` adds its colour to what's behind it, for glows, fire and
+  magic.
+- `Multiply` multiplies what's behind it by its colour, for shadows and
+  darkening (white leaves it unchanged).
+
+Through a pixel camera, sprites in front of the 3D are drawn into an
+image of their own before it's laid over the scene. So there, a
+`Multiply` sprite darkens only the sprites drawn before it, not the 3D
+behind them.
+
+**Writing one.** A sprite material shader imports `crucible.sprite`, and
+each struct implementing `ISpriteMaterial` is a material type. Its fields
+are its parameters, with the same hints as a 3D material's (§11.4).
+
+```slang
+import crucible.sprite;
+
+public struct Shimmer : ISpriteMaterial
+{
+    [Color] public float4 glint = float4(1, 1, 0.7, 1);
+    [Range(0, 4)] public float speed = 1;
+
+    // Required: the pixel's colour, straight (not premultiplied) alpha.
+    public float4 color(SpriteInput input)
+    {
+        float4 texel = input.sampleSprite(input.uv) * input.tint;
+        float wave = saturate(sin(input.time * speed + input.worldPosition.x) * 4 - 3);
+        return float4(lerp(texel.rgb, glint.rgb, wave * glint.a), texel.a);
+    }
+
+    // Optional: move this corner, in the sprite's own meters (wind, wobble).
+    public override float2 offset(SpriteInput input)
+    {
+        return float2(sin(input.time * 2) * 0.05 * (1 - input.uv.y), 0);
+    }
+
+    // Optional: take the 2D light yourself; the default is color * light.
+    public override float4 shade(SpriteInput input, float4 color, float3 light)
+    {
+        return float4(color.rgb * max(light, 0.5), color.a);   // never darker than half
+    }
+}
+```
+
+`offset` and `shade` have default bodies, so a material that replaces one
+marks it `override`. `shade` is called only for lit sprites, so `Unlit`
+sprites and unlit sorting layers still opt out. The light is a colour
+only, with no direction, so nothing can depend on where a light is.
+What `SpriteInput` gives:
+
+| Field | What it is |
+|---|---|
+| `uv` | Within the sprite's region: (0, 0) its top-left, (1, 1) its bottom-right, as the picture shows (flips included) |
+| `atlasUv` | The same point in the whole texture |
+| `texelSize` | One of the texture's pixels, in `uv` |
+| `tint` | The sprite's tint |
+| `worldPosition` | In meters |
+| `screenPosition` | In the target's pixels, or a pixel camera's virtual pixels; 0 in `offset` |
+| `time` | Seconds |
+| `entity` | The entity's index plus 1 |
+| `data` | The sprite's `MaterialData` |
+| `sampleSprite(uv)` | The sprite's own texture at `uv`, point-sampled, untinted; clear outside the region |
+
+A shader file holds 3D materials or sprite materials, not both, since
+each kind is drawn differently. Moving a sprite with `offset` doesn't
+move what's picked or how it sorts: those use the quad where it was.
+
+**Batching.** Sprites still draw in sorted order. A draw ends where the
+material type or blend mode changes between neighbours, but not where
+only parameters or `MaterialData` differ. A scene of mostly plain
+sprites draws as it did.
+
+## 11.7 The render pipeline
 
 A frame is drawn by a **render schedule**: named steps in order, edited
 by name the way frame phases are (chapter 3). The default steps:
