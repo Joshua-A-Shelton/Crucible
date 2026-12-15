@@ -145,6 +145,7 @@ The launcher's options include:
 | Option | Does |
 |---|---|
 | `--backend d3d12` / `--backend vulkan` | Picks the graphics API |
+| `--gpu <name or vendor:device>` | Picks the GPU to try first (§12.8) |
 | `--workers N` | How many job threads |
 | `--game <file>` | Loads a game assembly (JIT builds only) |
 | `--game-arg key=value` | Passes an option to the game; repeatable |

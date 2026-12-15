@@ -26,6 +26,10 @@
 #include <system_error>
 #include <vector>
 
+#if !defined(_WIN32)
+#include <unistd.h>
+#endif
+
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -156,6 +160,88 @@ void shutdownRenderer(const crucible::LaunchOptions& options)
     }
 }
 
+// Graphics.Restart (ADR 0172): the executable again, with the arguments it
+// was given, its --backend and --gpu replaced. Called once everything has
+// shut down, so the new process finds the GPU and window free.
+void relaunch(int argc, ArgumentChar** argv, slag::Backend backend, std::string_view gpu)
+{
+    std::vector<std::basic_string<ArgumentChar>> arguments;
+    for (int i = 1; i < argc; ++i)
+    {
+        const ArgumentView argument = argv[i];
+        if ((argument == CRUCIBLE_ARGUMENT("--backend") || argument == CRUCIBLE_ARGUMENT("--gpu")) && i + 1 < argc)
+        {
+            ++i;
+            continue;
+        }
+        arguments.emplace_back(argument);
+    }
+    arguments.emplace_back(CRUCIBLE_ARGUMENT("--backend"));
+    arguments.emplace_back(backend == slag::Backend::D3D12 ? CRUCIBLE_ARGUMENT("d3d12") : CRUCIBLE_ARGUMENT("vulkan"));
+    if (!gpu.empty())
+    {
+        arguments.emplace_back(CRUCIBLE_ARGUMENT("--gpu"));
+        arguments.push_back(
+            std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(gpu.data()), gpu.size())).native());
+    }
+    const std::filesystem::path executable = executablePath();
+#if defined(_WIN32)
+    // Quoted as CommandLineToArgvW reads it back.
+    auto quote = [](std::wstring& line, const std::wstring& argument) {
+        line += L'"';
+        size_t slashes = 0;
+        for (const wchar_t c : argument)
+        {
+            if (c == L'\\')
+            {
+                ++slashes;
+                continue;
+            }
+            line.append(c == L'"' ? slashes * 2 + 1 : slashes, L'\\');
+            slashes = 0;
+            line += c;
+        }
+        line.append(slashes * 2, L'\\');
+        line += L'"';
+    };
+    std::wstring line;
+    quote(line, executable.native());
+    for (const std::wstring& argument : arguments)
+    {
+        line += L' ';
+        quote(line, argument);
+    }
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    startup.dwFlags = STARTF_USESTDHANDLES;
+    startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+    startup.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
+    startup.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+    PROCESS_INFORMATION process{};
+    // Handles inherited, so a console or a parent reading its output keeps it.
+    if (CreateProcessW(executable.c_str(), line.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &startup,
+                       &process))
+    {
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+        return;
+    }
+#else
+    std::vector<char*> pointers;
+    std::string path = executable.native();
+    pointers.push_back(path.data());
+    for (std::string& argument : arguments)
+    {
+        pointers.push_back(argument.data());
+    }
+    pointers.push_back(nullptr);
+    // This process is ending: replaced in place, keeping its PID and its
+    // parent (Steam, a terminal) waiting on it.
+    execv(path.c_str(), pointers.data());
+#endif
+    std::fprintf(stderr, "crucible: couldn't restart\n");
+}
+
 int run(int argc, ArgumentChar** argv)
 {
     crucible::launcher::checkCpu();
@@ -163,7 +249,9 @@ int run(int argc, ArgumentChar** argv)
     // --managed-dir <dir> overrides where the engine's C# assemblies are,
     // for development builds whose assemblies live in the build tree.
     // --backend d3d12|vulkan overrides Slag's default for the platform (D3D12
-    // on Windows, Vulkan elsewhere), so both can be tested on Windows.
+    // on Windows, Vulkan elsewhere), so both can be tested on Windows, and
+    // --gpu <name or vendor:device> the GPU tried first (ADR 0172); if they
+    // can't start, the renderer falls back along ADR 0172's chain.
     // --workers N overrides the job system's worker count (ADR 0014).
     // --fixed-clock (ADR 0105) makes the clock move on exactly one
     // --frame-rate period a frame, never waiting: a check's run takes as
@@ -196,6 +284,7 @@ int run(int argc, ArgumentChar** argv)
     bool gameGiven = false;
     bool assetsGiven = false; // --project or --archive
     slag::Backend backend = slag::InstanceDesc{}.backend;
+    std::string gpu; // UTF-8; empty for Slag's first
     crucible::LaunchOptions options{};
 #if defined(CRUCIBLE_EDITOR_LAUNCHER)
     options.editor = true;
@@ -245,6 +334,12 @@ int run(int argc, ArgumentChar** argv)
         {
             valid = value == CRUCIBLE_ARGUMENT("d3d12") || value == CRUCIBLE_ARGUMENT("vulkan");
             backend = value == CRUCIBLE_ARGUMENT("d3d12") ? slag::Backend::D3D12 : slag::Backend::Vulkan;
+        }
+        else if (option == CRUCIBLE_ARGUMENT("--gpu"))
+        {
+            const std::u8string utf8 = std::filesystem::path(value).u8string();
+            gpu.assign(reinterpret_cast<const char*>(utf8.data()), utf8.size());
+            valid = !gpu.empty();
         }
         else if (option == CRUCIBLE_ARGUMENT("--workers"))
         {
@@ -474,9 +569,16 @@ int run(int argc, ArgumentChar** argv)
         crucible::platform::shutdown();
         return 1;
     }
-    if (!options.noGpu && !crucible::render::initialize(backend, presentMode))
+    if (!options.noGpu && !crucible::render::initialize({.backend = backend, .gpu = gpu}, presentMode))
     {
         std::fprintf(stderr, "crucible: the renderer could not start\n");
+        if (!options.headless)
+        {
+            crucible::platform::showError(
+                "No graphics card can run this",
+                "No graphics card on this computer could start: it needs one supporting Direct3D 12 with Shader "
+                "Model 6.8, or Vulkan 1.4 with descriptor heaps. Updating the graphics driver may help.");
+        }
         crucible::jobs::shutdown();
         crucible::platform::shutdown();
         return 1;
@@ -514,6 +616,12 @@ int run(int argc, ArgumentChar** argv)
     crucible::text::shutdown();
     crucible::jobs::shutdown();
     crucible::platform::shutdown();
+    slag::Backend restartBackend{};
+    std::string_view restartGpu;
+    if (crucible::render::restartRequested(restartBackend, restartGpu))
+    {
+        relaunch(argc, argv, restartBackend, restartGpu);
+    }
     if (!result)
     {
         std::fprintf(stderr, "crucible: the engine could not start (status %d)\n", static_cast<int>(result.status()));

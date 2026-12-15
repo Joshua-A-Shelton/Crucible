@@ -2814,3 +2814,17 @@ added while building.
 | `crucible_add_official_assets` | CMake | An official plugin of assets alone |
 | Added while building: `spriteConstants`, `SpriteConstants.materials`/`time`, `spriteMaterialDraw`, `spriteBlend`, `Shell.IsSpriteMaterial` | Renderer, editor | Plumbing |
 
+## Choosing the GPU and backend (2026-12-14)
+
+ADR 0172. Settled by the owner as drafted (2026-12-14), but those marked
+as added while building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `--gpu <name or vendor:device>` | Launcher option | The GPU tried first |
+| `Graphics.Device`, `Graphics.Devices`, `Graphics.Fallback`, `Graphics.IsSoftware` | C# (`Crucible.Render`) | What's running, what's listed, why |
+| `GraphicsFallback` (`None`, `GpuMissing`, `GpuFailed`, `OtherBackend`, `Software`) | C++/C# enum | Why it isn't what was asked for |
+| `Graphics.Restart`, `GraphicsChoice` (`Backend`, `Gpu`), `GraphicsBackend` | C# | Starting again on a chosen GPU |
+| Added while building: `GpuInfo` (`Name`, `Id`, `VendorId`, `DeviceId`, `Type`, `Backend`, `DedicatedMemory`, `Index`), `GpuType` (`Discrete`, `Integrated`, `Software`); `Restart`'s `FrameContext` parameter | C++/C# | The listed GPU, and how a restart quits |
+| Added while building: `GpuRequest`, `runningGpu`, `listedGpus`, `gpuName`, `parseGpuId`, `requestRestart`, `restartRequested`, `platform::showError`, `StatusBar.GpuWarning`, `Shell.GpuWarning`; `CRUCIBLE_TEST_FAIL_GPUS`; `GraphicsChecks`, `launcher.jit.graphics` | Renderer, launcher, editor, tests | Plumbing and checks |
+

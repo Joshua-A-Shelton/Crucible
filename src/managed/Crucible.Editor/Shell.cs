@@ -67,6 +67,7 @@ internal sealed partial class Shell
             _themeError = themeError; // logged once the Log exists
         }
         Main = new EditorWindow(context.Window, context.Surface, true, false, _theme, _font);
+        Main.StatusBar.GpuWarning = GpuWarning(Graphics.Device, Graphics.Fallback);
         // The play controls centered in the title bar's row (ADR 0130).
         Toolbar = new PlayToolbar(this);
         Main.TitleBar.Center = Toolbar;
@@ -1638,6 +1639,29 @@ internal sealed partial class Shell
     // -----------------------------------------------------------------------
 
     public void Status(string text) => Main.StatusBar.Text = text;
+
+    /// <summary>
+    /// The status bar's standing warning (ADR 0172): what the editor runs on
+    /// when it isn't what was asked for, or is a software GPU; empty otherwise.
+    /// </summary>
+    internal static string GpuWarning(GpuInfo? device, GraphicsFallback fallback)
+    {
+        if (device is not { } gpu)
+        {
+            return "";
+        }
+        if (gpu.Type == GpuType.Software)
+        {
+            return $"Software rendering ({gpu.Name}): no GPU could start";
+        }
+        return fallback switch
+        {
+            GraphicsFallback.GpuMissing => $"On {gpu.Name}: the GPU asked for isn't here",
+            GraphicsFallback.GpuFailed => $"On {gpu.Name}: the GPU asked for didn't start",
+            GraphicsFallback.OtherBackend => $"On {gpu.Backend}: the backend asked for didn't start",
+            _ => "",
+        };
+    }
 
     /// <summary>Each message as it's logged (the checks read them).</summary>
     internal event Action<string>? Logged;

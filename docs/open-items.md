@@ -146,18 +146,19 @@ plugin should cost what it cost in the core. The editor may pay a little
   console are missing too. The manual (debugging-and-profiling.md §14.9)
   says so.
 
-- Choosing the GPU and backend, and a software fallback (owner,
-  2026-12-12; before the game's vertical slice): a player or developer
-  can pick which GPU and which backend Crucible runs on, and with no
-  hardware GPU that qualifies it falls back to a software one rather than
-  failing. Today `render::initialize` takes Slag's first device (high
-  performance first), never sets `InstanceDesc::allowSoftwareDevices`, so
-  software devices are filtered out, and the backend is chosen only by the
-  launcher's `--backend` option. To decide: where the choice lives
-  (launcher options, editor settings, a packaged game's settings), whether
-  the fallback is logged or shown, and whether the tests run on WARP in
-  hosted Windows CI. Software means WARP on D3D12 for now; lavapipe lacks
-  `VK_EXT_descriptor_heap` (Slag's CLAUDE.md §12). → 0008 (Slag)
+- Choosing the GPU after ADR 0172: Linux has no software fallback until
+  lavapipe (or another software Vulkan driver) supports
+  `VK_EXT_descriptor_heap`; re-check with Slag's lavapipe item. A settings
+  menu lists only the running backend's GPUs. Hosted CI on WARP
+  (rehearsed 2026-12-14 on the Windows machine with
+  `CRUCIBLE_TEST_FAIL_GPUS=1`): 121 of 125 GPU tests pass one at a time,
+  but six at once, editor checks time out, so the hosted job runs them
+  serially or with longer timeouts. Four fail even then, because they
+  measure real-time behaviour WARP can't keep: `samples.walker` (footsteps
+  at 30 and 144 fps), `samples.walker-level` (the 240 fps run),
+  `launcher.jit.assets` (a camera following within a frame) and
+  `launcher.jit.character-editor` (a clip played before it loads). To
+  decide: skip them on a software GPU, or loosen them there. → 0172
 
 - The installed editor (ADR 0166), once it has been used for a while:
   whether to add Close Project (back to the start screen), versions side

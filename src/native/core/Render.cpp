@@ -15,6 +15,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <thread>
 
@@ -100,6 +101,8 @@ struct Renderer
     std::chrono::steady_clock::time_point started; // ViewConstants' time counts from here
     slag::Instance* instance = nullptr;
     slag::GraphicsDevice* device = nullptr;
+    GraphicsFallback fallback = GraphicsFallback::None;
+    slag::Backend backend{};
     slag::CommandQueue* queue = nullptr;
     std::array<Surface, maxSurfaces> surfaces;
 };
@@ -507,17 +510,75 @@ PresentChoice choosePresentMode(std::span<const slag::PresentMode> modes, Presen
     return {slag::PresentMode::Mailbox, 3};
 }
 
-Result<void> initialize(slag::Backend backend, PresentPreference presentMode)
+namespace {
+
+const char* backendName(slag::Backend backend)
 {
-    renderer.presentPreference = presentMode;
-    renderer.started = std::chrono::steady_clock::now();
+    return backend == slag::Backend::D3D12 ? "D3D12" : "Vulkan";
+}
+
+// CRUCIBLE_TEST_FAIL_GPUS makes every hardware GPU fail to start, so a test
+// can walk the fallback chain to a software GPU, or to failing.
+bool failingHardware()
+{
+#if defined(_WIN32)
+    size_t length = 0; // the size it needs, 0 when it isn't set
+    return getenv_s(&length, nullptr, 0, "CRUCIBLE_TEST_FAIL_GPUS") == 0 && length != 0;
+#else
+    return std::getenv("CRUCIBLE_TEST_FAIL_GPUS") != nullptr;
+#endif
+}
+
+bool parseHex(std::string_view text, uint32_t& value)
+{
+    if (text.empty() || text.size() > 8)
+    {
+        return false;
+    }
+    value = 0;
+    for (const char c : text)
+    {
+        const uint32_t digit = c >= '0' && c <= '9'   ? uint32_t(c - '0')
+                               : c >= 'a' && c <= 'f' ? uint32_t(c - 'a' + 10)
+                               : c >= 'A' && c <= 'F' ? uint32_t(c - 'A' + 10)
+                                                      : 16u;
+        if (digit == 16)
+        {
+            return false;
+        }
+        value = value * 16 + digit;
+    }
+    return true;
+}
+
+bool matches(const slag::GraphicsDeviceInfo& info, std::string_view gpu)
+{
+    uint32_t vendorId = 0;
+    uint32_t deviceId = 0;
+    if (parseGpuId(gpu, vendorId, deviceId))
+    {
+        return info.vendorId == vendorId && info.deviceId == deviceId;
+    }
+    return std::string_view(info.name) == gpu;
+}
+
+void destroyInstance()
+{
+    if (renderer.instance != nullptr)
+    {
+        slag::destroy(renderer.instance);
+        renderer.instance = nullptr;
+    }
+}
+
+// The backend's instance, software GPUs listed too (they're tried last).
+Result<void> createInstance(slag::Backend backend)
+{
+    destroyInstance();
     if (!slag::isBackendAvailable(backend))
     {
-        log::warning("the %s backend isn't available in this build",
-                     backend == slag::Backend::D3D12 ? "D3D12" : "Vulkan");
         return Status::Unsupported;
     }
-
     slag::InstanceDesc desc;
     desc.backend = backend;
 #if !defined(NDEBUG)
@@ -527,31 +588,144 @@ Result<void> initialize(slag::Backend backend, PresentPreference presentMode)
 #endif
     desc.messageCallback = printMessage;
     desc.allocatorCallbacks = allocatorCallbacks();
+    desc.allowSoftwareDevices = true;
     desc.applicationName = "Crucible";
     desc.engineName = "Crucible";
     desc.engineVersion = CRUCIBLE_VERSION;
     slag::Result<slag::Instance*> instance = slag::createInstance(desc);
     if (!instance)
     {
-        log::error("Slag could not start");
+        log::warning("Slag could not start %s", backendName(backend));
         return toStatus(instance.status());
     }
     renderer.instance = instance.value();
+    renderer.backend = backend;
+    return {};
+}
 
-    std::span<slag::GraphicsDevice* const> devices = renderer.instance->graphicsDevices();
-    if (devices.empty())
+bool start(slag::GraphicsDevice* device)
+{
+    const slag::GraphicsDeviceInfo& info = device->info();
+    if (failingHardware() && info.deviceType != slag::GraphicsDeviceType::Software)
     {
-        log::error("no graphics device meets Slag's requirements");
-        shutdown();
-        return Status::Unsupported;
+        log::warning("%s fails to start (CRUCIBLE_TEST_FAIL_GPUS)", info.name);
+        return false;
     }
-    slag::GraphicsDevice* device = devices[0];
     if (slag::Result<void> initialized = device->initialize({}); !initialized)
     {
-        log::error("%s could not be initialized", device->info().name);
-        shutdown();
-        return toStatus(initialized.status());
+        log::warning("%s could not be initialized", info.name);
+        return false;
     }
+    renderer.device = device;
+    return true;
+}
+
+// The first hardware GPU listed that starts, or the first software one.
+bool startFirst(bool software, const slag::GraphicsDevice* skip)
+{
+    for (slag::GraphicsDevice* device : renderer.instance->graphicsDevices())
+    {
+        if (device != skip && (device->info().deviceType == slag::GraphicsDeviceType::Software) == software &&
+            start(device))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+// ADR 0172's chain: the GPU asked for, Slag's first on the backend, the
+// other backend's first, a software GPU on either.
+bool startDevice(const GpuRequest& request, bool fallback)
+{
+    renderer.fallback = GraphicsFallback::None;
+    if (!createInstance(request.backend))
+    {
+        if (!fallback)
+        {
+            return false;
+        }
+    }
+    else
+    {
+        slag::GraphicsDevice* asked = nullptr;
+        if (!request.gpu.empty())
+        {
+            for (slag::GraphicsDevice* device : renderer.instance->graphicsDevices())
+            {
+                if (matches(device->info(), request.gpu))
+                {
+                    asked = device;
+                    break;
+                }
+            }
+            if (asked == nullptr)
+            {
+                log::warning("no GPU named %.*s on %s", static_cast<int>(request.gpu.size()), request.gpu.data(),
+                             backendName(request.backend));
+                renderer.fallback = GraphicsFallback::GpuMissing;
+            }
+            else if (start(asked))
+            {
+                return true;
+            }
+            else
+            {
+                renderer.fallback = GraphicsFallback::GpuFailed;
+            }
+        }
+        if (startFirst(false, asked))
+        {
+            return true;
+        }
+    }
+    if (!fallback)
+    {
+        // The exact form stays on its backend, but takes its software GPU
+        // when no hardware one starts: hosted CI runs the tests on WARP.
+        if (renderer.instance != nullptr && startFirst(true, nullptr))
+        {
+            renderer.fallback = GraphicsFallback::Software;
+            return true;
+        }
+        destroyInstance();
+        return false;
+    }
+    const slag::Backend other = request.backend == slag::Backend::D3D12 ? slag::Backend::Vulkan : slag::Backend::D3D12;
+    renderer.fallback = GraphicsFallback::OtherBackend;
+    if (createInstance(other) && startFirst(false, nullptr))
+    {
+        return true;
+    }
+    renderer.fallback = GraphicsFallback::Software;
+    for (const slag::Backend backend : {request.backend, other})
+    {
+        if (createInstance(backend) && startFirst(true, nullptr))
+        {
+            return true;
+        }
+    }
+    destroyInstance();
+    renderer.fallback = GraphicsFallback::None;
+    return false;
+}
+
+Result<void> startRenderer(const GpuRequest& request, PresentPreference presentMode, bool fallback)
+{
+    renderer.presentPreference = presentMode;
+    renderer.started = std::chrono::steady_clock::now();
+    if (!fallback && !slag::isBackendAvailable(request.backend))
+    {
+        log::warning("the %s backend isn't available in this build", backendName(request.backend));
+        return Status::Unsupported;
+    }
+    if (!startDevice(request, fallback))
+    {
+        log::error("no GPU could start");
+        return Status::Unsupported;
+    }
+    slag::GraphicsDevice* device = renderer.device;
+    renderer.device = nullptr; // set below, as before, once the rest can start
     renderer.device = device;
     renderer.queue = device->commandQueue(slag::CommandQueueType::Graphics);
     if (Result<void> started = startAssets(*device, *renderer.queue); !started)
@@ -574,11 +748,121 @@ Result<void> initialize(slag::Backend backend, PresentPreference presentMode)
         shutdown();
         return prepared;
     }
-    log::info("rendering with %s on %s", backend == slag::Backend::D3D12 ? "D3D12" : "Vulkan", device->info().name);
+    log::info("rendering with %s on %s", backendName(renderer.backend), device->info().name);
     // Flushed so it keeps its place among C#'s output, which isn't buffered,
     // when stdout is a pipe.
     std::fflush(stdout);
     return {};
+}
+
+} // namespace
+
+Result<void> initialize(const GpuRequest& request, PresentPreference presentMode)
+{
+    return startRenderer(request, presentMode, true);
+}
+
+Result<void> initialize(slag::Backend backend, PresentPreference presentMode)
+{
+    return startRenderer({.backend = backend, .gpu = {}}, presentMode, false);
+}
+
+bool parseGpuId(std::string_view text, uint32_t& vendorId, uint32_t& deviceId)
+{
+    const size_t colon = text.find(':');
+    return colon != std::string_view::npos && parseHex(text.substr(0, colon), vendorId) &&
+           parseHex(text.substr(colon + 1), deviceId);
+}
+
+namespace {
+
+GpuInfo infoOf(uint32_t index)
+{
+    const slag::GraphicsDeviceInfo& info = renderer.instance->graphicsDevices()[index]->info();
+    return {
+        .vendorId = info.vendorId,
+        .deviceId = info.deviceId,
+        .type = info.deviceType == slag::GraphicsDeviceType::Software     ? GpuType::Software
+                : info.deviceType == slag::GraphicsDeviceType::Integrated ? GpuType::Integrated
+                                                                          : GpuType::Discrete,
+        .backend = renderer.backend == slag::Backend::D3D12 ? GraphicsBackend::D3D12 : GraphicsBackend::Vulkan,
+        .dedicatedMemory = info.dedicatedMemoryBytes,
+        .index = index,
+        .pad = 0,
+    };
+}
+
+struct Restart
+{
+    bool requested = false;
+    slag::Backend backend{};
+    char gpu[256] = {};
+};
+Restart restart;
+
+} // namespace
+
+Result<GpuInfo> runningGpu()
+{
+    if (renderer.device == nullptr)
+    {
+        return Status::NotFound;
+    }
+    const std::span<slag::GraphicsDevice* const> devices = renderer.instance->graphicsDevices();
+    for (uint32_t i = 0; i < devices.size(); ++i)
+    {
+        if (devices[i] == renderer.device)
+        {
+            return infoOf(i);
+        }
+    }
+    return Status::NotFound;
+}
+
+GraphicsFallback graphicsFallback()
+{
+    return renderer.fallback;
+}
+
+uint32_t listedGpus(std::span<GpuInfo> into)
+{
+    if (renderer.instance == nullptr)
+    {
+        return 0;
+    }
+    const uint32_t count = static_cast<uint32_t>(renderer.instance->graphicsDevices().size());
+    for (uint32_t i = 0; i < count && i < into.size(); ++i)
+    {
+        into[i] = infoOf(i);
+    }
+    return count;
+}
+
+uint32_t gpuName(uint32_t index, std::span<uint8_t> into)
+{
+    if (renderer.instance == nullptr || index >= renderer.instance->graphicsDevices().size())
+    {
+        return 0;
+    }
+    const std::string_view name = renderer.instance->graphicsDevices()[index]->info().name;
+    std::memcpy(into.data(), name.data(), std::min(name.size(), into.size()));
+    return static_cast<uint32_t>(name.size());
+}
+
+void requestRestart(GraphicsBackend backend, std::string_view gpu)
+{
+    restart.requested = true;
+    restart.backend = backend == GraphicsBackend::D3D12 ? slag::Backend::D3D12 : slag::Backend::Vulkan;
+    const size_t length = std::min(gpu.size(), sizeof(restart.gpu) - 1);
+    std::memcpy(restart.gpu, gpu.data(), length);
+    restart.gpu[length] = 0;
+}
+
+bool restartRequested(slag::Backend& backend, std::string_view& gpu)
+{
+    backend = restart.backend;
+    gpu = restart.gpu;
+    return restart.requested;
 }
 
 void shutdown()
@@ -607,6 +891,7 @@ void shutdown()
     }
     renderer.presentPreference = PresentPreference::Default;
     renderer.instance = nullptr;
+    renderer.fallback = GraphicsFallback::None;
     renderer.device = nullptr;
     renderer.queue = nullptr;
 }

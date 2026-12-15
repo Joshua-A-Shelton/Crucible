@@ -952,6 +952,14 @@ void showOpenFolderDialog(WindowHandle window, std::string_view defaultLocation)
                              defaultLocation.empty() ? nullptr : kept.location.data(), false);
 }
 
+void showError(const char* title, const char* message)
+{
+    if (!SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, message, nullptr))
+    {
+        log::warning("couldn't show the error box: %s", SDL_GetError());
+    }
+}
+
 std::string_view preferencesPath()
 {
     Vector<char>& path = preferences();

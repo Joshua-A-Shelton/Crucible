@@ -96,6 +96,7 @@ tests run games:
 | `--frame-rate N` with `--fixed-clock` | Frames exactly 1/N s apart in game time, however long they really take: the same simulation every run |
 | `--workers N` | How many job threads (1 to rule out threading) |
 | `--backend d3d12` / `vulkan` | Compare the two graphics APIs |
+| `--gpu 10de:1f07` | Run on one GPU of several (§12.8) |
 | `--no-pacing`, `--present-mode` | Rule out frame pacing |
 
 A game can be driven by a test the same way the samples are: a system

@@ -170,3 +170,77 @@ Settings:
 A different store is a `StoreBackend` subclass (every member does nothing
 by default, so implement what the store has), installed with
 `Store.Install`.
+
+## 12.8 Players' GPUs
+
+A game starts on the platform's backend (Direct3D 12 on Windows, Vulkan
+on Linux) and the GPU Slag prefers (a discrete one before an integrated
+one). The launcher's options change that for one run:
+
+- `--backend d3d12` or `--backend vulkan`;
+- `--gpu` with a GPU's name as its driver gives it, or its ID: the PCI
+  vendor and device in hexadecimal, `10de:1f07`. The ID stays the same
+  across restarts and driver updates; two identical cards share one, and
+  the first is taken.
+
+A Steam player can set them as launch options.
+
+**When the choice can't start,** the launcher tries the next of these,
+and so on, so a game starts on what the machine has rather than failing:
+
+1. the GPU asked for, on the backend asked for;
+2. that backend's first GPU (the one asked for wasn't there, or didn't
+   start);
+3. the other backend's first GPU, which covers older AMD cards on
+   Windows, whose Vulkan drivers lack what Slag needs;
+4. a software GPU: WARP, through Direct3D 12, on Windows. It draws
+   correctly but slowly, a few frames a second for a real scene. Linux
+   has none yet: no software Vulkan driver has the descriptor heaps Slag
+   needs;
+5. failing, with an error box saying no graphics card could start.
+
+Nothing is remembered: the next start tries the choice again.
+
+**What a game sees.** `Crucible.Render.Graphics` says what's running:
+
+```csharp
+if (Graphics.Device is { } gpu)                   // null without a renderer
+{
+    Log.Info($"{gpu.Name} ({gpu.Id}) on {gpu.Backend}, {gpu.Type}");
+}
+if (Graphics.IsSoftware)
+{
+    ShowNotice("No graphics card could start: running on software rendering, slowly.");   // your own UI
+}
+// Graphics.Fallback says why it isn't what was asked for:
+// None, GpuMissing, GpuFailed, OtherBackend, Software.
+```
+
+The engine shows players nothing itself; the game decides how to tell
+them. In the editor, a fallback or software GPU shows in the status bar,
+before the project's name.
+
+**A settings menu** lists `Graphics.Devices`, the GPUs the running
+backend has, and applies a choice by restarting:
+
+```csharp
+Graphics.Restart(context, new GraphicsChoice
+{
+    Backend = GraphicsBackend.Vulkan,   // null keeps the one running
+    Gpu = chosen.Id,                    // null for the backend's first
+});
+```
+
+`Restart` quits, and once everything has shut down, the launcher starts
+the game again with the arguments it was given, `--backend` and `--gpu`
+replaced. On Linux the new game replaces the old process, keeping its
+process ID; on Windows it's a new process, so a launcher waiting on the
+first sees it exit. Listing the other backend's GPUs would mean starting
+it, so a menu offers the backend and the running backend's GPUs.
+
+The engine keeps no setting for it: save the choice with the game's
+own settings (save games, §4.4). Because the launcher picks the GPU before the
+game's code runs, a saved choice applies when the game restarts on it.
+To apply it at every start, compare it with `Graphics.Device` at start
+and restart once when they differ.
+

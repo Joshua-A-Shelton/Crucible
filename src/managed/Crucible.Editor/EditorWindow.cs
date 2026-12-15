@@ -235,13 +235,26 @@ public sealed class StatusBar : UIElement
 {
     private readonly Label _text = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly Label _project = new() { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.End };
+    private readonly Label _gpu = new() { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.End };
 
     public StatusBar()
     {
         _text.Classes.Add("status");
         _project.Classes.Add("status-project");
+        _gpu.Classes.Add("status-project");
         AddChild(_text);
+        AddChild(_gpu);
         AddChild(_project);
+    }
+
+    /// <summary>
+    /// A standing warning before the project's name (ADR 0172): the editor
+    /// running on a fallback GPU or backend, or a software one. Empty for none.
+    /// </summary>
+    public string GpuWarning
+    {
+        get => _gpu.Text;
+        set => _gpu.Text = value ?? "";
     }
 
     /// <summary>The project's name, at the right end (ADR 0133); empty for none.</summary>
@@ -255,16 +268,26 @@ public sealed class StatusBar : UIElement
     protected override Vector2 MeasureCore(Vector2 available)
     {
         _project.Measure(available);
-        _text.Measure(new Vector2(MathF.Max(available.X - _project.DesiredSize.X - 16, 0), available.Y));
-        return new Vector2(_text.DesiredSize.X + _project.DesiredSize.X + 16, MathF.Max(_text.DesiredSize.Y, _project.DesiredSize.Y));
+        _gpu.Measure(available);
+        float right = RightWidth();
+        _text.Measure(new Vector2(MathF.Max(available.X - right - 16, 0), available.Y));
+        return new Vector2(_text.DesiredSize.X + right + 16,
+            MathF.Max(_text.DesiredSize.Y, MathF.Max(_project.DesiredSize.Y, _gpu.DesiredSize.Y)));
     }
 
     protected override void ArrangeCore(RectangleF content)
     {
-        float right = _project.DesiredSize.X;
-        _project.Arrange(new RectangleF(content.Right - right, content.Y, right, content.Height));
+        float project = _project.DesiredSize.X;
+        _project.Arrange(new RectangleF(content.Right - project, content.Y, project, content.Height));
+        float gpu = _gpu.DesiredSize.X;
+        float gap = gpu > 0 && project > 0 ? 16 : 0;
+        _gpu.Arrange(new RectangleF(content.Right - project - gap - gpu, content.Y, gpu, content.Height));
+        float right = RightWidth();
         _text.Arrange(new RectangleF(content.X, content.Y, MathF.Max(content.Width - right - 16, 0), content.Height));
     }
+
+    private float RightWidth() =>
+        _project.DesiredSize.X + _gpu.DesiredSize.X + (_gpu.DesiredSize.X > 0 && _project.DesiredSize.X > 0 ? 16 : 0);
 
     public string Text
     {

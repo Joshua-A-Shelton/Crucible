@@ -16,6 +16,9 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
 #include <vector>
 
 using namespace crucible;
@@ -60,8 +63,137 @@ TEST_CASE("Surfaces need the renderer and unknown surfaces are reported")
     CHECK_FALSE(render::pacingWaitsForPresent());
 }
 
+TEST_CASE("A GPU ID is a vendor and device in hexadecimal")
+{
+    uint32_t vendor = 0;
+    uint32_t device = 0;
+    CHECK(render::parseGpuId("10de:1f07", vendor, device));
+    CHECK(vendor == 0x10de);
+    CHECK(device == 0x1f07);
+    CHECK(render::parseGpuId("1002:744C", vendor, device));
+    CHECK(device == 0x744c);
+    for (const char* bad : {"", "10de", ":1f07", "10de:", "10de:xyz", "NVIDIA GeForce RTX 2070", "123456789:1"})
+    {
+        CAPTURE(bad);
+        CHECK_FALSE(render::parseGpuId(bad, vendor, device));
+    }
+}
+
+TEST_CASE("Without a renderer no GPU is running or listed")
+{
+    CHECK(render::runningGpu().status() == Status::NotFound);
+    CHECK(render::listedGpus({}) == 0);
+    CHECK(render::gpuName(0, {}) == 0);
+    CHECK(render::graphicsFallback() == render::GraphicsFallback::None);
+}
+
+namespace {
+
+// CRUCIBLE_TEST_FAIL_GPUS while alive: every hardware GPU fails to start.
+struct FailingHardware
+{
+    FailingHardware()
+    {
+#if defined(_WIN32)
+        _putenv_s("CRUCIBLE_TEST_FAIL_GPUS", "1");
+#else
+        setenv("CRUCIBLE_TEST_FAIL_GPUS", "1", 1);
+#endif
+    }
+    ~FailingHardware()
+    {
+#if defined(_WIN32)
+        _putenv_s("CRUCIBLE_TEST_FAIL_GPUS", "");
+#else
+        unsetenv("CRUCIBLE_TEST_FAIL_GPUS");
+#endif
+    }
+};
+
+std::string nameOf(uint32_t index)
+{
+    std::string name(256, '\0');
+    name.resize(render::gpuName(index, {reinterpret_cast<uint8_t*>(name.data()), name.size()}));
+    return name;
+}
+
+} // namespace
+
 TEST_SUITE("gpu")
 {
+    TEST_CASE("The GPU asked for runs and one not listed falls back to the first")
+    {
+        const slag::Backend backend = slag::InstanceDesc{}.backend;
+        // Only where a hardware GPU starts: hosted CI's WARP is the end of
+        // the chain, not Slag's first (the next test covers it).
+        REQUIRE(render::initialize(backend));
+        const bool hardware = render::graphicsFallback() == render::GraphicsFallback::None;
+        render::shutdown();
+        if (!hardware)
+        {
+            MESSAGE("no hardware GPU starts here");
+            return;
+        }
+        REQUIRE(render::initialize(render::GpuRequest{.backend = backend, .gpu = "ffff:ffff"}));
+        CHECK(render::graphicsFallback() == render::GraphicsFallback::GpuMissing);
+        Result<render::GpuInfo> running = render::runningGpu();
+        REQUIRE(running);
+        std::vector<render::GpuInfo> listed(render::listedGpus({}));
+        REQUIRE(!listed.empty());
+        CHECK(render::listedGpus(listed) == listed.size());
+        CHECK(running.value().index == 0); // Slag's first
+        const render::GpuInfo first = listed[0];
+        const std::string name = nameOf(first.index);
+        CHECK(!name.empty());
+        render::shutdown();
+
+        // By its ID, and by its name: no fallback.
+        char id[32];
+        std::snprintf(id, sizeof(id), "%x:%x", first.vendorId, first.deviceId);
+        for (const std::string& asked : {std::string(id), name})
+        {
+            CAPTURE(asked);
+            REQUIRE(render::initialize(render::GpuRequest{.backend = backend, .gpu = asked}));
+            CHECK(render::graphicsFallback() == render::GraphicsFallback::None);
+            REQUIRE(render::runningGpu());
+            CHECK(render::runningGpu().value().vendorId == first.vendorId);
+            CHECK(render::runningGpu().value().deviceId == first.deviceId);
+            render::shutdown();
+        }
+        CHECK(render::runningGpu().status() == Status::NotFound);
+    }
+
+    TEST_CASE("With no hardware GPU starting the chain ends at software or fails")
+    {
+        const FailingHardware failing;
+        const slag::Backend backend = slag::InstanceDesc{}.backend;
+        // The exact form stays on its backend, taking its software GPU.
+        Result<void> exact = render::initialize(backend);
+#if defined(_WIN32)
+        REQUIRE(exact);
+        CHECK(render::graphicsFallback() == render::GraphicsFallback::Software);
+        render::shutdown();
+#else
+        CHECK(exact.status() == Status::Unsupported);
+#endif
+        Result<void> started = render::initialize(render::GpuRequest{.backend = backend, .gpu = {}});
+#if defined(_WIN32)
+        // WARP, through D3D12.
+        REQUIRE(started);
+        CHECK(render::graphicsFallback() == render::GraphicsFallback::Software);
+        REQUIRE(render::runningGpu());
+        CHECK(render::runningGpu().value().type == render::GpuType::Software);
+        CHECK(render::runningGpu().value().backend == render::GraphicsBackend::D3D12);
+        render::shutdown();
+#else
+        // No software GPU meets Slag's baseline on Linux (lavapipe lacks
+        // descriptor heaps).
+        CHECK(started.status() == Status::Unsupported);
+        CHECK(render::graphicsFallback() == render::GraphicsFallback::None);
+#endif
+        CHECK(render::runningGpu().status() == Status::NotFound);
+    }
+
     TEST_CASE("The renderer starts and stops on the default backend")
     {
         REQUIRE(platform::initialize());

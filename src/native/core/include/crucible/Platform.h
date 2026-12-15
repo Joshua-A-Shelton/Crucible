@@ -281,6 +281,10 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void showSaveFileDialog(WindowHandle window, std
 // (empty for the system's choice); its answer is a FileDialogResult too.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void showOpenFolderDialog(WindowHandle window, std::string_view defaultLocation);
 
+// A blocking error box with one OK button, without a window: for the
+// launcher's failures a player would otherwise never see (ADR 0172).
+CRUCIBLE_EXPORT void showError(const char* title, const char* message);
+
 // The folder for the user's settings (ADR 0066), created if needed and
 // ending in a separator: ~/.local/share/Crucible/ on Linux,
 // %APPDATA%\Crucible\ on Windows. Empty if there's none.

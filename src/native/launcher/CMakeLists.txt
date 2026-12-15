@@ -231,6 +231,25 @@ if(CRUCIBLE_BUILD_TESTS)
     set_tests_properties(launcher.jit.latency PROPERTIES LABELS integration ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "Crucible.Latency: 1000 frames")
 
+    # Choosing the GPU (ADR 0172): one not listed falls back to Slag's first;
+    # with every hardware GPU failing, Windows runs on WARP and Linux, with no
+    # software GPU meeting Slag's baseline, refuses.
+    add_test(NAME launcher.jit.gpu-not-listed
+        COMMAND crucible_launcher --managed-dir "${engineDirectory}" --headless --frames 1 --gpu ffff:ffff)
+    set_tests_properties(launcher.jit.gpu-not-listed PROPERTIES LABELS integration
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" PASS_REGULAR_EXPRESSION "no GPU named ffff:ffff.*rendering with")
+    add_test(NAME launcher.jit.no-hardware-gpu
+        COMMAND crucible_launcher --managed-dir "${engineDirectory}" --headless --frames 1)
+    if(WIN32)
+        set(noHardware "rendering with D3D12 on Microsoft Basic Render Driver")
+    else()
+        set(noHardware "the renderer could not start")
+    endif()
+    set_tests_properties(launcher.jit.no-hardware-gpu PROPERTIES LABELS integration
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;CRUCIBLE_TEST_FAIL_GPUS=1" PASS_REGULAR_EXPRESSION "${noHardware}")
+    add_test(NAME launcher.gpu-needs-a-value COMMAND crucible_launcher --gpu)
+    set_tests_properties(launcher.gpu-needs-a-value PROPERTIES LABELS integration WILL_FAIL TRUE)
+
     if(CRUCIBLE_X64)
         # The refusal a CPU without the x64 level gets (ADR 0024's amendment).
         add_test(NAME launcher.unsupported-cpu COMMAND crucible_launcher --headless --frames 1)
@@ -1122,6 +1141,17 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "MaterialChecks: all [0-9]+ checks passed")
 
+    # Choosing the GPU checking itself (ADR 0172): the editor restarts once
+    # on the GPU running, through Graphics.Restart, and checks it came back
+    # on it.
+    add_test(NAME launcher.jit.graphics
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "check-graphics=${CMAKE_CURRENT_BINARY_DIR}"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/graphics-settings.json")
+    set_tests_properties(launcher.jit.graphics PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "restarting on.*GraphicsChecks: all [0-9]+ checks passed")
+
     # Plugins checking themselves (ADR 0118): on a copy of the Walker's
     # project, a source plugin built, loaded, run, and reloaded with the
     # game, packaged without its editor code, and built to share; a second
@@ -1309,6 +1339,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.unregistered
         launcher.jit.game-ui
         launcher.jit.ui-layout
+        launcher.jit.materials
         APPEND PROPERTY FIXTURES_REQUIRED diorama-warm)
     if(CRUCIBLE_BUILD_AOT)
         set_property(TEST samples.walker-package-aot samples.walker-package-aot-shipping

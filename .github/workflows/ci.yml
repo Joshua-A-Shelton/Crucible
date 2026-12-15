@@ -94,6 +94,7 @@ jobs:
         run: cmake --build --preset ${{ matrix.preset }}
 
       - name: Test
+        # No GPU here: the GPU tests' D3D12 runs take WARP (ADR 0172).
         run: ctest --preset ${{ matrix.preset }} --no-tests=error
 
   format:

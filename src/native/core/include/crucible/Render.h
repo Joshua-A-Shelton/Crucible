@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 namespace crucible::ecs {
 struct World;
@@ -45,11 +46,84 @@ enum class PresentPreference : uint8_t
     Mailbox,
 };
 
+// The backend a GPU runs on (ADR 0172), as C# sees slag::Backend.
+enum class CRUCIBLE_EXPOSE GraphicsBackend : uint32_t
+{
+    D3D12,
+    Vulkan,
+};
+
+enum class CRUCIBLE_EXPOSE GpuType : uint32_t
+{
+    Discrete,
+    Integrated,
+    Software, // WARP: correct, but a few frames a second for a real scene
+};
+
+// Why the GPU running isn't the one asked for (ADR 0172): the steps of the
+// fallback chain, each tried when the one before couldn't start.
+enum class CRUCIBLE_EXPOSE GraphicsFallback : uint32_t
+{
+    None,         // the GPU asked for, or Slag's first when none was
+    GpuMissing,   // --gpu named none listed: Slag's first instead
+    GpuFailed,    // the GPU asked for didn't start: Slag's first instead
+    OtherBackend, // nothing on the backend asked for started: the other one's
+    Software,     // no hardware GPU started: a software one (WARP)
+};
+
+// A GPU Slag lists on the running backend (ADR 0172). Its name is
+// gpuName(index).
+struct CRUCIBLE_EXPOSE GpuInfo
+{
+    uint32_t vendorId; // PCI vendor ID: 0x10de NVIDIA, 0x1002 AMD, 0x8086 Intel
+    uint32_t deviceId;
+    GpuType type;
+    GraphicsBackend backend;
+    uint64_t dedicatedMemory; // bytes
+    uint32_t index;           // in listedGpus()
+    uint32_t pad;
+};
+
+// What the launcher asks for (--backend, --gpu): gpu empty for Slag's
+// first, else its name or "vendor:device" in hexadecimal ("10de:1f07").
+struct GpuRequest
+{
+    slag::Backend backend;
+    std::string_view gpu;
+};
+
 // Called by the launcher after platform::initialize and before the engine
 // starts, and after it returns (ADR 0011), so not exposed to C#. Creates the
-// Slag instance and initializes the first device it lists.
+// Slag instance and initializes the GPU asked for, falling back along ADR
+// 0172's chain: Slag's first on the backend, the other backend's first, a
+// software GPU. Unsupported when none starts.
+CRUCIBLE_EXPORT Result<void> initialize(const GpuRequest& request,
+                                        PresentPreference presentMode = PresentPreference::Default);
+// The backend's first hardware GPU, else its software one (WARP), never
+// another backend or a GPU asked for: for tests, which must know the backend
+// they run on, and which hosted CI runs on WARP.
 CRUCIBLE_EXPORT Result<void> initialize(slag::Backend backend,
                                         PresentPreference presentMode = PresentPreference::Default);
+
+// The GPU running and how it was reached (ADR 0172); NotFound before the
+// renderer starts, or without one (--no-gpu).
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL Result<GpuInfo> runningGpu();
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL GraphicsFallback graphicsFallback();
+// The GPUs the running backend lists, in Slag's order; the count, even
+// past `into`'s size.
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL uint32_t listedGpus(std::span<GpuInfo> into);
+// A listed GPU's name, UTF-8: its length, even past `into`'s size; 0 for
+// an index not listed.
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL uint32_t gpuName(uint32_t index, std::span<uint8_t> into);
+// Graphics.Restart (ADR 0172): the launcher, once everything has shut
+// down, starts its executable again with the arguments it was given, the
+// backend and GPU replaced. gpu as --gpu takes it; empty for Slag's first.
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void requestRestart(GraphicsBackend backend, std::string_view gpu);
+// Whether a restart was asked for, and with what; gpu stays valid until
+// the process ends.
+CRUCIBLE_EXPORT bool restartRequested(slag::Backend& backend, std::string_view& gpu);
+// "vendor:device" in hexadecimal, as --gpu takes it.
+CRUCIBLE_EXPORT bool parseGpuId(std::string_view text, uint32_t& vendorId, uint32_t& deviceId);
 CRUCIBLE_EXPORT void shutdown();
 
 // Creates the window's swapchain (ADR 0003: Mailbox, else double-buffered
