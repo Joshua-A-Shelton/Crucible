@@ -158,7 +158,7 @@ Sphere, Capsule, Convex, Mesh, and the Inspector warns about the rest.
 | `Offset` | Offset | Vector3 | `[0,0,0]` | From the entity's origin |
 | `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
 | `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
-| `IsTrigger` | Is Trigger | bool | `false` |  |
+| `IsTrigger` | Is Trigger | bool | `false` | Reports contacts but doesn't collide |
 <!-- /reference -->
 
 ## SphereCollider
@@ -177,7 +177,7 @@ entity's scale, so it stays a sphere.
 | `Offset` | Offset | Vector3 | `[0,0,0]` | From the entity's origin |
 | `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
 | `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
-| `IsTrigger` | Is Trigger | bool | `false` |  |
+| `IsTrigger` | Is Trigger | bool | `false` | Reports contacts but doesn't collide |
 <!-- /reference -->
 
 ## CapsuleCollider
@@ -199,7 +199,7 @@ doesn't catch on edges. Its radius scales by the largest of X and Z.
 | `Offset` | Offset | Vector3 | `[0,0,0]` | From the entity's origin to its middle |
 | `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
 | `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
-| `IsTrigger` | Is Trigger | bool | `false` |  |
+| `IsTrigger` | Is Trigger | bool | `false` | Reports contacts but doesn't collide |
 <!-- /reference -->
 
 ## ConvexCollider
@@ -229,11 +229,11 @@ Where the hull comes from:
 |---|---|---|---|---|
 | `Mesh` | Mesh | asset (.crmesh) | — | The model |
 | `MeshIndex` | Mesh Index | int | `0` | a mesh of `Mesh`; Which of its meshes |
-| `GenerateIfMissing` | Generate If Missing | bool | `false` |  |
+| `GenerateIfMissing` | Generate If Missing | bool | `false` | Generate the collision data at load if the model has none generated |
 | `Offset` | Offset | Vector3 | `[0,0,0]` | From the entity's origin |
 | `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
 | `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
-| `IsTrigger` | Is Trigger | bool | `false` |  |
+| `IsTrigger` | Is Trigger | bool | `false` | Reports contacts but doesn't collide |
 <!-- /reference -->
 
 ## MeshCollider
@@ -255,10 +255,10 @@ indices)`). A mesh's back faces never collide.
 |---|---|---|---|---|
 | `Mesh` | Mesh | asset (.crmesh) | — | The model |
 | `MeshIndex` | Mesh Index | int | `0` | a mesh of `Mesh`; Which of its meshes |
-| `GenerateIfMissing` | Generate If Missing | bool | `false` |  |
+| `GenerateIfMissing` | Generate If Missing | bool | `false` | Generate the collision data at load if the model has none generated |
 | `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
 | `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
-| `IsTrigger` | Is Trigger | bool | `false` |  |
+| `IsTrigger` | Is Trigger | bool | `false` | Reports contacts but doesn't collide |
 <!-- /reference -->
 
 ## Joint
@@ -336,7 +336,7 @@ so a joint can survive a blow shorter than a tick.
 | `MotorMaxForce` | Motor Max Force | float | `0` | 0 to 1000000; shown when `Kind` is `Hinge` or `Distance`; The most it pushes with: newtons, or newton-meters on a hinge; 0: no motor |
 | `BreakForce` | Break Force | float | `0` | under "Breaking"; 0 to 1000000; Newtons |
 | `BreakTorque` | Break Torque | float | `0` | 0 to 1000000; Newton-meters |
-| `Broken` | Broken | bool | `false` |  |
+| `Broken` | Broken | bool | `false` | Set when it broke; clear it to join again |
 <!-- /reference -->
 
 ## CharacterController

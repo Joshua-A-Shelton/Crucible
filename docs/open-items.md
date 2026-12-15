@@ -120,13 +120,6 @@ plugin should cost what it cost in the core. The editor may pay a little
 
 ## Revisit (owner's notes)
 
-- A bool field's comment is lost (found building ADR 0169, 2026-12-14):
-  the binding generator puts a C++ bool's tooltip on the C# struct's
-  private backing byte, not on its bool property, so no bool field
-  (`isTrigger`, `Joint.broken`) shows its comment in the Inspector or the
-  manual's reference tables. Move the attributes to the property, and
-  check that serialization still finds them.
-
 - A game can't change its frame's phases or fixed tick (found writing the
   manual, 2026-12-12): ADR 0013 says games and plugins insert, replace,
   and remove phases, and ADR 0036 that the tick rate and step cap change

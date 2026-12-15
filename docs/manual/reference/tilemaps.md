@@ -62,7 +62,7 @@ ones. `Tint` multiplies its colours; `Unlit` keeps it out of 2D lighting.
 | `SortingLayer` | Sorting Layer | uint | `0` | a sorting layer |
 | `OrderInLayer` | Order In Layer | int | `0` | Within the layer, higher draws on top |
 | `Layer` | Layer | uint | `0` | The map's layer, by its id (a map's first is 0) |
-| `Unlit` | Unlit | bool | `false` |  |
+| `Unlit` | Unlit | bool | `false` | Left as drawn by 2D lights (ADR 0113) |
 <!-- /reference -->
 
 ## TilemapLayers

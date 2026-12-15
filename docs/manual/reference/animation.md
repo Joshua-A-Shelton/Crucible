@@ -123,7 +123,7 @@ movement, for a game that wants to apply it itself.
 |---|---|---|---|---|
 | `Skeleton` | Skeleton | asset (.crmesh) | — | needs a skeleton; A model asset whose MESH file has the skeleton (BONE) |
 | `Speed` | Speed | float | `1` | 0 to 4 |
-| `RootMotion` | Root Motion | bool | `false` |  |
+| `RootMotion` | Root Motion | bool | `false` | Move the entity by the base's root motion (moveCharacter) instead of letting the root bone travel. |
 <!-- /reference -->
 
 ## ClipAnimationSource

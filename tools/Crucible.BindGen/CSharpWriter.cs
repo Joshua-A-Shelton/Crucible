@@ -147,14 +147,16 @@ internal static class CSharpWriter
         foreach (Field field in exposed.Fields)
         {
             string name = Names.Pascal(field.Name);
-            if (field.Hints is { } hints)
-            {
-                text.AppendLine($"        {Attributes(hints)}");
-            }
+            string? attributes = field.Hints is { } hints ? $"        {Attributes(hints)}" : null;
             if (field.Type.Is(Primitive.Bool))
             {
-                // bool isn't blittable in .NET: store the C++ byte, expose a bool.
+                // bool isn't blittable in .NET: store the C++ byte, expose a bool. The
+                // hints go on the property, the member that's saved and inspected.
                 text.AppendLine($"        [FieldOffset({field.Offset})] private byte _{field.Name};");
+                if (attributes is not null)
+                {
+                    text.AppendLine(attributes);
+                }
                 text.AppendLine($"        public bool {name}");
                 text.AppendLine("        {");
                 text.AppendLine($"            readonly get => _{field.Name} != 0;");
@@ -163,6 +165,10 @@ internal static class CSharpWriter
             }
             else
             {
+                if (attributes is not null)
+                {
+                    text.AppendLine(attributes);
+                }
                 text.AppendLine($"        [FieldOffset({field.Offset})] public {FieldType(exposed, field)} {name};");
             }
         }

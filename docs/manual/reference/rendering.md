@@ -58,7 +58,7 @@ by default. A skinned mesh follows the nearest `Animator` above it.
 |---|---|---|---|---|
 | `Model` | Model | asset (.crmesh) | — | The model's asset: its imported MESH file |
 | `Mesh` | Mesh | int | `0` | a mesh of `Model`; Which of the model's meshes |
-| `NoShadows` | No Shadows | bool | `false` |  |
+| `NoShadows` | No Shadows | bool | `false` | Casts no shadows (ADR 0054); zero, the default, casts |
 <!-- /reference -->
 
 ## MaterialOverride
@@ -240,7 +240,7 @@ give sharper shadows. The cascade size (default 2048) is the launcher's
 |---|---|---|---|---|
 | `Color` | Color | colour (RGB) | `[1,0.95,0.88]` | Linear |
 | `Intensity` | Intensity | float | `1` |  |
-| `CastsShadows` | Casts Shadows | bool | `true` |  |
+| `CastsShadows` | Casts Shadows | bool | `true` | Only the brightest casting directional light does |
 | `ShadowDistance` | Shadow Distance | float | `50` | Meters from the camera that shadows reach; 0 for 100 |
 <!-- /reference -->
 

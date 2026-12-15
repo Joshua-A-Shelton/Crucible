@@ -106,7 +106,7 @@ implementations that muffle it; Crucible's mixer doesn't use it yet.
 | `Volume` | Volume | float | `1` | 0 to 2 |
 | `Pitch` | Pitch | float | `1` | 0.25 to 4 |
 | `Loop` | Loop | bool | `false` |  |
-| `PlayOnStart` | Play On Start | bool | `false` |  |
+| `PlayOnStart` | Play On Start | bool | `false` | Starts when the game starts, or when the source appears |
 | `Bus` | Bus | uint | `0` |  |
 | `Spatial` | Spatial | bool | `true` |  |
 | `MinDistance` | Min Distance | float | `1` | 0 to 100; Meters |

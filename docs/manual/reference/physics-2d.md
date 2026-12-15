@@ -76,7 +76,7 @@ Polygon, Chain.
 | `Offset` | Offset | Vector2 | `[0,0]` | From the entity's origin |
 | `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
 | `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
-| `IsTrigger` | Is Trigger | bool | `false` |  |
+| `IsTrigger` | Is Trigger | bool | `false` | Reports contacts but doesn't collide |
 <!-- /reference -->
 
 ## CircleCollider2D
@@ -95,7 +95,7 @@ entity's scale.
 | `Offset` | Offset | Vector2 | `[0,0]` | From the entity's origin |
 | `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
 | `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
-| `IsTrigger` | Is Trigger | bool | `false` |  |
+| `IsTrigger` | Is Trigger | bool | `false` | Reports contacts but doesn't collide |
 <!-- /reference -->
 
 ## CapsuleCollider2D
@@ -116,7 +116,7 @@ shape for 2D characters.
 | `Offset` | Offset | Vector2 | `[0,0]` | From the entity's origin to its middle |
 | `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
 | `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
-| `IsTrigger` | Is Trigger | bool | `false` |  |
+| `IsTrigger` | Is Trigger | bool | `false` | Reports contacts but doesn't collide |
 <!-- /reference -->
 
 ## PolygonCollider2D
@@ -136,7 +136,7 @@ shape with dents, use several entities, or a chain for static ground.
 | `PointCount` | Point Count | int | `4` | 0 to 8 |
 | `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
 | `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
-| `IsTrigger` | Is Trigger | bool | `false` |  |
+| `IsTrigger` | Is Trigger | bool | `false` | Reports contacts but doesn't collide |
 <!-- /reference -->
 
 ## ChainCollider2D
@@ -206,7 +206,7 @@ go and sets `Broken`, listed by `Physics2D.BrokenJoints(world, into)`.
 | `MotorMaxForce` | Motor Max Force | float | `0` | 0 to 1000000; shown when `Kind` is `Hinge` or `Distance` or `Slider`; The most it pushes with: newtons, or newton-meters on a hinge; 0: no motor |
 | `BreakForce` | Break Force | float | `0` | under "Breaking"; 0 to 1000000; Newtons |
 | `BreakTorque` | Break Torque | float | `0` | 0 to 1000000; Newton-meters |
-| `Broken` | Broken | bool | `false` |  |
+| `Broken` | Broken | bool | `false` | Set when it broke; clear it to join again |
 <!-- /reference -->
 
 ## CharacterController2D

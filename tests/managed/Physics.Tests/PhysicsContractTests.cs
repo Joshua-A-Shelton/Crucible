@@ -98,6 +98,11 @@ public class PhysicsContractTests
                 await Assert.That(field.ShownFor(System.Text.Json.Nodes.JsonValue.Create(false))).IsTrue();
             }
         }
+        // A C++ bool's comment reaches its C# property, the member that's saved and inspected.
+        await Assert.That(BoxCollider.SerializedFields.Single(field => field.Name == "IsTrigger").Tooltip)
+            .IsEqualTo("Reports contacts but doesn't collide");
+        await Assert.That(Joint.SerializedFields.Single(field => field.Name == "Broken").Tooltip)
+            .IsEqualTo("Set when it broke; clear it to join again");
         Type[] required = [.. typeof(CharacterController).GetCustomAttributes(typeof(RequiresComponentsAttribute), false)
             .Cast<RequiresComponentsAttribute>().Single().Components];
         await Assert.That(required.SequenceEqual([typeof(RigidBody), typeof(CapsuleCollider)])).IsTrue();

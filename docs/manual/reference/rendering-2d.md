@@ -75,7 +75,7 @@ little.
 | `Tint` | Tint | colour (RGBA) | `[1,1,1,1]` | Multiplied in; white leaves it as it is |
 | `FlipX` | Flip X | bool | `false` |  |
 | `FlipY` | Flip Y | bool | `false` |  |
-| `Unlit` | Unlit | bool | `false` |  |
+| `Unlit` | Unlit | bool | `false` | Left as drawn by 2D lights (ADR 0113) |
 | `SortingLayer` | Sorting Layer | uint | `0` | a sorting layer; Which of the project's sorting layers it's in; gameplay changes it to move it between floors. |
 | `OrderInLayer` | Order In Layer | int | `0` | Within the layer, higher draws on top |
 <!-- /reference -->
