@@ -114,6 +114,17 @@ plugin should cost what it cost in the core. The editor may pay a little
 - The pixel-art 2D path details. → 0005 [M11]
 - Upscaler licenses: DLSS, XeSS (FSR is MIT); SMAA's license. → 0004
   [when each is added]
+- Array parameters in materials on Metal (owner, 2026-12-14): Slang's
+  Metal output loads an array from a byte address buffer with one
+  `as_type<array<...>>` cast, which Apple's compiler rejects, so a
+  material with an array parameter (allowed today) won't build for Metal
+  under Slag 2.0. Every other parameter type loads at the same offsets on
+  D3D12, Vulkan and Metal (checked with Slang 2026.18.2). Kept for now;
+  the `bool` form is shader-slang/slang#14157 (open, assigned), and the
+  array form isn't reported (Slag's open items: the owner reviews each
+  finding before it's sent). To decide: refuse arrays, work around them
+  (a generated per-type load), or rely on a Slang fix.
+  → docs/material-and-sprite-options.md (M5) [decide before v1]
 - A changelog for Crucible, starting with the public editor API's
   changes (free to change until 1.0, every change listed). Where it lives
   and what else it records. → 0117 [before the editor API's first change]
