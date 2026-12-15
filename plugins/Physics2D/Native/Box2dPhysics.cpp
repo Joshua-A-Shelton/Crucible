@@ -29,6 +29,7 @@
 #include <box2d/box2d.h>
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <cstring>
 
@@ -259,6 +260,7 @@ struct PhysicsWorld
     HashMap<uint64_t, JointState> joints{tag};
     b2BodyId ground = b2_nullBodyId; // the static body joints to the world hold on to
     Vector<ContactEvent2D> events{tag};
+    Vector<ecs::Entity> broken{tag}; // joints that broke during this frame's ticks (ADR 0169)
     uint64_t eventsFrame = UINT64_MAX;
     uint32_t mark = 0;
     Task tasks[maxTasks];
@@ -1050,7 +1052,15 @@ bool sameJoint(const Joint2D& a, const Joint2D& b)
 {
     return a.kind == b.kind && a.other.value == b.other.value && same(a.anchor, b.anchor) &&
            same(a.otherAnchor, b.otherAnchor) && same(a.axis, b.axis) && a.lowerLimit == b.lowerLimit &&
-           a.upperLimit == b.upperLimit;
+           a.upperLimit == b.upperLimit && a.springHertz == b.springHertz && a.springDamping == b.springDamping &&
+           a.motorSpeed == b.motorSpeed && a.motorMaxForce == b.motorMaxForce && a.breakForce == b.breakForce &&
+           a.breakTorque == b.breakTorque && a.broken == b.broken;
+}
+
+// A threshold of 0 never breaks (ADR 0169).
+float breakThreshold(float threshold)
+{
+    return threshold > 0 ? threshold : FLT_MAX;
 }
 
 b2BodyId groundOf(PhysicsWorld& physics)
@@ -1106,7 +1116,13 @@ void makeJoint(PhysicsWorld& physics, ecs::World& world, ecs::Entity entity, con
         base.localFrameA = {toB2(anchorA), b2MakeRot(turnA)};
         base.localFrameB = {toB2(anchorB), b2MakeRot(turnB)};
         base.collideConnected = false;
+        base.forceThreshold = breakThreshold(joint.breakForce);
+        base.torqueThreshold = breakThreshold(joint.breakTorque);
     };
+    // Springs (ADR 0169) pull back to how the joint sat when made: the frames
+    // line up then, so the target is no turn or move and the starting length.
+    const bool spring = joint.springHertz > 0;
+    const bool motor = joint.motorMaxForce > 0;
     const bool limited = joint.lowerLimit < joint.upperLimit; // off unless set (ADR 0094)
     switch (joint.kind)
     {
@@ -1114,6 +1130,12 @@ void makeJoint(PhysicsWorld& physics, ecs::World& world, ecs::Entity entity, con
     {
         b2WeldJointDef def = b2DefaultWeldJointDef();
         fill(def.base);
+        if (spring)
+        {
+            // A soft weld: Box2D's stiffness of 0 is rigid.
+            def.linearHertz = def.angularHertz = joint.springHertz;
+            def.linearDampingRatio = def.angularDampingRatio = joint.springDamping;
+        }
         state.id = b2CreateWeldJoint(physics.id, &def);
         break;
     }
@@ -1126,6 +1148,14 @@ void makeJoint(PhysicsWorld& physics, ecs::World& world, ecs::Entity entity, con
         def.enableLimit = limited;
         def.lowerAngle = std::clamp(-joint.upperLimit, -3.11f, 3.11f);
         def.upperAngle = std::clamp(-joint.lowerLimit, -3.11f, 3.11f);
+        def.enableSpring = spring;
+        def.hertz = joint.springHertz;
+        def.dampingRatio = joint.springDamping;
+        def.targetAngle = 0;
+        // The motor turns this entity, so it runs the other way to Box2D's.
+        def.enableMotor = motor;
+        def.maxMotorTorque = joint.motorMaxForce;
+        def.motorSpeed = -joint.motorSpeed;
         state.id = b2CreateRevoluteJoint(physics.id, &def);
         break;
     }
@@ -1147,6 +1177,17 @@ void makeJoint(PhysicsWorld& physics, ecs::World& world, ecs::Entity entity, con
         {
             def.length = std::max(now, minimumLength);
         }
+        // A spring towards the starting length; a motor needs the joint not
+        // rigid, so with one and no spring it's free (within any limits).
+        if (spring || motor)
+        {
+            def.enableSpring = true;
+            def.hertz = joint.springHertz;
+            def.dampingRatio = joint.springDamping;
+        }
+        def.enableMotor = motor;
+        def.maxMotorForce = joint.motorMaxForce;
+        def.motorSpeed = joint.motorSpeed;
         state.id = b2CreateDistanceJoint(physics.id, &def);
         break;
     }
@@ -1157,6 +1198,14 @@ void makeJoint(PhysicsWorld& physics, ecs::World& world, ecs::Entity entity, con
         def.enableLimit = limited; // the entity's own movement, as a hinge's
         def.lowerTranslation = -joint.upperLimit;
         def.upperTranslation = -joint.lowerLimit;
+        def.enableSpring = spring;
+        def.hertz = joint.springHertz;
+        def.dampingRatio = joint.springDamping;
+        def.targetTranslation = 0;
+        // As its limits, the motor moves this entity: the other way to Box2D's.
+        def.enableMotor = motor;
+        def.maxMotorForce = joint.motorMaxForce;
+        def.motorSpeed = -joint.motorSpeed;
         state.id = b2CreatePrismaticJoint(physics.id, &def);
         break;
     }
@@ -1183,6 +1232,12 @@ void syncJoint(PhysicsWorld& physics, ecs::World& world, ecs::Entity entity)
         joint.other.value == entity.value)
     {
         destroyJoint(*state);
+        return;
+    }
+    if (joint.broken)
+    {
+        destroyJoint(*state); // until the game clears it (ADR 0169)
+        state->joint = joint;
         return;
     }
     const b2BodyId a = own->body;
@@ -1215,6 +1270,7 @@ void sync(const loop::SystemContext& context, void*)
     if (context.frameNumber != physics.eventsFrame)
     {
         physics.events.clear();
+        physics.broken.clear();
         physics.eventsFrame = context.frameNumber;
     }
     ++physics.mark;
@@ -1365,6 +1421,31 @@ void stepWorld(const loop::SystemContext& context, void*)
         {
             physics.events.pushBack(
                 {ContactKind::End, true, entityOf(event.sensorShapeId), entityOf(event.visitorShapeId), {}, {}});
+        }
+    }
+    // Joints past a threshold break (ADR 0169): marked on their component
+    // and let go of here, after the events are read (destroying invalidates them).
+    const b2JointEvents joints = b2World_GetJointEvents(physics.id);
+    const size_t first = physics.broken.size();
+    for (int i = 0; i < joints.count; ++i)
+    {
+        if (b2Joint_IsValid(joints.jointEvents[i].jointId))
+        {
+            physics.broken.pushBack(
+                {static_cast<uint64_t>(reinterpret_cast<uintptr_t>(joints.jointEvents[i].userData))});
+        }
+    }
+    for (size_t i = first; i < physics.broken.size(); ++i)
+    {
+        const ecs::Entity entity = physics.broken[i];
+        if (Joint2D* joint = ecs::get<Joint2D>(*context.world, entity); joint != nullptr)
+        {
+            joint->broken = true;
+        }
+        if (JointState* state = physics.joints.find(entity.value); state != nullptr)
+        {
+            destroyJoint(*state);
+            state->joint.broken = true;
         }
     }
 }
@@ -1664,6 +1745,18 @@ uint32_t contactsBox2D(ecs::World& world, std::span<ContactEvent2D> into)
     return static_cast<uint32_t>(physics->events.size());
 }
 
+uint32_t brokenJointsBox2D(const ecs::World& world, std::span<ecs::Entity> into)
+{
+    const PhysicsWorld* physics = find(world);
+    if (physics == nullptr)
+    {
+        return 0;
+    }
+    const size_t count = std::min(into.size(), physics->broken.size());
+    std::copy_n(physics->broken.begin(), count, into.begin());
+    return static_cast<uint32_t>(physics->broken.size());
+}
+
 // --- Collider outlines (drawn) ------------------------------------------------
 
 Vector3 at(const Matrix4x4& toWorld, Vector2 point)
@@ -1802,6 +1895,11 @@ uint32_t overlap(ecs::World& world, QueryShape2D shape, Vector2 at, float angle,
 uint32_t contacts(ecs::World& world, std::span<ContactEvent2D> into)
 {
     return contactsBox2D(world, into);
+}
+
+uint32_t brokenJoints(const ecs::World& world, std::span<ecs::Entity> into)
+{
+    return brokenJointsBox2D(world, into);
 }
 
 // --- For character controllers (ADR 0094, 0159) ------------------------------

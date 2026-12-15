@@ -49,7 +49,8 @@ Decided by the owner (2026-11-11):
   A joint to itself makes nothing.
 - **Jointed bodies don't collide with each other** (`collideConnected`
   off), the usual default.
-- **Left out:** motors, springs, and breaking (not in the contract).
+- **Left out:** motors, springs, and breaking (not in the contract);
+  added by ADR 0169.
 
 ## Amendment (2026-11-16, ADR 0094)
 

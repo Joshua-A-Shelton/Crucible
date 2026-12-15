@@ -37,6 +37,7 @@
 #include <box3d/box3d.h>
 
 #include <algorithm>
+#include <cfloat>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -756,6 +757,7 @@ struct PhysicsWorld
     HashMap<uint64_t, JointState> joints{tag};
     b3BodyId ground = b3_nullBodyId; // the static body joints to the world hold on to
     Vector<ContactEvent> events{tag};
+    Vector<ecs::Entity> broken{tag}; // joints that broke during this frame's ticks (ADR 0169)
     uint64_t eventsFrame = UINT64_MAX;
     uint32_t mark = 0;
     Task tasks[maxTasks];
@@ -1133,7 +1135,16 @@ bool sameJoint(const Joint& a, const Joint& b)
 {
     return a.kind == b.kind && a.other.value == b.other.value && same(a.anchor, b.anchor) &&
            same(a.otherAnchor, b.otherAnchor) && same(a.axis, b.axis) && a.lowerLimit == b.lowerLimit &&
-           a.upperLimit == b.upperLimit && a.swingLimit == b.swingLimit && a.twistLimit == b.twistLimit;
+           a.upperLimit == b.upperLimit && a.swingLimit == b.swingLimit && a.twistLimit == b.twistLimit &&
+           a.springHertz == b.springHertz && a.springDamping == b.springDamping && a.motorSpeed == b.motorSpeed &&
+           a.motorMaxForce == b.motorMaxForce && a.breakForce == b.breakForce && a.breakTorque == b.breakTorque &&
+           a.broken == b.broken;
+}
+
+// A threshold of 0 never breaks (ADR 0169).
+float breakThreshold(float threshold)
+{
+    return threshold > 0 ? threshold : FLT_MAX;
 }
 
 // The turn taking +Z to `axis` (the joint frame's z, Box3D's hinge, cone,
@@ -1220,13 +1231,25 @@ void makeJoint(PhysicsWorld& physics, ecs::World& world, ecs::Entity entity, con
         base.localFrameA = b3Frame(anchorA, turnA);
         base.localFrameB = b3Frame(anchorB, turnB);
         base.collideConnected = false;
+        base.forceThreshold = breakThreshold(joint.breakForce);
+        base.torqueThreshold = breakThreshold(joint.breakTorque);
     };
+    // Springs (ADR 0169) pull back to how the joint sat when made: the frames
+    // line up then, so the target is no turn and the starting length.
+    const bool spring = joint.springHertz > 0;
+    const bool motor = joint.motorMaxForce > 0;
     switch (joint.kind)
     {
     case JointKind::Fixed:
     {
         b3WeldJointDef def = b3DefaultWeldJointDef();
         fill(def.base);
+        if (spring)
+        {
+            // A soft weld: Box3D's stiffness of 0 is rigid.
+            def.linearHertz = def.angularHertz = joint.springHertz;
+            def.linearDampingRatio = def.angularDampingRatio = joint.springDamping;
+        }
         state.id = b3CreateWeldJoint(physics.id, &def);
         break;
     }
@@ -1241,6 +1264,14 @@ void makeJoint(PhysicsWorld& physics, ecs::World& world, ecs::Entity entity, con
         def.enableLimit = joint.lowerLimit < joint.upperLimit;
         def.lowerAngle = std::clamp(-joint.upperLimit, -3.11f, 3.11f);
         def.upperAngle = std::clamp(-joint.lowerLimit, -3.11f, 3.11f);
+        def.enableSpring = spring;
+        def.hertz = joint.springHertz;
+        def.dampingRatio = joint.springDamping;
+        def.targetAngle = 0;
+        // The motor turns this entity, so it runs the other way to Box3D's.
+        def.enableMotor = motor;
+        def.maxMotorTorque = joint.motorMaxForce;
+        def.motorSpeed = -joint.motorSpeed;
         state.id = b3CreateRevoluteJoint(physics.id, &def);
         break;
     }
@@ -1263,6 +1294,17 @@ void makeJoint(PhysicsWorld& physics, ecs::World& world, ecs::Entity entity, con
         {
             def.length = std::max(now, minimumLength); // the length it starts with, held
         }
+        // A spring towards the starting length; a motor needs the joint not
+        // rigid, so with one and no spring it's free (within any limits).
+        if (spring || motor)
+        {
+            def.enableSpring = true;
+            def.hertz = joint.springHertz;
+            def.dampingRatio = joint.springDamping;
+        }
+        def.enableMotor = motor;
+        def.maxMotorForce = joint.motorMaxForce;
+        def.motorSpeed = joint.motorSpeed;
         state.id = b3CreateDistanceJoint(physics.id, &def);
         break;
     }
@@ -1280,6 +1322,9 @@ void makeJoint(PhysicsWorld& physics, ecs::World& world, ecs::Entity entity, con
             def.lowerTwistAngle = -std::clamp(joint.twistLimit, 0.0f, 3.11f);
             def.upperTwistAngle = std::clamp(joint.twistLimit, 0.0f, 3.11f);
         }
+        def.enableSpring = spring; // towards no turn: a ragdoll's stiffness
+        def.hertz = joint.springHertz;
+        def.dampingRatio = joint.springDamping;
         state.id = b3CreateSphericalJoint(physics.id, &def);
         break;
     }
@@ -1308,6 +1353,12 @@ void syncJoint(PhysicsWorld& physics, ecs::World& world, ecs::Entity entity)
         joint.other.value == entity.value)
     {
         destroyJoint(*state); // nothing to join yet
+        return;
+    }
+    if (joint.broken)
+    {
+        destroyJoint(*state); // until the game clears it (ADR 0169)
+        state->joint = joint;
         return;
     }
     const b3BodyId a = own->body;
@@ -1340,6 +1391,7 @@ void sync(const loop::SystemContext& context, void*)
     if (context.frameNumber != physics.eventsFrame)
     {
         physics.events.clear();
+        physics.broken.clear();
         physics.eventsFrame = context.frameNumber;
     }
     ++physics.mark;
@@ -1472,6 +1524,31 @@ void stepWorld(const loop::SystemContext& context, void*)
         {
             physics.events.pushBack(
                 {ContactKind::End, true, entityOf(event.sensorShapeId), entityOf(event.visitorShapeId), {}, {}});
+        }
+    }
+    // Joints past a threshold break (ADR 0169): marked on their component
+    // and let go of here, after the events are read (destroying invalidates them).
+    const b3JointEvents joints = b3World_GetJointEvents(physics.id);
+    const size_t first = physics.broken.size();
+    for (int i = 0; i < joints.count; ++i)
+    {
+        if (b3Joint_IsValid(joints.jointEvents[i].jointId))
+        {
+            physics.broken.pushBack(
+                {static_cast<uint64_t>(reinterpret_cast<uintptr_t>(joints.jointEvents[i].userData))});
+        }
+    }
+    for (size_t i = first; i < physics.broken.size(); ++i)
+    {
+        const ecs::Entity entity = physics.broken[i];
+        if (Joint* joint = ecs::get<Joint>(*context.world, entity); joint != nullptr)
+        {
+            joint->broken = true;
+        }
+        if (JointState* state = physics.joints.find(entity.value); state != nullptr)
+        {
+            destroyJoint(*state);
+            state->joint.broken = true;
         }
     }
 }
@@ -1814,6 +1891,18 @@ uint32_t contacts(ecs::World& world, std::span<ContactEvent> into)
     const size_t count = std::min(into.size(), physics->events.size());
     std::copy_n(physics->events.begin(), count, into.begin());
     return static_cast<uint32_t>(physics->events.size());
+}
+
+uint32_t brokenJoints(const ecs::World& world, std::span<ecs::Entity> into)
+{
+    const PhysicsWorld* physics = find(world);
+    if (physics == nullptr)
+    {
+        return 0;
+    }
+    const size_t count = std::min(into.size(), physics->broken.size());
+    std::copy_n(physics->broken.begin(), count, into.begin());
+    return static_cast<uint32_t>(physics->broken.size());
 }
 
 } // namespace box3d

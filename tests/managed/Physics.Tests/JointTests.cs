@@ -49,4 +49,31 @@ public class JointTests
         await Assert.That(RigidBody.Pose(world, held).Position.Y).IsEqualTo(5f).Within(0.02f);
         await Assert.That(RigidBody.Pose(world, free).Position.Y).IsLessThan(4f);
     }
+
+    [Test]
+    public async Task ABlockPastItsJointsBreakForceFallsAndIsReported()
+    {
+        // ADR 0169: a 1 kg block on a weld that breaks past 5 N; a new joint's springs settle.
+        await Assert.That(new Joint().SpringDamping).IsEqualTo(1f);
+        using World world = new();
+        Entity block = world.CreateEntity(Components.Of<BoxCollider>(), Components.Of<RigidBody>(),
+            Components.Of<LocalTransform>(), Components.Of<WorldTransform>(), Components.Of<Joint>());
+        world.Set(block, new BoxCollider());
+        world.Set(block, new RigidBody());
+        world.Set(block, LocalTransform.Identity with { Position = new Vector3(0, 5, 0) });
+        world.Set(block, new Joint { Kind = JointKind.Fixed, BreakForce = 5 });
+        ScheduleBuilder builder = ScheduleBuilder.CreateDefault();
+        builder.IncludeGameplaySystems = true;
+        ulong now = 1_000_000_000;
+        Entity[] broken = new Entity[4];
+        FrameLoop loop = new(builder.Build()) { Clock = () => now += 16_666_667 };
+        FrameContext context = new() { World = world };
+        // The first frame has no time to tick in; the second ticks once, and the weld breaks.
+        loop.Run(context, frameLimit: 2);
+        await Assert.That(Crucible.Physics.Physics.BrokenJoints(world, broken)).IsEqualTo(1);
+        await Assert.That(broken[0]).IsEqualTo(block);
+        loop.Run(context, frameLimit: 40);
+        await Assert.That(world.Read<Joint>(block).Broken).IsTrue();
+        await Assert.That(RigidBody.Pose(world, block).Position.Y).IsLessThan(4.5f);
+    }
 }

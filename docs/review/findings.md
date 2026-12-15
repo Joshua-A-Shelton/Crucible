@@ -69,7 +69,7 @@ copied to `docs/open-items.md` (2026-12-14), where it's tracked.
 | Animation and audio | No animation in the editor's scene: characters hold their first pose while editing; preview a clip on a scene's character with a preview's clock. | Address (owner, 2026-11-25); decided (2026-12-11): the selected entity, from the Inspector, skeletons and sprites, its state machine or a chosen clip, on a clock shared with the asset previews (the core finding left open) | Built (ADR 0161) |
 | Animation and audio | Music is loaded whole into memory; stream it from disk. | Address before the first game (owner, 2026-11-25) | Noted |
 | Physics | No physics while editing (the world isn't stepped, queries find nothing): a simulate mode, physics only, for level building. | Address at some point (owner, 2026-11-25) | Open item |
-| Physics | Joints have no motors, springs, or breaking (both libraries support them). | Address sooner rather than later (owner, 2026-11-25) | Open item |
+| Physics | Joints have no motors, springs, or breaking (both libraries support them). | Address sooner rather than later (owner, 2026-11-25) | Done (ADR 0169) |
 | Physics | No ragdoll workflow: bodies per bone, joints between them, blending from animation, all by hand. | Address at some point (owner, 2026-11-25) | Open item |
 | 2D | Sorting layers are edited in the project file by hand: no editor UI for adding, ordering, or y-sorting them; `Behind3D` untried by hand. | Address after v1, not critical (owner, 2026-11-25) | Open item |
 | 2D | No importing levels from Tiled or LDtk. | Address after v1, not critical (owner, 2026-11-25) | Noted |

@@ -43,6 +43,11 @@ uint32_t contacts(ecs::World& world, std::span<ContactEvent> into)
     return box3d::contacts(world, into);
 }
 
+uint32_t brokenJoints(const ecs::World& world, std::span<ecs::Entity> into)
+{
+    return box3d::brokenJoints(world, into);
+}
+
 namespace {
 
 thread_local Vector<uint8_t> cooked{MemoryTag::Physics};

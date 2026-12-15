@@ -2767,3 +2767,16 @@ while building.
 | `Assets/UI/Theme.crstyle` | File | A new project's UI theme, giving every element its font |
 | Added while building: `Assets/Fonts/NotoSans-Regular.ttf`, `Assets/Fonts/OFL.txt` (the font's own file names); `Shell.AddStarterUI`, `Shell.StarterFont`; `Theme.References()`, `UIRoot.TextLacksFont`, `UILayoutPreview.LacksFont` (internal); the toolbar's "No font: …" and the Log's "…has text but no font…" | Files, editor, engine | The starter font and the missing-font messages |
 | `Image.TextureAsset` (settled by the owner, 2026-12-14): the texture asset an image acquires while in a UI tree; added while building: internal `LayoutProperty.Reset` | Engine API | What a layout reload releases and resets (ADR 0168 addendum) |
+
+## Joint springs, motors, and breaking (2026-12-14)
+
+ADR 0169. Settled by the owner as drafted (2026-12-14), but those marked
+as added while building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `springHertz`, `springDamping` (C#: `SpringHertz`, `SpringDamping`; Inspector header "Spring") | `Joint`, `Joint2D` fields | A joint's spring |
+| `motorSpeed`, `motorMaxForce` (header "Motor") | `Joint`, `Joint2D` fields | A joint's motor |
+| `breakForce`, `breakTorque`, `broken` (header "Breaking") | `Joint`, `Joint2D` fields | Breaking |
+| `brokenJoints(world, into)`; C# `Physics.BrokenJoints`, `Physics2D.BrokenJoints` | Plugin API | The joints that broke this frame |
+| Added while building: `breakThreshold`, `PhysicsWorld::broken`, `brokenJointsBox2D` (internal); `JointDriveTests.cpp` | Plugins, tests | Plumbing and tests |

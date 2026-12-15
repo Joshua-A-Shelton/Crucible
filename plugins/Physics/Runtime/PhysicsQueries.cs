@@ -81,6 +81,12 @@ public static class Physics
     /// </summary>
     public static int HitboxHits(World world, Span<HitboxHit> into) => (int)Api.HitboxHits(world.Live(), into);
 
+    /// <summary>
+    /// The entities whose joints broke during this frame's ticks (ADR 0169), their
+    /// <c>Broken</c> now set, as many as fit; returns how many there are.
+    /// </summary>
+    public static int BrokenJoints(World world, Span<Entity> into) => (int)Api.BrokenJoints(world.Live(), into);
+
     /// <summary>The entities whose colliders overlap a shape, each once, as many as fit in <paramref name="into"/>; returns how many there are.</summary>
     public static int Overlap(World world, QueryShape shape, Vector3 at, Quaternion rotation, Span<Entity> into,
         QueryFilter? filter = null) =>

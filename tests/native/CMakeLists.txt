@@ -32,6 +32,7 @@ add_executable(crucible_native_tests
     DistanceJointTests.cpp
     FixedJointTests.cpp
     HingeJointTests.cpp
+    JointDriveTests.cpp
     JointLifetimeTests.cpp
     SphericalJointTests.cpp
     CharacterStepTests.cpp

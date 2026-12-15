@@ -107,7 +107,11 @@ public partial struct MeshCollider
 [System.ComponentModel.Category("Physics"), System.ComponentModel.Description("Connects two bodies: a hinge, a ball joint, a slider, a weld.")]
 [Component, Serialized]
 [Crucible.Scenes.ComponentIcon("link-2")]
-public partial struct Joint;
+public partial struct Joint
+{
+    // A spring, once given a stiffness, settles without bouncing (ADR 0169).
+    public Joint() => SpringDamping = 1;
+}
 
 /// <summary>
 /// A shape that strikes (ADR 0096), swept each frame while active, from where it was

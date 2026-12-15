@@ -141,3 +141,125 @@ TEST_CASE("A 2D joint whose other body goes lets go")
     scene.seconds(1);
     CHECK(scene.transform(ball).position.y < 0);
 }
+
+// Springs, motors, and breaking (ADR 0169), as 3D's.
+
+TEST_CASE("A 2D hinge's motor turns the entity counterclockwise at its speed when positive")
+{
+    Scene2D scene;
+    RigidBody2D body = dynamic2D();
+    body.gravityScale = 0;
+    const ecs::Entity plank = scene.add(box2D({2, 0.2f}), {1, 4}, &body);
+    Joint2D joint{JointKind2D::Hinge, {}, {-1, 0}};
+    joint.motorSpeed = 2;
+    joint.motorMaxForce = 1000;
+    join2D(scene, plank, joint);
+    scene.seconds(0.5);
+    CHECK(scene.transform(plank).angle == doctest::Approx(1).epsilon(0.1));
+}
+
+TEST_CASE("A 2D hinge's spring pulls it back to where it started")
+{
+    Scene2D scene;
+    RigidBody2D body = dynamic2D();
+    body.gravityScale = 0;
+    body.angularVelocity = 3;
+    const ecs::Entity plank = scene.add(box2D({2, 0.2f}), {1, 4}, &body);
+    Joint2D joint{JointKind2D::Hinge, {}, {-1, 0}};
+    joint.springHertz = 2;
+    joint.springDamping = 1;
+    join2D(scene, plank, joint);
+    float most = 0;
+    for (int i = 0; i < 180; ++i)
+    {
+        scene.step();
+        most = std::max(most, scene.transform(plank).angle);
+    }
+    CHECK(most > 0.03f);
+    CHECK(std::fabs(scene.transform(plank).angle) < 0.05f);
+}
+
+TEST_CASE("A 2D slider's motor moves the entity along its axis at its speed")
+{
+    Scene2D scene;
+    RigidBody2D body = dynamic2D();
+    body.gravityScale = 0;
+    const ecs::Entity cart = scene.add(box2D({1, 0.5f}), {0, 4}, &body);
+    Joint2D joint{JointKind2D::Slider, {}, {}, {}, {1, 0}};
+    joint.motorSpeed = 1;
+    joint.motorMaxForce = 1000;
+    join2D(scene, cart, joint);
+    scene.seconds(1);
+    CHECK(scene.transform(cart).position.x == doctest::Approx(1).epsilon(0.05)); // +X, the entity's own way
+}
+
+TEST_CASE("A 2D distance joint's motor lengthens it and its spring stretches")
+{
+    Scene2D scene;
+    RigidBody2D body = dynamic2D();
+    body.gravityScale = 0;
+    const ecs::Entity block = scene.add(box2D({0.5f, 0.5f}), {0, 3}, &body);
+    const ecs::Entity hook = scene.add(box2D({0.1f, 0.1f}), {0, 5});
+    Joint2D joint{JointKind2D::Distance, hook, {}, {}, {}, 0.5f, 10};
+    joint.motorSpeed = 1;
+    joint.motorMaxForce = 1000;
+    join2D(scene, block, joint);
+    scene.seconds(1);
+    CHECK(scene.transform(block).position.y == doctest::Approx(2).epsilon(0.05)); // 3 m from the hook
+
+    Scene2D sprung;
+    const RigidBody2D falling = dynamic2D();
+    const ecs::Entity hanging = sprung.add(box2D({0.5f, 0.5f}), {0, 3}, &falling);
+    const ecs::Entity above = sprung.add(box2D({0.1f, 0.1f}), {0, 5});
+    Joint2D spring{JointKind2D::Distance, above};
+    spring.springHertz = 1;
+    spring.springDamping = 1;
+    join2D(sprung, hanging, spring);
+    sprung.seconds(3);
+    CHECK(sprung.transform(hanging).position.y < 2.9f); // sagged about 0.25 m
+    CHECK(sprung.transform(hanging).position.y > 2.5f);
+}
+
+TEST_CASE("A fixed 2D joint with a spring is a soft weld")
+{
+    Scene2D scene;
+    const RigidBody2D body = dynamic2D();
+    const ecs::Entity block = scene.add(box2D({0.5f, 0.5f}), {0, 5}, &body);
+    Joint2D joint{JointKind2D::Fixed};
+    joint.springHertz = 2;
+    joint.springDamping = 1;
+    join2D(scene, block, joint);
+    scene.seconds(2);
+    CHECK(scene.transform(block).position.y < 4.99f);
+    CHECK(scene.transform(block).position.y > 4.5f);
+}
+
+TEST_CASE("A 2D joint past its break force lets go and is reported and joins again once cleared")
+{
+    Scene2D scene;
+    const RigidBody2D body = dynamic2D();
+    const ecs::Entity block = scene.add(box2D({0.5f, 0.5f}), {0, 5}, &body);
+    Joint2D joint{JointKind2D::Fixed};
+    joint.breakForce = 5; // it weighs about 9.8 N
+    join2D(scene, block, joint);
+    std::vector<ecs::Entity> reported;
+    for (int i = 0; i < 30; ++i)
+    {
+        scene.step();
+        std::vector<ecs::Entity> found(brokenJoints(*scene.world, {}));
+        (void)brokenJoints(*scene.world, found);
+        reported.insert(reported.end(), found.begin(), found.end());
+    }
+    REQUIRE(reported.size() == 1);
+    CHECK(reported[0].value == block.value);
+    CHECK(ecs::read<Joint2D>(*scene.world, block)->broken);
+    CHECK(scene.transform(block).position.y < 4.5f);
+
+    Joint2D* again = ecs::get<Joint2D>(*scene.world, block);
+    again->broken = false;
+    again->breakForce = 0;
+    scene.step();
+    const float y = scene.transform(block).position.y;
+    scene.seconds(1);
+    CHECK(scene.transform(block).position.y == doctest::Approx(y).epsilon(0.02));
+}

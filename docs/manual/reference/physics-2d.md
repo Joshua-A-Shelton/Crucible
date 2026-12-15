@@ -74,8 +74,8 @@ Polygon, Chain.
 |---|---|---|---|---|
 | `Size` | Size | Vector2 | `[1,1]` | Its full extents |
 | `Offset` | Offset | Vector2 | `[0,0]` | From the entity's origin |
-| `Friction` | Friction | float | `0.5` | 0 to 2 |
-| `Restitution` | Restitution | float | `0` | 0 to 1; Bounciness |
+| `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
+| `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
 | `IsTrigger` | Is Trigger | bool | `false` |  |
 <!-- /reference -->
 
@@ -93,8 +93,8 @@ entity's scale.
 |---|---|---|---|---|
 | `Radius` | Radius | float | `0.5` |  |
 | `Offset` | Offset | Vector2 | `[0,0]` | From the entity's origin |
-| `Friction` | Friction | float | `0.5` | 0 to 2 |
-| `Restitution` | Restitution | float | `0` | 0 to 1; Bounciness |
+| `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
+| `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
 | `IsTrigger` | Is Trigger | bool | `false` |  |
 <!-- /reference -->
 
@@ -114,8 +114,8 @@ shape for 2D characters.
 | `Radius` | Radius | float | `0.5` |  |
 | `Height` | Height | float | `2` | From end to end, its rounded ends included (at least twice its radius) |
 | `Offset` | Offset | Vector2 | `[0,0]` | From the entity's origin to its middle |
-| `Friction` | Friction | float | `0.5` | 0 to 2 |
-| `Restitution` | Restitution | float | `0` | 0 to 1; Bounciness |
+| `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
+| `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
 | `IsTrigger` | Is Trigger | bool | `false` |  |
 <!-- /reference -->
 
@@ -134,8 +134,8 @@ shape with dents, use several entities, or a chain for static ground.
 |---|---|---|---|---|
 | `Points` | Points | Vector2 × 8 | `[[-0.5,-0.5],[0.5,-0.5],[0.5,0.5],[-0.5,0.5],[0,0],[0,0],[0,0],[0,0]]` |  |
 | `PointCount` | Point Count | int | `4` | 0 to 8 |
-| `Friction` | Friction | float | `0.5` | 0 to 2 |
-| `Restitution` | Restitution | float | `0` | 0 to 1; Bounciness |
+| `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
+| `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
 | `IsTrigger` | Is Trigger | bool | `false` |  |
 <!-- /reference -->
 
@@ -179,6 +179,13 @@ the bodies sit when it's made.
 | `Distance` | Keeping the anchors apart (a rope) | meters |
 | `Slider` | Moving along `Axis` without turning (a piston, an elevator) | meters |
 
+Springs, motors, and breaking work as 3D's `Joint`'s do (physics.md):
+every kind has a spring (`SpringHertz`, `SpringDamping`); `Hinge`,
+`Distance`, and `Slider` have a motor (`MotorSpeed`, `MotorMaxForce`), a
+hinge's turning counterclockwise when positive and a slider's moving this
+entity along `Axis`; and past `BreakForce` or `BreakTorque` a joint lets
+go and sets `Broken`, listed by `Physics2D.BrokenJoints(world, into)`.
+
 <!-- reference: Crucible.Physics2D.Joint2D -->
 **`Crucible.Physics2D.Joint2D`** · Physics/2D · from `Physics2D`
 
@@ -193,6 +200,13 @@ the bodies sit when it's made.
 | `Axis` | Axis | Vector2 | `[0,0]` | Slider: in this entity's space |
 | `LowerLimit` | Lower Limit | float | `0` |  |
 | `UpperLimit` | Upper Limit | float | `0` |  |
+| `SpringHertz` | Spring Hertz | float | `0` | under "Spring"; 0 to 1000; Stiffness; 0: none |
+| `SpringDamping` | Spring Damping | float | `1` | 0 to 2; Damping ratio: 1 settles without bouncing |
+| `MotorSpeed` | Motor Speed | float | `0` | under "Motor"; shown when `Kind` is `Hinge` or `Distance` or `Slider`; A motor: a hinge turns this entity at motorSpeed radians a second, a slider moves it and a distance joint lengthens at motorSpeed meters a second. |
+| `MotorMaxForce` | Motor Max Force | float | `0` | 0 to 1000000; shown when `Kind` is `Hinge` or `Distance` or `Slider`; The most it pushes with: newtons, or newton-meters on a hinge; 0: no motor |
+| `BreakForce` | Break Force | float | `0` | under "Breaking"; 0 to 1000000; Newtons |
+| `BreakTorque` | Break Torque | float | `0` | 0 to 1000000; Newton-meters |
+| `Broken` | Broken | bool | `false` |  |
 <!-- /reference -->
 
 ## CharacterController2D

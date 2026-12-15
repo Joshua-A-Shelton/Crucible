@@ -167,6 +167,20 @@ struct CRUCIBLE_EXPOSE Joint
     float upperLimit;
     CRUCIBLE_HINT_RANGE(0, 3.14159f) float swingLimit; // radians
     CRUCIBLE_HINT_RANGE(0, 3.14159f) float twistLimit; // radians
+    // A spring pulling it back to how it sat when made (ADR 0169): every kind.
+    CRUCIBLE_HINT_HEADER("Spring") CRUCIBLE_HINT_LIMITS(0, 1000) float springHertz; // stiffness; 0: none
+    CRUCIBLE_HINT_RANGE(0, 2) float springDamping; // damping ratio: 1 settles without bouncing
+    // A motor: a hinge turns this entity at motorSpeed radians a second, a
+    // distance joint lengthens at motorSpeed meters a second.
+    CRUCIBLE_HINT_HEADER("Motor") CRUCIBLE_HINT_SHOWN_WHEN(kind, Hinge, Distance) float motorSpeed;
+    CRUCIBLE_HINT_SHOWN_WHEN(kind, Hinge, Distance)
+    CRUCIBLE_HINT_TOOLTIP("The most it pushes with: newtons, or newton-meters on a hinge; 0: no motor")
+    CRUCIBLE_HINT_LIMITS(0, 1000000) float motorMaxForce;
+    // Breaking: past either, the joint lets go and broken is set (a frame's
+    // breaks are in brokenJoints); clear it to join again. 0: never.
+    CRUCIBLE_HINT_HEADER("Breaking") CRUCIBLE_HINT_LIMITS(0, 1000000) float breakForce; // newtons
+    CRUCIBLE_HINT_LIMITS(0, 1000000) float breakTorque;                                 // newton-meters
+    bool broken; // set when it broke; clear it to join again
 };
 
 // A shape for casts and overlaps: Box (size: its full extents), Sphere
@@ -256,6 +270,9 @@ CRUCIBLE_EXPOSE uint32_t overlap(ecs::World& world, QueryShape shape, Vector3 at
 // The contact events of every tick since the last frame, as many as fit;
 // returns how many there are.
 CRUCIBLE_EXPOSE uint32_t contacts(ecs::World& world, std::span<ContactEvent> into);
+// The entities whose joints broke during this frame's ticks (ADR 0169), as
+// many as fit; returns how many there are.
+CRUCIBLE_EXPOSE uint32_t brokenJoints(const ecs::World& world, std::span<ecs::Entity> into);
 // --- For character controllers (ADR 0091, 0156) ----------------------------
 //
 // Box3D's mover: a controller gathers the planes its capsule touches,

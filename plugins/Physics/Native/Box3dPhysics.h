@@ -14,6 +14,7 @@ namespace crucible::physics::box3d {
 void registerSystems();
 
 uint32_t contacts(ecs::World& world, std::span<ContactEvent> into);
+uint32_t brokenJoints(const ecs::World& world, std::span<ecs::Entity> into);
 RayHit raycast(ecs::World& world, Vector3 from, Vector3 direction, float distance, QueryFilter filter);
 RayHit shapeCast(ecs::World& world, QueryShape shape, Vector3 from, Quaternion rotation, Vector3 direction,
                  float distance, QueryFilter filter);

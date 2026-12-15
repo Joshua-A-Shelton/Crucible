@@ -156,8 +156,8 @@ Sphere, Capsule, Convex, Mesh, and the Inspector warns about the rest.
 |---|---|---|---|---|
 | `Size` | Size | Vector3 | `[1,1,1]` | Its full extents |
 | `Offset` | Offset | Vector3 | `[0,0,0]` | From the entity's origin |
-| `Friction` | Friction | float | `0.5` | 0 to 2 |
-| `Restitution` | Restitution | float | `0` | 0 to 1; Bounciness |
+| `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
+| `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
 | `IsTrigger` | Is Trigger | bool | `false` |  |
 <!-- /reference -->
 
@@ -175,8 +175,8 @@ entity's scale, so it stays a sphere.
 |---|---|---|---|---|
 | `Radius` | Radius | float | `0.5` |  |
 | `Offset` | Offset | Vector3 | `[0,0,0]` | From the entity's origin |
-| `Friction` | Friction | float | `0.5` | 0 to 2 |
-| `Restitution` | Restitution | float | `0` | 0 to 1; Bounciness |
+| `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
+| `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
 | `IsTrigger` | Is Trigger | bool | `false` |  |
 <!-- /reference -->
 
@@ -197,8 +197,8 @@ doesn't catch on edges. Its radius scales by the largest of X and Z.
 | `Radius` | Radius | float | `0.5` |  |
 | `Height` | Height | float | `2` | From end to end, its rounded ends included (at least twice its radius) |
 | `Offset` | Offset | Vector3 | `[0,0,0]` | From the entity's origin to its middle |
-| `Friction` | Friction | float | `0.5` | 0 to 2 |
-| `Restitution` | Restitution | float | `0` | 0 to 1; Bounciness |
+| `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
+| `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
 | `IsTrigger` | Is Trigger | bool | `false` |  |
 <!-- /reference -->
 
@@ -231,8 +231,8 @@ Where the hull comes from:
 | `MeshIndex` | Mesh Index | int | `0` | a mesh of `Mesh`; Which of its meshes |
 | `GenerateIfMissing` | Generate If Missing | bool | `false` |  |
 | `Offset` | Offset | Vector3 | `[0,0,0]` | From the entity's origin |
-| `Friction` | Friction | float | `0.5` | 0 to 2 |
-| `Restitution` | Restitution | float | `0` | 0 to 1; Bounciness |
+| `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
+| `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
 | `IsTrigger` | Is Trigger | bool | `false` |  |
 <!-- /reference -->
 
@@ -256,8 +256,8 @@ indices)`). A mesh's back faces never collide.
 | `Mesh` | Mesh | asset (.crmesh) | — | The model |
 | `MeshIndex` | Mesh Index | int | `0` | a mesh of `Mesh`; Which of its meshes |
 | `GenerateIfMissing` | Generate If Missing | bool | `false` |  |
-| `Friction` | Friction | float | `0.5` | 0 to 2 |
-| `Restitution` | Restitution | float | `0` | 0 to 1; Bounciness |
+| `Friction` | Friction | float | `0.5` | 0 to 2; shown when `IsTrigger` is `false` |
+| `Restitution` | Restitution | float | `0` | 0 to 1; shown when `IsTrigger` is `false`; Bounciness |
 | `IsTrigger` | Is Trigger | bool | `false` |  |
 <!-- /reference -->
 
@@ -275,6 +275,45 @@ space; `Axis` is in this entity's space.
 | `SwingTwist` | A ragdoll's shoulder or hip: swinging within a cone, twisting about `Axis` | `SwingLimit`, `TwistLimit`, radians |
 | `Distance` | Keeping the anchors a distance apart (a rope) | `LowerLimit`..`UpperLimit`, meters |
 
+**Springs.** With a `SpringHertz` above 0, any kind of joint gets a
+spring that pulls it back to how it sat when it was made: a door that
+swings shut on a hinge, a bungee or suspension on a distance joint, a
+wobbly attachment on a fixed joint (a soft weld), and on `BallSocket` and
+`SwingTwist` a stiffness that keeps a ragdoll from going completely limp.
+`SpringHertz` is how fast it springs back (cycles a second: higher is
+stiffer, and the sag under a weight is about 9.81 / (2π × hertz)² meters);
+`SpringDamping` is how quickly it stops bouncing. At 1, the default, it
+settles without overshooting; below 1 it bounces, above 1 it creeps back.
+
+**Motors.** A `Hinge` or `Distance` joint with a `MotorMaxForce` above 0
+is driven at `MotorSpeed`: a hinge turns this entity at that many radians
+a second, the positive way about `Axis` (a wheel, a fan, a drawbridge),
+pushing with at most `MotorMaxForce` newton-meters; a distance joint
+lengthens at that many meters a second (negative shortens it: a winch),
+with at most that many newtons. A motor that can't push hard enough is
+held back, which also makes a hinge motor with speed 0 a brake. A distance
+joint with a motor isn't rigid, so give it limits for it to stop at.
+
+**Breaking.** With `BreakForce` (newtons) or `BreakTorque`
+(newton-meters) above 0, a joint pulled or twisted harder than that lets
+go: physics sets its `Broken`, and the bodies come apart. The component
+and its settings stay, so the Inspector shows it broken, and clearing
+`Broken` joins it again where the bodies are then. Each frame,
+`Physics.BrokenJoints(world, into)` lists the entities whose joints broke
+during it, to play a sound or spawn debris:
+
+```csharp
+Span<Entity> broken = stackalloc Entity[16];
+int count = Physics.BrokenJoints(world, broken);
+for (int i = 0; i < Math.Min(count, broken.Length); ++i)
+{
+    Entity snapped = broken[i]; // its Joint's Broken is set: play a snap, drop the bridge's planks...
+}
+```
+
+A force of 0 never breaks. Box3D measures a joint's force once per tick,
+so a joint can survive a blow shorter than a tick.
+
 <!-- reference: Crucible.Physics.Joint -->
 **`Crucible.Physics.Joint`** · Physics · from `Physics`
 
@@ -291,6 +330,13 @@ space; `Axis` is in this entity's space.
 | `UpperLimit` | Upper Limit | float | `0` |  |
 | `SwingLimit` | Swing Limit | float | `0` | 0 to 3.142; Radians |
 | `TwistLimit` | Twist Limit | float | `0` | 0 to 3.142; Radians |
+| `SpringHertz` | Spring Hertz | float | `0` | under "Spring"; 0 to 1000; Stiffness; 0: none |
+| `SpringDamping` | Spring Damping | float | `1` | 0 to 2; Damping ratio: 1 settles without bouncing |
+| `MotorSpeed` | Motor Speed | float | `0` | under "Motor"; shown when `Kind` is `Hinge` or `Distance`; A motor: a hinge turns this entity at motorSpeed radians a second, a distance joint lengthens at motorSpeed meters a second. |
+| `MotorMaxForce` | Motor Max Force | float | `0` | 0 to 1000000; shown when `Kind` is `Hinge` or `Distance`; The most it pushes with: newtons, or newton-meters on a hinge; 0: no motor |
+| `BreakForce` | Break Force | float | `0` | under "Breaking"; 0 to 1000000; Newtons |
+| `BreakTorque` | Break Torque | float | `0` | 0 to 1000000; Newton-meters |
+| `Broken` | Broken | bool | `false` |  |
 <!-- /reference -->
 
 ## CharacterController

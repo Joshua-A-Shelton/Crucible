@@ -24,7 +24,7 @@ the same rules as 3D for both.
   when the joint is made; a distance joint's length is the anchors'
   distance then (at least 1 cm); Physics2D.Sync makes, remakes, and
   destroys joints as 3D's does; jointed bodies don't collide; no motors,
-  springs, or breaking. Fixed is Box2D's weld, Hinge its revolute, Distance
+  springs, or breaking (added by ADR 0169). Fixed is Box2D's weld, Hinge its revolute, Distance
   its distance joint, Slider its prismatic joint (which also keeps the
   bodies from turning).
 - **Limits are the entity's own movement.** Box2D (and Box3D) measure a

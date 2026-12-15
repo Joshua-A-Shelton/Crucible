@@ -95,4 +95,30 @@ public class Physics2DTests
         await Assert.That(hit.Entity).IsEqualTo(block);
         await Assert.That(hit.Distance).IsEqualTo(9f).Within(0.02f);
     }
+
+    [Test]
+    public async Task ABlockPastIts2DJointsBreakForceFallsAndIsReported()
+    {
+        // ADR 0169, as 3D's: a 1 kg block on a weld that breaks past 5 N.
+        await Assert.That(new Joint2D().SpringDamping).IsEqualTo(1f);
+        using World world = new();
+        Entity block = world.CreateEntity(Components.Of<BoxCollider2D>(), Components.Of<Transform2D>(),
+            Components.Of<WorldTransform>(), Components.Of<RigidBody2D>(), Components.Of<Joint2D>());
+        world.Set(block, new BoxCollider2D { Size = Vector2.One });
+        world.Set(block, new Transform2D { Position = new Vector2(0, 5) });
+        world.Set(block, new RigidBody2D());
+        world.Set(block, new Joint2D { Kind = JointKind2D.Fixed, BreakForce = 5 });
+        ScheduleBuilder builder = ScheduleBuilder.CreateDefault();
+        builder.IncludeGameplaySystems = true;
+        ulong now = 1_000_000_000;
+        FrameLoop loop = new(builder.Build()) { Clock = () => now += 16_666_667 };
+        FrameContext context = new() { World = world };
+        loop.Run(context, frameLimit: 2); // the second frame ticks once
+        Entity[] broken = new Entity[4];
+        await Assert.That(Crucible.Physics2D.Physics2D.BrokenJoints(world, broken)).IsEqualTo(1);
+        await Assert.That(broken[0]).IsEqualTo(block);
+        loop.Run(context, frameLimit: 40);
+        await Assert.That(world.Read<Joint2D>(block).Broken).IsTrue();
+        await Assert.That(world.Read<Transform2D>(block).Position.Y).IsLessThan(4.5f);
+    }
 }

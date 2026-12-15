@@ -103,7 +103,11 @@ public partial struct ChainCollider2D
 [System.ComponentModel.Category("Physics/2D"), System.ComponentModel.Description("Connects two 2D bodies: a hinge, a distance, a slider, a weld.")]
 [Component, Serialized]
 [Crucible.Scenes.ComponentIcon("link-2")]
-public partial struct Joint2D;
+public partial struct Joint2D
+{
+    // A spring, once given a stiffness, settles without bouncing (ADR 0169).
+    public Joint2D() => SpringDamping = 1;
+}
 
 /// <summary>A 2D shape that strikes (ADR 0096), swept as 3D's <c>Hitbox</c> is.</summary>
 [System.ComponentModel.Category("Physics/2D"), System.ComponentModel.Description("A 2D shape that finds what it overlaps, for attacks and triggers.")]
@@ -214,4 +218,10 @@ public static class Physics2D
 
     /// <summary>The contact events of every tick since the last frame, as many as fit; returns how many there are.</summary>
     public static int Contacts(World world, Span<ContactEvent2D> into) => (int)Api.Contacts(world.Live(), into);
+
+    /// <summary>
+    /// The entities whose 2D joints broke during this frame's ticks (ADR 0169), their
+    /// <c>Broken</c> now set, as many as fit; returns how many there are.
+    /// </summary>
+    public static int BrokenJoints(World world, Span<Entity> into) => (int)Api.BrokenJoints(world.Live(), into);
 }
