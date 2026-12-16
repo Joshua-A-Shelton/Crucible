@@ -168,6 +168,15 @@ public class SceneTests
     }
 
     [Test]
+    public async Task AnIdAfterACommentIsReadAndBrokenJsonHasNone()
+    {
+        // Themes and layouts allow comments (ADR 0173); a half-written file mustn't throw.
+        byte[] commented = Encoding.UTF8.GetBytes("{\n  // The game's look.\n  \"$guid\": \"5e1f0c2a-9b3d-4e6f-8a7b-0c1d2e3f4a5b\" }");
+        await Assert.That(Scene.ReadId(commented)).IsEqualTo(_sceneId);
+        await Assert.That(Scene.ReadId(Encoding.UTF8.GetBytes("{ / \"$guid\""))).IsEqualTo(AssetId.None);
+    }
+
+    [Test]
     public async Task LoadingWithNewIdsMakesAnIndependentCopy()
     {
         using World original = Sample(out _);

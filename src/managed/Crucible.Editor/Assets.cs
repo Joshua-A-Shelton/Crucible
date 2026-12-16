@@ -342,6 +342,12 @@ public sealed class AssetsPanel : EditorPanel
         {
             _shell.AddOpenItems(menu, editable);
         }
+        // Outside the editor (ADR 0173), for an asset with a file of its own.
+        if (tile is { IsFolder: false, Asset: not null } && _shell.Project?.FileOf(tile.Path) is { } file && File.Exists(file))
+        {
+            menu.Add("Open in Default App", () => SystemApps.OpenInDefaultApp(file));
+            menu.Add("Show in Folder", () => SystemApps.ShowInFolder(file));
+        }
         if (_shell.Project?.IsReadOnly(tile.Path) == false)
         {
             menu.Add("Rename", () => BeginRename(tile)).Shortcut = new Shortcut(KeyModifiers.None, Keycode.F2);
@@ -393,6 +399,7 @@ public sealed class AssetsPanel : EditorPanel
             create.Add("Scene", () => NewScene(folder));
             create.Add("Animation State Machine", () => _shell.CreateAnimationStateMachine(folder));
             create.Add("UI Layout", () => _shell.CreateUILayout(folder));
+            create.Add("UI Theme", () => _shell.CreateUITheme(folder));
             create.Add(new MenuItem("Material") { Submenu = _shell.MaterialCreateMenu((shader, type) => NewMaterial(folder, shader, type)) });
         }
         _shell.AddAssetCreateItems(create, folder, beside);

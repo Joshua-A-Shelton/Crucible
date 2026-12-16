@@ -162,7 +162,8 @@ internal sealed partial class Shell
     /// no font of its own: the editor's Noto Sans and its licence in
     /// Assets/Fonts, and Assets/UI/Theme.crstyle giving every element that
     /// font, chosen as the project's UI theme. Ordinary assets the project
-    /// can change or delete.
+    /// can change or delete. Files already there are kept and used (ADR
+    /// 0173's Add Font and Theme, on an existing project).
     /// </summary>
     private static void AddStarterUI(Project project)
     {
@@ -171,26 +172,82 @@ internal sealed partial class Shell
         Directory.CreateDirectory(fonts);
         Directory.CreateDirectory(ui);
         string source = FontsFolder();
-        File.Copy(Path.Combine(source, StarterFont), Path.Combine(fonts, StarterFont));
-        File.Copy(Path.Combine(source, "OFL.txt"), Path.Combine(fonts, "OFL.txt"));
-        AssetId font = AssetId.New(), theme = AssetId.New();
-        File.WriteAllText(Path.Combine(fonts, StarterFont + ".crmeta"), $$"""
-            {
-              "Guid": "{{font}}",
-              "Importer": "Font"
-            }
+        string fontFile = Path.Combine(fonts, StarterFont), fontMeta = fontFile + ".crmeta";
+        string licence = Path.Combine(fonts, "OFL.txt"), themeFile = Path.Combine(ui, "Theme.crstyle");
+        if (!File.Exists(fontFile))
+        {
+            File.Copy(Path.Combine(source, StarterFont), fontFile);
+        }
+        if (!File.Exists(licence))
+        {
+            File.Copy(Path.Combine(source, "OFL.txt"), licence);
+        }
+        AssetId font = GuidIn(fontMeta, "Guid") ?? AssetId.New();
+        if (!File.Exists(fontMeta))
+        {
+            File.WriteAllText(fontMeta, $$"""
+                {
+                  "Guid": "{{font}}",
+                  "Importer": "Font"
+                }
 
-            """);
-        File.WriteAllText(Path.Combine(ui, "Theme.crstyle"), $$"""
-            {
-              "$guid": "{{theme}}",
-              "Styles": [
-                { "Selector": "*", "Set": { "Font": "{{font}}" } }
-              ]
-            }
+                """);
+        }
+        AssetId theme = GuidIn(themeFile, "$guid") ?? AssetId.New();
+        if (!File.Exists(themeFile))
+        {
+            File.WriteAllText(themeFile, $$"""
+                {
+                  "$guid": "{{theme}}",
+                  "Styles": [
+                    { "Selector": "*", "Set": { "Font": "{{font}}" } }
+                  ]
+                }
 
-            """);
+                """);
+        }
         project.SetUITheme(theme);
+    }
+
+    // The ID a JSON file holds under `key`; null if there's no file, or no ID in it.
+    private static AssetId? GuidIn(string file, string key)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(file));
+            return document.RootElement.TryGetProperty(key, out JsonElement value) &&
+                   AssetId.TryParse(value.GetString(), out AssetId id) ? id : null;
+        }
+        catch (Exception exception) when (exception is IOException or JsonException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The UI Layout Editor's Add Font and Theme (ADR 0173): the starter font
+    /// and theme a new project gets, for a project with no UI theme set,
+    /// imported at once. False (and logged) if it has a theme, or the files
+    /// can't be written.
+    /// </summary>
+    internal bool AddFontAndTheme()
+    {
+        if (Project is not { IsMod: false } project || !project.UITheme.IsNone)
+        {
+            return false;
+        }
+        try
+        {
+            AddStarterUI(project);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LogError($"Can't add the font and theme: {exception.Message}");
+            return false;
+        }
+        RefreshAssets();
+        Status($"Added {StarterFont} and Assets/UI/Theme.crstyle, chosen as the UI theme");
+        return true;
     }
 
     internal PluginsDialog? ShowPlugins()

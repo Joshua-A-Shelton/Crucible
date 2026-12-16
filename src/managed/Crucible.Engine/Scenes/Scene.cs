@@ -208,12 +208,23 @@ public static class Scene
         return request;
     }
 
-    /// <summary>A scene file's own asset ID, from its first property; None if it has none.</summary>
+    /// <summary>
+    /// A file's own asset ID, from its first property (comments before it
+    /// skipped, as themes and layouts allow them); None if it has none or
+    /// isn't JSON there (half written, say).
+    /// </summary>
     public static AssetId ReadId(ReadOnlySpan<byte> json)
     {
-        Utf8JsonReader reader = new(json);
-        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject || !reader.Read() ||
-            reader.TokenType != JsonTokenType.PropertyName || !reader.ValueTextEquals(GuidProperty) || !reader.Read())
+        Utf8JsonReader reader = new(json, new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip });
+        try
+        {
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject || !reader.Read() ||
+                reader.TokenType != JsonTokenType.PropertyName || !reader.ValueTextEquals(GuidProperty) || !reader.Read())
+            {
+                return AssetId.None;
+            }
+        }
+        catch (JsonException)
         {
             return AssetId.None;
         }

@@ -96,7 +96,7 @@ internal static class ProjectTrash
     }
 
     // The spec's Path: the absolute path, percent-encoded as in a URL, '/' kept.
-    private static string EncodePath(string path)
+    internal static string EncodePath(string path)
     {
         StringBuilder encoded = new();
         foreach (byte b in Encoding.UTF8.GetBytes(path))

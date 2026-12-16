@@ -126,6 +126,7 @@ internal sealed class UILayoutWorkspaceChecks : GameSystem
         Check(tab.Problem.StartsWith("No font", StringComparison.Ordinal) && document.IsDirty && tab.HasUnsavedChanges,
             "it builds, and the tab is marked; the theme gives its text no font, as the game would have none, and the toolbar says so",
             tab.Problem);
+        Check(tab.FontFix == "Open Theme", "with a theme set, the toolbar offers to open it (ADR 0173)", tab.FontFix);
 
         // The theme given a font for every element (as a new project's is, ADR 0168): nothing more to say.
         string fonts = Path.Combine(project.AssetsFolder, "Fonts");
@@ -136,12 +137,38 @@ internal sealed class UILayoutWorkspaceChecks : GameSystem
             $$"""{ "$guid": "9d2e41b7-5c3a-4e6f-8b10-7a4c2e9f1d35", "Styles": [ { "Selector": "*", "Set": { "Font": "{{FontGuid}}" } }, { "Selector": "Button.game", "Set": { "Background": "{{Red}}" } } ] }""");
         shell.RefreshAssets();
         yield return 4;
-        Check(tab.Problem.Length == 0, "given a font by the theme, the toolbar says nothing", tab.Problem);
+        Check(tab.Problem.Length == 0 && tab.FontFix.Length == 0, "given a font by the theme, the toolbar says nothing", tab.Problem);
+
+        // No theme set (ADR 0173): Add Font and Theme, keeping the font already in Assets/Fonts.
+        AssetId gameTheme = project.UITheme;
+        project.SetUITheme(AssetId.None);
+        yield return 4;
+        Check(tab.Problem.StartsWith("No font", StringComparison.Ordinal) && tab.FontFix == "Add Font and Theme",
+            "with no theme set, the toolbar offers Add Font and Theme", $"{tab.Problem} / {tab.FontFix}");
+        tab.FixFont();
+        yield return 4;
+        string starter = Path.Combine(project.AssetsFolder, "UI", "Theme.crstyle");
+        AssetEntry? added = database.Find("UI/Theme.crstyle");
+        Check(added is not null && project.UITheme == added.Id && File.ReadAllText(starter).Contains(FontGuid, StringComparison.Ordinal),
+            "it writes Assets/UI/Theme.crstyle with the font already there, and chooses it", project.UITheme.ToString());
+        Check(tab.Problem.Length == 0 && tab.FontFix.Length == 0, "then the toolbar says nothing", $"{tab.Problem} / {tab.FontFix}");
+        project.SetUITheme(gameTheme);
+        yield return 4;
         Check(shell.History.UndoCount == sceneUndos + 1, "the tab's edits aren't in the editor's undo history (only Create is)",
             shell.History.UndoCount.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Check(tab.Preview.ElementOf(document.Root.Children[0]) is Button { Text: "Button" } built && built.Classes.Contains("game"),
             "the preview builds it");
-        Vector4 pixel = PixelAt(tab.Preview.Surface, new Vector2(520, 330)); // inside it, clear of its text
+        // The theme changed just now, and the default theme fades Button's Background over 0.12 s, on the clock: waited out.
+        Vector4 pixel = default;
+        for (long started = Environment.TickCount64; Environment.TickCount64 - started < 3000;)
+        {
+            pixel = PixelAt(tab.Preview.Surface, new Vector2(520, 330)); // inside it, clear of its text
+            if (pixel.X > 0.7f && pixel.Y < 0.2f && pixel.Z < 0.2f)
+            {
+                break;
+            }
+            yield return 1;
+        }
         Check(pixel.X > 0.7f && pixel.Y < 0.2f && pixel.Z < 0.2f, "the preview draws it with the project's UI theme", pixel.ToString());
 
         // Clicks in the preview select: the button, then the panel around it.
@@ -279,12 +306,12 @@ internal sealed class UILayoutWorkspaceChecks : GameSystem
     private static UILayoutWorkspace? Tab(Shell shell, AssetId id) =>
         shell.Workspaces.OfType<UILayoutWorkspace>().FirstOrDefault(workspace => workspace.Asset == id);
 
-    private static void Key(UIRoot root, WindowHandle window, uint keycode, KeyModifiers modifiers) => H.Send(root,
+    internal static void Key(UIRoot root, WindowHandle window, uint keycode, KeyModifiers modifiers) => H.Send(root,
         new InputEvent { Type = InputEventType.KeyDown, Keycode = keycode, Modifiers = (uint)modifiers, Window = window },
         new InputEvent { Type = InputEventType.KeyUp, Keycode = keycode, Modifiers = (uint)modifiers, Window = window });
 
     // The preview's image at a pixel, as 0..1 RGBA.
-    private static Vector4 PixelAt(SurfaceHandle surface, Vector2 at)
+    internal static Vector4 PixelAt(SurfaceHandle surface, Vector2 at)
     {
         Render.Api.SurfaceTexture(surface, out TextureHandle texture);
         TextureSize size = Render.Api.TextureSize(texture);

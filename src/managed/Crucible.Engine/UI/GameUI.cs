@@ -125,6 +125,31 @@ public static class GameUI
     /// editor's preview too); the default alone for none, or if it can't be
     /// read (logged). Null while the asset isn't there yet.
     /// </summary>
+    /// <summary>
+    /// A theme over the default one, as the game gets it: the default's own
+    /// with the theme's tokens, then its styles (the UI Theme Editor's
+    /// preview, ADR 0173).
+    /// </summary>
+    internal static Theme OverDefault(Theme read)
+    {
+        Theme theme = Theme.CreateDefault();
+        AddOver(theme, read);
+        return theme;
+    }
+
+    // Its tokens first, then its styles, which may name them (as the editor's theme does).
+    private static void AddOver(Theme theme, Theme read)
+    {
+        foreach ((string name, object value) in read.Tokens)
+        {
+            theme.SetToken(name, value);
+        }
+        foreach (Style rule in read.Styles)
+        {
+            theme.Add(rule);
+        }
+    }
+
     internal static Theme? ReadTheme(AssetId wanted)
     {
         Theme theme = Theme.CreateDefault();
@@ -138,16 +163,7 @@ public static class GameUI
         }
         try
         {
-            // Its tokens first, then its styles, which may name them (as the editor's theme does).
-            Theme read = Theme.Load(bytes);
-            foreach ((string name, object value) in read.Tokens)
-            {
-                theme.SetToken(name, value);
-            }
-            foreach (Style rule in read.Styles)
-            {
-                theme.Add(rule);
-            }
+            AddOver(theme, Theme.Load(bytes));
         }
         catch (InvalidDataException exception)
         {

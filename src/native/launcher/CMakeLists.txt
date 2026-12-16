@@ -468,6 +468,20 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "UILayoutWorkspaceChecks: all [0-9]+ checks passed")
 
+    # The UI theme tab checking itself (ADR 0173): a copy of the Diorama's
+    # project; a theme made, given a token and styles, previewed on Controls
+    # and a layout, hovered and clicked for Applied Styles, undone, saved;
+    # Open Theme from the layout editor; Assets' menu items. The window is
+    # saved as ui-theme.png.
+    add_test(NAME launcher.jit.ui-theme
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${dioramaWarm}/Diorama.crproject"
+            --game-arg "check-ui-theme=${CMAKE_CURRENT_BINARY_DIR}"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/ui-theme-settings.json")
+    set_tests_properties(launcher.jit.ui-theme PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "UIThemeWorkspaceChecks: all [0-9]+ checks passed")
+
     # The asset browser checking itself (ADR 0071): a copy of the Diorama's
     # project (beside the capture, never the sources) browsed, a file added
     # and imported, models dragged into the viewport and the hierarchy; the
@@ -1339,6 +1353,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.unregistered
         launcher.jit.game-ui
         launcher.jit.ui-layout
+        launcher.jit.ui-theme
         launcher.jit.materials
         APPEND PROPERTY FIXTURES_REQUIRED diorama-warm)
     if(CRUCIBLE_BUILD_AOT)

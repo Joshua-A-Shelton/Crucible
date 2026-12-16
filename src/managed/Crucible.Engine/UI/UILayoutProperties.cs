@@ -155,7 +155,17 @@ internal static class LayoutProperties
         {
             return (property.Kind, property.Choices, property.AssetKind);
         }
-        if (StyledProperty.Find(name) is not { } styled || !styled.AppliesTo(type))
+        return StyledProperty.Find(name) is { } styled && styled.AppliesTo(type) ? DescribeStyled(name) : null;
+    }
+
+    /// <summary>
+    /// What a styled property holds, by its name alone, for the theme editor
+    /// (ADR 0173): a style sets it on whatever element its selector matches.
+    /// Null if no styled property has that name.
+    /// </summary>
+    public static (LayoutValueKind Kind, string[] Choices, string AssetKind)? DescribeStyled(string name)
+    {
+        if (StyledProperty.Find(name) is not { } styled)
         {
             return null;
         }

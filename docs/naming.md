@@ -2828,3 +2828,16 @@ as added while building.
 | Added while building: `GpuInfo` (`Name`, `Id`, `VendorId`, `DeviceId`, `Type`, `Backend`, `DedicatedMemory`, `Index`), `GpuType` (`Discrete`, `Integrated`, `Software`); `Restart`'s `FrameContext` parameter | C++/C# | The listed GPU, and how a restart quits |
 | Added while building: `GpuRequest`, `runningGpu`, `listedGpus`, `gpuName`, `parseGpuId`, `requestRestart`, `restartRequested`, `platform::showError`, `StatusBar.GpuWarning`, `Shell.GpuWarning`; `CRUCIBLE_TEST_FAIL_GPUS`; `GraphicsChecks`, `launcher.jit.graphics` | Renderer, launcher, editor, tests | Plumbing and checks |
 
+## The UI Theme Editor, and opening assets outside the editor (2026-12-15)
+
+ADR 0173. Settled by the owner as drafted (2026-12-15), but those marked
+as added while building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| "UI Theme Editor", "Edit UI Theme", Create > "UI Theme", `New UI Theme.crstyle` | Workspace, menu items, new file | The theme editor |
+| "Controls" | Preview page | The built-in page of every control |
+| "Tokens", "Styles", "Applied Styles" | Sections | The theme's parts; what applies to a clicked element |
+| "Add Font and Theme", "Open Theme" | Buttons | The layout editor's "No font" message |
+| "Open in Default App", "Show in Folder" | Menu items | Assets' right-click, for every asset |
+| Added while building: `UIThemeWorkspace` (workspace ID `UITheme`, tab kind "UI Theme"), `UIThemeDocument`, `UIThemeFile`, `UIThemeStyle`, `UIThemePreview`, `UIThemeWorkspaceChecks`, `launcher.jit.ui-theme`, `UIThemeFileTests`; `Shell.CreateUITheme`, `SaveUITheme`, `AddFontAndTheme`; `UILayoutWorkspace.FontFix`, `FixFont`; `SystemApps.OpenInDefaultApp`, `ShowInFolder`; `PropertyFields` (the shared typed fields); `LayoutProperties.DescribeStyled`; `GameUI.OverDefault` (internal); toolbar "Add Style", "Duplicate", "Delete"; "Add Token", "Add Property…", "Add Transition…"; "(default theme)", "(overridden)"; the toolbar's "Saving here drops the file's comments" | Editor | The theme editor's parts |

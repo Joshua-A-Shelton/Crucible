@@ -107,7 +107,8 @@ with no gaps or blurry half-pixel lines at any scale.
 
 A **theme** is a list of styles, each a **selector** and the properties
 it sets. Themes are written as `.crstyle` files (JSON, ID inside), imported
-like other assets, or built in code.
+like other assets, or built in code; the editor edits them in a tab of
+their own (§10.12).
 
 ```json
 {
@@ -470,5 +471,52 @@ marked while there are unsaved changes. If the layout wouldn't build (a
 property its type doesn't have, say), the toolbar says why and the
 preview keeps its last good build. The preview has no font of its own,
 so text shows there only as it would in the game: if the theme gives
-some text no font, the toolbar says so. A file changed on disk while
-nothing is unsaved is read again.
+some text no font, the toolbar says so, with a button to fix it. If the
+project has no UI theme (a project made before New Project gave one),
+**Add Font and Theme** does what New Project does: it adds Noto Sans
+and its licence to `Assets/Fonts/` and `Assets/UI/Theme.crstyle` with a
+`*` style setting it, and chooses that as the project's UI theme, reusing
+any of those files already there. If the project has a theme that gives
+no font, **Open Theme** opens it in the theme editor (§10.12) to add one.
+A file changed on disk while nothing is unsaved is read again.
+
+### 10.12 The theme editor
+
+Double-click a `.crstyle` in the Assets panel (or **Edit UI Theme**) to
+open it in a tab of its own; **Create > UI Theme** makes a new one, a
+single `*` style setting nothing. A new theme isn't the game's until
+Build Settings chooses it as the UI Theme.
+
+- **Left, the tokens and styles.** Each token is a name and a value (a
+  colour, a number, or text); renaming one renames its uses too. Styles
+  are listed by selector in the file's order: drag one before or after
+  another to move it, since order decides between equally specific
+  styles. **Add Style** (in the toolbar or the context menu) puts a `*`
+  style after the selected one; **Ctrl+D** duplicates, **Delete**
+  deletes. A selector that won't parse is marked.
+- **Middle, the preview:** the theme as it's being edited, over the
+  default theme as the game gets it, at the chosen screen size. It shows
+  **Controls**, a page of every control beside a disabled copy (with a
+  panel holding a `title` and a `caption`), or any layout in the project.
+  The pointer reaches the controls, so hovering and pressing show their
+  `:hover` and `:pressed` styles. Clicking an element also lists its
+  **Applied Styles** on the right.
+- **Right, the selected style:** its selector, checked as you type (the
+  file doesn't change until it parses, and what's wrong shows under it);
+  each property it sets, with the layout editor's fields and **Add
+  Property** for any styled property; and **Add Transition**, a duration
+  in seconds and an easing per property. A property can use a token of
+  its kind instead of a value (the **@** button; the pencil goes back to a
+  value), and a colour token takes an opacity in percent (`@accent/80%`).
+- **Applied Styles:** the styles that match the element clicked in the
+  preview, most specific first, each with what it sets. A value another
+  style above it wins over (or that code set on the element) is marked
+  overridden. Clicking a style selects it; the default theme's are listed
+  but can't be edited here.
+
+The tab has its own undo history (**Ctrl+Z**, **Ctrl+Y**), **Ctrl+S**
+saves, and its title is marked while unsaved. The file is written back as
+JSON in the same order, one style a line where it fits. Comments aren't
+kept: when the file has some, the toolbar says saving here drops them.
+A file changed on disk while nothing is unsaved is read again, and the
+game's UI in Play picks the saved theme up as before.

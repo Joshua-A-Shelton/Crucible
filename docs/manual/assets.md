@@ -39,6 +39,12 @@ sidecar too. Outside the editor, move the file and its sidecar together;
 a file that turns up without one gets a new ID, and what referred to the
 old one no longer finds it.
 
+To work on an asset's file outside Crucible, right-click it in the Assets
+panel: **Open in Default App** opens it in the program the system uses
+for its kind (on Windows, the first time for a kind it doesn't know, the
+system asks which), and **Show in Folder** opens the file manager at it.
+Double-clicking opens only Crucible's own editors.
+
 In C#, `AssetId` is a 16-byte value (`AssetId.None` is unset); in C++ it
 is the same 16 bytes, so components holding asset IDs work on both sides.
 
