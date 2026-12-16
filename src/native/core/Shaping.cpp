@@ -213,6 +213,7 @@ struct Shaped
     float pen;        // logical pixels from the paragraph's start
     float advance;
     float xOffset, yOffset; // logical pixels, y up
+    float gap;              // empty space before it (shapeTextWithGaps), in pen already
 };
 
 } // namespace
@@ -242,6 +243,17 @@ void stopLayouts()
 
 Result<TextLayoutHandle> shapeText(FontHandle fontHandle, TextStyle style, std::string_view text, float wrapWidth)
 {
+    return shapeTextWithGaps(fontHandle, style, text, wrapWidth, {}, {});
+}
+
+Result<TextLayoutHandle> shapeTextWithGaps(FontHandle fontHandle, TextStyle style, std::string_view text,
+                                           float wrapWidth, std::span<const uint32_t> gapOffsets,
+                                           std::span<const float> gapWidths)
+{
+    if (gapOffsets.size() != gapWidths.size())
+    {
+        return Status::InvalidData;
+    }
     Font* font = fontOf(fontHandle);
     if (font == nullptr)
     {
@@ -288,7 +300,8 @@ Result<TextLayoutHandle> shapeText(FontHandle fontHandle, TextStyle style, std::
         record.firstStop = static_cast<uint32_t>(layout->stops.size());
         record.firstGlyph = static_cast<uint32_t>(layout->glyphs.size());
         record.endsParagraph = endsParagraph;
-        const float origin = glyphs.empty() ? 0.0f : glyphs[0].pen;
+        // A gap before the line's first glyph stays on the line.
+        const float origin = glyphs.empty() ? 0.0f : glyphs[0].pen - glyphs[0].gap;
         float width = 0;
         uint32_t previousCluster = UINT32_MAX;
         for (const Shaped& glyph : glyphs)
@@ -341,12 +354,27 @@ Result<TextLayoutHandle> shapeText(FontHandle fontHandle, TextStyle style, std::
             const hb_glyph_info_t* infos = hb_buffer_get_glyph_infos(buffer, &count);
             const hb_glyph_position_t* positions = hb_buffer_get_glyph_positions(buffer, &count);
             float pen = 0;
+            uint32_t previousCluster = UINT32_MAX;
             for (unsigned i = 0; i < count; ++i)
             {
+                // A gap goes before its character's cluster, once.
+                const float gapStart = pen;
+                if (!gapOffsets.empty() && infos[i].cluster != previousCluster)
+                {
+                    const auto* gap =
+                        std::lower_bound(gapOffsets.data(), gapOffsets.data() + gapOffsets.size(), infos[i].cluster);
+                    if (gap != gapOffsets.data() + gapOffsets.size() && *gap == infos[i].cluster)
+                    {
+                        const float width = gapWidths[static_cast<size_t>(gap - gapOffsets.data())];
+                        pen += width > 0 ? width : 0.0f;
+                    }
+                }
+                const float gap = pen - gapStart;
+                previousCluster = infos[i].cluster;
                 const float advance = static_cast<float>(positions[i].x_advance) * units;
                 shaped.pushBack({infos[i].codepoint, infos[i].cluster, pen, advance,
                                  static_cast<float>(positions[i].x_offset) * units,
-                                 static_cast<float>(positions[i].y_offset) * units});
+                                 static_cast<float>(positions[i].y_offset) * units, gap});
                 pen += advance;
             }
         }
@@ -565,8 +593,27 @@ uint32_t textGlyphCount(TextLayoutHandle handle)
 }
 
 uint32_t writeTextQuads(TextLayoutHandle handle, Vector2 origin, Vector4 transform, Vector2 translation, Vector4 color,
-                        Vector4 clip, std::span<uint8_t> out)
+                        Vector4 clip, std::span<const uint32_t> spanBounds, std::span<const Vector4> spanColors,
+                        std::span<uint8_t> out)
 {
+    const size_t spans = std::min(spanBounds.size() / 2, spanColors.size());
+    // A glyph's color: the span holding its offset's, else the run's.
+    const auto colorAt = [&](uint32_t offset) {
+        size_t low = 0, high = spans;
+        while (low < high)
+        {
+            const size_t middle = (low + high) / 2;
+            if (spanBounds[middle * 2 + 1] <= offset)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+        return low < spans && spanBounds[low * 2] <= offset ? spanColors[low] : color;
+    };
     Layout* layout = layoutOf(handle);
     if (layout == nullptr)
     {
@@ -605,7 +652,7 @@ uint32_t writeTextQuads(TextLayoutHandle handle, Vector2 origin, Vector4 transfo
         UiInstance instance{};
         instance.kind = exact ? 3u : 4u; // uiGlyph, uiFieldGlyph
         instance.texture = slot;
-        instance.color = color;
+        instance.color = spans > 0 ? colorAt(glyph.offset) : color;
         instance.clip = clip;
         instance.uv = {cached->x * texel, cached->y * texel, (cached->x + cached->width) * texel,
                        (cached->y + cached->height) * texel};

@@ -40,7 +40,19 @@
     "badge": "#101010d9",
     "shadow": "#000000a0",
     "radius": 5,
-    "small-radius": 3
+    "small-radius": 3,
+    // Code: the text editor's token kinds (ADR 0176); text with no kind is @text.
+    "code-comment": "#7d8c75",
+    "code-string": "#ce9178",
+    "code-number": "#b5cea8",
+    "code-keyword": "#c586c0",
+    "code-property": "#8cc4ff",
+    "code-punctuation": "@muted",
+    "code-reference": "@accent",
+    "code-selector": "#d7ba7d",
+    "code-type": "#4ec9b0",
+    "code-function": "#dcdcaa",
+    "code-preprocessor": "#a0a8d8"
   },
   "Styles": [
     // Text: compact, 13px everywhere unless a style says otherwise.

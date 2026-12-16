@@ -6,6 +6,14 @@ using Crucible.Text;
 namespace Crucible.UI;
 
 /// <summary>
+/// Part of a text layout drawn in its own color (ADR 0176): a code editor's
+/// highlighted tokens. <see cref="Start"/> and <see cref="Length"/> index
+/// the layout's <see cref="TextLayout.Text"/>; the color is sRGB with
+/// straight alpha, as the canvas's others are.
+/// </summary>
+public readonly record struct TextSpanColor(int Start, int Length, Vector4 Color);
+
+/// <summary>
 /// The UI's 2D drawing API (ADR 0059): what elements and custom-draw
 /// elements draw with. Positions and sizes are logical units, mapped to
 /// physical pixels by the transform stack and <see cref="Scale"/>. Colors are
@@ -32,6 +40,7 @@ public sealed class Canvas : IRenderStep
         public Vector4 Color;
         public Matrix3x2 Transform;
         public Vector4 Clip;
+        public int FirstSpan, SpanCount; // in _spanBounds (two each) and _spanColors
     }
 
     private struct UiConstants
@@ -45,6 +54,9 @@ public sealed class Canvas : IRenderStep
     private int _count;
     private TextRun[] _texts = new TextRun[16];
     private int _textCount;
+    private uint[] _spanBounds = new uint[32];
+    private Vector4[] _spanColors = new Vector4[16];
+    private int _spanCount;
     private Matrix3x2[] _transforms = new Matrix3x2[8];
     private int _transformDepth;
     private Vector4[] _clips = new Vector4[8];
@@ -65,6 +77,7 @@ public sealed class Canvas : IRenderStep
         _count = 0;
         Array.Clear(_texts, 0, _textCount);
         _textCount = 0;
+        _spanCount = 0;
         _transformDepth = 0;
         _clipDepth = 0;
         _opacityDepth = 0;
@@ -185,9 +198,33 @@ public sealed class Canvas : IRenderStep
     /// the transforms only move it; distance-field glyphs suit any
     /// transform.
     /// </summary>
-    public void DrawText(TextLayout layout, Vector2 position, Vector4 color)
+    public void DrawText(TextLayout layout, Vector2 position, Vector4 color) => DrawText(layout, position, color, []);
+
+    /// <summary>
+    /// A layout's text with parts in their own colors: <paramref name="spans"/>
+    /// in order and not overlapping; text outside them is
+    /// <paramref name="color"/>. Costs what one color does.
+    /// </summary>
+    public void DrawText(TextLayout layout, Vector2 position, Vector4 color, ReadOnlySpan<TextSpanColor> spans)
     {
         ArgumentNullException.ThrowIfNull(layout);
+        int first = _spanCount;
+        foreach (TextSpanColor span in spans)
+        {
+            if (span.Length <= 0)
+            {
+                continue;
+            }
+            if (_spanCount == _spanColors.Length)
+            {
+                Array.Resize(ref _spanColors, _spanColors.Length * 2);
+                Array.Resize(ref _spanBounds, _spanBounds.Length * 2);
+            }
+            // Native positions are UTF-8 byte offsets.
+            _spanBounds[_spanCount * 2] = layout.OffsetOf(span.Start);
+            _spanBounds[_spanCount * 2 + 1] = layout.OffsetOf(span.Start + span.Length);
+            _spanColors[_spanCount++] = Linear(span.Color);
+        }
         if (_textCount == _texts.Length)
         {
             Array.Resize(ref _texts, _texts.Length * 2);
@@ -200,6 +237,8 @@ public sealed class Canvas : IRenderStep
             Color = Linear(color),
             Transform = Effective(),
             Clip = CurrentClip(),
+            FirstSpan = first,
+            SpanCount = _spanCount - first,
         };
     }
 
@@ -275,8 +314,8 @@ public sealed class Canvas : IRenderStep
             copied = run.At;
             Matrix3x2 m = run.Transform;
             written += (int)Text.Api.WriteTextQuads(run.Layout, run.Origin, new Vector4(m.M11, m.M12, m.M21, m.M22),
-                m.Translation, run.Color, run.Clip,
-                System.Runtime.InteropServices.MemoryMarshal.AsBytes(output[written..]));
+                m.Translation, run.Color, run.Clip, _spanBounds.AsSpan(run.FirstSpan * 2, run.SpanCount * 2),
+                _spanColors.AsSpan(run.FirstSpan, run.SpanCount), System.Runtime.InteropServices.MemoryMarshal.AsBytes(output[written..]));
         }
         _items.AsSpan(copied, _count - copied).CopyTo(output[written..]);
         written += _count - copied;

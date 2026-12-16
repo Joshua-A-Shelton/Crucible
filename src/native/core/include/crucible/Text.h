@@ -95,6 +95,14 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void unloadFont(FontHandle font);
 // stays valid after the font is released.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE Result<TextLayoutHandle> shapeText(FontHandle font, TextStyle style,
                                                                    std::string_view text, float wrapWidth);
+// As shapeText, with empty space before some characters (ADR 0176): a
+// code editor's inline editors sit in it. `gapOffsets` are byte offsets in
+// ascending order, each the start of a character, and `gapWidths` their
+// widths in logical pixels; the caret and hit testing move with the text.
+// InvalidData too if the two spans' sizes differ.
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL Result<TextLayoutHandle> shapeTextWithGaps(
+    FontHandle font, TextStyle style, std::string_view text, float wrapWidth, std::span<const uint32_t> gapOffsets,
+    std::span<const float> gapWidths);
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void destroyTextLayout(TextLayoutHandle layout);
 
 // Zeros for a stale handle.
@@ -130,10 +138,15 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL uint32_t textGlyphCount(TextLayoutHandl
 // mapped to physical pixels by `transform` (m11, m12, m21, m22) and
 // `translation`. When that mapping is the layout's DPI scale and a
 // translation, exact glyphs land texel for texel on whole pixels. `color` is
-// linear and premultiplied; `clip` is in physical pixels.
+// linear and premultiplied; `clip` is in physical pixels. Glyphs in a span
+// take its color instead (ADR 0176): `spanBounds` holds each span's start
+// and end byte offsets, spans in ascending order and not overlapping, and
+// `spanColors` their colors, linear and premultiplied.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL uint32_t writeTextQuads(TextLayoutHandle layout, Vector2 origin,
                                                                  Vector4 transform, Vector2 translation, Vector4 color,
-                                                                 Vector4 clip, std::span<uint8_t> out);
+                                                                 Vector4 clip, std::span<const uint32_t> spanBounds,
+                                                                 std::span<const Vector4> spanColors,
+                                                                 std::span<uint8_t> out);
 
 // Destroys every layout, font, and cached glyph, waiting for distance
 // fields still generating. Called by the launcher after the renderer and

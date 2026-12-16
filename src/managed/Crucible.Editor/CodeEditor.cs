@@ -6,40 +6,29 @@ using Crucible.UI;
 
 namespace Crucible.Editor;
 
-/// <summary>A color in a code editor's text: underlined in it, and a swatch in the gutter a click acts on.</summary>
-/// <param name="Start">Where the value starts in the text.</param>
-/// <param name="Length">How long it is.</param>
-/// <param name="Color">The color shown, sRGB.</param>
-/// <param name="ToolTip">What the swatch says when pointed at.</param>
-/// <param name="Clicked">Its swatch was clicked: given the swatch's rectangle, in the root's units.</param>
-internal sealed record CodeSwatch(int Start, int Length, Vector4 Color, string ToolTip, Action<RectangleF> Clicked);
-
-/// <summary>A note after a line's end (a font's file name for its GUID) that a click acts on.</summary>
-/// <param name="Line">The 0-based line it follows.</param>
-/// <param name="Clicked">It was clicked: given its rectangle, in the root's units.</param>
-internal sealed record CodeHint(int Line, string Text, string ToolTip, Action<RectangleF> Clicked);
-
 /// <summary>
-/// Text assets edited as text (ADR 0174): a monospaced font, line numbers,
-/// no wrapping (it scrolls both ways), Tab indenting two spaces (Shift+Tab
-/// taking them away), and Enter keeping the line's indent. Its owner marks
-/// what it knows about the text: colors (a swatch in the gutter, the value
-/// underlined), notes after lines, and a line that's wrong. Typing, the
-/// caret, selection, the clipboard, and undo are a multi-line
-/// <see cref="TextField"/>'s.
+/// Text assets edited as text (ADRs 0174, 0176): a monospaced font, line
+/// numbers, no wrapping (it scrolls both ways), Tab indenting two spaces
+/// (Shift+Tab taking them away), and Enter keeping the line's indent. Its
+/// <see cref="Language"/> colors the tokens, puts inline editors in the
+/// text (a color's square, a click picking it) and notes after lines, and
+/// offers completions as a word is typed or on Ctrl+Space; its owner marks a
+/// line that's wrong. Typing, the caret, selection, the clipboard, and undo
+/// are a multi-line <see cref="TextField"/>'s.
 /// </summary>
 internal sealed class CodeEditor : UIElement
 {
     private const int IndentWidth = 2;
-    private const float SwatchSize = 9, SwatchStep = 12;
-    private const int SwatchesPerLine = 3;
+    private const float InlayWidth = 15, InlaySize = 10;
 
     private readonly CodeText _field;
     private readonly ScrollView _scroll;
     private readonly Gutter _gutter;
-    private IReadOnlyList<CodeSwatch> _swatches = [];
-    private IReadOnlyList<CodeHint> _hints = [];
+    private readonly CompletionList _completions;
+    private ICodeLanguage? _language;
+    private CodeReading _reading = CodeReading.Empty;
     private int? _errorLine;
+    private ColorPicker? _picker;
 
     public CodeEditor()
     {
@@ -48,16 +37,59 @@ internal sealed class CodeEditor : UIElement
         _scroll = new ScrollView { Content = _field, ScrollsHorizontally = true };
         _gutter = new Gutter(this);
         _gutter.Classes.Add("code-gutter");
-        _scroll.ScrollChanged += _gutter.InvalidateVisual;
+        _completions = new CompletionList(this);
+        _completions.Classes.Add("code-completions");
+        _scroll.ScrollChanged += () =>
+        {
+            _gutter.InvalidateVisual();
+            InvalidateArrange(); // the completion list follows the caret
+        };
         _field.TextChanged += _ =>
         {
             _gutter.InvalidateMeasure();
+            Refresh();
+            if (_completions.IsOpen)
+            {
+                Complete(asked: true, keepClosed: true);
+            }
             TextChanged?.Invoke(this);
         };
         Classes.Add("code-editor");
         AddChild(_gutter);
         AddChild(_scroll);
+        AddChild(_completions);
     }
+
+    /// <summary>The text's language: what colors it, puts editors in it, and completes it; null for plain text.</summary>
+    public ICodeLanguage? Language
+    {
+        get => _language;
+        set
+        {
+            _language = value;
+            Refresh();
+        }
+    }
+
+    /// <summary>What the language read in the text, as last read.</summary>
+    internal CodeReading Reading => _reading;
+
+    /// <summary>Reads the text again (the language's world changed: a font added, say).</summary>
+    public void Refresh()
+    {
+        _reading = _language?.Read(_field.Text) ?? CodeReading.Empty;
+        _field.SpanColors = [.. _reading.Tokens.Select(token => new TextSpanColor(token.Start, token.Length, ColorOf(token.Kind)))];
+        List<TextGap> gaps = [];
+        foreach (int index in _reading.Inlays.Select(inlay => inlay.Index).Where(index => index >= 0 && index <= _field.Text.Length).Distinct().Order())
+        {
+            gaps.Add(new TextGap(index, InlayWidth));
+        }
+        _field.Gaps = [.. gaps];
+        _field.InvalidateMeasure();
+    }
+
+    /// <summary>A token kind's color: the editor theme's <c>code-&lt;kind&gt;</c> token.</summary>
+    internal static Vector4 ColorOf(CodeTokenKind kind) => Shell.ThemeColor("code-" + kind.ToString().ToLowerInvariant());
 
     /// <summary>Noto Sans Mono, beside the editor (Fonts/, OFL), loaded by the shell.</summary>
     internal static FontHandle MonoFont { get; set; }
@@ -96,29 +128,6 @@ internal sealed class CodeEditor : UIElement
         _field.Select(start, start + length);
     }
 
-    /// <summary>The colors it shows; set again after every change.</summary>
-    public IReadOnlyList<CodeSwatch> Swatches
-    {
-        get => _swatches;
-        set
-        {
-            _swatches = value;
-            _gutter.InvalidateMeasure();
-            _field.InvalidateVisual();
-        }
-    }
-
-    /// <summary>The notes after lines; set again after every change.</summary>
-    public IReadOnlyList<CodeHint> Hints
-    {
-        get => _hints;
-        set
-        {
-            _hints = value;
-            _field.InvalidateMeasure();
-        }
-    }
-
     /// <summary>The 0-based line marked as wrong; null for none.</summary>
     public int? ErrorLine
     {
@@ -148,10 +157,106 @@ internal sealed class CodeEditor : UIElement
         ? new RectangleF(_field.Bounds.X + rect.X, _field.Bounds.Y + rect.Y, rect.Width, rect.Height)
         : null;
 
-    /// <summary>Where a swatch is drawn in the gutter, in the root's units (the checks click it).</summary>
-    internal RectangleF? SwatchBounds(CodeSwatch swatch) => _gutter.SwatchRect(swatch) is { } rect
-        ? new RectangleF(_gutter.Bounds.X + rect.X, _gutter.Bounds.Y + rect.Y, rect.Width, rect.Height)
+    /// <summary>Where an inline editor's square is drawn, in the root's units (the checks click it).</summary>
+    internal RectangleF? InlayBounds(CodeInlay inlay) => _field.InlayRect(inlay) is { } rect
+        ? new RectangleF(_field.Bounds.X + rect.X, _field.Bounds.Y + rect.Y, rect.Width, rect.Height)
         : null;
+
+    /// <summary>The color picker an inline editor opened; null if none is open.</summary>
+    internal ColorPicker? Picker => _picker is { IsOpen: true } ? _picker : null;
+
+    /// <summary>
+    /// Opens the color picker on a color written in the text (an inline
+    /// editor's click): each change writes <paramref name="format"/>'s text
+    /// over it, a drag undoing as one step.
+    /// </summary>
+    public void PickColor(int start, int length, Vector4 srgba, RectangleF at, Func<Vector4, string> format)
+    {
+        _picker?.Close();
+        if (Root is not { } root)
+        {
+            return;
+        }
+        _field.Select(start, start + length); // shows which value, and starts a new undo step
+        ColorPicker picker = new() { HasAlpha = true, Color = PropertyFields.Linear(srgba), Position = new Vector2(at.X, at.Bottom + 4) };
+        int current = length;
+        picker.ColorChanged += changed =>
+        {
+            string written = format(PropertyFields.Srgb(changed.Color));
+            Replace(start, current, written, merge: true);
+            current = written.Length;
+        };
+        _picker = picker;
+        picker.Open(root);
+    }
+
+    /// <summary>Closes what it opened: the color picker, the completion list.</summary>
+    public void CloseHelpers()
+    {
+        _picker?.Close();
+        _completions.Close();
+    }
+
+    // -----------------------------------------------------------------------
+    // Completion
+    // -----------------------------------------------------------------------
+
+    /// <summary>The completion list's choices as shown, filtered; empty while it's closed (the checks read it).</summary>
+    internal IReadOnlyList<CodeChoice> Completions => _completions.IsOpen ? _completions.Shown : [];
+
+    /// <summary>The chosen completion's index in <see cref="Completions"/>.</summary>
+    internal int CompletionIndex => _completions.Selected;
+
+    /// <summary>
+    /// Asks the language what fits at the caret and lists it, filtered by
+    /// what's typed of the word; closes the list if nothing does.
+    /// <paramref name="keepClosed"/>: only refilters an open list.
+    /// </summary>
+    internal void Complete(bool asked, bool keepClosed = false)
+    {
+        int caret = _field.CaretIndex;
+        string text = _field.Text;
+        if (_language?.Complete(text, caret, asked) is not { } completion || caret < completion.Start ||
+            caret > completion.Start + completion.Length || _field.SelectionLength > 0)
+        {
+            _completions.Close();
+            return;
+        }
+        string typed = text[completion.Start..caret];
+        List<CodeChoice> shown =
+        [
+            .. completion.Choices.Where(choice => choice.Label.StartsWith(typed, StringComparison.OrdinalIgnoreCase)),
+            .. completion.Choices.Where(choice => !choice.Label.StartsWith(typed, StringComparison.OrdinalIgnoreCase) &&
+                                                  choice.Label.Contains(typed, StringComparison.OrdinalIgnoreCase)),
+        ];
+        // Nothing fits, or what's typed is the only choice already.
+        if (shown.Count == 0 || (shown.Count == 1 && shown[0].Insert == text.Substring(completion.Start, completion.Length) && !asked))
+        {
+            _completions.Close();
+            return;
+        }
+        if (keepClosed && !_completions.IsOpen)
+        {
+            return;
+        }
+        _completions.Show(completion, shown);
+        InvalidateArrange();
+    }
+
+    /// <summary>Writes the chosen completion over the word it completes.</summary>
+    internal void AcceptCompletion(int index)
+    {
+        if (!_completions.IsOpen || index < 0 || index >= _completions.Shown.Count)
+        {
+            return;
+        }
+        CodeCompletion completion = _completions.Completion!;
+        CodeChoice choice = _completions.Shown[index];
+        _completions.Close();
+        _field.Replace(completion.Start, completion.Length, choice.Insert);
+        int caret = completion.Start + choice.Insert.Length;
+        _field.Select(caret, caret);
+    }
 
     // The text's top left, in the root's units.
     private Vector2 TextOrigin => new(_field.Bounds.X + _field.Padding.Left, _field.Bounds.Y + _field.Padding.Top);
@@ -169,6 +274,20 @@ internal sealed class CodeEditor : UIElement
         float gutter = _gutter.DesiredSize.X;
         _gutter.Arrange(new RectangleF(content.X, content.Y, gutter, content.Height));
         _scroll.Arrange(new RectangleF(content.X + gutter, content.Y, MathF.Max(content.Width - gutter, 0), content.Height));
+        // The completion list under the caret's line, or above it where there's no room below.
+        _completions.Measure(new Vector2(content.Width, content.Height));
+        Vector2 size = _completions.IsOpen ? _completions.DesiredSize : Vector2.Zero;
+        if (size == Vector2.Zero || _field.Layout is not { } layout || _completions.Completion is not { } completion)
+        {
+            _completions.Arrange(new RectangleF(content.X, content.Y, 0, 0));
+            return;
+        }
+        TextCaret at = layout.Caret(completion.Start);
+        Vector2 origin = TextOrigin;
+        float x = Math.Clamp(origin.X + at.X - 4, content.X, MathF.Max(content.Right - size.X, content.X));
+        float below = origin.Y + at.Top + at.Height + 2;
+        float y = below + size.Y <= content.Bottom || origin.Y + at.Top - size.Y - 2 < content.Y ? below : origin.Y + at.Top - size.Y - 2;
+        _completions.Arrange(new RectangleF(x, y, size.X, size.Y));
     }
 
     // Lines' indents: Tab puts two spaces at the caret, or before every selected line; Shift+Tab takes up to two away.
@@ -242,18 +361,55 @@ internal sealed class CodeEditor : UIElement
 
     private static Vector4 Muted => Shell.ThemeColor("muted");
 
+    private static Vector4 Edge => Shell.ThemeColor("edge");
+
     private static Vector4 Error => Shell.ThemeColor("error");
 
     /// <summary>The field: a multi-line text field with the editor's keys, drawing the owner's marks.</summary>
     private sealed class CodeText(CodeEditor editor) : TextField
     {
-        private const int ScancodeReturn = 40, ScancodeEscape = 41, ScancodeTab = 43, ScancodeKeypadEnter = 88;
+        private const int ScancodeReturn = 40, ScancodeEscape = 41, ScancodeTab = 43, ScancodeSpace = 44, ScancodeKeypadEnter = 88;
+        private const int ScancodePageUp = 75, ScancodePageDown = 78, ScancodeDown = 81, ScancodeUp = 82;
         private readonly Dictionary<CodeHint, ShapedText> _hintText = [];
         private float _hintsWidth;
+
+        private IReadOnlyList<CodeHint> Hints => editor._reading.Hints;
 
         protected override void OnKeyDown(KeyEvent e)
         {
             bool plain = (e.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Gui)) == 0;
+            CompletionList list = editor._completions;
+            if (list.IsOpen)
+            {
+                switch (e.Scancode)
+                {
+                    case ScancodeDown or ScancodeUp or ScancodePageDown or ScancodePageUp when plain:
+                        list.Move(e.Scancode switch
+                        {
+                            ScancodeDown => 1,
+                            ScancodeUp => -1,
+                            ScancodePageDown => CompletionList.Rows,
+                            _ => -CompletionList.Rows,
+                        });
+                        e.Handled = true;
+                        return;
+                    case ScancodeReturn or ScancodeKeypadEnter or ScancodeTab when plain:
+                        editor.AcceptCompletion(list.Selected);
+                        e.Handled = true;
+                        return;
+                    case ScancodeEscape:
+                        list.Close();
+                        e.Handled = true;
+                        return;
+                }
+            }
+            if (e.Scancode == ScancodeSpace && e.Modifiers == KeyModifiers.Ctrl)
+            {
+                editor.Complete(asked: true);
+                e.Handled = true;
+                return;
+            }
+            int caret = CaretIndex;
             switch (e.Scancode)
             {
                 case ScancodeTab when plain:
@@ -268,6 +424,27 @@ internal sealed class CodeEditor : UIElement
                     return; // the file's text isn't put back: Escape goes on
             }
             base.OnKeyDown(e);
+            // The caret moved off the word: the list goes (typing and deleting refilter it).
+            if (list.IsOpen && CaretIndex != caret && list.Completion is { } open &&
+                (CaretIndex < open.Start || CaretIndex > open.Start + open.Length))
+            {
+                list.Close();
+            }
+        }
+
+        protected override void OnTextInput(TextInputEvent e)
+        {
+            base.OnTextInput(e);
+            if (!editor._completions.IsOpen)
+            {
+                editor.Complete(asked: false);
+            }
+        }
+
+        protected override void OnLostFocus(UIEvent e)
+        {
+            editor._completions.Close();
+            base.OnLostFocus(e);
         }
 
         // Focused from code or by Tab: the caret stays where it was, rather than selecting everything.
@@ -283,7 +460,7 @@ internal sealed class CodeEditor : UIElement
         {
             Vector2 size = base.MeasureCore(available);
             _hintsWidth = 0;
-            foreach (CodeHint hint in editor._hints)
+            foreach (CodeHint hint in Hints)
             {
                 if (HintRect(hint) is { } rect)
                 {
@@ -302,25 +479,24 @@ internal sealed class CodeEditor : UIElement
                 canvas.FillRect(new Vector2(0, origin.Y + line.Top), new Vector2(ActualSize.X, line.Height), Error with { W = 0.16f });
             }
             base.OnDraw(canvas);
-            if (Layout is not { } layout)
+            // Inline editors: a square of the color in its gap; a checkerboard under one that isn't opaque.
+            foreach (CodeInlay inlay in editor._reading.Inlays)
             {
-                return;
-            }
-            // Colors underlined in their own color.
-            foreach (CodeSwatch swatch in editor._swatches)
-            {
-                if (swatch.Start + swatch.Length > Text.Length)
+                if (InlayRect(inlay) is not { } rect)
                 {
                     continue;
                 }
-                TextCaret from = layout.Caret(swatch.Start), to = layout.Caret(swatch.Start + swatch.Length);
-                if (MathF.Abs(from.Top - to.Top) > 0.5f)
+                Vector2 at = new(rect.X, rect.Y), size = new(rect.Width, rect.Height);
+                if (inlay.Color.W < 1)
                 {
-                    continue;
+                    canvas.FillRect(at, size, new Vector4(1, 1, 1, 1), 2);
+                    canvas.FillRect(at, size / 2, new Vector4(0.75f, 0.75f, 0.75f, 1));
+                    canvas.FillRect(at + size / 2, size / 2, new Vector4(0.75f, 0.75f, 0.75f, 1));
                 }
-                canvas.FillRect(origin + new Vector2(from.X, from.Top + from.Height - 2), new Vector2(to.X - from.X, 2), swatch.Color with { W = 1 });
+                canvas.FillRect(at, size, inlay.Color, 2);
+                canvas.StrokeRect(at, size, Muted, 1, new Vector4(2));
             }
-            foreach (CodeHint hint in editor._hints)
+            foreach (CodeHint hint in Hints)
             {
                 if (HintRect(hint) is { } rect && _hintText.TryGetValue(hint, out ShapedText? shaped) && shaped.Layout is { } text)
                 {
@@ -328,6 +504,18 @@ internal sealed class CodeEditor : UIElement
                     canvas.DrawText(text, new Vector2(rect.X + 4, rect.Y), Muted);
                 }
             }
+        }
+
+        // An inline editor's square in the field's own units: in the gap before its character.
+        internal RectangleF? InlayRect(CodeInlay inlay)
+        {
+            if (Layout is not { } layout || inlay.Index < 0 || inlay.Index > Text.Length)
+            {
+                return null;
+            }
+            TextCaret caret = layout.Caret(inlay.Index);
+            float x = Padding.Left - ScrollX + caret.X - InlayWidth + (InlayWidth - InlaySize) / 2 - 1;
+            return new RectangleF(x, Padding.Top + caret.Top + (caret.Height - InlaySize) / 2, InlaySize, InlaySize);
         }
 
         // A hint's place in the field's own units: after its line's end; null if its line isn't there.
@@ -339,7 +527,7 @@ internal sealed class CodeEditor : UIElement
             }
             if (!_hintText.TryGetValue(hint, out ShapedText? shaped))
             {
-                foreach (CodeHint gone in _hintText.Keys.Where(each => !editor._hints.Contains(each)).ToList())
+                foreach (CodeHint gone in _hintText.Keys.Where(each => !Hints.Contains(each)).ToList())
                 {
                     _hintText[gone].Detach();
                     _hintText.Remove(gone);
@@ -357,15 +545,22 @@ internal sealed class CodeEditor : UIElement
 
         protected override void OnPointerDown(PointerEvent e)
         {
+            editor._completions.Close();
             if (e.Button == PointerButton.Left)
             {
                 Vector2 at = e.Position - new Vector2(Bounds.X, Bounds.Y);
-                foreach (CodeHint hint in editor._hints)
+                if (InlayAt(at) is { } inlay && InlayRect(inlay) is { } square)
+                {
+                    e.Handled = true;
+                    inlay.Clicked(editor, new RectangleF(Bounds.X + square.X, Bounds.Y + square.Y, square.Width, square.Height));
+                    return;
+                }
+                foreach (CodeHint hint in Hints)
                 {
                     if (HintRect(hint) is { } rect && rect.Contains(at.X, at.Y))
                     {
                         e.Handled = true;
-                        hint.Clicked(new RectangleF(Bounds.X + rect.X, Bounds.Y + rect.Y, rect.Width, rect.Height));
+                        hint.Clicked(editor, new RectangleF(Bounds.X + rect.X, Bounds.Y + rect.Y, rect.Width, rect.Height));
                         return;
                     }
                 }
@@ -376,10 +571,14 @@ internal sealed class CodeEditor : UIElement
         protected override void OnPointerMove(PointerEvent e)
         {
             Vector2 at = e.Position - new Vector2(Bounds.X, Bounds.Y);
-            CodeHint? over = editor._hints.FirstOrDefault(hint => HintRect(hint) is { } rect && rect.Contains(at.X, at.Y));
-            ToolTip = over?.ToolTip ?? "";
+            ToolTip = InlayAt(at)?.ToolTip
+                      ?? Hints.FirstOrDefault(hint => HintRect(hint) is { } rect && rect.Contains(at.X, at.Y))?.ToolTip
+                      ?? "";
             base.OnPointerMove(e);
         }
+
+        private CodeInlay? InlayAt(Vector2 at) => editor._reading.Inlays.FirstOrDefault(inlay =>
+            InlayRect(inlay) is { } rect && RectangleF.Inflate(rect, 2, 2).Contains(at.X, at.Y));
 
         protected override void OnDetached(UIRoot root)
         {
@@ -392,7 +591,7 @@ internal sealed class CodeEditor : UIElement
         }
     }
 
-    /// <summary>Line numbers, the wrong line marked, and the colors' swatches; scrolled with the text.</summary>
+    /// <summary>Line numbers and the wrong line marked; scrolled with the text.</summary>
     private sealed class Gutter(CodeEditor editor) : UIElement
     {
         private readonly ShapedText _numbers = new() { Loaded = MonoFont };
@@ -400,9 +599,6 @@ internal sealed class CodeEditor : UIElement
         private int _digits;
 
         private int Lines => editor._field.Text.Count(c => c == '\n') + 1;
-
-        private int SwatchColumns => editor._swatches.Count == 0 ? 0
-            : Math.Min(editor._swatches.GroupBy(swatch => LineOf(swatch.Start)).Max(line => line.Count()), SwatchesPerLine);
 
         private float NumbersWidth => _numbers.Layout?.Size.X ?? 0;
 
@@ -417,8 +613,7 @@ internal sealed class CodeEditor : UIElement
                     line.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(digits)));
             }
             _numbers.Shape(this, GlyphRendering.Exact, _numbersText, 0);
-            int columns = SwatchColumns;
-            return new Vector2(8 + NumbersWidth + (columns > 0 ? 6 + columns * SwatchStep : 0) + 8, 0);
+            return new Vector2(8 + NumbersWidth + 12, 0);
         }
 
         protected override void OnDraw(Canvas canvas)
@@ -434,79 +629,149 @@ internal sealed class CodeEditor : UIElement
             {
                 canvas.DrawText(numbers, new Vector2(8, top), Muted);
             }
-            foreach (CodeSwatch swatch in editor._swatches)
+            canvas.PopClip();
+        }
+
+        protected override void OnDetached(UIRoot root) => _numbers.Detach();
+    }
+
+    /// <summary>
+    /// The completion list, over the text under the caret: drawn by the
+    /// editor rather than a popup, so the field keeps the keyboard while
+    /// it's open. Up and Down choose, Enter or Tab writes the choice, a
+    /// click on a row does too.
+    /// </summary>
+    private sealed class CompletionList(CodeEditor editor) : UIElement
+    {
+        internal const int Rows = 8;
+        private const float Pad = 6, Gap = 16;
+        private readonly ShapedText _labels = new() { Loaded = MonoFont }, _details = new() { Loaded = MonoFont };
+        private int _first;
+
+        public CodeCompletion? Completion { get; private set; }
+
+        public IReadOnlyList<CodeChoice> Shown { get; private set; } = [];
+
+        public int Selected { get; private set; }
+
+        public bool IsOpen => Completion is not null;
+
+        public void Show(CodeCompletion completion, IReadOnlyList<CodeChoice> shown)
+        {
+            bool same = Completion is not null && Selected < Shown.Count && Selected < shown.Count && Shown[Selected] == shown[Selected];
+            Completion = completion;
+            Shown = shown;
+            if (!same)
             {
-                if (SwatchRect(swatch) is { } rect)
-                {
-                    Vector2 at = new(rect.X, rect.Y), size = new(rect.Width, rect.Height);
-                    canvas.FillRect(at, size, swatch.Color with { W = 1 }, 2);
-                    canvas.StrokeRect(at, size, Muted, 1, new Vector4(2));
-                }
+                Selected = 0;
+                _first = 0;
+            }
+            Selected = Math.Min(Selected, shown.Count - 1);
+            Reveal();
+            InvalidateMeasure();
+        }
+
+        public void Close()
+        {
+            if (Completion is null)
+            {
+                return;
+            }
+            Completion = null;
+            Shown = [];
+            InvalidateMeasure();
+            editor.InvalidateArrange();
+        }
+
+        public void Move(int by)
+        {
+            Selected = Math.Clamp(Selected + by, 0, Shown.Count - 1);
+            Reveal();
+            InvalidateMeasure();
+        }
+
+        private void Reveal() => _first = Math.Clamp(_first, Math.Max(Selected - Rows + 1, 0), Selected);
+
+        private IEnumerable<CodeChoice> Visible => Shown.Skip(_first).Take(Rows);
+
+        protected override Vector2 MeasureCore(Vector2 available)
+        {
+            if (!IsOpen)
+            {
+                return Vector2.Zero;
+            }
+            TextLayout? labels = _labels.Shape(this, GlyphRendering.Exact, string.Join('\n', Visible.Select(choice => choice.Label)), 0);
+            TextLayout? details = _details.Shape(this, GlyphRendering.Exact, string.Join('\n', Visible.Select(choice => choice.Detail)), 0);
+            if (labels is null)
+            {
+                return Vector2.Zero;
+            }
+            float width = labels.Size.X + (details is { Size.X: > 0 } ? Gap + details.Size.X : 0);
+            return new Vector2(MathF.Min(MathF.Max(width, 120) + Pad * 2, MathF.Max(available.X, 120)), labels.Size.Y + Pad);
+        }
+
+        protected override void OnDraw(Canvas canvas)
+        {
+            if (!IsOpen || _labels.Layout is not { } labels)
+            {
+                return;
+            }
+            canvas.FillRect(Vector2.Zero, ActualSize, Shell.ThemeColor("panel"), 4);
+            canvas.StrokeRect(Vector2.Zero, ActualSize, Edge, 1, new Vector4(4));
+            canvas.PushClip(Vector2.Zero, ActualSize);
+            int row = Selected - _first;
+            if (row >= 0 && row < labels.LineCount)
+            {
+                TextLine line = labels.Line(row);
+                canvas.FillRect(new Vector2(2, Pad / 2 + line.Top), new Vector2(ActualSize.X - 4, line.Height), Shell.ThemeColor("selection"), 3);
+            }
+            canvas.DrawText(labels, new Vector2(Pad, Pad / 2), Shell.ThemeColor("text"));
+            if (_details.Layout is { } details)
+            {
+                canvas.DrawText(details, new Vector2(ActualSize.X - Pad - details.Size.X, Pad / 2), Muted);
             }
             canvas.PopClip();
         }
 
-        // A swatch's place in the gutter's own units: the first few on a line, side by side; null for others.
-        internal RectangleF? SwatchRect(CodeSwatch swatch)
+        /// <summary>The row a point in the root's units is over, as an index into <see cref="Shown"/>; -1 for none.</summary>
+        internal int RowAt(Vector2 point)
         {
-            if (editor._field.Layout is not { } layout)
+            if (_labels.Layout is not { } labels)
             {
-                return null;
+                return -1;
             }
-            int line = LineOf(swatch.Start);
-            if (line >= layout.LineCount)
+            float y = point.Y - Bounds.Y - Pad / 2;
+            for (int i = 0; i < labels.LineCount; ++i)
             {
-                return null;
-            }
-            int column = 0;
-            foreach (CodeSwatch other in editor._swatches)
-            {
-                if (other == swatch)
+                TextLine line = labels.Line(i);
+                if (y >= line.Top && y < line.Top + line.Height)
                 {
-                    break;
-                }
-                if (LineOf(other.Start) == line)
-                {
-                    ++column;
+                    return _first + i;
                 }
             }
-            if (column >= SwatchesPerLine)
-            {
-                return null;
-            }
-            TextLine shown = layout.Line(line);
-            float top = editor.TextOrigin.Y - Bounds.Y + shown.Top + (shown.Height - SwatchSize) / 2;
-            return new RectangleF(8 + NumbersWidth + 6 + column * SwatchStep, top, SwatchSize, SwatchSize);
+            return -1;
         }
-
-        private int LineOf(int index) => ThemeText.LineOf(editor._field.Text, index);
 
         protected override void OnPointerDown(PointerEvent e)
         {
-            if (e.Button != PointerButton.Left)
+            if (e.Button == PointerButton.Left && RowAt(e.Position) is var row and >= 0)
             {
-                return;
-            }
-            Vector2 at = e.Position - new Vector2(Bounds.X, Bounds.Y);
-            foreach (CodeSwatch swatch in editor._swatches)
-            {
-                if (SwatchRect(swatch) is { } rect && RectangleF.Inflate(rect, 2, 2).Contains(at.X, at.Y))
-                {
-                    e.Handled = true;
-                    swatch.Clicked(new RectangleF(Bounds.X + rect.X, Bounds.Y + rect.Y, rect.Width, rect.Height));
-                    return;
-                }
+                e.Handled = true;
+                editor.AcceptCompletion(row);
             }
         }
 
-        protected override void OnPointerMove(PointerEvent e)
+        protected override void OnPointerWheel(PointerEvent e)
         {
-            Vector2 at = e.Position - new Vector2(Bounds.X, Bounds.Y);
-            CodeSwatch? over = editor._swatches.FirstOrDefault(swatch =>
-                SwatchRect(swatch) is { } rect && RectangleF.Inflate(rect, 2, 2).Contains(at.X, at.Y));
-            ToolTip = over?.ToolTip ?? "";
+            _first = Math.Clamp(_first - (int)MathF.Round(e.Wheel.Y), 0, Math.Max(Shown.Count - Rows, 0));
+            InvalidateMeasure();
+            e.Handled = true;
         }
 
-        protected override void OnDetached(UIRoot root) => _numbers.Detach();
+        protected override void OnDetached(UIRoot root)
+        {
+            _labels.Detach();
+            _details.Detach();
+        }
     }
 }

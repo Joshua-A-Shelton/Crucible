@@ -3,6 +3,9 @@ using System.Text;
 
 namespace Crucible.Text;
 
+/// <summary>Empty space in a layout before the character at <see cref="Index"/>, <see cref="Width"/> logical pixels wide.</summary>
+internal readonly record struct TextGap(int Index, float Width);
+
 /// <summary>
 /// Text shaped and broken into lines natively (ADR 0057), kept there for
 /// measuring, hit testing, and drawing: shape once, and again only when the
@@ -32,6 +35,23 @@ public sealed class TextLayout : IDisposable
     /// </summary>
     public static TextLayout Shape(FontHandle font, in TextStyle style, string text, float wrapWidth = 0) =>
         new(Api.ShapeText(font, style, text, wrapWidth), text, style, wrapWidth);
+
+    /// <summary>As <see cref="Shape"/>, with empty space before some characters (ADR 0176): gaps by index, in order.</summary>
+    internal static TextLayout Shape(FontHandle font, in TextStyle style, string text, float wrapWidth, ReadOnlySpan<TextGap> gaps)
+    {
+        if (gaps.IsEmpty)
+        {
+            return Shape(font, style, text, wrapWidth);
+        }
+        uint[] offsets = new uint[gaps.Length];
+        float[] widths = new float[gaps.Length];
+        for (int i = 0; i < gaps.Length; ++i)
+        {
+            offsets[i] = (uint)System.Text.Encoding.UTF8.GetByteCount(text.AsSpan(0, Math.Clamp(gaps[i].Index, 0, text.Length)));
+            widths[i] = gaps[i].Width;
+        }
+        return new(Api.ShapeTextWithGaps(font, style, text, wrapWidth, offsets, widths), text, style, wrapWidth);
+    }
 
     public string Text { get; }
 
@@ -87,5 +107,5 @@ public sealed class TextLayout : IDisposable
     // Native positions are UTF-8 byte offsets.
     private int IndexOf(uint offset) => Encoding.UTF8.GetCharCount(_utf8.AsSpan(0, (int)Math.Min(offset, (uint)_utf8.Length)));
 
-    private uint OffsetOf(int index) => (uint)Encoding.UTF8.GetByteCount(Text.AsSpan(0, Math.Clamp(index, 0, Text.Length)));
+    internal uint OffsetOf(int index) => (uint)Encoding.UTF8.GetByteCount(Text.AsSpan(0, Math.Clamp(index, 0, Text.Length)));
 }

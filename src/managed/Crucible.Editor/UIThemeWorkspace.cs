@@ -9,10 +9,11 @@ using Crucible.UI;
 namespace Crucible.Editor;
 
 /// <summary>
-/// A UI theme edited as text (ADR 0174, replacing ADR 0173's form): its
-/// tab, opened from a <c>.crstyle</c>, one per theme. On the left the
-/// file's text in a <see cref="CodeEditor"/>, its colors with swatches to
-/// pick them and its fonts named; in the middle the theme live on Controls
+/// A UI theme edited as text (ADRs 0174, 0176; replacing ADR 0173's form):
+/// its tab, opened from a <c>.crstyle</c>, one per theme. On the left the
+/// file's text in a <see cref="CodeEditor"/> speaking
+/// <see cref="ThemeLanguage"/> (highlighted, colors with squares to pick
+/// them, fonts named, completions); in the middle the theme live on Controls
 /// or a project layout, re-read as you type, zoomable; on the right the
 /// Applied Styles of the element last clicked in the preview, each taking
 /// the caret to its style. The text is saved as typed, comments and all.
@@ -32,11 +33,12 @@ internal sealed class UIThemeWorkspace : Workspace
     private string? _themeProblem;
     private bool _foreignId; // the text's $guid isn't the asset's
     private string _shownFor = "\0";
-    private ColorPicker? _picker;
 
     public UIThemeWorkspace(Shell shell) : base(TitleOf(shell, Opening?.Asset ?? AssetId.None))
     {
         _shell = shell;
+        Language = new ThemeLanguage(shell);
+        Editor.Language = Language;
         Preview = new UIThemePreview(this);
         _problem.Classes.Add("warning");
         _show.ToolTip = "What the preview shows: every control, or a layout of the project";
@@ -84,6 +86,9 @@ internal sealed class UIThemeWorkspace : Workspace
 
     internal UIThemePreview Preview { get; }
 
+    /// <summary>The text's language: its colors, fonts, and completions.</summary>
+    internal ThemeLanguage Language { get; }
+
     /// <summary>The file's path under Assets.</summary>
     internal string Path { get; }
 
@@ -130,8 +135,8 @@ internal sealed class UIThemeWorkspace : Workspace
         }
     }
 
-    /// <summary>The color picker a swatch opened; null if none is open.</summary>
-    internal ColorPicker? Picker => _picker is { IsOpen: true } ? _picker : null;
+    /// <summary>The color picker a color's square opened; null if none is open.</summary>
+    internal ColorPicker? Picker => Editor.Picker;
 
     /// <summary>One tab per theme.</summary>
     public override bool AllowsSeveral => true;
@@ -173,7 +178,7 @@ internal sealed class UIThemeWorkspace : Workspace
 
     public override void Closed()
     {
-        _picker?.Close();
+        Editor.CloseHelpers();
         Preview.Dispose();
         base.Closed();
     }
@@ -199,8 +204,6 @@ internal sealed class UIThemeWorkspace : Workspace
         _themeProblem = error is null ? null
             : at is { } where ? $"Line {ThemeText.LineOf(text, where) + 1}: {error.Message}"
             : error.Message;
-        Editor.Swatches = Swatches();
-        Editor.Hints = FontHints(text);
         ShowProblem();
         FillApplied();
         Preview.InvalidateVisual();
@@ -236,139 +239,6 @@ internal sealed class UIThemeWorkspace : Workspace
         _layouts = layouts;
         _show.Options = ["Controls", .. layouts];
         _show.SelectedIndex = Math.Max(layouts.IndexOf(showing) + 1, 0);
-    }
-
-    // -----------------------------------------------------------------------
-    // Colors: a swatch for each color written, or token naming one
-    // -----------------------------------------------------------------------
-
-    private List<CodeSwatch> Swatches()
-    {
-        List<CodeSwatch> swatches = [];
-        foreach (ThemeValue value in _map.Values)
-        {
-            if (value.Text is not { } written || value.Section is not ("Tokens" or "Set"))
-            {
-                continue;
-            }
-            if (written.StartsWith('#') && ColorPicker.TryParseHex(written, out Vector4 srgba))
-            {
-                int start = value.ValueStart, length = value.ValueLength;
-                swatches.Add(new CodeSwatch(start, length, srgba, $"{value.Name}: {written} (click to pick)",
-                    rect => PickColor(start, length, srgba, rect)));
-            }
-            else if (written.StartsWith('@') && ResolveColor(written, []) is { } resolved && TokenValue(written) is { } token)
-            {
-                swatches.Add(new CodeSwatch(value.ValueStart, value.ValueLength, resolved,
-                    $"{value.Name}: {written} (click to go to @{token.Name})", _ => Editor.SelectAt(token.ValueStart, token.ValueLength)));
-            }
-        }
-        return swatches;
-    }
-
-    // The token a reference names ("@accent" or "@accent/50%"); null if the text has none by that name.
-    private ThemeValue? TokenValue(string reference)
-    {
-        string name = reference[1..].Split('/')[0];
-        return _map.Values.FirstOrDefault(value => value.Section == "Tokens" && value.Name == name);
-    }
-
-    // A reference's color, through tokens naming tokens, at its opacity; null if it isn't one.
-    private Vector4? ResolveColor(string reference, HashSet<string> seen)
-    {
-        if (TokenValue(reference) is not { Text: { } inner } token || !seen.Add(token.Name))
-        {
-            return null;
-        }
-        Vector4? color = inner.StartsWith('#') && ColorPicker.TryParseHex(inner, out Vector4 srgba) ? srgba
-            : inner.StartsWith('@') ? ResolveColor(inner, seen)
-            : null;
-        int slash = reference.IndexOf('/');
-        if (color is { } found && slash > 0 &&
-            float.TryParse(reference[(slash + 1)..].TrimEnd('%'), NumberStyles.Float, CultureInfo.InvariantCulture, out float percent))
-        {
-            return found with { W = found.W * percent / 100 };
-        }
-        return color;
-    }
-
-    /// <summary>
-    /// Opens the color picker on a color written in the text (a swatch's
-    /// click): each change rewrites it in place, a drag undoing as one step.
-    /// </summary>
-    internal void PickColor(int start, int length, Vector4 srgba, RectangleF at)
-    {
-        _picker?.Close();
-        if (Editor.Root is not { } root)
-        {
-            return;
-        }
-        string original = Editor.Text.Substring(start, Math.Min(length, Editor.Text.Length - start));
-        bool shortForm = original.Length == 9; // "#rrggbb" with its quotes: kept so while opaque
-        Editor.Field.Select(start, start + length); // shows which value, and starts a new undo step
-        ColorPicker picker = new() { HasAlpha = true, Color = PropertyFields.Linear(srgba), Position = new Vector2(at.X, at.Bottom + 4) };
-        int current = length;
-        picker.ColorChanged += changed =>
-        {
-            string hex = PropertyFields.Hex(PropertyFields.Srgb(changed.Color));
-            if (shortForm && hex.EndsWith("ff", StringComparison.Ordinal))
-            {
-                hex = hex[..7];
-            }
-            string quoted = "\"" + hex + "\"";
-            Editor.Replace(start, current, quoted, merge: true);
-            current = quoted.Length;
-        };
-        _picker = picker;
-        picker.Open(root);
-    }
-
-    // -----------------------------------------------------------------------
-    // Fonts: a style's Font named after its file, a click choosing another
-    // -----------------------------------------------------------------------
-
-    private List<CodeHint> FontHints(string text)
-    {
-        List<CodeHint> hints = [];
-        foreach (ThemeValue value in _map.Values)
-        {
-            if (value.Section != "Set" || value.Name != "Font" || value.Text is not { } written)
-            {
-                continue;
-            }
-            AssetEntry? font = AssetId.TryParse(written, out AssetId id) ? _shell.Database?.Find(id) : null;
-            string shown = font is not null ? System.IO.Path.GetFileName(font.Path)
-                : written.Length == 0 ? "Choose a font…"
-                : "Not a font in the project: choose one…";
-            int start = value.ValueStart, length = value.ValueLength;
-            hints.Add(new CodeHint(ThemeText.LineOf(text, value.ValueStart), shown, "Click to choose a font from the project",
-                rect => ChooseFont(start, length, rect)));
-        }
-        return hints;
-    }
-
-    /// <summary>The fonts in the project, by path: what a font hint's menu lists.</summary>
-    internal IReadOnlyList<AssetEntry> Fonts => _shell.Database is { } database
-        ? [.. database.Assets.Where(asset => asset.Importer == "Font").OrderBy(asset => asset.Path, StringComparer.Ordinal)]
-        : [];
-
-    /// <summary>Writes a font's GUID over a Font value in the text (a font hint's menu does).</summary>
-    internal void SetFont(int start, int length, AssetEntry font) => Editor.Replace(start, length, "\"" + font.Id + "\"");
-
-    private void ChooseFont(int start, int length, RectangleF at)
-    {
-        ContextMenu menu = new();
-        IReadOnlyList<AssetEntry> fonts = Fonts;
-        if (fonts.Count == 0)
-        {
-            MenuItem none = menu.Add("No fonts in the project: add a .ttf or .otf to Assets", () => { });
-            none.State |= UIState.Disabled;
-        }
-        foreach (AssetEntry font in fonts)
-        {
-            menu.Add(font.Path, () => SetFont(start, length, font));
-        }
-        menu.Open(Editor, new Vector2(at.X, at.Bottom));
     }
 
     // -----------------------------------------------------------------------

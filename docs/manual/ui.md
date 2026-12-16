@@ -207,8 +207,9 @@ public sealed class HealthBar : UIElement
 ```
 
 `Canvas` draws filled and stroked rectangles (solid or gradient, a radius
-per corner), images and nine-slices, text, lines and polylines, and
-shadows, with clip and transform stacks. Colours are sRGB with straight
+per corner), images and nine-slices, text (parts of it in their own
+colours, given as `TextSpanColor`s), lines and polylines, and shadows,
+with clip and transform stacks. Colours are sRGB with straight
 alpha. A new **panel** type overrides `MeasureCore` and `ArrangeCore`
 instead.
 
@@ -494,10 +495,11 @@ Build Settings chooses it as the UI Theme.
 The theme is edited as text, the same JSON as §10.4, with the game's UI
 drawn beside it as you type:
 
-- **Left, the text,** in a monospaced font with line numbers. Tab indents
-  two spaces (Shift+Tab takes them away) and Enter keeps the line's
-  indent. Comments and layout are yours: saving writes the text exactly as
-  it is.
+- **Left, the text,** in a monospaced font with line numbers, coloured
+  by what each part is: keys, selectors, `@token`s, strings, numbers,
+  comments. Tab indents two spaces (Shift+Tab takes them away) and Enter
+  keeps the line's indent. Comments and layout are yours: saving writes
+  the text exactly as it is.
 - **Middle, the preview:** the theme over the default theme, as the game
   gets it, at the chosen screen size. It shows **Controls**, a page of
   every control beside a disabled copy (with a panel holding a `title`
@@ -516,10 +518,17 @@ drawn beside it as you type:
 
 The text helps with what's awkward to type:
 
-- **Colors** written in hex, or tokens naming one, are underlined in their
-  color, with a swatch beside the line number. Click a hex color's swatch
-  for the color picker, which rewrites the value as you pick (undone as
-  one step); a token's swatch takes you to the token.
+- **Completion:** as you type a key or a value, a list of what fits there
+  opens under it, narrowed as you type: the file's and a style's keys,
+  the properties the selector's control has (with what each holds),
+  controls and `:states` in a selector, an enum's values, the project's
+  fonts, and the file's tokens after `@`. Up and Down choose, Enter or Tab
+  writes the choice (closing a key with its `":`), Escape closes the list.
+  **Ctrl+Space** opens it anywhere.
+- **Colors** written in hex, or tokens naming one, have a small square of
+  their color just before them. Click a hex color's square for the color
+  picker, which rewrites the value as you pick (undone as one step); a
+  token's square takes you to the token.
 - **Fonts:** a `Font` value shows its file's name after the line. Click it
   to choose one of the project's fonts, which writes its GUID.
 - **Mistakes:** while the text doesn't read as a theme, the preview keeps

@@ -11,12 +11,15 @@ namespace Crucible.UI;
 internal sealed class ShapedText
 {
     private TextLayout? _layout;
-    private (ulong Font, float Size, float Scale, GlyphRendering Rendering, float WrapWidth, string Text) _shaped;
+    private (ulong Font, float Size, float Scale, GlyphRendering Rendering, float WrapWidth, string Text, TextGap[] Gaps) _shaped;
     private AssetId _fontId;
     private FontHandle _acquired;
 
     /// <summary>A font loaded in code (an icon font, ADR 0124), used instead of the element's Font; none for that.</summary>
     public FontHandle Loaded { get; set; }
+
+    /// <summary>Empty space before some characters (ADR 0176), in order; shaped again when set to a different array.</summary>
+    public TextGap[] Gaps { get; set; } = [];
 
     /// <summary>The text as last shaped; null without a font.</summary>
     public TextLayout? Layout => _layout;
@@ -35,7 +38,7 @@ internal sealed class ShapedText
             return null;
         }
         var wanted = (((ulong)font.Index << 32) | font.Generation, element.FontSize, element.Root?.Scale ?? 1, rendering,
-            wrapWidth, text);
+            wrapWidth, text, Gaps);
         if (_layout is null || wanted != _shaped)
         {
             Drop();
@@ -44,7 +47,7 @@ internal sealed class ShapedText
                 Size = wanted.Item2,
                 Scale = wanted.Item3,
                 Rendering = wanted.Item4,
-            }, text, wrapWidth);
+            }, text, wrapWidth, Gaps);
             _shaped = wanted;
         }
         return _layout;

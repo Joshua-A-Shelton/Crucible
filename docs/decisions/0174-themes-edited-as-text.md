@@ -2,7 +2,9 @@
 
 **Status:** Accepted (2026-12-16), the owner's choices; names settled
 (docs/naming.md). Supersedes ADR 0173's theme editor form. How the
-previews zoom and pan (decision 4) is superseded by ADR 0175.
+previews zoom and pan (decision 4) is superseded by ADR 0175; the color
+helpers in decision 3 (gutter swatches, underlines) by ADR 0176's inline
+squares.
 
 ## Context
 

@@ -10,25 +10,27 @@ using V = Crucible.Editor.ViewportChecks;
 namespace Crucible.Editor;
 
 /// <summary>
-/// The UI theme tab checking itself (ADR 0174), for CTest's
+/// The UI theme tab checking itself (ADRs 0174, 0176), for CTest's
 /// launcher.jit.ui-theme: run with the Diorama's project and
 /// <c>--game-arg check-ui-theme=&lt;folder&gt;</c>. On a copy: Create makes
 /// a theme and opens its text, the project's theme unchanged; the preview
 /// says it has no font until the text gives one; a theme typed in shows on
-/// Controls, red, and green under the pointer; colors get swatches and the
-/// font its file's name; a click lists the Applied Styles and goes to a
-/// style's line; a mistake marks its line and keeps the last good theme;
-/// Tab and Enter indent; the picker rewrites a color, a drag undoing as
-/// one; the preview zooms; Ctrl+S saves the text as typed, comments and
+/// Controls, red, and green under the pointer; its parts are highlighted,
+/// colors get squares in the text and the font its file's name; a click
+/// lists the Applied Styles and goes to a style's line; a mistake marks its
+/// line and keeps the last good theme; Tab and Enter indent; completion as
+/// typed and on Ctrl+Space; a color's square opens the picker, which
+/// rewrites it, a drag undoing as one; the preview pans and zooms; Ctrl+S saves the text as typed, comments and
 /// all; a change on disk is read again; a project layout in the preview;
 /// the layout editor's Open Theme and zoom; Assets' menu items. The window
-/// is saved as ui-theme.png.
+/// is saved as ui-theme.png, and with the completion list open as
+/// ui-theme-completion.png.
 /// </summary>
 [System(Phases.RenderPrepare)]
 internal sealed class UIThemeWorkspaceChecks : GameSystem
 {
     private const string FontGuid = "4c8e2a61-3f9d-4b07-a5e1-6d2c9b8f0a13";
-    private const int ScancodeReturn = 40, ScancodeTab = 43, ScancodeSpace = 44;
+    private const int ScancodeReturn = 40, ScancodeEscape = 41, ScancodeTab = 43, ScancodeSpace = 44, ScancodeDown = 81;
 
     // A theme as someone would type it: a comment, a token, a font for everything, buttons red, green when hovered.
     private const string Typed = $$"""
@@ -150,11 +152,35 @@ internal sealed class UIThemeWorkspaceChecks : GameSystem
         yield return 4;
         Check(tab.Problem.Length == 0 && editor.ErrorLine is null && tab.IsDirty && tab.HasUnsavedChanges,
             "a theme typed in reads: nothing to say, the tab marked unsaved", tab.Problem);
-        Check(editor.Swatches.Count == 3 && editor.Swatches.Select(swatch => swatch.ToolTip).Count(tip => tip.Contains("@accent", StringComparison.Ordinal)) == 1,
-            "a swatch for each color: the token, the style using it, and the hover color",
-            string.Join(" | ", editor.Swatches.Select(swatch => swatch.ToolTip)));
-        Check(editor.Hints is [{ Text: Shell.StarterFont, Line: 7 }], "the font's GUID is named by its file",
-            string.Join(" | ", editor.Hints.Select(hint => $"{hint.Line}: {hint.Text}")));
+        IReadOnlyList<CodeInlay> inlays = editor.Reading.Inlays;
+        Check(inlays.Count == 3 && inlays.Select(inlay => inlay.ToolTip).Count(tip => tip.Contains("@accent", StringComparison.Ordinal)) == 1,
+            "a square for each color: the token, the style using it, and the hover color",
+            string.Join(" | ", inlays.Select(inlay => inlay.ToolTip)));
+        Check(editor.Reading.Hints is [{ Text: Shell.StarterFont, Line: 7 }], "the font's GUID is named by its file",
+            string.Join(" | ", editor.Reading.Hints.Select(hint => $"{hint.Line}: {hint.Text}")));
+        // Highlighting: each part by what it is to a theme.
+        CodeTokenKind? KindAt(string written) => editor.Reading.Tokens
+            .Where(token => token.Start == editor.Text.IndexOf(written, StringComparison.Ordinal)).Select(token => (CodeTokenKind?)token.Kind).FirstOrDefault();
+        Check(KindAt("// The game's look.") == CodeTokenKind.Comment && KindAt("\"Tokens\"") == CodeTokenKind.Property &&
+              KindAt("\"Button:hover\"") == CodeTokenKind.Selector && KindAt("\"@accent\"") == CodeTokenKind.Reference &&
+              KindAt("\"#10e010\"") == CodeTokenKind.String && KindAt("{") == CodeTokenKind.Punctuation &&
+              editor.Field.SpanColors.Length == editor.Reading.Tokens.Count,
+            "comments, keys, selectors, @tokens, strings, and punctuation are each colored",
+            $"{KindAt("// The game's look.")} {KindAt("\"Tokens\"")} {KindAt("\"Button:hover\"")} {KindAt("\"@accent\"")} {KindAt("\"#10e010\"")}");
+        // The square sits in a gap before the value: the text after it moved aside.
+        int hex = editor.Text.IndexOf("\"#10e010\"", StringComparison.Ordinal);
+        CodeInlay? hoverSquare = inlays.FirstOrDefault(inlay => inlay.Index == hex);
+        if (editor.Field.Layout is { } shaped && hoverSquare is not null && editor.InlayBounds(hoverSquare) is { } square)
+        {
+            float advance = shaped.Caret(hex).X - shaped.Caret(hex - 1).X, space = shaped.Caret(hex - 1).X - shaped.Caret(hex - 2).X;
+            float caretX = editor.Field.Bounds.X + editor.Field.Padding.Left + shaped.Caret(hex).X;
+            Check(advance > space + 10 && square.Right <= caretX + 0.5f && square.X >= caretX - advance,
+                "a color's square sits in a gap before it, the text moved aside", $"{advance} vs {space}, {square} before {caretX}");
+        }
+        else
+        {
+            Check(false, "the hover color has a square");
+        }
         Button? button = Descendants(tab.Preview.Content).OfType<Button>().FirstOrDefault(each => each.Text == "Button" && each.IsEnabled);
         Check(button is not null, "Controls has an enabled button");
         if (button is null)
@@ -235,15 +261,75 @@ internal sealed class UIThemeWorkspaceChecks : GameSystem
         yield return 1;
         Check(editor.Text == typed, "and all undoes", editor.Text);
 
-        // The token's swatch: the picker rewrites its color in place, a drag undoing as one step.
-        CodeSwatch? token = editor.Swatches.FirstOrDefault(swatch => swatch.ToolTip.StartsWith("accent:", StringComparison.Ordinal));
-        if (token is not null && editor.SwatchBounds(token) is { } swatchAt)
+        // Completion as typed: a new key in a Button style lists the properties a Button has.
+        int hoverEnd = editor.Text.IndexOf("\"#10e010\"", StringComparison.Ordinal) + "\"#10e010\"".Length;
+        editor.SelectAt(hoverEnd);
+        H.Type(root, ", \"Bor");
+        yield return 1;
+        yield return 1;
+        V.Save(shell.Main.Surface, Path.Combine(_folder, "ui-theme-completion.png"));
+        IReadOnlyList<CodeChoice> listed = editor.Completions;
+        Check(listed.Count >= 2 && listed.All(choice => choice.Label.StartsWith("Bor", StringComparison.Ordinal)) &&
+              listed.Any(choice => choice.Label == "BorderColor" && choice.Detail == "color"),
+            "typing a key lists the properties starting so, with what each holds",
+            string.Join(" | ", listed.Select(choice => $"{choice.Label} ({choice.Detail})")));
+        int chosen = listed.ToList().FindIndex(choice => choice.Label == "BorderWidth");
+        for (int i = editor.CompletionIndex; i < chosen; ++i)
         {
-            V.Click(root, new Vector2(swatchAt.X + swatchAt.Width / 2, swatchAt.Y + swatchAt.Height / 2));
+            H.Send(root, H.KeyDown(ScancodeDown, ScancodeDown | (1u << 30)));
+        }
+        H.Send(root, H.KeyDown(ScancodeReturn, Keycode.Return));
+        yield return 1;
+        Check(editor.Completions.Count == 0 && editor.Text.Contains("\"#10e010\", \"BorderWidth\": } }", StringComparison.Ordinal) &&
+              editor.Field.CaretIndex == editor.Text.IndexOf("\"BorderWidth\":", StringComparison.Ordinal) + "\"BorderWidth\":".Length,
+            "Down and Enter write the choice, closing the key with its colon", editor.Text.Split('\n')[9]);
+        editor.Undo();
+        editor.Undo();
+        yield return 1;
+        Check(editor.Text == typed, "and it undoes", editor.Text.Split('\n')[9]);
+        // A selector's state after ':'; a token after '@'; Ctrl+Space asks anywhere; Escape closes.
+        int state = editor.Text.IndexOf("hover\"", StringComparison.Ordinal);
+        editor.Field.Focus();
+        editor.Field.Select(state, state + "hover".Length);
+        H.Type(root, "h");
+        yield return 1;
+        Check(editor.Completions is [{ Label: "hover", Detail: "state" }], "a selector's ':' lists its states",
+            string.Join(" | ", editor.Completions.Select(choice => choice.Label)));
+        H.Send(root, H.KeyDown(ScancodeTab, Keycode.Tab));
+        yield return 1;
+        Check(editor.Text == typed, "Tab writes it too");
+        int reference = editor.Text.IndexOf("@accent", StringComparison.Ordinal);
+        editor.Field.Select(reference, reference + "@accent".Length);
+        H.Type(root, "@");
+        yield return 1;
+        Check(editor.Completions.Any(choice => choice.Label == "@accent" && choice.Detail == "#e01010"), "'@' lists the tokens, with their values",
+            string.Join(" | ", editor.Completions.Select(choice => $"{choice.Label} {choice.Detail}")));
+        H.Send(root, H.KeyDown(ScancodeEscape, Keycode.Escape));
+        Check(editor.Completions.Count == 0, "Escape closes the list");
+        editor.Undo();
+        yield return 1;
+        int key = editor.Text.IndexOf("\"Background\": \"@accent\"", StringComparison.Ordinal) + 3;
+        editor.SelectAt(key);
+        H.Send(root, new InputEvent { Type = InputEventType.KeyDown, Code = ScancodeSpace, Keycode = Keycode.Space, Modifiers = (uint)KeyModifiers.Ctrl });
+        yield return 1;
+        Check(editor.Completions.Any(choice => choice.Label == "Background") && editor.Completions.All(choice => choice.Label.StartsWith("Ba", StringComparison.OrdinalIgnoreCase) ||
+                  choice.Label.Contains("Ba", StringComparison.OrdinalIgnoreCase)),
+            "Ctrl+Space lists what fits the word at the caret", string.Join(" | ", editor.Completions.Select(choice => choice.Label)));
+        H.Send(root, H.KeyDown(ScancodeEscape, Keycode.Escape));
+        yield return 1;
+        Check(editor.Text == typed && editor.Completions.Count == 0, "nothing written until a choice is");
+
+        // The token's square: the picker rewrites its color in place, a drag undoing as one step.
+        editor.Scroll.Offset = Vector2.Zero; // the token's line starts in view
+        yield return 2;
+        CodeInlay? token = editor.Reading.Inlays.FirstOrDefault(inlay => inlay.ToolTip.StartsWith("accent:", StringComparison.Ordinal));
+        if (token is not null && editor.InlayBounds(token) is { } squareAt)
+        {
+            V.Click(root, new Vector2(squareAt.X + squareAt.Width / 2, squareAt.Y + squareAt.Height / 2));
         }
         yield return 2;
         ColorPicker? picker = tab.Picker;
-        Check(picker is not null, "a color's swatch opens the picker");
+        Check(picker is not null, "a color's square opens the picker");
         picker?.PickHue(0.33f);
         yield return 1;
         picker?.PickHue(0.66f);
@@ -260,8 +346,8 @@ internal sealed class UIThemeWorkspaceChecks : GameSystem
 
         // The font's note: choosing a font writes its GUID.
         ThemeValue font = tab.Map.Values.First(value => value.Name == "Font");
-        tab.SetFont(font.ValueStart, font.ValueLength, tab.Fonts.Single());
-        Check(editor.Text == typed && tab.Fonts.Count == 1, "choosing a font writes its GUID (here the same one)");
+        ThemeLanguage.SetFont(editor, font.ValueStart, font.ValueLength, tab.Language.Fonts.Single());
+        Check(editor.Text == typed && tab.Language.Fonts.Count == 1, "choosing a font writes its GUID (here the same one)");
 
         // The wheel pans (Shift sideways); Ctrl+wheel zooms about the pointer; Space+drag pans; the screen stays in sight.
         Vector2 center = new(640, 360);

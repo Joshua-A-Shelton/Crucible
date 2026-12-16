@@ -23,6 +23,7 @@ public sealed class UILayout
     private static readonly Dictionary<string, (Type Type, Func<UIElement> Create)> _types = new(StringComparer.Ordinal);
     private static readonly List<WeakReference<UILayout>> _loaded = [];
     private static bool _engineTypes;
+    private static readonly Lock _engineTypesLock = new();
 
     private readonly Dictionary<string, UIElement> _named = new(StringComparer.Ordinal);
 
@@ -384,13 +385,17 @@ public sealed class UILayout
 
     private static void EnsureEngineTypes()
     {
-        if (_engineTypes)
+        // Marked done once registered, so another thread never sees the list half made.
+        lock (_engineTypesLock)
         {
-            return;
+            if (_engineTypes)
+            {
+                return;
+            }
+            // The engine's own controls, from its generated registration, as the
+            // game loader reads a game's.
+            Hosting.GameLoader.CreateRegistrations(typeof(UILayout).Assembly).UIElements?.Register();
+            _engineTypes = true;
         }
-        _engineTypes = true;
-        // The engine's own controls, from its generated registration, as the
-        // game loader reads a game's.
-        Hosting.GameLoader.CreateRegistrations(typeof(UILayout).Assembly).UIElements?.Register();
     }
 }

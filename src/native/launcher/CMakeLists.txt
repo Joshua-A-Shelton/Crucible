@@ -471,7 +471,8 @@ if(CRUCIBLE_BUILD_TESTS)
     # The UI theme tab checking itself (ADRs 0173, 0174): a copy of the
     # Diorama's project; a theme made and typed as text, previewed on
     # Controls and a layout, hovered and clicked for Applied Styles; a
-    # mistake's line marked; indenting, the color picker, zoom, undo; saved
+    # mistake's line marked; highlighting, completion, a color's inline
+    # square and its picker (ADR 0176); indenting, zoom, undo; saved
     # as typed and read again from disk; Open Theme from the layout editor;
     # Assets' menu items. The window is saved as ui-theme.png.
     add_test(NAME launcher.jit.ui-theme

@@ -2863,3 +2863,16 @@ while building.
 |---|---|---|
 | "Fill" | Screen size choice | The UI laid out at the preview's own size |
 | Added while building: `PreviewZoom.Sizes`, `FillIndex`, `ScreenSize`, `PanBy`, `SpaceHeld` | Editor | The previews' shared sizes and panning |
+
+## Code editor languages (2026-12-16)
+
+ADR 0176. Settled by the owner (2026-12-16), but those marked as added
+while building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `ICodeLanguage` | Editor interface | A text asset's language: tokens, inline editors, completions |
+| `CodeInlay` | Editor record | An inline editor in the text: a color's square a click acts on |
+| `TextSpanColor` | Engine struct (Crucible.UI) | Part of a text layout drawn in its own color, for `Canvas.DrawText` |
+| `CodeTokenKind`, `code-<kind>` | Editor enum, Editor.crstyle tokens | A token's kind (Comment, String, Number, Keyword, Property, Punctuation, Reference, Selector, Type, Function, Preprocessor) and its color |
+| Added while building: `ThemeLanguage`, `ThemeLanguageTests`; `CodeReading`, `CodeToken`, `CodeCompletion`, `CodeChoice` (`CodeHint` moved beside them; `CodeSwatch` and `CodeEditor.Swatches`/`SwatchBounds` removed); `CodeEditor.Language`, `Refresh`, `Reading`, `PickColor`, `Picker`, `CloseHelpers`, `Complete`, `AcceptCompletion`, `Completions`, `CompletionIndex`, `InlayBounds`, `ColorOf`; the style class `code-completions`; `Canvas.DrawText(…, ReadOnlySpan<TextSpanColor>)`; internal `TextGap`, `TextLayout.Shape(…, gaps)`, `TextField.Gaps`, `TextField.SpanColors`, `ShapedText.Gaps`; native `text::shapeTextWithGaps` and `writeTextQuads`' span parameters | Engine, editor | The languages' parts |

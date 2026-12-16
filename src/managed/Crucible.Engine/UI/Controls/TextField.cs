@@ -30,6 +30,7 @@ public class TextField : UIElement
     private const int ScancodeRight = 79, ScancodeLeft = 80, ScancodeDown = 81, ScancodeUp = 82, ScancodeKeypadEnter = 88;
     private const int UndoLimit = 100;
     private const double BlinkPeriod = 1.0; // shown for the first half
+    private TextSpanColor[] _spanColors = [];
 
     private readonly ShapedText _shaped = new();
     private readonly TrimmedText _trimmed = new(); // not being edited, cut to fit (ADR 0130)
@@ -169,6 +170,28 @@ public class TextField : UIElement
     public void SelectAll() => Select(0, _text.Length);
 
     /// <summary>A font loaded in code, used instead of the element's Font (the editor's monospaced one); none for that.</summary>
+    /// <summary>Empty space before some characters, in order (ADR 0176): a code editor's inline editors sit there.</summary>
+    internal TextGap[] Gaps
+    {
+        get => _shaped.Gaps;
+        set
+        {
+            _shaped.Gaps = value;
+            InvalidateMeasure();
+        }
+    }
+
+    /// <summary>Parts of the text drawn in their own colors, in order (ADR 0176): a code editor's highlighting.</summary>
+    internal TextSpanColor[] SpanColors
+    {
+        get => _spanColors;
+        set
+        {
+            _spanColors = value;
+            InvalidateVisual();
+        }
+    }
+
     internal FontHandle LoadedFont
     {
         get => _shaped.Loaded;
@@ -251,7 +274,14 @@ public class TextField : UIElement
         {
             DrawSelection(canvas, layout, origin);
         }
-        canvas.DrawText(_isTrimmed && !IsFocused && _trimmed.Layout is { } cut ? cut : layout, origin, Foreground);
+        if (_isTrimmed && !IsFocused && _trimmed.Layout is { } cut)
+        {
+            canvas.DrawText(cut, origin, Foreground);
+        }
+        else
+        {
+            canvas.DrawText(layout, origin, Foreground, _spanColors);
+        }
         if (IsFocused && _caretShown && !IsReadOnly)
         {
             TextCaret caret = layout.Caret(_caret);

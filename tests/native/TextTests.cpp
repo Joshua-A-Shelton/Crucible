@@ -258,6 +258,28 @@ TEST_SUITE("text")
         CHECK(textCaret(accented, 4).x == textCaret(accented, 3).x);
     }
 
+    TEST_CASE("gaps move the text after them and the carets and hit tests with it")
+    {
+        Loaded loaded;
+        const std::string_view text = "ab cd\nef";
+        const TextLayoutHandle plain = loaded.shape(text);
+        const uint32_t offsets[] = {3, 6};
+        const float widths[] = {20, 10};
+        Result<TextLayoutHandle> shaped = shapeTextWithGaps(loaded.font, {.size = 16}, text, 0, offsets, widths);
+        REQUIRE(shaped);
+        const TextLayoutHandle gapped = shaped.value();
+        CHECK(textCaret(gapped, 2).x == doctest::Approx(textCaret(plain, 2).x)); // before the gap: as it was
+        CHECK(textCaret(gapped, 3).x == doctest::Approx(textCaret(plain, 3).x + 20));
+        CHECK(textCaret(gapped, 5).x == doctest::Approx(textCaret(plain, 5).x + 20));
+        CHECK(textLine(gapped, 0).width == doctest::Approx(textLine(plain, 0).width + 20));
+        CHECK(textCaret(gapped, 6).x == doctest::Approx(10)); // a line's first character
+        CHECK(hitTestText(gapped, textCaret(gapped, 4).x + 0.1f, 1) == 4);
+        destroyTextLayout(gapped);
+
+        const float one[] = {5};
+        CHECK(shapeTextWithGaps(loaded.font, {.size = 16}, text, 0, offsets, one).status() == Status::InvalidData);
+    }
+
     TEST_CASE("a layout keeps its font after the font is unloaded")
     {
         Loaded loaded;
@@ -436,7 +458,7 @@ std::vector<shaders::UiInstance> quads(TextLayoutHandle layout, Vector2 origin, 
 {
     std::vector<shaders::UiInstance> out(textGlyphCount(layout));
     const uint32_t count =
-        writeTextQuads(layout, origin, transform, translation, {0, 0, 0, 1}, {0, 0, 1e9f, 1e9f},
+        writeTextQuads(layout, origin, transform, translation, {0, 0, 0, 1}, {0, 0, 1e9f, 1e9f}, {}, {},
                        {reinterpret_cast<uint8_t*>(out.data()), out.size() * sizeof(shaders::UiInstance)});
     out.resize(count);
     return out;
@@ -488,6 +510,18 @@ TEST_SUITE("gpu")
                     CHECK(quad.transform.x == 1);
                     CHECK(quad.uv.z > quad.uv.x);
                 }
+                // A span colors its glyphs only: "x" of "H x g".
+                std::vector<shaders::UiInstance> colored(textGlyphCount(exact));
+                const uint32_t bounds[] = {2, 3};
+                const Vector4 red[] = {{1, 0, 0, 1}};
+                const uint32_t coloredCount = writeTextQuads(
+                    exact, {0, 0}, {1.5f, 0, 0, 1.5f}, {0, 0}, {0, 0, 0, 1}, {0, 0, 1e9f, 1e9f}, bounds, red,
+                    {reinterpret_cast<uint8_t*>(colored.data()), colored.size() * sizeof(shaders::UiInstance)});
+                REQUIRE(coloredCount == 3);
+                CHECK(colored[0].color.x == 0);
+                CHECK(colored[1].color.x == 1);
+                CHECK(colored[2].color.x == 0);
+
                 // Turned: left to the transform, in local units.
                 const std::vector<shaders::UiInstance> turned =
                     quads(exact, {10.3f, 20.7f}, {0, 1.5f, -1.5f, 0}, {100, 0});
