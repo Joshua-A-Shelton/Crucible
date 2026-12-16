@@ -216,34 +216,35 @@ public class ScrollView : UIElement
     public void ScrollBy(Orientation axis, float delta) =>
         ScrollTo(axis, (axis == Orientation.Vertical ? _offset.Y : _offset.X) + delta);
 
-    /// <summary>Scrolls the least that shows a rectangle (in the root's logical units, as laid out).</summary>
+    /// <summary>
+    /// Scrolls the least that shows a rectangle (in the root's logical units,
+    /// as laid out). On an axis where it's bigger than the view, it scrolls
+    /// only if none of it shows, and then to its start: a big element taking
+    /// focus (a long text being clicked) leaves the view where it is.
+    /// </summary>
     public void ScrollIntoView(RectangleF target)
     {
         RectangleF view = Bounds;
         Vector2 offset = _offset;
         if (_scrollsVertically)
         {
-            if (target.Bottom > view.Bottom)
-            {
-                offset.Y += target.Bottom - view.Bottom;
-            }
-            if (target.Top < view.Top)
-            {
-                offset.Y -= view.Top - target.Top;
-            }
+            offset.Y += Shift(target.Top, target.Bottom, view.Top, view.Bottom);
         }
         if (_scrollsHorizontally)
         {
-            if (target.Right > view.Right)
-            {
-                offset.X += target.Right - view.Right;
-            }
-            if (target.Left < view.Left)
-            {
-                offset.X -= view.Left - target.Left;
-            }
+            offset.X += Shift(target.Left, target.Right, view.Left, view.Right);
         }
         Offset = offset;
+    }
+
+    // How far to scroll along one axis to show [start, end] in [viewStart, viewEnd].
+    private static float Shift(float start, float end, float viewStart, float viewEnd)
+    {
+        if (end - start > viewEnd - viewStart)
+        {
+            return end <= viewStart || start >= viewEnd ? start - viewStart : 0;
+        }
+        return end > viewEnd ? end - viewEnd : start < viewStart ? start - viewStart : 0;
     }
 
     protected override Vector2 MeasureCore(Vector2 available)

@@ -241,6 +241,29 @@ internal sealed class UIThemeWorkspaceChecks : GameSystem
         editor.Undo();
         yield return 1;
 
+        // Scrolled both ways, a click puts the caret where it lands and leaves the view where it is.
+        string padding = string.Concat(Enumerable.Range(0, 60).Select(i => $"  // line {i} {new string('-', 200)}\n"));
+        int end = editor.Text.Length;
+        editor.Replace(end, 0, padding);
+        yield return 2;
+        editor.Scroll.Offset = new Vector2(120, 300);
+        yield return 2;
+        Vector2 offset = editor.Scroll.Offset;
+        System.Drawing.RectangleF viewport = editor.Scroll.Bounds;
+        Vector2 clicked = new(viewport.X + viewport.Width / 2, viewport.Y + viewport.Height / 2);
+        tab.Preview.Focus(); // the click comes from elsewhere: it focuses the text too
+        yield return 1;
+        V.Click(root, clicked);
+        yield return 3;
+        int landed = editor.Field.CaretIndex;
+        int under = editor.Field.Layout?.HitTest(clicked - new Vector2(editor.Field.Bounds.X + editor.Field.Padding.Left,
+            editor.Field.Bounds.Y + editor.Field.Padding.Top)) ?? -1;
+        Check(Vector2.Distance(editor.Scroll.Offset, offset) < 0.5f && landed == under,
+            "a click in scrolled text puts the caret where it lands and leaves the view where it is",
+            $"{offset} then {editor.Scroll.Offset}, caret {landed} for {under}");
+        editor.Undo();
+        yield return 1;
+
         // Tab indents to two spaces; Enter keeps the line's indent, one step more after a bracket.
         int tokens = editor.Text.IndexOf("\"Tokens\": {", StringComparison.Ordinal) + "\"Tokens\": {".Length;
         editor.SelectAt(tokens);

@@ -189,6 +189,22 @@ public class ControlsTests
     }
 
     [Test]
+    public async Task FocusingAnElementBiggerThanTheViewLeavesTheViewBe()
+    {
+        using Rig rig = new();
+        TextField text = new() { Multiline = true, Width = 800, Height = 600 };
+        ScrollView view = rig.Add(new ScrollView { Content = text, ScrollsHorizontally = true, Width = 200, Height = 100 });
+        view.Offset = new Vector2(150, 250);
+        rig.Layout();
+        text.Focus(); // a click on the text focuses it too
+        await Assert.That(view.Offset).IsEqualTo(new Vector2(150, 250));
+        // Out of sight altogether, it's brought to its start.
+        view.ScrollIntoView(new RectangleF(text.Bounds.X + 600, text.Bounds.Y, 300, 300));
+        await Assert.That(view.Offset.X).IsEqualTo(600f);
+        await Assert.That(view.Offset.Y).IsEqualTo(250f); // overlapping on this axis: kept
+    }
+
+    [Test]
     public async Task ScrollViewsScrollByWheelBarAndFocus()
     {
         using Rig rig = new();
