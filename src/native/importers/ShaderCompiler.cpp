@@ -1182,7 +1182,10 @@ Result<CompiledShader*> compile(std::string_view path, std::string_view source, 
         return fail("Slang couldn't make a session");
     }
 
-    // The module, named after its file.
+    // The module, named after its file, as a name the generated entry
+    // modules can import: anything but letters, digits, and '_' becomes '_'
+    // ("New Shader.slang" is New_Shader). Slang finds a loaded module by its
+    // name before looking for a file, so the name needn't match one.
     Vector<char> pathCopy(MemoryTag::Assets);
     pathCopy.assign(std::span<const char>(path.data(), path.size()));
     pathCopy.pushBack('\0');
@@ -1194,7 +1197,16 @@ Result<CompiledShader*> compile(std::string_view path, std::string_view source, 
     size_t nameEnd = path.find_last_of('.');
     nameEnd = nameEnd == std::string_view::npos || nameEnd < nameStart ? path.size() : nameEnd;
     Vector<char> moduleName(MemoryTag::Assets);
-    moduleName.assign(std::span<const char>(path.data() + nameStart, nameEnd - nameStart));
+    const std::string_view fileName = path.substr(nameStart, nameEnd - nameStart);
+    if (fileName.empty() || (fileName[0] >= '0' && fileName[0] <= '9'))
+    {
+        moduleName.pushBack('_');
+    }
+    for (char c : fileName)
+    {
+        const bool letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+        moduleName.pushBack(letter || (c >= '0' && c <= '9') ? c : '_');
+    }
     moduleName.pushBack('\0');
 
     ComPtr<slang::IBlob> diagnostics;

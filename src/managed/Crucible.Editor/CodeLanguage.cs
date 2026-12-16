@@ -7,7 +7,7 @@ namespace Crucible.Editor;
 /// What a text asset's language knows about its text, for a
 /// <see cref="CodeEditor"/> (ADR 0176): the tokens to color, the inline
 /// editors and notes to show, and what can be typed at the caret. The theme
-/// editor's is <see cref="ThemeLanguage"/>; shaders' come later.
+/// editor's is <see cref="ThemeLanguage"/>, shaders' <see cref="SlangLanguage"/>.
 /// </summary>
 internal interface ICodeLanguage
 {

@@ -102,6 +102,38 @@ public sealed class ShaderImporter : Importer<ShaderImportSettings>
         }
     }
 
+    /// <summary>
+    /// Compiles a shader's text as importing it would, only for what Slang
+    /// says (ADR 0177): its errors (empty if it compiles) and warnings. The
+    /// shader tab runs it as you type, off the main thread; compiles take
+    /// turns with imports.
+    /// </summary>
+    /// <param name="sourcePath">The file's full path: imports beside it are found, and diagnostics name it.</param>
+    /// <param name="source">The text, as edited.</param>
+    /// <param name="assetsFolder">The project's Assets folder, where imports are also found.</param>
+    internal static (string Errors, string Warnings) Check(string sourcePath, string source, string assetsFolder)
+    {
+        string searchPaths = string.Join('\n', Path.GetDirectoryName(sourcePath)!, Path.GetFullPath(assetsFolder), LibraryFolder);
+        CompiledShaderHandle shader;
+        try
+        {
+            // SPIR-V alone: what's wrong is the same for every format, and DXC isn't needed.
+            shader = ImportersApi.CompileMaterialShader(sourcePath, source, searchPaths, "spirv");
+        }
+        catch (CrucibleException exception) when (exception.Status == Status.InvalidData)
+        {
+            return (ImportersApi.LastImportError(), "");
+        }
+        try
+        {
+            return ("", ImportersApi.CompileWarnings(shader));
+        }
+        finally
+        {
+            ImportersApi.DestroyCompiledShader(shader);
+        }
+    }
+
     // The C# struct for a material type: its parameters at their offsets, and
     // the shader's defaults.
     internal static string GeneratedType(MaterialTypes.Type type, AssetId shader, string assetPath)

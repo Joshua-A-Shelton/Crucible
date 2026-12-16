@@ -400,6 +400,7 @@ public sealed class AssetsPanel : EditorPanel
             create.Add("Animation State Machine", () => _shell.CreateAnimationStateMachine(folder));
             create.Add("UI Layout", () => _shell.CreateUILayout(folder));
             create.Add("UI Theme", () => _shell.CreateUITheme(folder));
+            create.Add("Shader", () => _shell.CreateShader(folder));
             create.Add(new MenuItem("Material") { Submenu = _shell.MaterialCreateMenu((shader, type) => NewMaterial(folder, shader, type)) });
         }
         _shell.AddAssetCreateItems(create, folder, beside);

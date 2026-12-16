@@ -2,7 +2,7 @@
 
 **Status:** Accepted (2026-12-16), the owner's choices; names settled
 (docs/naming.md). Supersedes ADR 0174's color helpers (gutter swatches
-and underlines).
+and underlines). Shaders got their language in ADR 0177.
 
 ## Context
 

@@ -170,7 +170,8 @@ internal sealed class CodeEditor : UIElement
     /// editor's click): each change writes <paramref name="format"/>'s text
     /// over it, a drag undoing as one step.
     /// </summary>
-    public void PickColor(int start, int length, Vector4 srgba, RectangleF at, Func<Vector4, string> format)
+    /// <param name="hasAlpha">Whether the color has an alpha to pick (a float3 hasn't).</param>
+    public void PickColor(int start, int length, Vector4 srgba, RectangleF at, Func<Vector4, string> format, bool hasAlpha = true)
     {
         _picker?.Close();
         if (Root is not { } root)
@@ -178,7 +179,7 @@ internal sealed class CodeEditor : UIElement
             return;
         }
         _field.Select(start, start + length); // shows which value, and starts a new undo step
-        ColorPicker picker = new() { HasAlpha = true, Color = PropertyFields.Linear(srgba), Position = new Vector2(at.X, at.Bottom + 4) };
+        ColorPicker picker = new() { HasAlpha = hasAlpha, Color = PropertyFields.Linear(srgba), Position = new Vector2(at.X, at.Bottom + 4) };
         int current = length;
         picker.ColorChanged += changed =>
         {

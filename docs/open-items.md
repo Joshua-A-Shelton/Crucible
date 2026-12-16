@@ -200,6 +200,9 @@ plugin should cost what it cost in the core. The editor may pay a little
   run, passing alone (likely the same engine tests, in their AOT build).
   And `launcher.jit.assets` (Linux debug, 2026-11-30), once in a full
   run, passing alone and in a full rerun; its output wasn't kept.
+  And `Crucible.Editor.Tests` (Windows debug, 2026-12-16, after ADR
+  0177), once in a full run, passing alone, twice in parallel with the
+  other managed tests, and in a full rerun; its output wasn't kept.
   → testing
 
 - Other systems as official plugins (owner, 2026-11-24): go over the

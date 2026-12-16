@@ -124,6 +124,41 @@ A material shader is a `.slang` file in `Assets/`. Each struct in it that
 implements `IMaterial` is a material type; its fields are its
 parameters, and its field initializers their defaults.
 
+**Editing it in the editor.** In the Assets panel, **Create > Shader**
+makes `New Shader.slang` in the folder (numbered if the name is taken):
+one material type named after the file (`NewShader`), with a `[Color]`
+tint and the PBR shading model, ready to change. It opens in its tab.
+Double-click a shader to open it in a tab of its own, **Edit Shader**.
+A shader's file can be called anything; the material types in it are
+what materials list, and their names must differ from every other
+shader's (each becomes a C# struct). The text is highlighted: keywords, types (yours, the library's,
+and the built-in ones), functions, members, numbers, strings, comments,
+and `#` lines each have their colour. A pause in typing compiles it in
+the background, as importing it would: the first error's line is marked
+in red and the error is in the toolbar (or a warning, if there's no
+error), with all of them in the toolbar's tooltip. Ctrl+S saves it,
+which imports it again. Ctrl+Z and Ctrl+Y undo and redo.
+
+A list of what fits opens as you type, narrowed as you go: after a `.`,
+the members of what's before it (`input.` lists `SurfaceInput`'s
+fields, `tint.` a vector's components); after `import `, the modules
+there are; after `[` before a declaration, the attributes; and once a
+word is two letters long, the names it could be (keywords, built-in
+types and functions, your file's names, and the public names of the
+modules you import), but not while you name something new. Ctrl+Space
+asks for the list anywhere. Up and Down choose, Enter or Tab writes the
+choice, Escape closes the list. The list knows names by where they were
+declared, not by what Slang infers: a `let` or `var` has no members to
+list.
+
+A small square sits before each `float3(…)` or `float4(…)` of plain
+numbers from 0 to 1, showing it as a colour. The numbers are linear, as
+shaders work in; the square shows them as the screen would. Clicking it
+opens the colour picker, which writes the colour back as linear numbers
+as you pick (a `float4`'s fourth number is its alpha); one undo takes
+the whole pick back. A vector that isn't a colour, like
+`float3(0, 0, 1)`, gets a square too; leave it be.
+
 **Hints for the Inspector.** Attributes on a parameter, declared by
 `crucible.material`, shape its row, as the same hints do on components:
 

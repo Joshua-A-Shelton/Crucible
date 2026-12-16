@@ -224,6 +224,33 @@ TEST_CASE("Material shaders describe their materials and get entry points for th
     destroyCompiledShader(shader.value());
 }
 
+TEST_CASE("Material shaders compile whatever their file is called")
+{
+    // The module is named after its file, and the generated entries import it: a space, a dash, or a digit first
+    // can't be written in an import, so they're made into a name that can.
+    for (const char* file : {"New Shader.slang", "brick-wall.slang", "2D Things.slang"})
+    {
+        CAPTURE(file);
+        Result<CompiledShader*> shader = compileMaterialShader(file, R"(
+            import crucible.material;
+            public struct Named : IMaterial
+            {
+                public float4 tint = float4(1, 1, 1, 1);
+                public typealias Shading = PbrShading;
+                public SurfaceData surface(SurfaceInput input) { return SurfaceData.defaults(input); }
+                public PbrData shading(SurfaceInput input) { return PbrData.defaults(); }
+            }
+        )",
+                                                               CRUCIBLE_SHADER_LIBRARY_DIR, "spirv");
+        CHECK(shader.status() == Status::Ok);
+        CHECK(error() == "");
+        if (shader.status() == Status::Ok)
+        {
+            destroyCompiledShader(shader.value());
+        }
+    }
+}
+
 TEST_CASE("Material parameters refuse what they can't hold")
 {
     Result<CompiledShader*> shader = compileMaterialShader("Bad.slang", R"(

@@ -2876,3 +2876,17 @@ while building.
 | `TextSpanColor` | Engine struct (Crucible.UI) | Part of a text layout drawn in its own color, for `Canvas.DrawText` |
 | `CodeTokenKind`, `code-<kind>` | Editor enum, Editor.crstyle tokens | A token's kind (Comment, String, Number, Keyword, Property, Punctuation, Reference, Selector, Type, Function, Preprocessor) and its color |
 | Added while building: `ThemeLanguage`, `ThemeLanguageTests`; `CodeReading`, `CodeToken`, `CodeCompletion`, `CodeChoice` (`CodeHint` moved beside them; `CodeSwatch` and `CodeEditor.Swatches`/`SwatchBounds` removed); `CodeEditor.Language`, `Refresh`, `Reading`, `PickColor`, `Picker`, `CloseHelpers`, `Complete`, `AcceptCompletion`, `Completions`, `CompletionIndex`, `InlayBounds`, `ColorOf`; the style class `code-completions`; `Canvas.DrawText(…, ReadOnlySpan<TextSpanColor>)`; internal `TextGap`, `TextLayout.Shape(…, gaps)`, `TextField.Gaps`, `TextField.SpanColors`, `ShapedText.Gaps`; native `text::shapeTextWithGaps` and `writeTextQuads`' span parameters | Engine, editor | The languages' parts |
+
+## Shader editing (2026-12-16)
+
+ADR 0177. Settled by the owner (2026-12-16), but those marked as added
+while building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `SlangLanguage` | Editor class | A `.slang` file's language: highlighting, completion, colour squares |
+| `ShaderWorkspace` | Editor workspace (tab kind `Shader`) | A shader edited as text, compiled as typed |
+| "Edit Shader" | Asset opener title | Opens a shader in its tab |
+| Added while building: `ShaderWorkspaceChecks` and the `launcher.jit.shader` test; `SlangLanguageTests`, `ShaderDiagnosticTests`; `ShaderDiagnostic`; `ShaderImporter.Check`; `Shell.SaveShader`; `ShaderWorkspace.Diagnostics`, `CompiledText`, `CompileDelay`; `CodeEditor.PickColor`'s `hasAlpha` | Editor, assets | The shader tab's parts |
+| Create > Shader, `New Shader.slang` (type `NewShader`) | Assets panel item, default file and material names | A new material shader (owner-asked; names follow Create > UI Theme) |
+| Added while building: `Shell.CreateShader`; the CMake target `crucible_editor_importers` | Editor, build | Create > Shader; the importers' copy beside the editor |

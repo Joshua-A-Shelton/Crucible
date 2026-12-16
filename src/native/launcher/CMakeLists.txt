@@ -79,11 +79,13 @@ if(WIN32)
 endif()
 # The asset pipeline's native library beside the editor, where the editor
 # looks for it (Crucible.Editor's Dependencies.cs), as a shipped editor keeps it.
-add_custom_command(TARGET crucible_editor POST_BUILD
+# Copied on every build rather than after the editor links: a change to the
+# importers alone doesn't relink the editor, and the old copy would stay.
+add_custom_target(crucible_editor_importers ALL
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
         "$<TARGET_FILE:crucible_importers>" "$<TARGET_FILE_DIR:crucible_editor>"
     VERBATIM)
-add_dependencies(crucible_editor crucible_importers)
+add_dependencies(crucible_editor_importers crucible_importers crucible_editor)
 
 # What the editor needs to build a project's native module (ADR 0074),
 # beside the launchers: the tools this build used, and the shared core's
@@ -483,6 +485,20 @@ if(CRUCIBLE_BUILD_TESTS)
     set_tests_properties(launcher.jit.ui-theme PROPERTIES LABELS "integration;gpu" TIMEOUT 300
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "UIThemeWorkspaceChecks: all [0-9]+ checks passed")
+
+    # The shader tab checking itself (ADR 0177): a material shader opened
+    # from its asset, highlighted; compiled as typed, a mistake's line
+    # marked and cleared by undo; members and intrinsics completed; a
+    # color's square and its picker; saved as typed. The window, its
+    # completion list open, is saved as shader.png.
+    add_test(NAME launcher.jit.shader
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${dioramaWarm}/Diorama.crproject"
+            --game-arg "check-shader=${CMAKE_CURRENT_BINARY_DIR}"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/shader-settings.json")
+    set_tests_properties(launcher.jit.shader PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "ShaderWorkspaceChecks: all [0-9]+ checks passed")
 
     # The asset browser checking itself (ADR 0071): a copy of the Diorama's
     # project (beside the capture, never the sources) browsed, a file added
@@ -1356,6 +1372,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.game-ui
         launcher.jit.ui-layout
         launcher.jit.ui-theme
+        launcher.jit.shader
         launcher.jit.materials
         APPEND PROPERTY FIXTURES_REQUIRED diorama-warm)
     if(CRUCIBLE_BUILD_AOT)
