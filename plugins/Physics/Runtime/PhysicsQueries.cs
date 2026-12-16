@@ -82,6 +82,12 @@ public static class Physics
     public static int HitboxHits(World world, Span<HitboxHit> into) => (int)Api.HitboxHits(world.Live(), into);
 
     /// <summary>
+    /// The contacts that began or ended during this frame's ticks, as many as fit in
+    /// <paramref name="into"/>; returns how many there are. Triggers' are marked <c>Trigger</c>.
+    /// </summary>
+    public static int Contacts(World world, Span<ContactEvent> into) => (int)Api.Contacts(world.Live(), into);
+
+    /// <summary>
     /// The entities whose joints broke during this frame's ticks (ADR 0169), their
     /// <c>Broken</c> now set, as many as fit; returns how many there are.
     /// </summary>

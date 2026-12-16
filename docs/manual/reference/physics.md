@@ -79,11 +79,12 @@ triggers. With View > Queries on, the editor draws each frame's queries.
 
 ## Contacts and triggers
 
-Contacts that began or ended during the frame's ticks:
+Contacts that began or ended during the frame's ticks, so a system that
+reads them once a frame (in `PostPhysics`) misses none:
 
 ```csharp
 Span<ContactEvent> events = stackalloc ContactEvent[64];
-int n = (int)Crucible.Physics.Api.Contacts(world.Handle, events);
+int n = Physics.Contacts(world, events);
 for (int i = 0; i < n; ++i)
 {
     ContactEvent e = events[i];   // e.Kind (Begin/End), e.Trigger, e.A, e.B, e.Point, e.Normal (a to b)

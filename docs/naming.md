@@ -2890,3 +2890,13 @@ while building.
 | Added while building: `ShaderWorkspaceChecks` and the `launcher.jit.shader` test; `SlangLanguageTests`, `ShaderDiagnosticTests`; `ShaderDiagnostic`; `ShaderImporter.Check`; `Shell.SaveShader`; `ShaderWorkspace.Diagnostics`, `CompiledText`, `CompileDelay`; `CodeEditor.PickColor`'s `hasAlpha` | Editor, assets | The shader tab's parts |
 | Create > Shader, `New Shader.slang` (type `NewShader`) | Assets panel item, default file and material names | A new material shader (owner-asked; names follow Create > UI Theme) |
 | Added while building: `Shell.CreateShader`; the CMake target `crucible_editor_importers` | Editor, build | Create > Shader; the importers' copy beside the editor |
+
+## 3D contacts from C# (2026-12-16)
+
+3D's contacts had no C# call; games used the generated `Api.Contacts`.
+Approved by the owner (2026-12-16) as 2D's name.
+
+| Name | What it names | What it is |
+|---|---|---|
+| C# `Physics.Contacts(world, into)` | Physics plugin API | The contacts that began or ended during the frame's ticks, as `Physics2D.Contacts` |
+| Added while building: `ContactTests` (Physics.Tests) | Tests | A landing and a trigger, read from C# |
