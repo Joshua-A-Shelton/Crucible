@@ -28,7 +28,7 @@ namespace Crucible.Editor;
 internal sealed class UIThemeWorkspaceChecks : GameSystem
 {
     private const string FontGuid = "4c8e2a61-3f9d-4b07-a5e1-6d2c9b8f0a13";
-    private const int ScancodeReturn = 40, ScancodeTab = 43;
+    private const int ScancodeReturn = 40, ScancodeTab = 43, ScancodeSpace = 44;
 
     // A theme as someone would type it: a comment, a token, a font for everything, buttons red, green when hovered.
     private const string Typed = $$"""
@@ -128,6 +128,12 @@ internal sealed class UIThemeWorkspaceChecks : GameSystem
         {
             yield break;
         }
+        // Fill: the UI laid out at the preview's own size, fitted at 100% with nothing around it.
+        Vector2 filled = tab.ScreenSize;
+        Check(tab.SizeIndex == PreviewZoom.FillIndex && tab.Preview.Zoom.IsFitted && MathF.Abs(tab.Preview.Zoom.Percent - 100) < 1 &&
+              MathF.Abs(filled.X - (tab.Preview.ActualSize.X - 16) * root.Scale) < 1.5f,
+            "the theme editor's preview starts at Fill: the preview's own size, at 100%",
+            $"{filled} in {tab.Preview.ActualSize}, {tab.Preview.Zoom.Percent}%");
         tab.SizeIndex = 0; // 1280 × 720
         yield return 4;
         Check(tab.Showing == "Controls" && tab.Preview.Content is not null, "the preview shows Controls");
@@ -257,16 +263,48 @@ internal sealed class UIThemeWorkspaceChecks : GameSystem
         tab.SetFont(font.ValueStart, font.ValueLength, tab.Fonts.Single());
         Check(editor.Text == typed && tab.Fonts.Count == 1, "choosing a font writes its GUID (here the same one)");
 
-        // Zoom: about a point, to fit, and to 100%.
+        // The wheel pans (Shift sideways); Ctrl+wheel zooms about the pointer; Space+drag pans; the screen stays in sight.
+        Vector2 center = new(640, 360);
+        Vector2 placed = tab.Preview.ToView(center);
+        float percent = tab.Preview.Zoom.Percent;
+        H.Send(root, Wheel(placed, 0, -1, KeyModifiers.None));
+        yield return 1;
+        Vector2 panned = tab.Preview.ToView(center);
+        Check(panned.Y < placed.Y - 1 && MathF.Abs(panned.X - placed.X) < 0.01f && MathF.Abs(tab.Preview.Zoom.Percent - percent) < 0.01f,
+            "the wheel pans the preview, at the same zoom", $"{placed} then {panned}");
+        H.Send(root, Wheel(panned, 0, -1, KeyModifiers.Shift));
+        yield return 1;
+        Vector2 sideways = tab.Preview.ToView(center);
+        // As a scroll view scrolls: Shift+wheel down is the wheel's left.
+        Check(sideways.X > panned.X + 1 && MathF.Abs(sideways.Y - panned.Y) < 0.01f, "Shift+wheel pans sideways", $"{panned} then {sideways}");
+        H.Send(root, Wheel(sideways, 0, 1, KeyModifiers.Ctrl));
+        yield return 1;
+        Vector2 zoomed = tab.Preview.ToView(center);
+        Check(tab.Preview.Zoom.Percent > percent * 1.1f && Vector2.Distance(zoomed, sideways) < 0.5f,
+            "Ctrl+wheel zooms in about the pointer", $"{percent}% then {tab.Preview.Zoom.Percent}%, {sideways} then {zoomed}");
+        tab.Preview.Focus();
+        H.Send(root, new InputEvent { Type = InputEventType.KeyDown, Code = ScancodeSpace, Keycode = Keycode.Space });
+        H.Send(root, V.Motion(zoomed), V.Button(zoomed, true), V.Motion(zoomed + new Vector2(30, 20)), V.Button(zoomed + new Vector2(30, 20), false));
+        H.Send(root, new InputEvent { Type = InputEventType.KeyUp, Code = ScancodeSpace, Keycode = Keycode.Space });
+        yield return 1;
+        Vector2 dragged = tab.Preview.ToView(center);
+        Check(Vector2.Distance(dragged, zoomed + new Vector2(30, 20)) < 0.5f && tab.Preview.Picked == button,
+            "a drag with Space held pans, and picks nothing", $"{zoomed} then {dragged}");
+        tab.Preview.Zoom.PanBy(new Vector2(1e6f, 1e6f));
+        Vector2 corner = tab.Preview.ToView(Vector2.Zero);
+        RectangleBounds(tab.Preview, out Vector2 viewMin, out Vector2 viewMax);
+        Check(corner.X <= viewMax.X - 47 && corner.Y <= viewMax.Y - 47, "panned far, the screen stays in sight", $"{corner} in {viewMax}");
         tab.Preview.Zoom.ZoomAbout(tab.Preview.ActualSize / 2, 2);
-        float fitted = tab.Preview.Zoom.Percent;
         tab.Preview.Zoom.Fit();
-        Check(tab.Preview.Zoom.IsFitted && MathF.Abs(tab.Preview.Zoom.Percent * 2 - fitted) < 0.5f, "the preview zooms, and fits again",
-            $"{fitted} then {tab.Preview.Zoom.Percent}");
+        Check(tab.Preview.Zoom.IsFitted && MathF.Abs(tab.Preview.Zoom.Percent - percent) < 0.01f, "Fit puts it back");
         tab.Preview.Zoom.ActualSize();
         Check(MathF.Abs(tab.Preview.Zoom.Percent - 100) < 0.01f, "100% is one screen pixel to one of the editor's");
         tab.Preview.Zoom.Fit();
+        tab.SizeIndex = PreviewZoom.FillIndex; // the picture at Fill, as the tab opens
+        yield return 4;
         V.Save(shell.Main.Surface, Path.Combine(_folder, "ui-theme.png"));
+        tab.SizeIndex = 0;
+        yield return 2;
 
         // Ctrl+S: the text as typed, comments and all; it reads as a theme and imports.
         editor.Field.Focus();
@@ -351,6 +389,17 @@ internal sealed class UIThemeWorkspaceChecks : GameSystem
         Check(folderMenu is not null && folderMenu.Items.OfType<MenuItem>().All(item => item.Title is not ("Open in Default App" or "Show in Folder")),
             "a folder's menu doesn't have them");
         folderMenu?.Close();
+    }
+
+    private static InputEvent Wheel(Vector2 at, float dx, float dy, KeyModifiers modifiers) => new()
+    {
+        Type = InputEventType.MouseWheel, X = at.X, Y = at.Y, Dx = dx, Dy = dy, Modifiers = (uint)modifiers,
+    };
+
+    private static void RectangleBounds(UIElement element, out Vector2 min, out Vector2 max)
+    {
+        min = new Vector2(element.Bounds.X, element.Bounds.Y);
+        max = min + element.ActualSize;
     }
 
     private static UIThemeWorkspace? Tab(Shell shell, AssetId id) =>

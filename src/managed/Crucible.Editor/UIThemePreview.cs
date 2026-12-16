@@ -263,6 +263,28 @@ internal sealed class UIThemePreview : UIElement, IDisposable
 
     protected override void OnPointerWheel(PointerEvent e) => e.Handled = Zoom.Wheel(e);
 
+    protected override void OnKeyDown(KeyEvent e)
+    {
+        if (e.Keycode == Keycode.Space)
+        {
+            Zoom.SpaceHeld = true;
+            e.Handled = true;
+        }
+    }
+
+    // Space held: a left drag pans (ADR 0175).
+    protected override void OnKeyUp(KeyEvent e)
+    {
+        if (e.Keycode == Keycode.Space)
+        {
+            Zoom.SpaceHeld = false;
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnLostFocus(UIEvent e) => Zoom.SpaceHeld = false;
+
+
     protected override void OnPointerUp(PointerEvent e)
     {
         if (Zoom.Up(e))

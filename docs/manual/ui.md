@@ -452,9 +452,11 @@ anchor panel filling the screen.
 - **Middle, the preview:** the layout built and drawn with the project's
   UI Theme, at the screen size chosen in the toolbar (1280×720,
   1920×1080, 2560×1440, portrait 1080×1920, or the Game panel's current
-  size), fitted to the tab until you zoom: the wheel zooms about the
-  pointer, a middle-button drag pans, and **Fit** and **100%** in the
-  toolbar put it back. A click selects the deepest element under
+  size, or **Fill**, the preview's own size), fitted to the tab until you
+  pan or zoom: the wheel pans (Shift+wheel sideways, or scroll a
+  trackpad), Ctrl+wheel zooms about the pointer, a middle-button drag or
+  a drag with Space held pans, and **Fit** and **100%** in the toolbar
+  put it back. A click selects the deepest element under
   it. An element in an anchor panel can be dragged to move it: the drag
   changes its anchors' offsets, in whole units, as one undo step.
   Elements in stacks, grids, and dock panels are placed by their parent,
@@ -501,10 +503,11 @@ drawn beside it as you type:
   every control beside a disabled copy (with a panel holding a `title`
   and a `caption`), or any layout in the project. The pointer reaches the
   controls, so hovering and pressing show their `:hover` and `:pressed`
-  styles. The wheel zooms about the pointer and a middle-button drag
-  pans; the toolbar shows the zoom, with **Fit** and **100%** (one screen
-  pixel to one of the editor's). The layout editor's preview zooms the
-  same way.
+  styles. It starts at **Fill**, the UI laid out at the preview's own
+  size so nothing is left around it; choose a fixed screen size to see a
+  real resolution. It pans and zooms as the layout editor's preview does
+  (§10.11); the toolbar shows the zoom, with **Fit** and **100%** (one
+  screen pixel to one of the editor's).
 - **Right, Applied Styles:** click an element in the preview to list the
   styles that match it, most specific first, with what each sets as
   written. A value another style above it wins over (or that code set on

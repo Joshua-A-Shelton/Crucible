@@ -25,7 +25,6 @@ internal sealed partial class UILayoutWorkspace : Workspace
     internal const string WorkspaceKey = "UILayout";
 
     /// <summary>The screen sizes the preview offers; the last is the Game panel's.</summary>
-    internal static readonly string[] Sizes = ["1280 × 720", "1920 × 1080", "2560 × 1440", "1080 × 1920", "Game panel"];
 
     // The element types most layouts use, first in Add Element; the rest under More.
     private static readonly string[] CommonPanels = ["AnchorPanel", "StackPanel", "Grid", "DockPanel", "ScrollView"];
@@ -38,7 +37,7 @@ internal sealed partial class UILayoutWorkspace : Workspace
     private readonly Label _problem = new() { VerticalAlignment = VerticalAlignment.Center, Trimming = TextTrimming.End };
     // Beside "No font" (ADR 0173): Add Font and Theme with no theme set, else Open Theme.
     private readonly Button _fontFix = new() { VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
-    private readonly ComboBox _size = new() { Options = Sizes, SelectedIndex = 1, Width = 120 };
+    private readonly ComboBox _size = new() { Options = PreviewZoom.Sizes, SelectedIndex = 1, Width = 120 };
     private readonly List<UILayoutNode> _rows = [];
     private readonly Dictionary<UILayoutNode, ulong> _idOf = new(ReferenceEqualityComparer.Instance);
     private readonly Button _add;
@@ -164,14 +163,7 @@ internal sealed partial class UILayoutWorkspace : Workspace
     }
 
     /// <summary>The preview's screen size, in units.</summary>
-    internal Vector2 ScreenSize => _size.SelectedIndex switch
-    {
-        0 => new Vector2(1280, 720),
-        2 => new Vector2(2560, 1440),
-        3 => new Vector2(1080, 1920),
-        4 => _shell.GameViewSize ?? new Vector2(1920, 1080),
-        _ => new Vector2(1920, 1080),
-    };
+    internal Vector2 ScreenSize => PreviewZoom.ScreenSize(_size.SelectedIndex, _shell, Preview);
 
     internal int SizeIndex
     {

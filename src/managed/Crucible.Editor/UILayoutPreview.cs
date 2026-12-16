@@ -232,7 +232,12 @@ internal sealed class UILayoutPreview : UIElement, IDisposable
 
     protected override void OnKeyDown(KeyEvent e)
     {
-        if (e.Keycode is Keycode.Delete && e.Modifiers == KeyModifiers.None)
+        if (e.Keycode == Keycode.Space)
+        {
+            Zoom.SpaceHeld = true;
+            e.Handled = true;
+        }
+        else if (e.Keycode is Keycode.Delete && e.Modifiers == KeyModifiers.None)
         {
             _workspace.DeleteSelected();
             e.Handled = true;
@@ -243,6 +248,18 @@ internal sealed class UILayoutPreview : UIElement, IDisposable
             e.Handled = true;
         }
     }
+
+    // Space held: a left drag pans (ADR 0175).
+    protected override void OnKeyUp(KeyEvent e)
+    {
+        if (e.Keycode == Keycode.Space)
+        {
+            Zoom.SpaceHeld = false;
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnLostFocus(UIEvent e) => Zoom.SpaceHeld = false;
 
     // The deepest element under a point, the last drawn first.
     private UILayoutNode? Deepest(UILayoutNode node, Vector2 at)

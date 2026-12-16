@@ -1,7 +1,8 @@
 # 0174 — Themes edited as text, and zooming UI previews
 
 **Status:** Accepted (2026-12-16), the owner's choices; names settled
-(docs/naming.md). Supersedes ADR 0173's theme editor form.
+(docs/naming.md). Supersedes ADR 0173's theme editor form. How the
+previews zoom and pan (decision 4) is superseded by ADR 0175.
 
 ## Context
 

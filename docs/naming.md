@@ -2853,3 +2853,13 @@ while building.
 | "Fit", "100%" | Toolbar buttons | A UI preview fitted to the tab, or one screen pixel to one of the editor's |
 | `NotoSansMono-Regular.ttf` | File | The editor's monospaced font (the Noto project's own name) |
 | Added while building: `CodeEditor.MonoFont`, `CodeSwatch`, `CodeHint`; `ThemeText`, `ThemeValue`, `ThemeTextTests`; `PreviewZoom` (`Place`, `ZoomAbout`, `Fit`, `ActualSize`, `Percent`, `Bar`); `TextField.LoadedFont`, `TextField.Replace` (internal); `UIThemeWorkspace.GoToStyle`, `PickColor`, `SetFont`; style classes `code-editor`, `code-text`, `code-gutter`; "Choose a font…", "Not a font in the project: choose one…", "Applied Styles" buttons as "Button:hover (line 10)"; the toolbar's "The $guid isn't this theme's ID…" | Editor | The text editor's and previews' parts |
+
+## Panning UI previews, and Fill (2026-12-16)
+
+ADR 0175. Settled by the owner (2026-12-16), but those marked as added
+while building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| "Fill" | Screen size choice | The UI laid out at the preview's own size |
+| Added while building: `PreviewZoom.Sizes`, `FillIndex`, `ScreenSize`, `PanBy`, `SpaceHeld` | Editor | The previews' shared sizes and panning |

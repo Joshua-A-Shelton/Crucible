@@ -24,7 +24,7 @@ internal sealed class UIThemeWorkspace : Workspace
 
     private readonly Shell _shell;
     private readonly Label _problem = new() { VerticalAlignment = VerticalAlignment.Center, Trimming = TextTrimming.End };
-    private readonly ComboBox _size = new() { Options = UILayoutWorkspace.Sizes, SelectedIndex = 1, Width = 120 };
+    private readonly ComboBox _size = new() { Options = PreviewZoom.Sizes, SelectedIndex = PreviewZoom.FillIndex, Width = 120 };
     private readonly ComboBox _show = new() { Width = 200 };
     private readonly StackPanel _applied = new() { Spacing = 4 };
     private List<string> _layouts = [];
@@ -111,14 +111,7 @@ internal sealed class UIThemeWorkspace : Workspace
     }).OfType<string>()];
 
     /// <summary>The preview's screen size, in units.</summary>
-    internal Vector2 ScreenSize => _size.SelectedIndex switch
-    {
-        0 => new Vector2(1280, 720),
-        2 => new Vector2(2560, 1440),
-        3 => new Vector2(1080, 1920),
-        4 => _shell.GameViewSize ?? new Vector2(1920, 1080),
-        _ => new Vector2(1920, 1080),
-    };
+    internal Vector2 ScreenSize => PreviewZoom.ScreenSize(_size.SelectedIndex, _shell, Preview);
 
     internal int SizeIndex
     {
