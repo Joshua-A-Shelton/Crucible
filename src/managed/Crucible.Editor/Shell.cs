@@ -56,6 +56,7 @@ internal sealed partial class Shell
         Settings = EditorSettings.Load(settingsPath);
         _font = LoadFont();
         EditorIcons.Font = LoadFont("lucide.ttf");
+        CodeEditor.MonoFont = LoadFont("NotoSansMono-Regular.ttf"); // text assets edited as text (ADR 0174)
         // The editor's look (ADR 0129), from Editor.crstyle beside the editor.
         _editorTheme = new EditorTheme(Path.Combine(Path.GetDirectoryName(FontsFolder())!, EditorTheme.FileName));
         _theme = _editorTheme.Theme;

@@ -1,7 +1,7 @@
+using System.Drawing;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
-using System.Text.Json;
 using Crucible.Assets;
 using Crucible.Platform;
 using Crucible.UI;
@@ -9,122 +9,106 @@ using Crucible.UI;
 namespace Crucible.Editor;
 
 /// <summary>
-/// A UI theme edited in place (ADR 0173): its tab, opened from a
-/// <c>.crstyle</c>, one per theme. On the left its Tokens and its Styles in
-/// file order (drag to reorder: order breaks ties); in the middle the theme
-/// live on Controls or a project layout, where the pointer shows :hover and
-/// :pressed and a click lists the Applied Styles; on the right the selected
-/// style's selector, values (each a value or a token), and transitions. Its
-/// own undo history (Ctrl+Z, Ctrl+Y while focus is in it); Ctrl+S saves.
+/// A UI theme edited as text (ADR 0174, replacing ADR 0173's form): its
+/// tab, opened from a <c>.crstyle</c>, one per theme. On the left the
+/// file's text in a <see cref="CodeEditor"/>, its colors with swatches to
+/// pick them and its fonts named; in the middle the theme live on Controls
+/// or a project layout, re-read as you type, zoomable; on the right the
+/// Applied Styles of the element last clicked in the preview, each taking
+/// the caret to its style. The text is saved as typed, comments and all.
 /// </summary>
 internal sealed class UIThemeWorkspace : Workspace
 {
     /// <summary>The workspace's ID, as registered.</summary>
     internal const string WorkspaceKey = "UITheme";
 
-    private static readonly string[] Easings = ["Linear", "Ease", "EaseIn", "EaseOut", "EaseInOut"];
-
     private readonly Shell _shell;
     private readonly Label _problem = new() { VerticalAlignment = VerticalAlignment.Center, Trimming = TextTrimming.End };
     private readonly ComboBox _size = new() { Options = UILayoutWorkspace.Sizes, SelectedIndex = 1, Width = 120 };
     private readonly ComboBox _show = new() { Width = 200 };
-    private readonly StackPanel _tokens = new() { Spacing = 4 };
-    private readonly StackPanel _details = new() { Spacing = 6 };
     private readonly StackPanel _applied = new() { Spacing = 4 };
-    private readonly Label _selectorProblem = new() { Wrap = true, Visibility = Visibility.Collapsed };
     private List<string> _layouts = [];
+    private ThemeText _map = ThemeText.Read("");
     private string? _themeProblem;
-    private string _shownFor = "";
-    private string _tokensFor = "";
-    private bool _refreshing;
+    private bool _foreignId; // the text's $guid isn't the asset's
+    private string _shownFor = "\0";
+    private ColorPicker? _picker;
 
     public UIThemeWorkspace(Shell shell) : base(TitleOf(shell, Opening?.Asset ?? AssetId.None))
     {
         _shell = shell;
-        Tree = new StylesTree(this) { CanDrag = true, ChildrenOf = ChildrenOf, BindRow = BindRow };
-        Tree.SelectionChanged += tree =>
-        {
-            if (!_refreshing)
-            {
-                Select(tree.SelectedNode is { } id ? (int)id - 1 : null);
-            }
-        };
-        Tree.Dropped += (_, drop) => MoveStyle((int)drop.Node - 1, (int)drop.Target - 1, drop.Position);
-        Tree.ContextRequested += (_, id, at) => ShowMenu(id is { } node ? (int)node - 1 : null, at);
         Preview = new UIThemePreview(this);
         _problem.Classes.Add("warning");
-        _selectorProblem.Classes.Add("warning");
-        Toolbar.Add(new Command("UITheme.Add", "Add Style", AddStyle), "plus");
-        Toolbar.Add(new Command("UITheme.Duplicate", "Duplicate", DuplicateSelected), "copy");
-        Toolbar.Add(new Command("UITheme.Delete", "Delete", DeleteSelected), "trash-2");
         _show.ToolTip = "What the preview shows: every control, or a layout of the project";
         _show.SelectionChanged += _ => Preview.InvalidateVisual();
         Toolbar.Add(_show);
         _size.ToolTip = "The screen size the preview lays out at";
         _size.SelectionChanged += _ => Preview.InvalidateVisual();
         Toolbar.Add(_size);
+        Toolbar.Add(Preview.Zoom.Bar);
         Toolbar.Add(_problem);
-        Commands.Add(new Command("UITheme.Undo", "Undo", () => Theme?.Undo()) { Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.Z) });
-        Commands.Add(new Command("UITheme.Redo", "Redo", () => Theme?.Redo()) { Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.Y) });
-        Commands.Add(new Command("UITheme.RedoShift", "Redo", () => Theme?.Redo())
+        Commands.Add(new Command("UITheme.Undo", "Undo", () => Editor.Undo()) { Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.Z) });
+        Commands.Add(new Command("UITheme.Redo", "Redo", () => Editor.Redo()) { Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.Y) });
+        Commands.Add(new Command("UITheme.RedoShift", "Redo", () => Editor.Redo())
         {
             Shortcut = new Shortcut(KeyModifiers.Ctrl | KeyModifiers.Shift, Keycode.Z),
         });
-        Commands.Add(new Command("UITheme.Save", "Save", () => Theme?.Save()) { Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.S) });
-        Commands.Add(new Command("UITheme.DuplicateKey", "Duplicate", DuplicateSelected) { Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.D) });
-
-        // Left: the tokens, then the styles filling the rest.
-        DockPanel left = new();
-        StackPanel top = new() { Spacing = 4, Margin = new Thickness(6) };
-        top.Add(Heading("Tokens"));
-        top.Add(new ScrollView { Content = _tokens, MaxHeight = 220 });
-        Button addToken = new() { Text = "Add Token", HorizontalAlignment = HorizontalAlignment.Start };
-        addToken.Clicked += _ => AddToken();
-        top.Add(addToken);
-        top.Add(Heading("Styles"));
-        DockPanel.SetDock(top, Dock.Top);
-        left.Add(top);
-        left.Add(Tree);
+        Commands.Add(new Command("UITheme.Save", "Save", () => Save()) { Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.S) });
 
         StackPanel right = new() { Spacing = 6, Margin = new Thickness(8) };
-        right.Add(Heading("Style"));
-        right.Add(_details);
-        right.Add(Heading("Applied Styles"));
+        Label heading = new("Applied Styles");
+        heading.Classes.Add("field-header");
+        right.Add(heading);
         right.Add(_applied);
-        Arrange(left, Preview, new ScrollView { Content = right });
-        Columns?.SetSizes([0.22f, 0.44f, 0.34f]); // a value with its token's opacity and buttons needs more room than a layout's
+        Arrange(Editor, Preview, new ScrollView { Content = right });
+        Columns?.SetSizes([0.4f, 0.4f, 0.2f]);
 
-        if (Load(shell) is { } document)
+        Path = shell.Database?.Find(Asset)?.Path ?? "";
+        if (shell.Project is { } project && Path.Length > 0 && ReadText(project.FileOf(Path)) is { } text)
         {
-            Theme = document;
-            document.Changed += () =>
-            {
-                ShowUnsaved(document.IsDirty);
-                Refresh();
-            };
-            Selected = document.File.Styles.Count > 0 ? 0 : null;
-            Refresh();
+            SavedText = text;
+            Editor.Text = text;
+            Editor.Field.Select(0, 0);
+            IsLoaded = true;
         }
+        else
+        {
+            shell.LogError($"Can't open {(Path.Length > 0 ? Path : "the theme")}: its file can't be read");
+        }
+        Editor.TextChanged += _ => Changed();
+        Changed();
     }
 
-    /// <summary>What it edits; null if its file couldn't be read.</summary>
-    internal UIThemeDocument? Theme { get; }
-
-    internal TreeView Tree { get; }
+    /// <summary>The file's text, edited.</summary>
+    internal CodeEditor Editor { get; } = new();
 
     internal UIThemePreview Preview { get; }
 
-    /// <summary>The selected style's index; null for none.</summary>
-    internal int? Selected { get; private set; }
+    /// <summary>The file's path under Assets.</summary>
+    internal string Path { get; }
+
+    /// <summary>The text as last read or saved.</summary>
+    internal string SavedText { get; private set; } = "";
+
+    /// <summary>Whether its file was read (a tab that couldn't read it closes).</summary>
+    internal bool IsLoaded { get; }
+
+    /// <summary>The text differs from the file's.</summary>
+    internal bool IsDirty => IsLoaded && Editor.Text != SavedText;
+
+    /// <summary>Where things are in the text, as last read.</summary>
+    internal ThemeText Map => _map;
 
     /// <summary>What's wrong, in the toolbar; empty if nothing.</summary>
     internal string Problem => _problem.Text;
 
-    /// <summary>Why the selector typed doesn't parse; empty if it does.</summary>
-    internal string SelectorProblem => _selectorProblem.Visibility == Visibility.Visible ? _selectorProblem.Text ?? "" : "";
-
-    /// <summary>Applied Styles' lines, as shown (the checks read them).</summary>
-    internal IReadOnlyList<string> AppliedLines => [.. H(_applied).OfType<Label>().Select(label => label.Text ?? "")];
+    /// <summary>Applied Styles' lines, as shown: style buttons and their values (the checks read them).</summary>
+    internal IReadOnlyList<string> AppliedLines => [.. Descendants(_applied).Select(element => element switch
+    {
+        Button button => button.Text ?? "",
+        Label label when label.Parent is not Button => label.Text ?? "",
+        _ => null,
+    }).OfType<string>()];
 
     /// <summary>The preview's screen size, in units.</summary>
     internal Vector2 ScreenSize => _size.SelectedIndex switch
@@ -153,12 +137,32 @@ internal sealed class UIThemeWorkspace : Workspace
         }
     }
 
+    /// <summary>The color picker a swatch opened; null if none is open.</summary>
+    internal ColorPicker? Picker => _picker is { IsOpen: true } ? _picker : null;
+
     /// <summary>One tab per theme.</summary>
     public override bool AllowsSeveral => true;
 
-    public override bool KeepOpen() => Theme is not null && base.KeepOpen();
+    public override bool KeepOpen() => IsLoaded && base.KeepOpen();
 
-    internal override UnsavedWork? Unsaved => Theme is { IsDirty: true } theme ? new(theme.Title, theme.Save) : null;
+    internal override UnsavedWork? Unsaved => IsDirty ? new(System.IO.Path.GetFileName(Path), Save) : null;
+
+    /// <summary>Writes the text to the file as it is. False (and logged) if it can't be written.</summary>
+    internal bool Save()
+    {
+        if (!IsLoaded)
+        {
+            return false;
+        }
+        string text = Editor.Text;
+        if (!_shell.SaveUITheme(Path, text))
+        {
+            return false;
+        }
+        SavedText = text;
+        ShowUnsaved(false);
+        return true;
+    }
 
     public override void Tick()
     {
@@ -166,305 +170,59 @@ internal sealed class UIThemeWorkspace : Workspace
         Preview.ShowContent(Showing == "Controls" ? "" : Showing);
         Preview.Tick();
         ShowProblem();
-        // Changed on disk (by hand, or undone in Assets) while nothing here is unsaved: read again.
-        if (Theme is { IsDirty: false } theme && _shell.Project is { } project)
+        // Changed on disk (in another editor, or undone in Assets) while nothing here is unsaved: read again.
+        if (IsLoaded && !IsDirty && _shell.Project is { } project && ReadText(project.FileOf(Path)) is { } text && text != SavedText)
         {
-            string? text = ReadText(project.FileOf(theme.Path));
-            if (text is not null && text != theme.SavedText)
-            {
-                try
-                {
-                    theme.Reload(UIThemeFile.Parse(text), text);
-                }
-                catch (InvalidDataException)
-                {
-                    // Half written, or broken by hand: kept as it was until it reads.
-                }
-            }
+            SavedText = text;
+            Editor.Text = text;
         }
     }
 
     public override void Closed()
     {
+        _picker?.Close();
         Preview.Dispose();
         base.Closed();
     }
 
     // -----------------------------------------------------------------------
-    // Edits
+    // After each change: the preview's theme, what's wrong, the helpers
     // -----------------------------------------------------------------------
 
-    internal void Select(int? index)
+    private void Changed()
     {
-        Selected = index;
-        Refresh();
-    }
-
-    /// <summary>A new style, <c>*</c> setting nothing, after the selected one (else last); then selected.</summary>
-    internal void AddStyle()
-    {
-        if (Theme is not { } document)
+        string text = Editor.Text;
+        if (text == _shownFor)
         {
             return;
         }
-        int at = Selected is { } index ? index + 1 : document.File.Styles.Count;
-        document.Edit("Add Style", "", file => file.Styles.Insert(at, new UIThemeStyle { Selector = "*" }));
-        Select(at);
+        _shownFor = text;
+        ShowUnsaved(IsDirty);
+        _map = ThemeText.Read(text);
+        _foreignId = IsLoaded && Crucible.Scenes.Scene.ReadId(Encoding.UTF8.GetBytes(text)) != Asset;
+        InvalidDataException? error = Preview.ShowTheme(text);
+        int? at = error is null ? null : _map.Locate(error);
+        Editor.ErrorLine = at is { } index ? ThemeText.LineOf(text, index) : null;
+        _themeProblem = error is null ? null
+            : at is { } where ? $"Line {ThemeText.LineOf(text, where) + 1}: {error.Message}"
+            : error.Message;
+        Editor.Swatches = Swatches();
+        Editor.Hints = FontHints(text);
+        ShowProblem();
+        FillApplied();
+        Preview.InvalidateVisual();
     }
 
-    internal void DuplicateSelected()
-    {
-        if (Theme is not { } document || Selected is not { } index || index >= document.File.Styles.Count)
-        {
-            return;
-        }
-        document.Edit("Duplicate Style", "", file =>
-        {
-            UIThemeStyle copy = UIThemeFile.Parse(Wrap(file.Styles[index])).Styles[0];
-            file.Styles.Insert(index + 1, copy);
-        });
-        Select(index + 1);
-    }
-
-    internal void DeleteSelected()
-    {
-        if (Theme is not { } document || Selected is not { } index || index >= document.File.Styles.Count)
-        {
-            return;
-        }
-        document.Edit("Delete Style", "", file => file.Styles.RemoveAt(index));
-        Select(document.File.Styles.Count == 0 ? null : Math.Min(index, document.File.Styles.Count - 1));
-    }
-
-    /// <summary>Moves a style before or after another (a drag in Styles); onto one, after it.</summary>
-    internal void MoveStyle(int from, int target, TreeDropPosition position)
-    {
-        if (Theme is not { } document || from == target || from < 0 || target < 0 ||
-            from >= document.File.Styles.Count || target >= document.File.Styles.Count)
-        {
-            Refresh();
-            return;
-        }
-        UIThemeStyle moved = document.File.Styles[from];
-        document.Edit("Move Style", "", file =>
-        {
-            UIThemeStyle onto = file.Styles[target];
-            file.Styles.RemoveAt(from);
-            int at = file.Styles.IndexOf(onto);
-            file.Styles.Insert(position == TreeDropPosition.Before ? at : at + 1, moved);
-        });
-        Select(document.File.Styles.IndexOf(moved));
-    }
-
-    /// <summary>Sets a style's selector; false (and said under the field) if it doesn't parse, the file unchanged.</summary>
-    internal bool SetSelector(int index, string text)
-    {
-        text = text.Trim();
-        if (SelectorError(text) is { } error)
-        {
-            ShowSelectorProblem(error);
-            return false;
-        }
-        ShowSelectorProblem(null);
-        Theme?.Edit("Change Selector", "", file => file.Styles[index].Selector = text);
-        return true;
-    }
-
-    /// <summary>Sets a value a style sets (null: removes it).</summary>
-    internal void SetValue(int index, string name, JsonElement? value, string key = "") =>
-        Theme?.Edit(value is null ? $"Remove {name}" : $"Change {name}", key, file => Put(file.Styles[index].Set, name, value));
-
-    /// <summary>Sets a style's transition of a property (null: removes it).</summary>
-    internal void SetTransition(int index, string name, JsonElement? value, string key = "") =>
-        Theme?.Edit(value is null ? $"Remove {name} Transition" : $"Change {name} Transition", key,
-            file => Put(file.Styles[index].Transitions, name, value));
-
-    /// <summary>A new token, named token (numbered if taken), white.</summary>
-    internal string? AddToken()
-    {
-        if (Theme is not { } document)
-        {
-            return null;
-        }
-        string name = "token";
-        for (int i = 2; document.File.Tokens.Any(token => token.Key == name); ++i)
-        {
-            name = "token" + i.ToString(CultureInfo.InvariantCulture);
-        }
-        document.Edit("Add Token", "", file => file.Tokens.Add(KeyValuePair.Create(name, PropertyFields.Json(writer => writer.WriteStringValue("#ffffffff")))));
-        return name;
-    }
-
-    /// <summary>Sets a token's value (null: removes it).</summary>
-    internal void SetToken(string name, JsonElement? value, string key = "") =>
-        Theme?.Edit(value is null ? $"Remove Token {name}" : $"Change Token {name}", key, file => Put(file.Tokens, name, value));
-
-    /// <summary>
-    /// Renames a token, and every use of it in the theme. False (said in the
-    /// status bar) for a name that's taken or not a token name.
-    /// </summary>
-    internal bool RenameToken(string from, string to)
-    {
-        to = to.Trim();
-        if (Theme is not { } document || from == to)
-        {
-            return false;
-        }
-        if (to.Length == 0 || !to.All(c => char.IsLetterOrDigit(c) || c is '_' or '-'))
-        {
-            _shell.Status($"\"{to}\" isn't a token name: letters, digits, - and _");
-            Refresh(force: true);
-            return false;
-        }
-        if (document.File.Tokens.Any(token => token.Key == to))
-        {
-            _shell.Status($"There's a token named {to} already");
-            Refresh(force: true);
-            return false;
-        }
-        document.Edit("Rename Token", "", file =>
-        {
-            int at = file.Tokens.FindIndex(token => token.Key == from);
-            file.Tokens[at] = KeyValuePair.Create(to, file.Tokens[at].Value);
-            for (int i = 0; i < file.Tokens.Count; ++i)
-            {
-                file.Tokens[i] = KeyValuePair.Create(file.Tokens[i].Key, Renamed(file.Tokens[i].Value, from, to));
-            }
-            foreach (UIThemeStyle style in file.Styles)
-            {
-                for (int i = 0; i < style.Set.Count; ++i)
-                {
-                    style.Set[i] = KeyValuePair.Create(style.Set[i].Key, Renamed(style.Set[i].Value, from, to));
-                }
-            }
-        });
-        return true;
-    }
-
-    // A value naming @from (or @from/N%) names @to instead.
-    private static JsonElement Renamed(JsonElement value, string from, string to)
-    {
-        if (value.ValueKind != JsonValueKind.String || value.GetString() is not { } text || !text.StartsWith('@'))
-        {
-            return value;
-        }
-        string name = text[1..].Split('/')[0];
-        return name == from ? PropertyFields.Json(writer => writer.WriteStringValue("@" + to + text[(1 + from.Length)..])) : value;
-    }
-
-    private static void Put(List<KeyValuePair<string, JsonElement>> values, string name, JsonElement? value)
-    {
-        int at = values.FindIndex(each => each.Key == name);
-        if (value is not { } set)
-        {
-            if (at >= 0)
-            {
-                values.RemoveAt(at);
-            }
-        }
-        else if (at >= 0)
-        {
-            values[at] = KeyValuePair.Create(name, set);
-        }
-        else
-        {
-            values.Add(KeyValuePair.Create(name, set));
-        }
-    }
-
-    // Why a selector doesn't parse, or null.
-    internal static string? SelectorError(string text)
-    {
-        if (text.Trim().Length == 0)
-        {
-            return "A selector names an element type, classes, or states: Button.primary:hover; * is every element";
-        }
-        try
-        {
-            Selector.Parse(text);
-            return null;
-        }
-        catch (Exception exception) when (exception is InvalidDataException or ArgumentException or FormatException)
-        {
-            return exception.Message;
-        }
-    }
-
-    private void ShowSelectorProblem(string? problem)
-    {
-        _selectorProblem.Text = problem ?? "";
-        _selectorProblem.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    private void ShowMenu(int? index, Vector2 at)
-    {
-        if (index is not null)
-        {
-            Select(index);
-        }
-        ContextMenu menu = new();
-        menu.Add("Add Style", AddStyle);
-        if (index is not null)
-        {
-            menu.Add("Duplicate", DuplicateSelected).Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.D);
-            menu.Add("Delete", DeleteSelected).Shortcut = new Shortcut(KeyModifiers.None, Keycode.Delete);
-        }
-        menu.Open(Tree, at);
-    }
-
-    // -----------------------------------------------------------------------
-    // The parts, made again after each change
-    // -----------------------------------------------------------------------
-
-    private void Refresh(bool force = false)
-    {
-        if (Theme is not { } document || _refreshing)
-        {
-            return;
-        }
-        _refreshing = true;
-        try
-        {
-            if (Selected is { } index && index >= document.File.Styles.Count)
-            {
-                Selected = document.File.Styles.Count > 0 ? document.File.Styles.Count - 1 : null;
-            }
-            Tree.Refresh();
-            Tree.SetSelection(Selected is { } selected ? [(ulong)selected + 1] : []);
-            string text = document.File.Write();
-            _themeProblem = Preview.ShowTheme(text);
-            ShowProblem();
-            string tokens = force ? "" : string.Join("|", document.File.Tokens.Select(token => token.Key + "=" + token.Value.GetRawText()));
-            if (tokens != _tokensFor || force)
-            {
-                _tokensFor = tokens;
-                FillTokens(document);
-            }
-            string shown = text + "|" + (Selected?.ToString(CultureInfo.InvariantCulture) ?? "-");
-            if (shown != _shownFor || force)
-            {
-                _shownFor = shown;
-                FillDetails(document);
-            }
-            FillApplied();
-            Preview.InvalidateVisual();
-        }
-        finally
-        {
-            _refreshing = false;
-        }
-    }
-
-    // What's wrong in the toolbar: a theme that won't read, a layout that won't build, text without a font, comments.
+    // What's wrong in the toolbar: a theme that won't read (the last good one still shown), a layout that won't build,
+    // text without a font.
     private void ShowProblem()
     {
-        string shown = _themeProblem is { } problem ? $"Won't read: {problem}"
+        string text = _themeProblem is { } problem ? problem
+            : _foreignId
+                ? "The $guid isn't this theme's ID: saving makes it a different asset, and what uses this one loses it"
             : Preview.ContentProblem is { } content ? content
             : Preview.LacksFont ? "No font: text shows once a style sets Font (a \"*\" style does every element)"
             : "";
-        string text = Theme is { HadComments: true }
-            ? shown.Length > 0 ? $"Saving here drops the file's comments. {shown}" : "Saving here drops the file's comments"
-            : shown;
         if (_problem.Text != text)
         {
             _problem.Text = text;
@@ -487,286 +245,137 @@ internal sealed class UIThemeWorkspace : Workspace
         _show.SelectedIndex = Math.Max(layouts.IndexOf(showing) + 1, 0);
     }
 
-    private IReadOnlyList<ulong> ChildrenOf(ulong? id) =>
-        id is null && Theme is { } document ? [.. Enumerable.Range(1, document.File.Styles.Count).Select(i => (ulong)i)] : [];
+    // -----------------------------------------------------------------------
+    // Colors: a swatch for each color written, or token naming one
+    // -----------------------------------------------------------------------
 
-    private void BindRow(TreeRow row)
+    private List<CodeSwatch> Swatches()
     {
-        if (Theme is not { } document || (int)row.Node - 1 >= document.File.Styles.Count)
+        List<CodeSwatch> swatches = [];
+        foreach (ThemeValue value in _map.Values)
+        {
+            if (value.Text is not { } written || value.Section is not ("Tokens" or "Set"))
+            {
+                continue;
+            }
+            if (written.StartsWith('#') && ColorPicker.TryParseHex(written, out Vector4 srgba))
+            {
+                int start = value.ValueStart, length = value.ValueLength;
+                swatches.Add(new CodeSwatch(start, length, srgba, $"{value.Name}: {written} (click to pick)",
+                    rect => PickColor(start, length, srgba, rect)));
+            }
+            else if (written.StartsWith('@') && ResolveColor(written, []) is { } resolved && TokenValue(written) is { } token)
+            {
+                swatches.Add(new CodeSwatch(value.ValueStart, value.ValueLength, resolved,
+                    $"{value.Name}: {written} (click to go to @{token.Name})", _ => Editor.SelectAt(token.ValueStart, token.ValueLength)));
+            }
+        }
+        return swatches;
+    }
+
+    // The token a reference names ("@accent" or "@accent/50%"); null if the text has none by that name.
+    private ThemeValue? TokenValue(string reference)
+    {
+        string name = reference[1..].Split('/')[0];
+        return _map.Values.FirstOrDefault(value => value.Section == "Tokens" && value.Name == name);
+    }
+
+    // A reference's color, through tokens naming tokens, at its opacity; null if it isn't one.
+    private Vector4? ResolveColor(string reference, HashSet<string> seen)
+    {
+        if (TokenValue(reference) is not { Text: { } inner } token || !seen.Add(token.Name))
+        {
+            return null;
+        }
+        Vector4? color = inner.StartsWith('#') && ColorPicker.TryParseHex(inner, out Vector4 srgba) ? srgba
+            : inner.StartsWith('@') ? ResolveColor(inner, seen)
+            : null;
+        int slash = reference.IndexOf('/');
+        if (color is { } found && slash > 0 &&
+            float.TryParse(reference[(slash + 1)..].TrimEnd('%'), NumberStyles.Float, CultureInfo.InvariantCulture, out float percent))
+        {
+            return found with { W = found.W * percent / 100 };
+        }
+        return color;
+    }
+
+    /// <summary>
+    /// Opens the color picker on a color written in the text (a swatch's
+    /// click): each change rewrites it in place, a drag undoing as one step.
+    /// </summary>
+    internal void PickColor(int start, int length, Vector4 srgba, RectangleF at)
+    {
+        _picker?.Close();
+        if (Editor.Root is not { } root)
         {
             return;
         }
-        UIThemeStyle style = document.File.Styles[(int)row.Node - 1];
-        bool parses = SelectorError(style.Selector) is null;
-        row.Text = style.Selector.Length > 0 ? style.Selector : "(no selector)";
-        row.ToolTip = parses
-            ? $"{style.Selector}: sets {(style.Set.Count == 0 ? "nothing" : string.Join(", ", style.Set.Select(value => value.Key)))}"
-            : $"{style.Selector}: won't parse";
-        row.Icon.IconFont = EditorIcons.Font;
-        row.Icon.Glyph = EditorIcons.Glyph(parses ? "paintbrush" : "triangle-alert");
-    }
-
-    private void FillTokens(UIThemeDocument document)
-    {
-        _tokens.Clear();
-        if (document.File.Tokens.Count == 0)
+        string original = Editor.Text.Substring(start, Math.Min(length, Editor.Text.Length - start));
+        bool shortForm = original.Length == 9; // "#rrggbb" with its quotes: kept so while opaque
+        Editor.Field.Select(start, start + length); // shows which value, and starts a new undo step
+        ColorPicker picker = new() { HasAlpha = true, Color = PropertyFields.Linear(srgba), Position = new Vector2(at.X, at.Bottom + 4) };
+        int current = length;
+        picker.ColorChanged += changed =>
         {
-            _tokens.Add(PropertyFields.Placeholder("None: a token is a value styles share, as @name"));
-            return;
-        }
-        foreach ((string name, JsonElement value) in document.File.Tokens.ToList())
-        {
-            TextField nameField = new() { Text = name, Width = 80, MinWidth = 0, ToolTip = "Its name: styles use it as @" + name };
-            nameField.Committed += field => RenameToken(name, field.Text);
-            (LayoutValueKind kind, string[] choices) = TokenKind(value);
-            UIElement valueField = PropertyFields.Field(_shell, name, value, kind, choices, "", written => SetToken(name, written, "token " + name));
-            Button remove = EditorIcons.Button("x", "Remove");
-            remove.VerticalAlignment = VerticalAlignment.Center;
-            remove.Clicked += _ => SetToken(name, null);
-            DockPanel line = new();
-            DockPanel.SetDock(nameField, Dock.Left);
-            DockPanel.SetDock(remove, Dock.Right);
-            nameField.Margin = new Thickness(0, 0, 4, 0);
-            remove.Margin = new Thickness(4, 0, 0, 0);
-            line.Add(nameField);
-            line.Add(remove);
-            line.Add(valueField);
-            _tokens.Add(line);
-        }
-    }
-
-    // A token's field, by what its value looks like: a colour, a number, else its text (another token's name) or JSON.
-    private static (LayoutValueKind Kind, string[] Choices) TokenKind(JsonElement value)
-    {
-        if (value.ValueKind == JsonValueKind.Number)
-        {
-            return (LayoutValueKind.Number, []);
-        }
-        if (value.ValueKind == JsonValueKind.String && value.GetString()!.StartsWith('#'))
-        {
-            try
+            string hex = PropertyFields.Hex(PropertyFields.Srgb(changed.Color));
+            if (shortForm && hex.EndsWith("ff", StringComparison.Ordinal))
             {
-                StyleValues.ReadColor(value);
-                return (LayoutValueKind.Color, []);
+                hex = hex[..7];
             }
-            catch (InvalidDataException)
-            {
-            }
-        }
-        return value.ValueKind == JsonValueKind.String ? (LayoutValueKind.Text, []) : (LayoutValueKind.Vector4, []);
-    }
-
-    private void FillDetails(UIThemeDocument document)
-    {
-        _details.Clear();
-        ShowSelectorProblem(null);
-        if (Selected is not { } index || index >= document.File.Styles.Count)
-        {
-            _details.Add(PropertyFields.Placeholder("Select a style in Styles. Add Style puts one after the selected one."));
-            return;
-        }
-        UIThemeStyle style = document.File.Styles[index];
-        TextField selector = new()
-        {
-            Text = style.Selector, MinWidth = 0,
-            ToolTip = "Element type, classes and states (Button.primary:hover); A B is a B inside an A, A > B directly inside",
+            string quoted = "\"" + hex + "\"";
+            Editor.Replace(start, current, quoted, merge: true);
+            current = quoted.Length;
         };
-        selector.TextChanged += field => ShowSelectorProblem(SelectorError(field.Text));
-        selector.Committed += field => SetSelector(index, field.Text);
-        _details.Add(PropertyFields.Row("Selector", selector));
-        _details.Add(_selectorProblem);
-        if (SelectorError(style.Selector) is { } error)
-        {
-            ShowSelectorProblem(error);
-        }
-
-        foreach ((string name, JsonElement value) in style.Set.ToList())
-        {
-            _details.Add(Removable(name, ValueField(index, name, value), () => SetValue(index, name, null)));
-        }
-        string[] unset = [.. StyledProperty.All.Select(property => property.Name).Distinct().Order(StringComparer.Ordinal)
-            .Where(name => style.Get(name) is null)];
-        ComboBox adder = new() { Options = ["Add Property…", .. unset], SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
-        adder.SelectionChanged += box =>
-        {
-            if (box.SelectedIndex > 0 && LayoutProperties.DescribeStyled(unset[box.SelectedIndex - 1]) is { } described)
-            {
-                string name = unset[box.SelectedIndex - 1];
-                SetValue(index, name, PropertyFields.DefaultOf(described.Kind, described.Choices, Preview.Picked, name));
-            }
-        };
-        _details.Add(adder);
-
-        _details.Add(Heading("Transitions"));
-        foreach ((string name, JsonElement value) in style.Transitions.ToList())
-        {
-            _details.Add(Removable(name, TransitionField(index, name, value), () => SetTransition(index, name, null)));
-        }
-        string[] open = [.. style.Set.Select(value => value.Key)
-            .Concat(StyledProperty.All.Select(property => property.Name).Distinct().Order(StringComparer.Ordinal))
-            .Distinct().Where(name => style.Transition(name) is null && StyledProperty.Find(name) is not null)];
-        ComboBox transitions = new() { Options = ["Add Transition…", .. open], SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
-        transitions.ToolTip = "Animates a property when a style change sets it (a button fading to its hover colour)";
-        transitions.SelectionChanged += box =>
-        {
-            if (box.SelectedIndex > 0)
-            {
-                SetTransition(index, open[box.SelectedIndex - 1], Transition(0.12, "EaseOut"));
-            }
-        };
-        _details.Add(transitions);
+        _picker = picker;
+        picker.Open(root);
     }
 
-    // A value's field, or its token's: a value switches to a token with @, a token back to a value with its button.
-    private UIElement ValueField(int index, string name, JsonElement value)
+    // -----------------------------------------------------------------------
+    // Fonts: a style's Font named after its file, a click choosing another
+    // -----------------------------------------------------------------------
+
+    private List<CodeHint> FontHints(string text)
     {
-        if (LayoutProperties.DescribeStyled(name) is not { } described || StyledProperty.Find(name) is not { } property)
+        List<CodeHint> hints = [];
+        foreach (ThemeValue value in _map.Values)
         {
-            return PropertyFields.Placeholder($"{name} isn't a styled property");
-        }
-        string key = $"{name} {index}";
-        string[] tokens = TokensFor(property);
-        if (value.ValueKind == JsonValueKind.String && value.GetString()!.StartsWith('@'))
-        {
-            string text = value.GetString()!;
-            string token = text[1..].Split('/')[0];
-            float? opacity = text.Contains('/') && float.TryParse(text[(text.IndexOf('/') + 1)..].TrimEnd('%'), NumberStyles.Float,
-                CultureInfo.InvariantCulture, out float percent) ? percent : null;
-            string[] options = tokens.Contains(token) ? tokens : [token, .. tokens];
-            UIElement chosen = Shrinking(PropertyFields.Choice(options, token,
-                picked => SetValue(index, name, TokenValue(picked, opacity), key)));
-            DockPanel line = new();
-            Button asValue = EditorIcons.Button("pencil", "Use a value instead of the token");
-            asValue.VerticalAlignment = VerticalAlignment.Center;
-            asValue.Margin = new Thickness(4, 0, 0, 0);
-            asValue.Clicked += _ => SetValue(index, name, PropertyFields.DefaultOf(described.Kind, described.Choices, Preview.Picked, name));
-            DockPanel.SetDock(asValue, Dock.Right);
-            line.Add(asValue);
-            if (described.Kind == LayoutValueKind.Color)
+            if (value.Section != "Set" || value.Name != "Font" || value.Text is not { } written)
             {
-                NumberField percentField = new()
-                {
-                    Minimum = 0, Maximum = 100, Step = 5, Value = opacity ?? 100, Width = 48, MinWidth = 0,
-                    ToolTip = "The token's colour at this opacity, in percent",
-                };
-                percentField.ValueChanged += f => SetValue(index, name, TokenValue(token, f.Value >= 100 ? null : (float)f.Value), key);
-                DockPanel.SetDock(percentField, Dock.Right);
-                percentField.Margin = new Thickness(4, 0, 0, 0);
-                line.Add(percentField);
+                continue;
             }
-            line.Add(chosen);
-            return line;
+            AssetEntry? font = AssetId.TryParse(written, out AssetId id) ? _shell.Database?.Find(id) : null;
+            string shown = font is not null ? System.IO.Path.GetFileName(font.Path)
+                : written.Length == 0 ? "Choose a font…"
+                : "Not a font in the project: choose one…";
+            int start = value.ValueStart, length = value.ValueLength;
+            hints.Add(new CodeHint(ThemeText.LineOf(text, value.ValueStart), shown, "Click to choose a font from the project",
+                rect => ChooseFont(start, length, rect)));
         }
-        UIElement field = PropertyFields.Field(_shell, name, value, described.Kind, described.Choices, described.AssetKind,
-            written => SetValue(index, name, written, key));
-        if (tokens.Length == 0)
-        {
-            return field;
-        }
-        DockPanel withToken = new();
-        Button useToken = EditorIcons.Button("at-sign", "Use a token: " + string.Join(", ", tokens.Select(token => "@" + token)));
-        useToken.VerticalAlignment = VerticalAlignment.Center;
-        useToken.Margin = new Thickness(4, 0, 0, 0);
-        useToken.Clicked += _ => SetValue(index, name, TokenValue(tokens[0], null));
-        DockPanel.SetDock(useToken, Dock.Right);
-        withToken.Add(useToken);
-        withToken.Add(field);
-        return withToken;
+        return hints;
     }
 
-    private static JsonElement TokenValue(string token, float? opacity) => PropertyFields.Json(writer => writer.WriteStringValue(
-        opacity is { } percent ? string.Create(CultureInfo.InvariantCulture, $"@{token}/{percent:0.##}%") : "@" + token));
+    /// <summary>The fonts in the project, by path: what a font hint's menu lists.</summary>
+    internal IReadOnlyList<AssetEntry> Fonts => _shell.Database is { } database
+        ? [.. database.Assets.Where(asset => asset.Importer == "Font").OrderBy(asset => asset.Path, StringComparer.Ordinal)]
+        : [];
 
-    // The tokens a property can use: those that read as its value, directly or through another token.
-    private string[] TokensFor(StyledProperty property)
+    /// <summary>Writes a font's GUID over a Font value in the text (a font hint's menu does).</summary>
+    internal void SetFont(int start, int length, AssetEntry font) => Editor.Replace(start, length, "\"" + font.Id + "\"");
+
+    private void ChooseFont(int start, int length, RectangleF at)
     {
-        if (Theme is not { } document)
+        ContextMenu menu = new();
+        IReadOnlyList<AssetEntry> fonts = Fonts;
+        if (fonts.Count == 0)
         {
-            return [];
+            MenuItem none = menu.Add("No fonts in the project: add a .ttf or .otf to Assets", () => { });
+            none.State |= UIState.Disabled;
         }
-        Dictionary<string, JsonElement> tokens = document.File.Tokens.ToDictionary(token => token.Key, token => token.Value);
-        return [.. tokens.Keys.Where(name => Reads(name, []))];
-
-        bool Reads(string name, HashSet<string> seen)
+        foreach (AssetEntry font in fonts)
         {
-            if (!seen.Add(name) || !tokens.TryGetValue(name, out JsonElement value))
-            {
-                return false;
-            }
-            if (value.ValueKind == JsonValueKind.String && value.GetString()!.StartsWith('@'))
-            {
-                return Reads(value.GetString()![1..].Split('/')[0], seen);
-            }
-            try
-            {
-                property.ReadJson(value);
-                return true;
-            }
-            catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or FormatException)
-            {
-                return false;
-            }
+            menu.Add(font.Path, () => SetFont(start, length, font));
         }
-    }
-
-    // A transition: its duration in seconds and its easing.
-    private UIElement TransitionField(int index, string name, JsonElement value)
-    {
-        string key = $"transition {name} {index}";
-        double duration = value.ValueKind == JsonValueKind.Object && value.TryGetProperty("Duration", out JsonElement d) &&
-                          d.ValueKind == JsonValueKind.Number ? d.GetDouble() : 0.12;
-        JsonElement? easing = value.ValueKind == JsonValueKind.Object && value.TryGetProperty("Easing", out JsonElement e) ? e : null;
-        string named = easing is { ValueKind: JsonValueKind.String } text ? text.GetString()! : easing is null ? "Ease" : "";
-        DockPanel line = new();
-        NumberField seconds = new()
-        {
-            Minimum = 0, Maximum = 10, Step = 0.01, Value = duration, Width = 52, MinWidth = 0, ToolTip = "Its duration, in seconds",
-            Margin = new Thickness(0, 0, 4, 0),
-        };
-        DockPanel.SetDock(seconds, Dock.Left);
-        seconds.ValueChanged += f => SetTransition(index, name, Transition(Math.Round(f.Value, 3), named.Length > 0 ? named : null, easing), key);
-        line.Add(seconds);
-        UIElement easingField = named.Length > 0 || easing is null
-            ? Shrinking(PropertyFields.Choice(Easings, named, chosen => SetTransition(index, name, Transition(duration, chosen))))
-            : new Label(easing.Value.GetRawText()) { ToolTip = "A cubic Bézier easing, as written in the file", VerticalAlignment = VerticalAlignment.Center };
-        line.Add(easingField);
-        return line;
-    }
-
-    private static JsonElement Transition(double duration, string? easing, JsonElement? curve = null) => PropertyFields.Json(writer =>
-    {
-        writer.WriteStartObject();
-        writer.WriteNumber("Duration", duration);
-        if (easing is not null)
-        {
-            writer.WriteString("Easing", easing);
-        }
-        else if (curve is { } custom)
-        {
-            writer.WritePropertyName("Easing");
-            custom.WriteTo(writer);
-        }
-        writer.WriteEndObject();
-    });
-
-    private static UIElement Shrinking(UIElement field)
-    {
-        field.MinWidth = 0;
-        field.Width = float.NaN;
-        return field;
-    }
-
-    private static DockPanel Removable(string name, UIElement field, Action remove)
-    {
-        Button button = EditorIcons.Button("x", "Remove");
-        button.VerticalAlignment = VerticalAlignment.Center;
-        button.Clicked += _ => remove();
-        DockPanel line = new();
-        DockPanel.SetDock(button, Dock.Right);
-        button.Margin = new Thickness(4, 0, 0, 0);
-        line.Add(button);
-        line.Add(PropertyFields.Row(name, field));
-        return line;
+        menu.Open(Editor, new Vector2(at.X, at.Bottom));
     }
 
     // -----------------------------------------------------------------------
@@ -776,12 +385,21 @@ internal sealed class UIThemeWorkspace : Workspace
     /// <summary>The preview picked an element (a click): its applied styles are listed.</summary>
     internal void Picked(UIElement? element) => FillApplied();
 
-    // The styles matching the picked element, most specific first (later first among equals): a value
-    // another style above sets, or code set on the element, is marked overridden.
+    /// <summary>Takes the caret to a style of the file (Applied Styles' buttons do).</summary>
+    internal void GoToStyle(int index)
+    {
+        if (index >= 0 && index < _map.StyleStarts.Count)
+        {
+            Editor.SelectAt(_map.StyleStarts[index]);
+        }
+    }
+
+    // The styles matching the picked element, most specific first (later first among equals): a value another
+    // style above sets, or code set on the element, is marked overridden.
     private void FillApplied()
     {
         _applied.Clear();
-        if (Preview.Picked is not { Root: not null } element || Preview.Theme is not { } theme || Theme is not { } document)
+        if (Preview.Picked is not { Root: not null } element || Preview.Theme is not { } theme)
         {
             _applied.Add(PropertyFields.Placeholder("Click an element in the preview to see the styles that apply to it."));
             return;
@@ -797,26 +415,29 @@ internal sealed class UIThemeWorkspace : Workspace
             _applied.Add(PropertyFields.Placeholder("No style matches it."));
             return;
         }
+        string text = Editor.Text;
         HashSet<StyledProperty> set = [];
         foreach ((Style style, int i) in matching)
         {
             int own = i - Preview.DefaultStyles;
-            bool inFile = own >= 0 && own < document.File.Styles.Count;
+            bool inFile = own >= 0 && own < _map.StyleStarts.Count;
             Button heading = new()
             {
-                Text = inFile ? style.Selector.Text : $"{style.Selector.Text} (default theme)",
+                Text = inFile ? $"{style.Selector.Text} (line {ThemeText.LineOf(text, _map.StyleStarts[own]) + 1})"
+                    : $"{style.Selector.Text} (default theme)",
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                ToolTip = inFile ? "Select this style" : "The default theme's: a game's theme goes over it",
+                ToolTip = inFile ? "Go to this style" : "The default theme's: a game's theme goes over it",
             };
             if (!inFile)
             {
                 heading.State |= UIState.Disabled;
             }
-            heading.Clicked += _ => Select(own);
+            heading.Clicked += _ => GoToStyle(own);
             _applied.Add(heading);
             IEnumerable<(string Name, string Value)> values = inFile
-                ? document.File.Styles[own].Set.Select(value => (value.Key, UIThemeFile.Compact(value.Value)))
-                : style.Values.Select(value => (value.Key.Name, Shown(value.Value)));
+                ? _map.Values.Where(value => value.Style == own && value.Section == "Set")
+                    .Select(value => (value.Name, text.Substring(value.ValueStart, Math.Min(value.ValueLength, text.Length - value.ValueStart))))
+                : style.Values.Select(value => (value.Key.Name, Shown(value.Key.Name, value.Value)));
             foreach ((string name, string value) in values)
             {
                 StyledProperty? property = StyledProperty.Find(name);
@@ -825,11 +446,10 @@ internal sealed class UIThemeWorkspace : Workspace
                 {
                     set.Add(property);
                 }
-                Label line = new(overridden ? $"{name}: {value} (overridden)" : $"{name}: {value}")
+                _applied.Add(new Label(overridden ? $"{name}: {value} (overridden)" : $"{name}: {value}")
                 {
                     Wrap = true, Margin = new Thickness(12, 0, 0, 0), Opacity = overridden ? 0.45f : 1,
-                };
-                _applied.Add(line);
+                });
             }
         }
     }
@@ -852,46 +472,38 @@ internal sealed class UIThemeWorkspace : Workspace
         return text.ToString();
     }
 
-    private static string Shown(object value) => value switch
+    // A default theme's value as a file would write it: colors in hex, four numbers as one or a list.
+    private static string Shown(string name, object value) => value switch
     {
-        Vector4 color => PropertyFields.Hex(color),
-        Thickness { Left: var l, Top: var t, Right: var r, Bottom: var b } => l == t && t == r && r == b
-            ? Shown(l)
-            : $"[{Shown(l)}, {Shown(t)}, {Shown(r)}, {Shown(b)}]",
-        float number => number.ToString("0.##", CultureInfo.InvariantCulture),
+        Vector4 color when LayoutProperties.DescribeStyled(name)?.Kind == LayoutValueKind.Color => PropertyFields.Hex(color),
+        Vector4 four => Numbers(four.X, four.Y, four.Z, four.W),
+        Thickness { Left: var l, Top: var t, Right: var r, Bottom: var b } => Numbers(l, t, r, b),
+        float number => Number(number),
         _ => value.ToString() ?? "",
     };
+
+    private static string Numbers(float a, float b, float c, float d) =>
+        a == b && b == c && c == d ? Number(a) : $"[{Number(a)}, {Number(b)}, {Number(c)}, {Number(d)}]";
+
+    private static string Number(float number) => number.ToString("0.##", CultureInfo.InvariantCulture);
 
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static IEnumerable<UIElement> H(UIElement element)
+    private static IEnumerable<UIElement> Descendants(UIElement element)
     {
         foreach (UIElement child in element.Children)
         {
             yield return child;
-            foreach (UIElement inner in H(child))
+            foreach (UIElement inner in Descendants(child))
             {
                 yield return inner;
             }
         }
     }
 
-    private static string Wrap(UIThemeStyle style)
-    {
-        UIThemeFile one = new() { Styles = [style] };
-        return one.Write();
-    }
-
-    private static Label Heading(string text)
-    {
-        Label heading = new(text);
-        heading.Classes.Add("field-header");
-        return heading;
-    }
-
-    private static string TitleOf(Shell shell, AssetId asset) => Path.GetFileName(shell.Database?.Find(asset)?.Path ?? "?");
+    private static string TitleOf(Shell shell, AssetId asset) => System.IO.Path.GetFileName(shell.Database?.Find(asset)?.Path ?? "?");
 
     private static string? ReadText(string file)
     {
@@ -902,39 +514,6 @@ internal sealed class UIThemeWorkspace : Workspace
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return null;
-        }
-    }
-
-    // The file, read; null (and logged) if it can't be.
-    private UIThemeDocument? Load(Shell shell)
-    {
-        string path = shell.Database?.Find(Asset)?.Path ?? "";
-        if (path.Length == 0 || shell.Project is not { } project || ReadText(project.FileOf(path)) is not { } text)
-        {
-            return null;
-        }
-        try
-        {
-            return new UIThemeDocument(shell, Asset, path, UIThemeFile.Parse(text), text);
-        }
-        catch (InvalidDataException exception)
-        {
-            shell.LogError($"Can't open {path}: {exception.Message}");
-            return null;
-        }
-    }
-
-    private sealed class StylesTree(UIThemeWorkspace workspace) : TreeView
-    {
-        protected override void OnKeyDown(KeyEvent e)
-        {
-            if (e.Keycode is Keycode.Delete && e.Modifiers == KeyModifiers.None)
-            {
-                workspace.DeleteSelected();
-                e.Handled = true;
-                return;
-            }
-            base.OnKeyDown(e);
         }
     }
 }

@@ -2840,4 +2840,16 @@ as added while building.
 | "Tokens", "Styles", "Applied Styles" | Sections | The theme's parts; what applies to a clicked element |
 | "Add Font and Theme", "Open Theme" | Buttons | The layout editor's "No font" message |
 | "Open in Default App", "Show in Folder" | Menu items | Assets' right-click, for every asset |
-| Added while building: `UIThemeWorkspace` (workspace ID `UITheme`, tab kind "UI Theme"), `UIThemeDocument`, `UIThemeFile`, `UIThemeStyle`, `UIThemePreview`, `UIThemeWorkspaceChecks`, `launcher.jit.ui-theme`, `UIThemeFileTests`; `Shell.CreateUITheme`, `SaveUITheme`, `AddFontAndTheme`; `UILayoutWorkspace.FontFix`, `FixFont`; `SystemApps.OpenInDefaultApp`, `ShowInFolder`; `PropertyFields` (the shared typed fields); `LayoutProperties.DescribeStyled`; `GameUI.OverDefault` (internal); toolbar "Add Style", "Duplicate", "Delete"; "Add Token", "Add Property…", "Add Transition…"; "(default theme)", "(overridden)"; the toolbar's "Saving here drops the file's comments" | Editor | The theme editor's parts |
+| Added while building: `UIThemeWorkspace` (workspace ID `UITheme`, tab kind "UI Theme"), `UIThemePreview`, `UIThemeWorkspaceChecks`, `launcher.jit.ui-theme`; `Shell.CreateUITheme`, `SaveUITheme`, `AddFontAndTheme`; `UILayoutWorkspace.FontFix`, `FixFont`; `SystemApps.OpenInDefaultApp`, `ShowInFolder`; `PropertyFields` (the shared typed fields); `LayoutProperties.DescribeStyled`; `GameUI.OverDefault` (internal); "(default theme)", "(overridden)". The form's names (`UIThemeDocument`, `UIThemeFile`, `UIThemeStyle`, "Add Style", "Add Token", "Add Transition…") went with it (ADR 0174) | Editor | The theme editor's parts |
+
+## Themes edited as text, and zooming previews (2026-12-16)
+
+ADR 0174. Settled by the owner (2026-12-16), but those marked as added
+while building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `CodeEditor` | Editor control | Text assets edited as text: monospaced, line numbers, no wrapping |
+| "Fit", "100%" | Toolbar buttons | A UI preview fitted to the tab, or one screen pixel to one of the editor's |
+| `NotoSansMono-Regular.ttf` | File | The editor's monospaced font (the Noto project's own name) |
+| Added while building: `CodeEditor.MonoFont`, `CodeSwatch`, `CodeHint`; `ThemeText`, `ThemeValue`, `ThemeTextTests`; `PreviewZoom` (`Place`, `ZoomAbout`, `Fit`, `ActualSize`, `Percent`, `Bar`); `TextField.LoadedFont`, `TextField.Replace` (internal); `UIThemeWorkspace.GoToStyle`, `PickColor`, `SetFont`; style classes `code-editor`, `code-text`, `code-gutter`; "Choose a font…", "Not a font in the project: choose one…", "Applied Styles" buttons as "Button:hover (line 10)"; the toolbar's "The $guid isn't this theme's ID…" | Editor | The text editor's and previews' parts |

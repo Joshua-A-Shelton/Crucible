@@ -1,7 +1,10 @@
 # 0173 — The UI Theme Editor, and opening assets outside the editor
 
 **Status:** Accepted (2026-12-15), the owner's choices; names settled as
-drafted (docs/naming.md).
+drafted (docs/naming.md). The theme editor's form (its section below, and
+the as-built notes on writing the file, tokens, and the toolbar) is
+superseded by ADR 0174: themes are edited as text beside the preview. Add
+Font and Theme, Open Theme, and the Assets menu items stand.
 
 ## Context
 

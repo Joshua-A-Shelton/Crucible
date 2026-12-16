@@ -29,8 +29,17 @@ internal sealed partial class Shell
             return null;
         }
         string path = FreePath(project, folder, "New UI Theme" + StyleImporter.FileExtension);
-        UIThemeFile empty = new() { Guid = Assets.AssetId.New().ToString(), Styles = [new UIThemeStyle { Selector = "*" }] };
-        if (!WriteExtensionFile(path, System.Text.Encoding.UTF8.GetBytes(empty.Write()), "Create UI Theme"))
+        string empty = $$"""
+            {
+              "$guid": "{{Assets.AssetId.New()}}",
+              "Tokens": {},
+              "Styles": [
+                { "Selector": "*", "Set": {} }
+              ]
+            }
+
+            """;
+        if (!WriteExtensionFile(path, System.Text.Encoding.UTF8.GetBytes(empty), "Create UI Theme"))
         {
             return null;
         }
@@ -41,14 +50,14 @@ internal sealed partial class Shell
         return path;
     }
 
-    /// <summary>A theme's tab saving its file. False (and logged) if it can't be written.</summary>
-    internal bool SaveUITheme(UIThemeDocument document, string text)
+    /// <summary>A theme's tab saving its text, as typed, to its file. False (and logged) if it can't be written.</summary>
+    internal bool SaveUITheme(string path, string text)
     {
-        if (!AssetFileEdit.Write(this, document.Path, text))
+        if (!AssetFileEdit.Write(this, path, text))
         {
             return false;
         }
-        Status($"Saved {document.Path}");
+        Status($"Saved {path}");
         return true;
     }
 }

@@ -31,6 +31,7 @@ internal sealed class UILayoutPreview : UIElement, IDisposable
     public UILayoutPreview(UILayoutWorkspace workspace)
     {
         _workspace = workspace;
+        Zoom = new PreviewZoom(this, () => _workspace.ScreenSize);
         ClipToBounds = true;
         IsFocusable = true;
         _schedule.Add("UI", _root);
@@ -41,6 +42,9 @@ internal sealed class UILayoutPreview : UIElement, IDisposable
     /// preview has no font of its own (ADR 0168), so the theme must give one.
     /// </summary>
     internal bool LacksFont => _root.TextLacksFont;
+
+    /// <summary>How it's zoomed (ADR 0174); its toolbar group is in the tab's toolbar.</summary>
+    internal PreviewZoom Zoom { get; }
 
     /// <summary>Its offscreen image (the checks read it).</summary>
     internal SurfaceHandle Surface => _surface;
@@ -123,6 +127,7 @@ internal sealed class UILayoutPreview : UIElement, IDisposable
 
     internal void Tick()
     {
+        Zoom.Tick();
         if (Root is null || ActualSize.X < 1 || ActualSize.Y < 1)
         {
             return;
@@ -161,13 +166,7 @@ internal sealed class UILayoutPreview : UIElement, IDisposable
     }
 
     // Where the screen sits in the view, and its scale.
-    private (Vector2 Origin, float Scale) Fit()
-    {
-        Vector2 size = _workspace.ScreenSize;
-        float scale = MathF.Min((ActualSize.X - 16) / size.X, (ActualSize.Y - 16) / size.Y);
-        scale = MathF.Max(scale, 0.01f);
-        return ((ActualSize - size * scale) / 2, scale);
-    }
+    private (Vector2 Origin, float Scale) Fit() => Zoom.Place();
 
     protected override void OnDraw(Canvas canvas)
     {
@@ -189,7 +188,7 @@ internal sealed class UILayoutPreview : UIElement, IDisposable
     {
         Focus();
         e.Handled = true;
-        if (e.Button != PointerButton.Left || _top is null)
+        if (Zoom.Down(e) || e.Button != PointerButton.Left || _top is null)
         {
             return;
         }
@@ -209,6 +208,11 @@ internal sealed class UILayoutPreview : UIElement, IDisposable
 
     protected override void OnPointerMove(PointerEvent e)
     {
+        if (Zoom.Move(e))
+        {
+            e.Handled = true;
+            return;
+        }
         if (_drag is { } drag)
         {
             e.Handled = true;
@@ -216,7 +220,15 @@ internal sealed class UILayoutPreview : UIElement, IDisposable
         }
     }
 
-    protected override void OnPointerUp(PointerEvent e) => _drag = null;
+    protected override void OnPointerUp(PointerEvent e)
+    {
+        if (!Zoom.Up(e))
+        {
+            _drag = null;
+        }
+    }
+
+    protected override void OnPointerWheel(PointerEvent e) => e.Handled = Zoom.Wheel(e);
 
     protected override void OnKeyDown(KeyEvent e)
     {

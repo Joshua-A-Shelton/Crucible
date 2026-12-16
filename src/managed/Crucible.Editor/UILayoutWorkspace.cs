@@ -68,6 +68,7 @@ internal sealed partial class UILayoutWorkspace : Workspace
         _size.ToolTip = "The screen size the preview lays the layout out at";
         _size.SelectionChanged += _ => Preview.InvalidateVisual();
         Toolbar.Add(_size);
+        Toolbar.Add(Preview.Zoom.Bar);
         Toolbar.Add(_problem);
         _fontFix.Clicked += _ => FixFont();
         Toolbar.Add(_fontFix);

@@ -452,7 +452,9 @@ anchor panel filling the screen.
 - **Middle, the preview:** the layout built and drawn with the project's
   UI Theme, at the screen size chosen in the toolbar (1280×720,
   1920×1080, 2560×1440, portrait 1080×1920, or the Game panel's current
-  size), fitted to the tab. A click selects the deepest element under
+  size), fitted to the tab until you zoom: the wheel zooms about the
+  pointer, a middle-button drag pans, and **Fit** and **100%** in the
+  toolbar put it back. A click selects the deepest element under
   it. An element in an anchor panel can be dragged to move it: the drag
   changes its anchors' offsets, in whole units, as one undo step.
   Elements in stacks, grids, and dock panels are placed by their parent,
@@ -487,36 +489,44 @@ open it in a tab of its own; **Create > UI Theme** makes a new one, a
 single `*` style setting nothing. A new theme isn't the game's until
 Build Settings chooses it as the UI Theme.
 
-- **Left, the tokens and styles.** Each token is a name and a value (a
-  colour, a number, or text); renaming one renames its uses too. Styles
-  are listed by selector in the file's order: drag one before or after
-  another to move it, since order decides between equally specific
-  styles. **Add Style** (in the toolbar or the context menu) puts a `*`
-  style after the selected one; **Ctrl+D** duplicates, **Delete**
-  deletes. A selector that won't parse is marked.
-- **Middle, the preview:** the theme as it's being edited, over the
-  default theme as the game gets it, at the chosen screen size. It shows
-  **Controls**, a page of every control beside a disabled copy (with a
-  panel holding a `title` and a `caption`), or any layout in the project.
-  The pointer reaches the controls, so hovering and pressing show their
-  `:hover` and `:pressed` styles. Clicking an element also lists its
-  **Applied Styles** on the right.
-- **Right, the selected style:** its selector, checked as you type (the
-  file doesn't change until it parses, and what's wrong shows under it);
-  each property it sets, with the layout editor's fields and **Add
-  Property** for any styled property; and **Add Transition**, a duration
-  in seconds and an easing per property. A property can use a token of
-  its kind instead of a value (the **@** button; the pencil goes back to a
-  value), and a colour token takes an opacity in percent (`@accent/80%`).
-- **Applied Styles:** the styles that match the element clicked in the
-  preview, most specific first, each with what it sets. A value another
-  style above it wins over (or that code set on the element) is marked
-  overridden. Clicking a style selects it; the default theme's are listed
-  but can't be edited here.
+The theme is edited as text, the same JSON as §10.4, with the game's UI
+drawn beside it as you type:
+
+- **Left, the text,** in a monospaced font with line numbers. Tab indents
+  two spaces (Shift+Tab takes them away) and Enter keeps the line's
+  indent. Comments and layout are yours: saving writes the text exactly as
+  it is.
+- **Middle, the preview:** the theme over the default theme, as the game
+  gets it, at the chosen screen size. It shows **Controls**, a page of
+  every control beside a disabled copy (with a panel holding a `title`
+  and a `caption`), or any layout in the project. The pointer reaches the
+  controls, so hovering and pressing show their `:hover` and `:pressed`
+  styles. The wheel zooms about the pointer and a middle-button drag
+  pans; the toolbar shows the zoom, with **Fit** and **100%** (one screen
+  pixel to one of the editor's). The layout editor's preview zooms the
+  same way.
+- **Right, Applied Styles:** click an element in the preview to list the
+  styles that match it, most specific first, with what each sets as
+  written. A value another style above it wins over (or that code set on
+  the element) is marked overridden. A style's button takes the caret to
+  its line; the default theme's are listed but aren't in the file.
+
+The text helps with what's awkward to type:
+
+- **Colors** written in hex, or tokens naming one, are underlined in their
+  color, with a swatch beside the line number. Click a hex color's swatch
+  for the color picker, which rewrites the value as you pick (undone as
+  one step); a token's swatch takes you to the token.
+- **Fonts:** a `Font` value shows its file's name after the line. Click it
+  to choose one of the project's fonts, which writes its GUID.
+- **Mistakes:** while the text doesn't read as a theme, the preview keeps
+  the last one that did, the line that's wrong is marked, and the toolbar
+  says what's wrong there. If the `$guid` isn't the theme's own (a theme
+  pasted from another project), the toolbar warns that saving would make
+  it a different asset.
 
 The tab has its own undo history (**Ctrl+Z**, **Ctrl+Y**), **Ctrl+S**
-saves, and its title is marked while unsaved. The file is written back as
-JSON in the same order, one style a line where it fits. Comments aren't
-kept: when the file has some, the toolbar says saving here drops them.
-A file changed on disk while nothing is unsaved is read again, and the
-game's UI in Play picks the saved theme up as before.
+saves, and its title is marked while unsaved. A file changed on disk
+while nothing is unsaved is read again, so another text editor works
+alongside it (**Open in Default App** in the Assets panel opens one), and
+the game's UI in Play picks the saved theme up as before.

@@ -56,6 +56,7 @@ public class TextField : UIElement
         None,
         Typing,
         Deleting,
+        Replacing, // a helper's change of a range (a color picker dragged): a run undoes as one
         Other,
     }
 
@@ -166,6 +167,30 @@ public class TextField : UIElement
     }
 
     public void SelectAll() => Select(0, _text.Length);
+
+    /// <summary>A font loaded in code, used instead of the element's Font (the editor's monospaced one); none for that.</summary>
+    internal FontHandle LoadedFont
+    {
+        get => _shaped.Loaded;
+        set
+        {
+            _shaped.Loaded = value;
+            InvalidateMeasure();
+        }
+    }
+
+    /// <summary>
+    /// Replaces part of the text, as an edit undo puts back, leaving the new
+    /// part selected. With <paramref name="merge"/>, a run of such
+    /// replacements undoes as one (a color picker being dragged).
+    /// </summary>
+    internal void Replace(int start, int length, string inserted, bool merge = false)
+    {
+        start = Math.Clamp(start, 0, _text.Length);
+        length = Math.Clamp(length, 0, _text.Length - start);
+        string text = string.Concat(_text.AsSpan(0, start), inserted, _text.AsSpan(start + length));
+        Edit(text, start + inserted.Length, start, merge ? EditKind.Replacing : EditKind.Other);
+    }
 
     /// <summary>Puts the text as it was before the last edit (or group of typing); false if there's none.</summary>
     public bool Undo() => Restore(_undo, _redo);
@@ -584,7 +609,7 @@ public class TextField : UIElement
         {
             return;
         }
-        bool continues = kind is EditKind.Typing or EditKind.Deleting && kind == _lastEdit && _undo.Count > 0;
+        bool continues = kind is EditKind.Typing or EditKind.Deleting or EditKind.Replacing && kind == _lastEdit && _undo.Count > 0;
         if (!continues)
         {
             Push(_undo, new Snapshot(_text, _caret, _anchor));

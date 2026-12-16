@@ -29,12 +29,16 @@ internal sealed class UIThemePreview : UIElement, IDisposable
     public UIThemePreview(UIThemeWorkspace workspace)
     {
         _workspace = workspace;
+        Zoom = new PreviewZoom(this, () => _workspace.ScreenSize);
         ClipToBounds = true;
         IsFocusable = true;
         _schedule.Add("UI", _root);
         _root.TakesKeyboard = false;
         _root.TakesGamepad = false;
     }
+
+    /// <summary>How it's zoomed (ADR 0174); its toolbar group is in the tab's toolbar.</summary>
+    internal PreviewZoom Zoom { get; }
 
     /// <summary>The theme it draws with: the default one with the file's over it (null until one reads).</summary>
     internal Theme? Theme { get; private set; }
@@ -61,7 +65,7 @@ internal sealed class UIThemePreview : UIElement, IDisposable
     /// Uses the file's text as the theme, if it reads (else the last that
     /// did stays). What's wrong, or null.
     /// </summary>
-    internal string? ShowTheme(string text)
+    internal InvalidDataException? ShowTheme(string text)
     {
         if (text == _themeFrom && Theme is not null)
         {
@@ -74,7 +78,7 @@ internal sealed class UIThemePreview : UIElement, IDisposable
         }
         catch (InvalidDataException exception)
         {
-            return exception.Message;
+            return exception;
         }
         _themeFrom = text;
         Theme = GameUI.OverDefault(read);
@@ -165,6 +169,7 @@ internal sealed class UIThemePreview : UIElement, IDisposable
 
     internal void Tick()
     {
+        Zoom.Tick();
         if (Root is null || ActualSize.X < 1 || ActualSize.Y < 1)
         {
             return;
@@ -199,13 +204,7 @@ internal sealed class UIThemePreview : UIElement, IDisposable
     }
 
     // Where the screen sits in the view, and its scale.
-    private (Vector2 Origin, float Scale) Fit()
-    {
-        Vector2 size = _workspace.ScreenSize;
-        float scale = MathF.Min((ActualSize.X - 16) / size.X, (ActualSize.Y - 16) / size.Y);
-        scale = MathF.Max(scale, 0.01f);
-        return ((ActualSize - size * scale) / 2, scale);
-    }
+    private (Vector2 Origin, float Scale) Fit() => Zoom.Place();
 
     // A point in the view, in the shown screen's pixels.
     private Vector2 ToScreen(Vector2 view)
@@ -232,6 +231,11 @@ internal sealed class UIThemePreview : UIElement, IDisposable
 
     protected override void OnPointerMove(PointerEvent e)
     {
+        if (Zoom.Move(e))
+        {
+            e.Handled = true;
+            return;
+        }
         _hovering = true;
         Send(InputEventType.MouseMotion, e.Position);
     }
@@ -249,7 +253,7 @@ internal sealed class UIThemePreview : UIElement, IDisposable
     {
         Focus();
         e.Handled = true;
-        if (e.Button != PointerButton.Left)
+        if (Zoom.Down(e) || e.Button != PointerButton.Left)
         {
             return;
         }
@@ -257,8 +261,14 @@ internal sealed class UIThemePreview : UIElement, IDisposable
         Pick(ToScreen(e.Position) / _root.Scale);
     }
 
+    protected override void OnPointerWheel(PointerEvent e) => e.Handled = Zoom.Wheel(e);
+
     protected override void OnPointerUp(PointerEvent e)
     {
+        if (Zoom.Up(e))
+        {
+            return;
+        }
         if (e.Button == PointerButton.Left)
         {
             Send(InputEventType.MouseButtonUp, e.Position);
