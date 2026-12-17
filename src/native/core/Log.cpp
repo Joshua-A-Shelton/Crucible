@@ -5,6 +5,8 @@
 
 #include <crucible/Log.h>
 
+#include "LogInternal.h"
+
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
@@ -18,9 +20,11 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#include <io.h>
 #include <windows.h>
 #else
 #include <sys/stat.h>
+#include <unistd.h>
 #endif
 
 namespace crucible::log {
@@ -45,6 +49,13 @@ Message taken[capacity];
 uint32_t takenCount = 0;
 LogSink sink = nullptr;
 void* sinkContext = nullptr;
+
+// The last messages, for a crash report (ADR 0178): kept apart from
+// `pending`, which C# empties.
+constexpr uint32_t recentCapacity = 32;
+Message recentMessages[recentCapacity];
+uint32_t recentNext = 0; // where the next goes
+uint32_t recentTotal = 0;
 
 // The log file (setLogFile): its paths, fixed buffers, and the file once
 // the first message opens it.
@@ -138,6 +149,12 @@ void write(LogLevel level, const char* prefix, const char* text, size_t length)
         slot.level = level;
         slot.length = static_cast<uint32_t>(length);
         std::memcpy(slot.text, text, length);
+        Message& last = recentMessages[recentNext];
+        last.level = level;
+        last.length = static_cast<uint32_t>(length);
+        std::memcpy(last.text, text, length);
+        recentNext = (recentNext + 1) % recentCapacity;
+        recentTotal = std::min(recentTotal + 1, recentCapacity);
         current = sink;
         context = sinkContext;
     }
@@ -231,6 +248,49 @@ LogLevel takenLevel(uint32_t index)
 std::string_view takenText(uint32_t index)
 {
     return index < takenCount ? std::string_view(taken[index].text, taken[index].length) : std::string_view();
+}
+
+uint32_t recentCount()
+{
+    return recentTotal;
+}
+
+std::string_view recent(uint32_t index)
+{
+    if (index >= recentTotal)
+    {
+        return {};
+    }
+    const Message& message = recentMessages[(recentNext + recentCapacity - recentTotal + index) % recentCapacity];
+    return {message.text, std::min<size_t>(message.length, longest)};
+}
+
+void writeToFileRaw(const char* text, size_t length)
+{
+    if (file == nullptr)
+    {
+        return;
+    }
+#if defined(_WIN32)
+    const HANDLE handle = reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(file)));
+    DWORD written = 0;
+    if (handle != INVALID_HANDLE_VALUE)
+    {
+        WriteFile(handle, text, static_cast<DWORD>(length), &written, nullptr);
+    }
+#else
+    const int descriptor = fileno(file);
+    while (length > 0)
+    {
+        const ssize_t written = ::write(descriptor, text, length);
+        if (written <= 0)
+        {
+            return;
+        }
+        text += written;
+        length -= static_cast<size_t>(written);
+    }
+#endif
 }
 
 } // namespace crucible::log

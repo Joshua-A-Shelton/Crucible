@@ -16,6 +16,7 @@ add_executable(crucible_native_tests
     InputSourceTests.cpp
     InputTimingTests.cpp
     ContactEventTests.cpp
+    CrashReportTests.cpp
     ConvexColliderTests.cpp
     MeshColliderTests.cpp
     Chain2DTests.cpp

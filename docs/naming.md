@@ -2900,3 +2900,17 @@ Approved by the owner (2026-12-16) as 2D's name.
 |---|---|---|
 | C# `Physics.Contacts(world, into)` | Physics plugin API | The contacts that began or ended during the frame's ticks, as `Physics2D.Contacts` |
 | Added while building: `ContactTests` (Physics.Tests) | Tests | A landing and a trigger, read from C# |
+
+## Crash reports (2026-12-17)
+
+ADR 0178. Settled by the owner (2026-12-17), but those marked as added
+while building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `CrashReports`, `CrashReports.LastRunCrash`, `CrashReports.Folder` | Engine C# API (namespace `Crucible`) | The last run's crash note; where notes go |
+| `crucible/Crash.h`, `crucible::crash`, `install`, `reportManaged`, `lastRunCrash`, `folder` | Native API | The handlers and what they found |
+| `Crashes/`, `crash-<UTC time>.txt` and `.dmp` | Folder and file names | Where a package's and the editor's reports go |
+| `--crash-reports <folder>` | Launcher option | Reports written there, for any run |
+| `--game-arg check-crash=native\|abort\|managed`, `crashForTest` (internal) | Check argument, native test hook | A deliberate crash |
+| Added while building: `check-crash=after-<kind>`, `CrashChecks`; `crash::keptReports`, `crash::reportNativeFault` (internal), `CrashReports.ReportIfNativeFault` (internal); the marker file `last-crash`; `LogInternal.h` (`log::recent`, `log::recentCount`, `log::writeToFileRaw`); `cmake/RunExpectingCrash.cmake`; the tests `launcher.<jit\|aot>.crash-<kind>`, `-report`, `-clean`, `CrashReportTests` | Engine, tests | The pieces around them |

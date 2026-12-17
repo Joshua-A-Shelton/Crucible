@@ -48,6 +48,7 @@ target_sources(crucible_core_objects PRIVATE
     BindingProbe.cpp
     Checksum.cpp
     Core.cpp
+    Crash.cpp
     DebugLines.cpp
     Demo.cpp
     Ecs.cpp

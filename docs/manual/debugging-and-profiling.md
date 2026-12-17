@@ -2,8 +2,8 @@
 
 This chapter collects the tools for finding out what a game is doing:
 logging, errors, drawing debug shapes, graphics validation, debuggers,
-reproducible runs, and measuring latency and audio timing. It also says
-plainly what doesn't exist yet.
+reproducible runs, measuring latency and audio timing, and crash
+reports. It also says plainly what doesn't exist yet.
 
 ## 14.1 Logging
 
@@ -98,6 +98,7 @@ tests run games:
 | `--backend d3d12` / `vulkan` | Compare the two graphics APIs |
 | `--gpu 10de:1f07` | Run on one GPU of several (§12.8) |
 | `--no-pacing`, `--present-mode` | Rule out frame pacing |
+| `--crash-reports <folder>` | Write crash notes there (§14.9) |
 
 A game can be driven by a test the same way the samples are: a system
 that reads game arguments, plays a script of inputs over frames, checks
@@ -124,7 +125,110 @@ arrived after their scheduled time), estimated dropouts, and latency;
 `AudioMixer.ScheduleDelay` shows where the adaptive delay has settled
 (Audio reference).
 
-## 14.9 Not yet
+## 14.9 Crash reports
+
+When a game or the editor crashes, Crucible writes a crash note (ADR
+0178). A crash is a fault in native code (a null pointer, an illegal
+instruction), an `abort()` (running out of memory ends that way), or a
+C# exception nothing caught on any thread. An exception in a game
+system isn't one: it's logged and the frame goes on (§14.2).
+
+**What a note holds.** What ran (the game's name, or "Crucible
+Editor"), the engine's version and build, the UTC time, what failed
+(the signal or exception, and the address it touched), the thread, the
+stack, and the log's last 32 lines:
+
+```text
+Crucible crash report
+Ran: Walker (Crucible 0.1.0, shipping)
+When: 2026-12-17 07:26:33 UTC
+What: an access violation (0xc0000005), writing 0x0
+Thread: 4356
+At: 0x7ffaa88b05b4 Crucible.Core.dll+0x905b4
+Stack:
+  #0 0x7ffaa88b05b4 Crucible.Core.dll+0x905b4
+  #1 0x7ffaa89cbdc2 Crucible.Core.dll+0x1abdc2
+  ...
+Minidump: crash-2026-12-17-072633.dmp
+Log (last lines):
+  ...
+```
+
+Each frame is a module and an offset into it: the build's debug
+information turns it into a function and line (`addr2line -e
+<module> <offset>` on Linux, or a debugger on Windows), which is why
+NativeAOT packages keep theirs outside the package (§14.5). On Windows
+a minidump is written beside the note, the same name ending `.dmp`: open
+it in Visual Studio or WinDbg with the build's PDBs to see every
+thread's stack and variables. Linux has no minidump.
+
+For a C# exception, the note holds the exception and its C# stack in
+place of a native one. With the JIT, a native crash's stack shows C#
+frames as "(generated code)". On Linux it stops at the first of them,
+since the JIT's code has no unwind tables the handler can read. The
+native frames, the ones a native crash needs, are all there.
+
+**Where notes go.** The note is always printed to stderr and added to
+the end of the log file. Notes are also written as files to:
+
+| Run | Folder |
+|---|---|
+| A packaged game | `Crashes` in its player data folder, beside its log: `~/.local/share/<Game>/Crashes`, or `%LOCALAPPDATA%\<Game>\Crashes` |
+| The editor | `Crashes` in its preferences folder |
+| From the build tree | None, unless the launcher's `--crash-reports <folder>` names one (any run may) |
+
+Each is `crash-<UTC time>.txt`, with its `.dmp`; the five newest are
+kept, older ones removed when the next run starts. Nothing is sent
+anywhere.
+
+**On the next run.** The launcher logs that the last run crashed and
+where its note is. `CrashReports.LastRunCrash` (in `Crucible`) gives a
+game the note's path, or null if the last run didn't crash, so it can
+tell the player and offer to send it. Sending is up to the game, with
+the player's consent. The path is given once: the run after doesn't
+find it again. `CrashReports.Folder` is where notes go (null for a run
+from the build tree).
+
+```csharp
+if (CrashReports.LastRunCrash is { } note)
+{
+    // Show a message; with the player's consent, send File.ReadAllText(note)
+    // (and the .dmp beside it on Windows) to the game's own server.
+}
+```
+
+**Trying it.** `--game-arg check-crash=native` (or `abort`, or
+`managed`) crashes a run a few frames in, on purpose. With
+`check-crash=after-native`, the next run checks that it finds the
+report. Crucible's own tests do this with `--crash-reports`.
+
+**How it works.** The launcher installs the handlers before .NET
+starts, so .NET's own fault handlers, which go in front, pass on the
+faults that aren't in C# code. On Linux they're signal handlers. They
+use only system calls and fixed buffers, and run on a stack of their
+own on the main thread, so a stack overflow there is reported too. On
+Windows a fault is handed to a thread started for the purpose. That
+thread unwinds the stack and writes the minidump, however little stack
+the faulting thread has left.
+
+.NET complicates two cases on Windows:
+
+- **A fault in native code under C# frames.** .NET would end the process
+  itself, skipping Windows' crash filter. So Crucible also takes faults
+  first, in code outside the Windows folder. Code inside it, the
+  system's and the drivers', sometimes faults on purpose and recovers.
+- **NativeAOT.** A NativeAOT game's compiled C# shares the executable
+  with Crucible's C++, and NativeAOT turns a fault in that C++ into a
+  `NullReferenceException`. The frame loop would log it and go on, so
+  the engine checks every exception it catches. One that came from
+  native code is reported as a crash. A game's own `catch` around an
+  engine call can still swallow one.
+
+A second crash while a note is being written isn't reported, and
+neither is a stack overflow on a thread other than the main one on
+Linux.
+
+## 14.10 Not yet
 
 - **A profiler.** There's no CPU or GPU profiler or frame-time overlay
   yet: no per-system or per-pass timings shown anywhere. The GPU
@@ -133,6 +237,7 @@ arrived after their scheduled time), estimated dropouts, and latency;
   PIX, RenderDoc, Radeon GPU Profiler, Nsight) works on the editor or a
   package like on any native program; RenderDoc and PIX also capture
   frames for inspection.
-- **Crash reports.** Nothing collects crashes from players' machines yet;
-  the kept NativeAOT debug information is for when something does.
+- **Collecting crash reports.** Crashes are written on the player's
+  machine (§14.9), not sent anywhere; a game sends them itself. There's
+  no minidump on Linux.
 - **An in-game console** for commands and variables.

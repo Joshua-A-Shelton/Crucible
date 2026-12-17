@@ -30,6 +30,16 @@ public static class Host
         try
         {
             CoreLibraryResolver.Register();
+            // A C# exception nothing caught, on any thread, ends the process:
+            // reported first (ADR 0178), as the native handler can't see it.
+            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            {
+                if (e.ExceptionObject is Exception exception)
+                {
+                    CrashReports.ReportIfNativeFault(exception);
+                }
+                Crash.Api.ReportManaged(e.ExceptionObject.ToString() ?? "");
+            };
             // A game's console output joins the log (ADR 0103), reaching a
             // package's log file; the editor keeps its console for itself.
             if (!options.Editor)
@@ -52,6 +62,7 @@ public static class Host
         catch (Exception exception)
         {
             Diagnostics.Log.Error($"Crucible.Hosting: unhandled exception: {exception}");
+            CrashReports.ReportIfNativeFault(exception);
             return 1;
         }
     }
@@ -152,6 +163,10 @@ public static class Host
         ScheduleBuilder builder = ScheduleBuilder.CreateDefault();
         builder.IncludeGameplaySystems = !options.Editor;
         game?.RegisterSystems(builder);
+        if (arguments.TryGetValue("check-crash", out string? crash))
+        {
+            builder.AddSystem(Phases.Update, new Diagnostics.CrashChecks(crash));
+        }
         // --project and --scene: the project's scene, there before the game's
         // systems start (ADR 0073); the editor opens its own.
         if (!options.Editor)

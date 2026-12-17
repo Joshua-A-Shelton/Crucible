@@ -1426,6 +1426,32 @@ if(CRUCIBLE_BUILD_TESTS)
         FIXTURES_REQUIRED unicode-managed-dir
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen")
 
+    # Crash reports (ADR 0178): for each way to crash, a run that crashes with
+    # --crash-reports, then one that finds its report (CrashChecks). The
+    # folder is emptied first.
+    function(crucible_add_crash_tests runtime launcher)
+        foreach(kind native abort managed)
+            set(folder "${CMAKE_CURRENT_BINARY_DIR}/crashes-${runtime}-${kind}")
+            set(fixture "crash-${runtime}-${kind}")
+            add_test(NAME launcher.${runtime}.crash-${kind}-clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${folder}")
+            set_tests_properties(launcher.${runtime}.crash-${kind}-clean PROPERTIES FIXTURES_SETUP "${fixture}-clean")
+            # Through a script: CTest fails a run a signal ends, report or not.
+            string(REPLACE ";" "|" command
+                "${launcher};--headless;--frames;60;--crash-reports;${folder};--game-arg;check-crash=${kind}")
+            add_test(NAME launcher.${runtime}.crash-${kind}
+                COMMAND "${CMAKE_COMMAND}" "-DCOMMAND=${command}" -P "${PROJECT_SOURCE_DIR}/cmake/RunExpectingCrash.cmake")
+            set_tests_properties(launcher.${runtime}.crash-${kind} PROPERTIES LABELS "integration;${runtime}"
+                ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+                FIXTURES_REQUIRED "${fixture}-clean" FIXTURES_SETUP "${fixture}")
+            add_test(NAME launcher.${runtime}.crash-${kind}-report
+                COMMAND ${launcher} --headless --frames 60 --crash-reports "${folder}" --game-arg check-crash=after-${kind})
+            set_tests_properties(launcher.${runtime}.crash-${kind}-report PROPERTIES LABELS "integration;${runtime}"
+                ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" FIXTURES_REQUIRED "${fixture}"
+                PASS_REGULAR_EXPRESSION "CrashChecks: all [0-9]+ checks passed")
+        endforeach()
+    endfunction()
+    crucible_add_crash_tests(jit "$<TARGET_FILE:crucible_launcher>;--managed-dir;${engineDirectory}")
+
     if(CRUCIBLE_BUILD_AOT)
         add_test(NAME launcher.aot.start COMMAND crucible_launcher_aot --headless --frames 60)
         set_tests_properties(launcher.aot.start PROPERTIES LABELS "integration;aot" ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
@@ -1436,5 +1462,6 @@ if(CRUCIBLE_BUILD_TESTS)
             COMMAND crucible_launcher_aot --headless --frames 1 --game "${particlesGame}")
         set_tests_properties(launcher.aot.game-refused PROPERTIES LABELS "integration;aot"
             ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" PASS_REGULAR_EXPRESSION "--game needs the JIT engine")
+        crucible_add_crash_tests(aot "$<TARGET_FILE:crucible_launcher_aot>")
     endif()
 endif()

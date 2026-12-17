@@ -35,7 +35,7 @@ must be trim- and AOT-safe (chapter 1, §1.5): the analyzers make anything
 that isn't an error at compile time, rather than a crash in a shipped
 game. NativeAOT's debug information (`<Game>.debug` on Linux, `<Game>.pdb`
 on Windows) stays out of the package, in `Cache/Build/Aot/Link/bin`, so
-crash reports can be read later.
+crash reports can be read later (§14.9).
 
 **The executable is named after the game** (`Walker`, `Walker.exe`) and
 finds its files by that name: beside `Data/`, `Walker` runs

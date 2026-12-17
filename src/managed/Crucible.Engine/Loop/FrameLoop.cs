@@ -160,6 +160,7 @@ public sealed class FrameLoop(Schedule schedule) : ILoopDriver
             {
                 // Reported, and the frame goes on; the system runs again next
                 // frame (ADR 0036). A try costs nothing until something throws.
+                CrashReports.ReportIfNativeFault(exception);
                 system.ExceptionCount++;
                 Diagnostics.Log.Error($"Crucible.Loop: {system.Name} threw: {exception}");
             }
@@ -193,6 +194,7 @@ public sealed class FrameLoop(Schedule schedule) : ILoopDriver
         }
         catch (Exception exception)
         {
+            CrashReports.ReportIfNativeFault(exception);
             system.ExceptionCount++;
             Diagnostics.Log.Error(
                 $"Crucible.Loop: {system.Name} threw while {(starting ? "starting" : "stopping")}: {exception}");

@@ -1,4 +1,5 @@
 #include <crucible/Memory.h>
+#include <crucible/Log.h>
 
 #include <atomic>
 #include <cstdio>
@@ -82,11 +83,9 @@ void* allocate(size_t size, size_t alignment, MemoryTag tag)
     void* pointer = tryAllocate(size, alignment, tag);
     if (pointer == nullptr && size != 0)
     {
-        // ADR 0032: fatal, with what failed. The crash path (ADR 0011) takes
-        // over the report once it exists.
-        std::fprintf(stderr, "crucible: out of memory allocating %zu bytes (alignment %zu) for %s\n", size, alignment,
-                     memoryTagName(tag));
-        std::fflush(stderr);
+        // ADR 0032: fatal, with what failed: logged (the log allocates
+        // nothing), so the crash report's last lines say it (ADR 0178).
+        log::error("out of memory allocating %zu bytes (alignment %zu) for %s", size, alignment, memoryTagName(tag));
         std::abort();
     }
     return pointer;

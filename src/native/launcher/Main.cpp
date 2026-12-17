@@ -6,6 +6,7 @@
 #include "CpuCheck.h"
 #include "EngineHost.h"
 
+#include <crucible/Crash.h>
 #include <crucible/Jobs.h>
 #include <crucible/Launch.h>
 #include <crucible/Log.h>
@@ -276,8 +277,13 @@ int run(int argc, ArgumentChar** argv)
     // starting the scene the archive names, or the one --scene names by ID
     // (ADR 0099). Beside a Data folder, the launcher is a package's (ADR
     // 0100): with none of these options it runs the game named after it from
-    // Data.
+    // Data. --crash-reports <folder> writes crash reports there (ADR 0178),
+    // whatever runs; without it a package writes them to its player data
+    // folder's Crashes, the editor to its preferences folder's, and a run
+    // from the build tree only to stderr.
     std::filesystem::path managedDirectory = executableDirectory();
+    std::filesystem::path crashFolder;
+    std::string crashWhat = "Crucible";
     std::filesystem::path application; // a package's game: its own runtime starts
     std::vector<std::u8string> modules;
     bool managedGiven = false;
@@ -413,6 +419,12 @@ int run(int argc, ArgumentChar** argv)
                 crucible::addGameArgument(argument);
             }
         }
+        else if (option == CRUCIBLE_ARGUMENT("--crash-reports"))
+        {
+            std::error_code error;
+            const std::filesystem::path path = std::filesystem::absolute(std::filesystem::path(value), error);
+            crashFolder = error ? std::filesystem::path(value) : path;
+        }
         else if (option == CRUCIBLE_ARGUMENT("--latency"))
         {
             // The engine reads it back as UTF-8 (C# strings).
@@ -512,9 +524,36 @@ int run(int argc, ArgumentChar** argv)
             const std::u8string previous = (game / (name.native() + CRUCIBLE_ARGUMENT("-previous.log"))).u8string();
             crucible::log::setLogFile({reinterpret_cast<const char*>(log.data()), log.size()},
                                       {reinterpret_cast<const char*>(previous.data()), previous.size()});
+            if (crashFolder.empty())
+            {
+                crashFolder = game / "Crashes";
+            }
         }
+        const std::u8string utf8Name = name.u8string();
+        crashWhat.assign(reinterpret_cast<const char*>(utf8Name.data()), utf8Name.size());
     }
 #endif
+#if defined(CRUCIBLE_EDITOR_LAUNCHER)
+    crashWhat = "Crucible Editor";
+    if (const std::string_view preferences = crucible::platform::preferencesPath();
+        crashFolder.empty() && !preferences.empty())
+    {
+        crashFolder = std::filesystem::path(
+                          std::u8string(reinterpret_cast<const char8_t*>(preferences.data()), preferences.size())) /
+                      "Crashes";
+    }
+#endif
+    // Crash reports (ADR 0178), before .NET starts: its own fault handlers
+    // then pass on the faults that aren't in its code.
+    {
+        const std::u8string folder = crashFolder.u8string();
+        crucible::crash::install({reinterpret_cast<const char*>(folder.data()), folder.size()}, crashWhat);
+        if (const std::string_view last = crucible::crash::lastRunCrash(); !last.empty())
+        {
+            crucible::log::warning("the last run crashed; its report: %.*s", static_cast<int>(last.size()),
+                                   last.data());
+        }
+    }
 
 #if defined(CRUCIBLE_EDITOR_LAUNCHER)
     // A click on an editor window acts even when it also focuses the window
