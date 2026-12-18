@@ -461,3 +461,22 @@ the same per-frame upload buffer (`context.Upload<T>(count)`) and
 transient textures (`CreateTexture`), and the native renderer calls them
 through one trampoline, so it never holds a pointer into game code that
 hot reload could unload.
+
+**A step's shaders** read textures, buffers, and samplers by their slot
+in the device's heaps (the number a pass's `Use(resource, usage)`
+returns, passed in through push constants) through Slag's accessors,
+which every shader can import:
+
+```slang
+import slag;
+
+Texture2D<float4> scene = heapResource<Texture2D<float4>>(constants.scene);
+SamplerState linear = heapSampler<SamplerState>(constants.sampler);
+RWStructuredBuffer<uint> counts = heapResource<RWStructuredBuffer<uint>>(constants.counts);
+float4 texel = heapResource<Texture2D<float4>>(nonUniform(slot)).Sample(linear, uv); // a slot that varies per pixel
+```
+
+On Direct3D 12 and Vulkan these compile to the same code as indexing
+`ResourceDescriptorHeap` and `SamplerDescriptorHeap` directly; Metal has
+no such arrays, so a shader that indexes them won't build for macOS (ADR
+0181). The engine's own shaders all use the accessors.

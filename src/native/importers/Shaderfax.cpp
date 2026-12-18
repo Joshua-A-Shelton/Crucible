@@ -209,12 +209,14 @@ int main(int argc, char** argv)
     std::istringstream list(options.formats);
     for (std::string name; std::getline(list, name, ',');)
     {
-        if (name == "dxil" || name == "spirv")
+        if (name == "dxil" || name == "spirv" || name == "metallib")
         {
-            formats.push_back(name == "dxil" ? render::ShaderBinaryFormat::Dxil : render::ShaderBinaryFormat::Spirv);
+            formats.push_back(name == "dxil"    ? render::ShaderBinaryFormat::Dxil
+                              : name == "spirv" ? render::ShaderBinaryFormat::Spirv
+                                                : render::ShaderBinaryFormat::Metallib);
             continue;
         }
-        std::fprintf(stderr, "shaderfax: unknown format %s (dxil or spirv)\n", name.c_str());
+        std::fprintf(stderr, "shaderfax: unknown format %s (dxil, spirv, or metallib)\n", name.c_str());
         return 2;
     }
     std::string searchPaths;

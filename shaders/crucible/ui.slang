@@ -5,6 +5,7 @@
 // Colors arrive linear and premultiplied; the target's sRGB view encodes
 // them, so blending happens in linear light.
 
+import slag;
 import crucible.shared;
 
 // One Canvas primitive. Local positions are logical units before the
@@ -61,7 +62,7 @@ struct UiVaryings
 
 UiInstance load(uint instance)
 {
-    ByteAddressBuffer frame = ResourceDescriptorHeap[ui.frameData];
+    ByteAddressBuffer frame = heapResource<ByteAddressBuffer>(ui.frameData);
     return frame.Load<UiInstance>(ui.first + instance * 160);
 }
 
@@ -213,24 +214,24 @@ float4 shade(UiInstance item, float2 local)
         return fillColor(item, local) * inner + item.extra2 * (outer - inner);
     }
     case uiImage: {
-        Texture2D texture = ResourceDescriptorHeap[item.texture];
+        Texture2D texture = heapResource<Texture2D>(item.texture);
         const float2 uv = lerp(item.uv.xy, item.uv.zw, unit);
         // extra.x: pixelated, the nearest texel (pixel art zoomed in).
         float4 texel;
         if (item.extra.x > 0.5)
         {
-            texel = texture.Sample(SamplerDescriptorHeap[pointClampSampler], uv);
+            texel = texture.Sample(heapSampler<SamplerState>(pointClampSampler), uv);
         }
         else
         {
-            texel = texture.Sample(SamplerDescriptorHeap[linearClampSampler], uv);
+            texel = texture.Sample(heapSampler<SamplerState>(linearClampSampler), uv);
         }
         const float alpha = coverageOf(roundedBox(centered, halfSize, item.radii), pixel);
         return float4(texel.rgb * texel.a, texel.a) * item.color * alpha;
     }
     case uiNineSlice: {
-        Texture2D texture = ResourceDescriptorHeap[item.texture];
-        SamplerState s = SamplerDescriptorHeap[linearClampSampler];
+        Texture2D texture = heapResource<Texture2D>(item.texture);
+        SamplerState s = heapSampler<SamplerState>(linearClampSampler);
         const float2 p = local - item.rect.xy;
         const float2 uv = float2(nineSlice(p.x, item.rect.z, item.extra.x, item.extra.z, item.uv.x, item.uv.z,
                                            item.extra2.x, item.extra2.z),
@@ -241,14 +242,14 @@ float4 shade(UiInstance item, float2 local)
         return float4(texel.rgb * texel.a, texel.a) * item.color * alpha;
     }
     case uiGlyph: {
-        Texture2D texture = ResourceDescriptorHeap[item.texture];
-        SamplerState s = SamplerDescriptorHeap[pointClampSampler];
+        Texture2D texture = heapResource<Texture2D>(item.texture);
+        SamplerState s = heapSampler<SamplerState>(pointClampSampler);
         const float coverage = texture.SampleLevel(s, lerp(item.uv.xy, item.uv.zw, unit), 0).r;
         return item.color * textCoverage(coverage, item.color);
     }
     case uiFieldGlyph: {
-        Texture2D texture = ResourceDescriptorHeap[item.texture];
-        SamplerState s = SamplerDescriptorHeap[linearClampSampler];
+        Texture2D texture = heapResource<Texture2D>(item.texture);
+        SamplerState s = heapSampler<SamplerState>(linearClampSampler);
         const float2 uv = lerp(item.uv.xy, item.uv.zw, unit);
         const float distance = median(texture.SampleLevel(s, uv, 0).rgb);
         // How many screen pixels the field's range spans here.

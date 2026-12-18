@@ -2,6 +2,7 @@
 // zenith and down to the ground, and the sun's disk. Drawn at the far depth
 // (0, reverse-Z), so only where nothing else was.
 
+import slag;
 import crucible.shared;
 
 ConstantBuffer<ViewConstants> view : register(b1);
@@ -35,7 +36,7 @@ float4 skyPixel(float4 position : SV_Position) : SV_Target
     // smoothed over about a pixel.
     if (view.skySunIntensity > 0.0 && view.directionalLightCount > 0)
     {
-        StructuredBuffer<LightData> lights = ResourceDescriptorHeap[view.lights];
+        StructuredBuffer<LightData> lights = heapResource<StructuredBuffer<LightData>>(view.lights);
         const float cosine = dot(direction, lights[0].direction);
         const float edge = max(fwidth(cosine), 1e-6);
         const float disk = smoothstep(view.skySunCosine - edge, view.skySunCosine + edge, cosine);

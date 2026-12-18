@@ -7,6 +7,8 @@
 // so light changes a pixel (a virtual pixel, through a pixel camera) at a
 // time.
 
+import slag;
+
 // Sprites.cpp's Light2DInstance.
 struct Light2DInstance
 {
@@ -40,7 +42,7 @@ struct Light2DVaryings
 [shader("vertex")]
 Light2DVaryings lightVertex(uint vertex : SV_VertexID, uint instance : SV_InstanceID)
 {
-    StructuredBuffer<Light2DInstance> lights = ResourceDescriptorHeap[constants.lights];
+    StructuredBuffer<Light2DInstance> lights = heapResource<StructuredBuffer<Light2DInstance>>(constants.lights);
     const Light2DInstance light = lights[instance];
     const uint corners[6] = { 0, 1, 2, 2, 1, 3 };
     const float2 corner = float2(corners[vertex] & 1, corners[vertex] >> 1) * 2 - 1;
@@ -54,7 +56,7 @@ Light2DVaryings lightVertex(uint vertex : SV_VertexID, uint instance : SV_Instan
 [shader("fragment")]
 float4 lightPixel(Light2DVaryings input) : SV_Target
 {
-    StructuredBuffer<Light2DInstance> lights = ResourceDescriptorHeap[constants.lights];
+    StructuredBuffer<Light2DInstance> lights = heapResource<StructuredBuffer<Light2DInstance>>(constants.lights);
     const Light2DInstance light = lights[input.instance];
     const float2 toPixel = input.world - light.position;
     const float distance = length(toPixel) / light.range;

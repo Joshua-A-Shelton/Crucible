@@ -4,6 +4,7 @@
 // them. Tonemapping each sample before averaging keeps MSAA's edges: an
 // average of HDR samples would let the brightest sample win.
 
+import slag;
 import crucible.shared;
 
 ConstantBuffer<ViewConstants> view : register(b1);
@@ -102,16 +103,16 @@ float4 tonemapPixel(float4 position : SV_Position) : SV_Target
     float3 bloom = float3(0.0, 0.0, 0.0);
     if (view.bloomLevels > 0)
     {
-        Texture2D<float4> chain = ResourceDescriptorHeap[tonemap.bloom];
-        SamplerState s = SamplerDescriptorHeap[linearClampSampler];
+        Texture2D<float4> chain = heapResource<Texture2D<float4>>(tonemap.bloom);
+        SamplerState s = heapSampler<SamplerState>(linearClampSampler);
         bloom = chain.SampleLevel(s, position.xy / view.viewportSize, 0.0).rgb / view.bloomLevels;
     }
     if (tonemap.samples <= 1)
     {
-        Texture2D<float4> single = ResourceDescriptorHeap[tonemap.source];
+        Texture2D<float4> single = heapResource<Texture2D<float4>>(tonemap.source);
         return float4(finish(single.Load(int3(pixel, 0)).rgb, bloom), 1.0);
     }
-    Texture2DMS<float4> scene = ResourceDescriptorHeap[tonemap.source];
+    Texture2DMS<float4> scene = heapResource<Texture2DMS<float4>>(tonemap.source);
     float3 sum = float3(0.0, 0.0, 0.0);
     for (uint i = 0; i < tonemap.samples; ++i)
     {

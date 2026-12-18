@@ -10,20 +10,28 @@
 # CS_OUTPUT_DIR puts the C# mirror elsewhere, for a C# project to compile.
 # MATERIALS compiles it as a material shader (ADR 0052), as the Shader
 # importer does.
-# Shaders import Crucible's library from shaders/ in the source tree.
+# Shaders import Crucible's library from shaders/ in the source tree, and
+# Slag's slot accessors (`import slag;`, ADR 0181) from the copy of the
+# pinned Slag's slag.slang in CRUCIBLE_SLAG_SHADER_DIR. The editor carries
+# that copy beside its library (shaders/slag.slang), so game shaders import
+# it the same way.
 
 set(CRUCIBLE_SHADER_LIBRARY_DIR "${PROJECT_SOURCE_DIR}/shaders")
+set(CRUCIBLE_SLAG_SHADER_DIR "${CRUCIBLE_GENERATED_DIR}/shaders")
+configure_file("${slag_SOURCE_DIR}/shaders/slag.slang" "${CRUCIBLE_SLAG_SHADER_DIR}/slag.slang" COPYONLY)
 
 # The formats this platform's builds ship, in order of preference (ADR 0047):
-# Windows runs D3D12 and Vulkan, Linux Vulkan only. A game shipping one
-# backend on Windows can drop the other's format.
+# Windows runs D3D12 and Vulkan, Linux Vulkan only, macOS Metal only (ADR
+# 0181). A game shipping one backend on Windows can drop the other's format.
 if(WIN32)
     set(_crucible_default_shader_formats "dxil,spirv")
+elseif(APPLE)
+    set(_crucible_default_shader_formats "metallib")
 else()
     set(_crucible_default_shader_formats "spirv")
 endif()
 set(CRUCIBLE_SHADER_FORMATS "${_crucible_default_shader_formats}" CACHE STRING
-    "Shader formats compiled shaders hold, comma-separated, in order of preference (dxil, spirv)")
+    "Shader formats compiled shaders hold, comma-separated, in order of preference (dxil, spirv, metallib)")
 
 function(crucible_add_shader target)
     cmake_parse_arguments(ARG "MATERIALS" "SOURCE;CPP_NAMESPACE;CS_NAMESPACE;CS_OUTPUT_DIR" "" ${ARGN})
@@ -53,11 +61,12 @@ function(crucible_add_shader target)
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${_dir}" "${_cs_dir}"
         COMMAND shaderfax "${_source}" --output "${_dir}/${_name}.crshader"
             --formats "${CRUCIBLE_SHADER_FORMATS}"
-            --include "${CRUCIBLE_SHADER_LIBRARY_DIR}" --include "${CMAKE_CURRENT_SOURCE_DIR}"
+            --include "${CRUCIBLE_SHADER_LIBRARY_DIR}" --include "${CRUCIBLE_SLAG_SHADER_DIR}"
+            --include "${CMAKE_CURRENT_SOURCE_DIR}"
             --cpp "${_dir}/${_name}.g.h" --cpp-namespace "${ARG_CPP_NAMESPACE}"
             --cs "${_cs_dir}/${_name}.g.cs" --cs-namespace "${ARG_CS_NAMESPACE}"
             ${_materials}
-        DEPENDS "${_source}" ${_library} shaderfax
+        DEPENDS "${_source}" ${_library} "${CRUCIBLE_SLAG_SHADER_DIR}/slag.slang" shaderfax
         COMMENT "Slang ${_name}"
         VERBATIM)
     set(_shader_target "${target}_shader_${_name}")

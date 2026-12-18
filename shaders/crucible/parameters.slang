@@ -3,6 +3,8 @@
 // (crucible.sprite), which both re-export it. It declares no resources or
 // push constants, so either kind can import it.
 
+import slag;
+
 // A texture parameter (ADR 0052): its slot in the resource heap, 0 for
 // none. The importer tells textures from numbers by this type.
 public struct TextureSlot
@@ -77,7 +79,7 @@ public float4 sampleTexture(uint texture, float2 uv, float4 fallback)
     {
         return fallback;
     }
-    Texture2D<float4> t = ResourceDescriptorHeap[NonUniformResourceIndex(texture)];
-    SamplerState s = SamplerDescriptorHeap[linearRepeatSampler];
+    Texture2D<float4> t = heapResource<Texture2D<float4>>(nonUniform(texture));
+    SamplerState s = heapSampler<SamplerState>(linearRepeatSampler);
     return t.Sample(s, uv);
 }

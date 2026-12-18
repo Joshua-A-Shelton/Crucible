@@ -141,9 +141,13 @@ target_compile_definitions(crucible_importers_tests PRIVATE DOCTEST_CONFIG_NO_EX
     CRUCIBLE_UFBX_DATA_DIR="${ufbx_SOURCE_DIR}/data"
     CRUCIBLE_WALKER_DIR="${PROJECT_SOURCE_DIR}/samples/Walker/Project/Assets/Models"
     CRUCIBLE_SHADER_LIBRARY_DIR="${CRUCIBLE_SHADER_LIBRARY_DIR}"
+    CRUCIBLE_SLAG_SHADER_DIR="${CRUCIBLE_SLAG_SHADER_DIR}"
+    CRUCIBLE_TEST_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders"
     CRUCIBLE_SOUNDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/sounds")
 target_include_directories(crucible_importers_tests SYSTEM PRIVATE "${stb_SOURCE_DIR}") # stb_image_write, to make test images
 target_link_libraries(crucible_importers_tests PRIVATE crucible_importers_static doctest::doctest)
+# The importers' internal headers (MetalLibrary.h), for what they don't export.
+target_include_directories(crucible_importers_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/native/importers")
 # The Physics and CharacterController plugins (ADR 0156): the import
 # extension's cooking, and the colliders, hitboxes, and characters the
 # importers' tests drive.

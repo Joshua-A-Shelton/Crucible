@@ -1,5 +1,6 @@
 // The DebugLines step (ADR 0079): the frame's debug lines over the finished
 // image, two vertices each, pulled from a StructuredBuffer<DebugVertex>.
+import slag;
 import crucible.shared;
 
 ConstantBuffer<ViewConstants> view : register(b1);
@@ -28,7 +29,7 @@ struct DebugOutput
 [shader("vertex")]
 DebugOutput debugLineVertex(uint vertex : SV_VertexID)
 {
-    StructuredBuffer<DebugVertex> vertices = ResourceDescriptorHeap[debug.vertices];
+    StructuredBuffer<DebugVertex> vertices = heapResource<StructuredBuffer<DebugVertex>>(debug.vertices);
     const DebugVertex v = vertices[vertex];
     DebugOutput output;
     output.position = mul(float4(v.position, 1.0), view.viewProjection);

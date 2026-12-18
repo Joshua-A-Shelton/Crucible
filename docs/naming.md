@@ -2939,3 +2939,13 @@ while building.
 | "Profiler" | Editor panel (ID `Profiler`) | The timeline, frame strip, and memory |
 | Slag `RenderGraphDesc::timePasses`, `RenderGraph::passTimings()`, `PassTiming` | Slag API (Slag ADR 0075) | GPU pass times |
 | Added while building: `Profiler.IsRecording`; `crucible::profiler` (`nameId`, `nameText`, `begin`, `end`, `setRecording`, `recording`, `now`, `currentName`, `markFrame`, `addGpuPass`, `takeEvents`, `takeFrames`, `threadCount`, `threadName`, `droppedEvents`, `Scope`); the thread names "Main", "Worker N", "Thread N", "GPU graphics", "GPU compute"; the scope names "Job", "Render", "Record and submit passes", "*Phase* sync"; `ProfilerPanel`, `ProfilerHistory`, `ProfilerSample`; the tests `ProfilerTests`, `ProfilerHistoryTests`, `ProfilerChecks`, `launcher.jit.profiler` | Engine, editor, tests | The pieces around them |
+
+## macOS (2026-12-18)
+
+ADR 0181. Settled by the owner (2026-12-18), but those marked as added
+while building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| Added while building: `metallib` (placeholder, to confirm) | Shader format name in `CRUCIBLE_SHADER_FORMATS`, shaderfax's `--formats`, the importer's formats | Metal code, Slag's `.slagmetal` |
+| Added while building: `ShaderBinaryFormat::Metallib`; `MetalLibrary.h` (`makeSlagMetal`, `appendSlagMetalHeader`); `ShaderCompileOptions::metalSourceOnly`; `compiledEntryCode`; the `compileMaterialShader` overload taking options; `CRUCIBLE_SLAG_SHADER_DIR`, `CRUCIBLE_TEST_SHADER_DIR`; the tests "Engine shaders and materials compile to Metal source", "Metal shader code carries Slag's header", "Material parameters can't be arrays while Metal can't load them" | Engine, build, tests | The Metal shader path's pieces |

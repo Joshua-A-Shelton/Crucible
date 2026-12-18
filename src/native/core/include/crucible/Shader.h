@@ -39,6 +39,7 @@ enum class ShaderBinaryFormat : uint8_t
 {
     Dxil = 0,
     Spirv = 1,
+    Metallib = 2, // Slag's .slagmetal: a metallib behind a header (ADR 0181)
 };
 
 // The section holding a format's code: "CD" and the number in hex ("CD01").

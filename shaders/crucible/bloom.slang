@@ -4,6 +4,7 @@
 // level adding the one below it, tent-filtered. What reaches the top is a
 // wide, smooth glow, in one frame.
 
+import slag;
 import crucible.shared;
 
 ConstantBuffer<ViewConstants> view : register(b1);
@@ -34,10 +35,10 @@ float3 scenePixel(int2 pixel)
 {
     if (bloom.samples <= 1)
     {
-        Texture2D<float4> single = ResourceDescriptorHeap[bloom.source];
+        Texture2D<float4> single = heapResource<Texture2D<float4>>(bloom.source);
         return single.Load(int3(pixel, 0)).rgb;
     }
-    Texture2DMS<float4> scene = ResourceDescriptorHeap[bloom.source];
+    Texture2DMS<float4> scene = heapResource<Texture2DMS<float4>>(bloom.source);
     float3 sum = float3(0.0, 0.0, 0.0);
     for (uint i = 0; i < bloom.samples; ++i)
     {
@@ -76,8 +77,8 @@ float4 bloomPrefilterPixel(float4 position : SV_Position) : SV_Target
 
 float3 sampleSource(float2 uv)
 {
-    Texture2D<float4> source = ResourceDescriptorHeap[bloom.source];
-    SamplerState s = SamplerDescriptorHeap[linearClampSampler];
+    Texture2D<float4> source = heapResource<Texture2D<float4>>(bloom.source);
+    SamplerState s = heapSampler<SamplerState>(linearClampSampler);
     return source.SampleLevel(s, uv, 0.0).rgb;
 }
 

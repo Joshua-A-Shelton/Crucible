@@ -3,6 +3,8 @@
 // draws one quad per quarter of the target in those colors, times a tint
 // from a constant buffer in the frame data.
 
+import slag;
+
 struct ProbeConstants
 {
     uint buffer;    // the colors' buffer: RW in the compute pass, read in the graphics pass
@@ -21,8 +23,8 @@ ConstantBuffer<QuadConstants> quad : register(b1);
 [numthreads(4, 1, 1)]
 void fillColors(uint i : SV_DispatchThreadID)
 {
-    ByteAddressBuffer frame = ResourceDescriptorHeap[probe.frameData];
-    RWByteAddressBuffer output = ResourceDescriptorHeap[probe.buffer];
+    ByteAddressBuffer frame = heapResource<ByteAddressBuffer>(probe.frameData);
+    RWByteAddressBuffer output = heapResource<RWByteAddressBuffer>(probe.buffer);
     output.Store<float4>(i * 16, frame.Load<float4>(probe.offset + i * 16));
 }
 
@@ -39,7 +41,7 @@ QuadOut quadVertex(uint vertex : SV_VertexID, uint instance : SV_InstanceID)
 {
     const float2 corner = float2(vertex & 1, vertex >> 1);
     const float2 cell = float2(instance & 1, instance >> 1);
-    ByteAddressBuffer colors = ResourceDescriptorHeap[probe.buffer];
+    ByteAddressBuffer colors = heapResource<ByteAddressBuffer>(probe.buffer);
     QuadOut output;
     output.position = float4((cell + corner) * float2(1, -1) + float2(-1, 1), 0, 1);
     output.color = colors.Load<float4>(instance * 16) * quad.tint;

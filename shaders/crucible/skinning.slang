@@ -3,6 +3,8 @@
 // by stream in the model's own formats, so draws read them as they would
 // the model's.
 
+import slag;
+
 struct SkinConstants
 {
     uint model;    // the model buffer (ByteAddressBuffer)
@@ -82,9 +84,9 @@ void skinVertices(uint3 id : SV_DispatchThreadID)
     {
         return;
     }
-    ByteAddressBuffer model = ResourceDescriptorHeap[skin.model];
-    StructuredBuffer<float4> palettes = ResourceDescriptorHeap[skin.palettes];
-    RWByteAddressBuffer output = ResourceDescriptorHeap[skin.output];
+    ByteAddressBuffer model = heapResource<ByteAddressBuffer>(skin.model);
+    StructuredBuffer<float4> palettes = heapResource<StructuredBuffer<float4>>(skin.palettes);
+    RWByteAddressBuffer output = heapResource<RWByteAddressBuffer>(skin.output);
 
     // The weighted sum of its bones' matrices (weights sum to 255).
     float4 x = 0.0, y = 0.0, z = 0.0;

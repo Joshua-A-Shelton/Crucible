@@ -10,6 +10,7 @@ namespace crucible::render {
 
 static_assert(static_cast<uint8_t>(slag::ShaderFormat::Dxil) == static_cast<uint8_t>(ShaderBinaryFormat::Dxil));
 static_assert(static_cast<uint8_t>(slag::ShaderFormat::Spirv) == static_cast<uint8_t>(ShaderBinaryFormat::Spirv));
+static_assert(static_cast<uint8_t>(slag::ShaderFormat::Metallib) == static_cast<uint8_t>(ShaderBinaryFormat::Metallib));
 
 struct ShaderFile
 {

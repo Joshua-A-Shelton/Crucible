@@ -1,4 +1,5 @@
 // The editor's Grid and SelectionOutline steps (ADR 0067).
+import slag;
 import crucible.shared;
 
 ConstantBuffer<ViewConstants> view : register(b1);
@@ -92,7 +93,7 @@ GridOutput gridPixel(float4 position : SV_Position)
 // Whether an entity (its index plus one; 0 is nothing) is outlined: its bit.
 bool isSelected(uint id)
 {
-    StructuredBuffer<uint> bits = ResourceDescriptorHeap[overlay.bits];
+    StructuredBuffer<uint> bits = heapResource<StructuredBuffer<uint>>(overlay.bits);
     return id / 32 < overlay.words && ((bits[id / 32] >> (id % 32)) & 1u) != 0;
 }
 
@@ -101,7 +102,7 @@ bool isSelected(uint id)
 [shader("fragment")]
 float4 outlinePixel(float4 position : SV_Position) : SV_Target
 {
-    Texture2D<uint> ids = ResourceDescriptorHeap[overlay.ids];
+    Texture2D<uint> ids = heapResource<Texture2D<uint>>(overlay.ids);
     uint width = 0, height = 0;
     ids.GetDimensions(width, height);
     const int2 pixel = int2(position.xy);

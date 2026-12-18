@@ -101,6 +101,37 @@ Windows and Linux as it lands, and on a Mac when one is at hand:
    that builds and tests both presets on a borrowed Mac and zips the
    results.
 
+## Progress
+
+- **2026-12-18, step 1, shaders.**
+  - Every engine shader (the 14 modules in `shaders/crucible` that touch
+    the heaps) and the test shaders read through `slag.slang`'s
+    accessors: `heapResource<T>(slot)`, `heapSampler<T>(slot)`, and
+    `nonUniform(slot)` for `NonUniformResourceIndex`. Games' material and
+    sprite shaders needed nothing. The manual (§11.7) tells render steps'
+    shaders to do the same.
+  - `slag.slang` comes from the pinned Slag: CMake copies it into
+    `generated/shaders/` (`CRUCIBLE_SLAG_SHADER_DIR`), shaderfax and the
+    tests search there, and `Crucible.Assets` copies it to
+    `shaders/slag.slang` beside the editor's library, so a game shader's
+    `import slag;` finds it as the engine's do.
+  - The compiler gains a third format, `ShaderBinaryFormat::Metallib`
+    (2, Slag's `ShaderFormat::Metallib`): Slang's Metal target, only when
+    asked, as DXIL is; on macOS, `xcrun -sdk macosx metal -std=metal4.0`
+    makes the metallib, as Slag's own build does, and `MetalLibrary.cpp`
+    puts Slag's `.slagmetal` header (`SLAGMETAL 1`, a compute entry's
+    thread group size) in front. Elsewhere asking for it fails, saying
+    why. `metallib` is the format's name in `CRUCIBLE_SHADER_FORMATS`
+    (the default on macOS), shaderfax's `--formats`, and the importer's
+    formats (macOS's).
+  - Checked without a Mac: the suites on Linux (Vulkan) and Windows
+    (D3D12, Vulkan), whose output Slag's accessors leave unchanged; a
+    test compiling every engine shader and the test materials to Slang's
+    Metal source (`metalSourceOnly`) and refusing the casts Apple's
+    compiler rejects; the macOS branch of `MetalLibrary.cpp` compiled on
+    Linux by hand (`posix_spawn` and `mkdtemp` are POSIX). Not checked:
+    Apple's compiler accepting the source, and a metallib loading.
+
 ## Consequences
 
 - CLAUDE.md's "No platforms beyond Slag's" and ADR 0008 now include

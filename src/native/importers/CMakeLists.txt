@@ -53,6 +53,7 @@ add_library(crucible_importers_objects OBJECT
     Fbx.cpp
     Gltf.cpp
     Mesh.cpp
+    MetalLibrary.cpp
     ShaderCompiler.cpp
     Sound.cpp
     StbImage.cpp

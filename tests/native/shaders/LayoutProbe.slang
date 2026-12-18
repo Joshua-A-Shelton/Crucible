@@ -1,5 +1,6 @@
 // The shader toolchain's GPU test (ADR 0047): fills a buffer of [GpuShared]
 // structs, which C++ reads back through the generated mirror.
+import slag;
 import crucible.shared;
 
 [GpuShared]
@@ -30,7 +31,7 @@ void fill(uint3 thread : SV_DispatchThreadID)
     {
         return;
     }
-    RWStructuredBuffer<Probe> output = ResourceDescriptorHeap[constants.output];
+    RWStructuredBuffer<Probe> output = heapResource<RWStructuredBuffer<Probe>>(constants.output);
     float i = float(thread.x);
     Probe probe;
     probe.position = float3(i, i + 0.5, -i);
@@ -63,7 +64,7 @@ void fillPacked(uint3 thread : SV_DispatchThreadID)
     {
         return;
     }
-    RWStructuredBuffer<PackedPair> output = ResourceDescriptorHeap[constants.output];
+    RWStructuredBuffer<PackedPair> output = heapResource<RWStructuredBuffer<PackedPair>>(constants.output);
     PackedPair pair;
     pair.a = float(thread.x);
     pair.b = float3(1, 2, float(thread.x) * 2);

@@ -3,6 +3,7 @@
 // comparisons), which gives a soft edge about two texels wide without the
 // noise random samples would need a temporal filter to hide.
 
+import slag;
 import crucible.shared;
 
 // The renderer's comparison sampler (ADR 0049's samplers, then this): linear,
@@ -54,7 +55,7 @@ float3 project(ShadowView shadow, float3 position)
 
 float filterCascade(Texture2DArray<float> map, float3 lookup, ShadowView shadow)
 {
-    SamplerComparisonState s = SamplerDescriptorHeap[shadowComparisonSampler];
+    SamplerComparisonState s = heapSampler<SamplerComparisonState>(shadowComparisonSampler);
     const TentTaps taps = tentTaps(lookup.xy, 1.0 / shadow.texelSize);
     float sum = 0.0;
     [unroll] for (int i = 0; i < 3; ++i)
@@ -70,7 +71,7 @@ float filterCascade(Texture2DArray<float> map, float3 lookup, ShadowView shadow)
 
 float filterAtlas(Texture2D<float> map, float3 lookup, ShadowView shadow)
 {
-    SamplerComparisonState s = SamplerDescriptorHeap[shadowComparisonSampler];
+    SamplerComparisonState s = heapSampler<SamplerComparisonState>(shadowComparisonSampler);
     const TentTaps taps = tentTaps(lookup.xy, 1.0 / shadow.texelSize);
     float sum = 0.0;
     [unroll] for (int i = 0; i < 3; ++i)
@@ -119,8 +120,8 @@ public float sunShadow(float3 position, float3 normal, float3 toLight, float vie
     {
         return 1.0;
     }
-    Texture2DArray<float> cascades = ResourceDescriptorHeap[map];
-    StructuredBuffer<ShadowView> shadowViews = ResourceDescriptorHeap[views];
+    Texture2DArray<float> cascades = heapResource<Texture2DArray<float>>(map);
+    StructuredBuffer<ShadowView> shadowViews = heapResource<StructuredBuffer<ShadowView>>(views);
     float shadow = cascadeShadow(cascades, shadowViews, cascade, position, normal, toLight);
     const float start = cascade == 0 ? 0.0 : splits[cascade - 1];
     const float band = (splits[cascade] - start) * 0.1;
@@ -153,9 +154,9 @@ public float localShadow(LightData light, float3 position, float3 normal, uint v
                                                    : (fromLight.z > 0.0 ? 4 : 5);
         index += face;
     }
-    StructuredBuffer<ShadowView> shadowViews = ResourceDescriptorHeap[views];
+    StructuredBuffer<ShadowView> shadowViews = heapResource<StructuredBuffer<ShadowView>>(views);
     const ShadowView shadow = shadowViews[index];
-    Texture2D<float> map = ResourceDescriptorHeap[atlas];
+    Texture2D<float> map = heapResource<Texture2D<float>>(atlas);
     const float distance = length(fromLight);
     const float3 toLight = -fromLight / max(distance, 1e-4);
     const float texelWidth = shadow.normalOffset + shadow.normalOffsetPerMeter * distance;

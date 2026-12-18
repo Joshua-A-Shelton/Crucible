@@ -2,6 +2,7 @@
 // (16 x 9 screen tiles x 24 depth slices), the visible point and spot lights
 // whose range reaches it. A thread per cluster tests each light's sphere
 // against the cluster's box in view space.
+import slag;
 import crucible.shared;
 
 ConstantBuffer<ViewConstants> view : register(b1);
@@ -54,9 +55,9 @@ void buildClusters(uint3 thread : SV_DispatchThreadID)
         boxMax = max(boxMax, p);
     }
 
-    StructuredBuffer<LightData> lights = ResourceDescriptorHeap[view.lights];
-    RWStructuredBuffer<uint> ranges = ResourceDescriptorHeap[constants.ranges];
-    RWStructuredBuffer<uint> lists = ResourceDescriptorHeap[constants.lists];
+    StructuredBuffer<LightData> lights = heapResource<StructuredBuffer<LightData>>(view.lights);
+    RWStructuredBuffer<uint> ranges = heapResource<RWStructuredBuffer<uint>>(constants.ranges);
+    RWStructuredBuffer<uint> lists = heapResource<RWStructuredBuffer<uint>>(constants.lists);
     uint count = 0;
     for (uint i = 0; i < view.lightCount && count < maxLightsPerCluster; ++i)
     {

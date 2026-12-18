@@ -2,6 +2,8 @@
 // shader file has one push-constant block, which D3D12 maps to the root
 // constants every pipeline shares.
 
+import slag;
+
 static const uint linearClampSampler = 2;
 
 // A low-resolution image scaled up over the finished one, premultiplied,
@@ -59,12 +61,12 @@ float4 compositePixel(CompositeVaryings input) : SV_Target
         float depth;
         if (composite.depthSamples > 1)
         {
-            Texture2DMS<float> scene = ResourceDescriptorHeap[composite.depth];
+            Texture2DMS<float> scene = heapResource<Texture2DMS<float>>(composite.depth);
             depth = scene.Load(at, 0);
         }
         else
         {
-            Texture2D<float> scene = ResourceDescriptorHeap[composite.depth];
+            Texture2D<float> scene = heapResource<Texture2D<float>>(composite.depth);
             depth = scene.Load(int3(at, 0));
         }
         if (depth != 0)
@@ -76,8 +78,8 @@ float4 compositePixel(CompositeVaryings input) : SV_Target
     const float2 centered = local - floored - 0.5;
     const float region = max(0.5 - 0.5 / composite.scale, 0.0);
     const float2 f = (centered - clamp(centered, -region, region)) * max(composite.scale, 1.0) + 0.5;
-    Texture2D<float4> source = ResourceDescriptorHeap[composite.source];
-    SamplerState s = SamplerDescriptorHeap[linearClampSampler];
+    Texture2D<float4> source = heapResource<Texture2D<float4>>(composite.source);
+    SamplerState s = heapSampler<SamplerState>(linearClampSampler);
     return source.SampleLevel(s, (floored + f) / composite.sourceSize, 0);
 }
 

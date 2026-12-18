@@ -1,6 +1,7 @@
 #include <crucible/importers/ShaderCompiler.h>
 
 #include "Common.h"
+#include "MetalLibrary.h"
 
 #include <crucible/BinaryFile.h>
 #include <crucible/MaterialFile.h>
@@ -82,6 +83,9 @@ struct CompiledShader
         Vector<uint8_t> bytes{MemoryTag::Assets};
     };
     Vector<render::ShaderBinaryFormat> formats{MemoryTag::Assets};
+    SlangInt dxilTarget = -1;  // the session's DXIL target, if asked for
+    SlangInt metalTarget = -1; // the session's Metal target, if asked for
+    bool metalSourceOnly = false;
     Vector<Entry*> entries{MemoryTag::Assets};
     Vector<MaterialType> materialTypes{MemoryTag::Assets};
     Vector<Parameter> parameters{MemoryTag::Assets};
@@ -142,12 +146,13 @@ slang::IGlobalSession* globalSession()
 
 // The targets, in this order, with Slag's flags (Slag ADR 0034) and ADR
 // 0047's: row-major matrices, and D3D12's buffer layouts on Vulkan. HLSL is
-// there only for D3D12's layouts, which need no DXC; DXIL only when asked.
+// there only for D3D12's layouts, which need no DXC; DXIL and Metal (ADR
+// 0181) only when asked, after them, so their indices are the shader's
+// dxilTarget and metalTarget.
 enum Target : SlangInt
 {
     Spirv,
     Hlsl,
-    Dxil,
 };
 
 std::string_view text(slang::IBlob* blob)
@@ -439,17 +444,43 @@ Status compileEntry(CompiledShader& shader, slang::ISession* session, slang::IMo
     for (render::ShaderBinaryFormat format : shader.formats)
     {
         const bool dxil = format == render::ShaderBinaryFormat::Dxil;
+        const bool metal = format == render::ShaderBinaryFormat::Metallib;
         ComPtr<slang::IBlob> code;
         diagnostics = nullptr;
-        if (SLANG_FAILED(linked->getEntryPointCode(0, dxil ? Dxil : Spirv, code.writeRef(), diagnostics.writeRef())))
+        const SlangInt target = dxil ? shader.dxilTarget : metal ? shader.metalTarget : Spirv;
+        if (SLANG_FAILED(linked->getEntryPointCode(0, target, code.writeRef(), diagnostics.writeRef())))
         {
-            return failWith(dxil ? "can't make DXIL (is DXC beside Slang?)" : "can't make SPIR-V", diagnostics);
+            return failWith(dxil    ? "can't make DXIL (is DXC beside Slang?)"
+                            : metal ? "can't make Metal source"
+                                    : "can't make SPIR-V",
+                            diagnostics);
         }
         appendWarnings(shader, diagnostics);
         auto* blob = create<Vector<uint8_t>>(MemoryTag::Assets, MemoryTag::Assets);
         entry->code.pushBack(blob);
-        blob->assign(
-            std::span<const uint8_t>(static_cast<const uint8_t*>(code->getBufferPointer()), code->getBufferSize()));
+        const std::span<const uint8_t> bytes(static_cast<const uint8_t*>(code->getBufferPointer()),
+                                             code->getBufferSize());
+        if (!metal)
+        {
+            blob->assign(bytes);
+            continue;
+        }
+        // Slang's Metal source, through Apple's compiler into a metallib
+        // behind Slag's header (MetalLibrary.h), or the source as it is for
+        // checks on machines without that compiler.
+        const std::string_view metalSource(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+        if (shader.metalSourceOnly)
+        {
+            blob->assign(bytes);
+            continue;
+        }
+        const bool compute = entry->stage == render::ShaderStageKind::Compute;
+        if (Status made = makeSlagMetal(metalSource, shader.string(entry->name),
+                                        compute ? entry->threadGroupSize : nullptr, *blob);
+            made != Status::Ok)
+        {
+            return made;
+        }
     }
     return Status::Ok;
 }
@@ -1110,8 +1141,11 @@ Result<CompiledShader*> compile(std::string_view path, std::string_view source, 
     // E41012, "profile implicitly upgraded": Slang adding a capability a
     // texture call needs (sprite shaders' heap textures raise it, ADR 0171).
     // It's done either way, and nothing a shader's author can act on.
+    // E39029, register(b1) with no Vulkan binding: Slang says so on every
+    // target, though Slag's flags give it one; Metal takes the register as
+    // its buffer index (Slag ADR 0074).
     for (const char* argument : {"-warnings-disable",
-                                 "41012",
+                                 "41012,39029",
                                  "-target",
                                  "spirv",
                                  "-profile",
@@ -1134,20 +1168,37 @@ Result<CompiledShader*> compile(std::string_view path, std::string_view source, 
         arguments.pushBack(argument);
     }
     bool dxil = false;
+    bool metal = false;
     for (render::ShaderBinaryFormat format : options.formats)
     {
-        if (format != render::ShaderBinaryFormat::Dxil && format != render::ShaderBinaryFormat::Spirv)
+        if (format != render::ShaderBinaryFormat::Dxil && format != render::ShaderBinaryFormat::Spirv &&
+            format != render::ShaderBinaryFormat::Metallib)
         {
-            return fail("format %u: only DXIL and SPIR-V can be made here", static_cast<unsigned>(format));
+            return fail("format %u: only DXIL, SPIR-V, and metallibs can be made here", static_cast<unsigned>(format));
         }
         dxil |= format == render::ShaderBinaryFormat::Dxil;
+        metal |= format == render::ShaderBinaryFormat::Metallib;
     }
+    SlangInt nextTarget = Hlsl + 1;
+    SlangInt dxilTarget = -1;
+    SlangInt metalTarget = -1;
     if (dxil)
     {
         for (const char* argument : {"-target", "dxil", "-profile", "sm_6_8", "-matrix-layout-row-major"})
         {
             arguments.pushBack(argument);
         }
+        dxilTarget = nextTarget++;
+    }
+    if (metal)
+    {
+        // As Slag builds its own Metal shaders (Slag ADR 0074): Slang's Metal
+        // source, made a metallib by Apple's compiler (MetalLibrary.h).
+        for (const char* argument : {"-target", "metal", "-matrix-layout-row-major"})
+        {
+            arguments.pushBack(argument);
+        }
+        metalTarget = nextTarget++;
     }
     slang::SessionDesc description{};
     ComPtr<ISlangUnknown> argumentStorage;
@@ -1219,6 +1270,9 @@ Result<CompiledShader*> compile(std::string_view path, std::string_view source, 
 
     CompiledShader* shader = create<CompiledShader>(MemoryTag::Assets);
     shader->formats.assign(options.formats);
+    shader->dxilTarget = dxilTarget;
+    shader->metalTarget = metalTarget;
+    shader->metalSourceOnly = options.metalSourceOnly;
     appendWarnings(*shader, diagnostics);
     Status status = describeStructs(*shader, session.get(), module);
     for (SlangInt32 i = 0; status == Status::Ok && i < module->getDefinedEntryPointCount(); ++i)
@@ -1282,6 +1336,10 @@ Result<CompiledShader*> compileMaterialShader(std::string_view path, std::string
         {
             chosen.pushBack(render::ShaderBinaryFormat::Spirv);
         }
+        else if (one == "metallib")
+        {
+            chosen.pushBack(render::ShaderBinaryFormat::Metallib);
+        }
         else if (!one.empty())
         {
             clearError();
@@ -1290,6 +1348,12 @@ Result<CompiledShader*> compileMaterialShader(std::string_view path, std::string
         formats = end == std::string_view::npos ? std::string_view() : formats.substr(end + 1);
     }
     return compile(path, source, {.searchPaths = paths.span(), .formats = chosen.span()}, true);
+}
+
+Result<CompiledShader*> compileMaterialShader(std::string_view path, std::string_view source,
+                                              const ShaderCompileOptions& options)
+{
+    return compile(path, source, options, true);
 }
 
 uint32_t compiledSectionCount(CompiledShader& shader)
@@ -1344,6 +1408,15 @@ uint32_t compiledEntryCount(const CompiledShader& shader)
 std::string_view compiledEntryName(const CompiledShader& shader, uint32_t index)
 {
     return index < shader.entries.size() ? shader.string(shader.entries[index]->name) : std::string_view();
+}
+
+std::span<const uint8_t> compiledEntryCode(const CompiledShader& shader, uint32_t index, uint32_t format)
+{
+    if (index >= shader.entries.size() || format >= shader.entries[index]->code.size())
+    {
+        return {};
+    }
+    return shader.entries[index]->code[format]->span();
 }
 
 Result<void> writeShaderFile(const CompiledShader& shader, std::string_view path)

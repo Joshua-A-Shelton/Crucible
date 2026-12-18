@@ -21,6 +21,9 @@ struct ShaderCompileOptions
     // What to produce, in order of preference: the target platform's formats
     // (ADR 0047). Layouts are checked for both D3D12 and Vulkan regardless.
     std::span<const render::ShaderBinaryFormat> formats;
+    // Metallib code is Slang's Metal source, not a metallib: for checking
+    // shaders' Metal output where Apple's compiler doesn't run (ADR 0181).
+    bool metalSourceOnly = false;
 };
 
 enum class SharedFieldKind : uint32_t
@@ -64,10 +67,14 @@ CRUCIBLE_EXPOSE_INTERNAL void destroyCompiledShader(CompiledShader* shader);
 // that implements IMaterial, entry points specialized for it
 // ("<name>_forward", "<name>_mask", and one "materialVertex") and its
 // parameters' layout and defaults (the file's MTYP section, MaterialFile.h).
-// searchPaths: newline-separated; formats: comma-separated (dxil, spirv).
+// searchPaths: newline-separated; formats: comma-separated (dxil, spirv,
+// metallib).
 CRUCIBLE_EXPOSE_INTERNAL Result<CompiledShader*> compileMaterialShader(std::string_view path, std::string_view source,
                                                                        std::string_view searchPaths,
                                                                        std::string_view formats);
+// The same, with options (metalSourceOnly, for checks).
+Result<CompiledShader*> compileMaterialShader(std::string_view path, std::string_view source,
+                                              const ShaderCompileOptions& options);
 
 // The SHDR file's sections, for writing it elsewhere.
 CRUCIBLE_EXPOSE_INTERNAL uint32_t compiledSectionCount(CompiledShader& shader);
@@ -81,6 +88,8 @@ CRUCIBLE_EXPOSE_INTERNAL std::string_view compiledDependency(const CompiledShade
 
 uint32_t compiledEntryCount(const CompiledShader& shader);
 std::string_view compiledEntryName(const CompiledShader& shader, uint32_t index);
+// An entry point's code in the format-th of the formats asked for.
+std::span<const uint8_t> compiledEntryCode(const CompiledShader& shader, uint32_t index, uint32_t format);
 
 // The SHDR file (crucible/Shader.h): one code section per format asked for.
 Result<void> writeShaderFile(const CompiledShader& shader, std::string_view path);

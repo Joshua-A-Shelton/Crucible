@@ -4,11 +4,16 @@
 #include <crucible/importers/Texture.h>
 
 #include <crucible/MaterialFile.h>
+#include <crucible/Vector.h>
+
+#include "MetalLibrary.h"
 
 #include <doctest/doctest.h>
 
 #include <algorithm>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <ostream>
 #include <string>
 #include <string_view>
@@ -19,9 +24,12 @@ using namespace crucible::importers;
 
 namespace {
 
+// Crucible's shader library and Slag's slot accessors, as the editor finds them.
+constexpr const char* librarySearchPaths = CRUCIBLE_SHADER_LIBRARY_DIR "\n" CRUCIBLE_SLAG_SHADER_DIR;
+
 Result<CompiledShader*> compile(std::string_view source)
 {
-    const std::string_view searchPaths[] = {CRUCIBLE_SHADER_LIBRARY_DIR};
+    const std::string_view searchPaths[] = {CRUCIBLE_SHADER_LIBRARY_DIR, CRUCIBLE_SLAG_SHADER_DIR};
     const render::ShaderBinaryFormat formats[] = {render::ShaderBinaryFormat::Spirv};
     return compileShader("Test.slang", source, {searchPaths, formats});
 }
@@ -178,7 +186,7 @@ TEST_CASE("Material shaders describe their materials and get entry points for th
         }
         public struct NotAMaterial { float x; }
     )",
-                                                           CRUCIBLE_SHADER_LIBRARY_DIR, "spirv");
+                                                           librarySearchPaths, "spirv");
     INFO(error());
     REQUIRE(shader);
 
@@ -237,7 +245,7 @@ TEST_CASE("Material shaders compile whatever their file is called")
                 public PbrData shading(SurfaceInput input) { return PbrData.defaults(); }
             }
         )",
-                                                               CRUCIBLE_SHADER_LIBRARY_DIR, "spirv");
+                                                               librarySearchPaths, "spirv");
         CHECK(shader.status() == Status::Ok);
         CHECK(error() == "");
         if (shader.status() == Status::Ok)
@@ -259,7 +267,7 @@ TEST_CASE("Material parameters refuse what they can't hold")
             public PbrData shading(SurfaceInput input) { return PbrData.defaults(); }
         }
     )",
-                                                           CRUCIBLE_SHADER_LIBRARY_DIR, "spirv");
+                                                           librarySearchPaths, "spirv");
     CHECK(shader.status() == Status::InvalidData);
     CHECK(error().find("Bad.on") != std::string::npos);
 }
@@ -276,7 +284,7 @@ TEST_CASE("Material parameters can't be arrays while Metal can't load them")
             public PbrData shading(SurfaceInput input) { return PbrData.defaults(); }
         }
     )",
-                                                           CRUCIBLE_SHADER_LIBRARY_DIR, "spirv");
+                                                           librarySearchPaths, "spirv");
     CHECK(shader.status() == Status::InvalidData);
     CHECK(error().find("Bad.weights") != std::string::npos);
     CHECK(error().find("can't be arrays") != std::string::npos);
@@ -302,7 +310,7 @@ TEST_CASE("Material parameters carry the Inspector's hints from their attributes
             public PbrData shading(SurfaceInput input) { return PbrData.defaults(); }
         }
     )",
-                                                           CRUCIBLE_SHADER_LIBRARY_DIR, "spirv");
+                                                           librarySearchPaths, "spirv");
     REQUIRE_MESSAGE(shader, error());
     const std::vector<uint8_t> types = materialTypes(*shader.value());
     const size_t parametersAt = 8 + sizeof(assets::MaterialTypeInfo);
@@ -350,8 +358,7 @@ TEST_CASE("Material hints refuse what doesn't fit their parameter")
                 public PbrData shading(SurfaceInput input) { return PbrData.defaults(); }
             }
         )";
-        Result<CompiledShader*> shader =
-            compileMaterialShader("Bad.slang", source, CRUCIBLE_SHADER_LIBRARY_DIR, "spirv");
+        Result<CompiledShader*> shader = compileMaterialShader("Bad.slang", source, librarySearchPaths, "spirv");
         CHECK(shader.status() == Status::InvalidData);
         CHECK(error().find(why) != std::string::npos);
     }
@@ -368,7 +375,7 @@ TEST_CASE("Sprite materials compile to their own entry points and kind")
             public override float2 offset(SpriteInput input) { return float2(0, input.data.y); }
         }
     )",
-                                                           CRUCIBLE_SHADER_LIBRARY_DIR, "spirv");
+                                                           librarySearchPaths, "spirv");
     INFO(error());
     REQUIRE(shader);
     std::vector<std::string_view> entries;
@@ -402,7 +409,71 @@ TEST_CASE("A shader file holds 3D materials or sprite materials but not both")
             public float4 color(SpriteInput input) { return input.tint; }
         }
     )",
-                                                           CRUCIBLE_SHADER_LIBRARY_DIR, "spirv");
+                                                           librarySearchPaths, "spirv");
     CHECK(shader.status() == Status::InvalidData);
     CHECK(error().find("holds one kind or the other") != std::string::npos);
+}
+
+// Slang's Metal output for every engine shader and the test materials (ADR
+// 0181), checked on any machine: Apple's compiler runs only on macOS, so this
+// can't prove a metallib builds, but it catches a shader Slang can't write for
+// Metal, and the casts Apple's compiler is known to reject.
+TEST_CASE("Engine shaders and materials compile to Metal source")
+{
+    const std::string_view searchPaths[] = {CRUCIBLE_SHADER_LIBRARY_DIR, CRUCIBLE_SLAG_SHADER_DIR,
+                                            CRUCIBLE_TEST_SHADER_DIR};
+    const render::ShaderBinaryFormat formats[] = {render::ShaderBinaryFormat::Metallib};
+    const ShaderCompileOptions options{searchPaths, formats, true};
+    std::vector<std::filesystem::path> files;
+    for (const auto& entry : std::filesystem::directory_iterator(CRUCIBLE_SHADER_LIBRARY_DIR "/crucible"))
+    {
+        files.push_back(entry.path());
+    }
+    for (const char* material : {"TestMaterials.slang", "TestSpriteMaterials.slang"})
+    {
+        files.push_back(std::filesystem::path(CRUCIBLE_TEST_SHADER_DIR) / material);
+    }
+    std::sort(files.begin(), files.end());
+    uint32_t entries = 0;
+    for (const std::filesystem::path& file : files)
+    {
+        CAPTURE(file.string());
+        std::ifstream stream(file, std::ios::binary);
+        const std::string source((std::istreambuf_iterator<char>(stream)), {});
+        const bool material = file.parent_path() == std::filesystem::path(CRUCIBLE_TEST_SHADER_DIR);
+        Result<CompiledShader*> shader = material ? compileMaterialShader(file.string(), source, options)
+                                                  : compileShader(file.string(), source, options);
+        INFO(error());
+        REQUIRE(shader);
+        for (uint32_t i = 0; i < compiledEntryCount(*shader.value()); ++i)
+        {
+            CAPTURE(compiledEntryName(*shader.value(), i));
+            const std::span<const uint8_t> code = compiledEntryCode(*shader.value(), i, 0);
+            const std::string_view text(reinterpret_cast<const char*>(code.data()), code.size());
+            CHECK(text.find("[[") != std::string_view::npos); // Metal's attributes: it's Metal source
+            CHECK(text.find("as_type<array") == std::string_view::npos);
+            CHECK(text.find("as_type<bool") == std::string_view::npos);
+            ++entries;
+        }
+        destroyCompiledShader(shader.value());
+    }
+    CHECK(entries > 20);
+}
+
+TEST_CASE("Metal shader code carries Slag's header")
+{
+    Vector<uint8_t> header(MemoryTag::Assets);
+    const uint32_t groups[] = {8, 4, 1};
+    appendSlagMetalHeader("cull", groups, header);
+    CHECK(std::string_view(reinterpret_cast<const char*>(header.data()), header.size()) ==
+          "SLAGMETAL 1\ncull 8 4 1\n\n");
+    header.clear();
+    appendSlagMetalHeader("materialVertex", nullptr, header);
+    CHECK(std::string_view(reinterpret_cast<const char*>(header.data()), header.size()) == "SLAGMETAL 1\n\n");
+#if !defined(__APPLE__)
+    // Apple's compiler isn't here: a metallib can't be made, and it says why.
+    Vector<uint8_t> code(MemoryTag::Assets);
+    CHECK(makeSlagMetal("", "materialVertex", nullptr, code) == Status::InvalidData);
+    CHECK(error().find("only be made on macOS") != std::string::npos);
+#endif
 }

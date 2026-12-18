@@ -15,6 +15,7 @@
 // editor's Pick step draws them again, writing their entities where
 // color()'s alpha is at least a half.
 
+import slag;
 __exported import crucible.parameters;
 
 // Sprites.cpp's SpriteInstance (SpriteRuns.h).
@@ -84,8 +85,8 @@ public struct SpriteInput
         {
             return float4(0, 0, 0, 0);
         }
-        Texture2D<float4> t = ResourceDescriptorHeap[NonUniformResourceIndex(texture)];
-        SamplerState s = SamplerDescriptorHeap[pointClampSampler];
+        Texture2D<float4> t = heapResource<Texture2D<float4>>(nonUniform(texture));
+        SamplerState s = heapSampler<SamplerState>(pointClampSampler);
         return t.SampleLevel(s, regionMin + at * regionSize, 0);
     }
 };
@@ -123,13 +124,13 @@ public struct DefaultSprite : ISpriteMaterial
 
 public SpriteInstance spriteInstance(uint index)
 {
-    StructuredBuffer<SpriteInstance> sprites = ResourceDescriptorHeap[spriteConstants.sprites];
+    StructuredBuffer<SpriteInstance> sprites = heapResource<StructuredBuffer<SpriteInstance>>(spriteConstants.sprites);
     return sprites[index];
 }
 
 public M loadSpriteMaterial<M : ISpriteMaterial>(SpriteInstance sprite)
 {
-    ByteAddressBuffer materials = ResourceDescriptorHeap[spriteConstants.materials];
+    ByteAddressBuffer materials = heapResource<ByteAddressBuffer>(spriteConstants.materials);
     return materials.Load<M>(sprite.material);
 }
 
@@ -147,7 +148,7 @@ public SpriteInput spriteInput(SpriteInstance sprite, float2 atlasUv, float2 wor
     const float2 low = min(sprite.uvMin, sprite.uvMax);
     const float2 size = abs(sprite.uvMax - sprite.uvMin);
     uint width, height;
-    Texture2D<float4> t = ResourceDescriptorHeap[NonUniformResourceIndex(sprite.texture)];
+    Texture2D<float4> t = heapResource<Texture2D<float4>>(nonUniform(sprite.texture));
     t.GetDimensions(width, height);
     input.uv = size.x > 0 && size.y > 0 ? (atlasUv - low) / size : float2(0, 0);
     input.atlasUv = atlasUv;
@@ -208,7 +209,7 @@ public float4 spritePixelMain<M : ISpriteMaterial>(SpriteVaryings v)
         float3 light = spriteConstants.ambient.rgb;
         if (spriteConstants.light != 0)
         {
-            Texture2D<float4> buffer = ResourceDescriptorHeap[spriteConstants.light];
+            Texture2D<float4> buffer = heapResource<Texture2D<float4>>(spriteConstants.light);
             light = buffer.Load(int3(int2(v.position.xy), 0)).rgb;
         }
         color = loadSpriteMaterial<M>(sprite).shade(input, color, light);

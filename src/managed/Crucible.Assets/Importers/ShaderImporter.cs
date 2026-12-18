@@ -40,8 +40,10 @@ public sealed class ShaderImporter : Importer<ShaderImportSettings>
     /// </summary>
     public static string LibraryFolder { get; set; } = Path.Combine(AppContext.BaseDirectory, "shaders");
 
-    // The build's choice (ADR 0047): Windows runs D3D12 and Vulkan, Linux Vulkan.
-    private static string Formats => OperatingSystem.IsWindows() ? "dxil,spirv" : "spirv";
+    // What this machine's packages load (ADR 0047, 0181): Windows runs D3D12
+    // and Vulkan, Linux Vulkan, macOS Metal.
+    private static string Formats =>
+        OperatingSystem.IsWindows() ? "dxil,spirv" : OperatingSystem.IsMacOS() ? "metallib" : "spirv";
 
     public override void Import(ImportContext context, ShaderImportSettings settings)
     {

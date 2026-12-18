@@ -9,6 +9,7 @@
 // pixel's color, with the model's own Accumulator carried through. Both are
 // specialized at compile time; nothing dispatches at runtime.
 
+import slag;
 import crucible.shared;
 import crucible.shadows;
 
@@ -188,14 +189,14 @@ float3 srgbToLinear(float3 c)
 
 public InstanceTransform instanceTransform(uint instance)
 {
-    StructuredBuffer<uint> instances = ResourceDescriptorHeap[draw.instances];
-    StructuredBuffer<InstanceTransform> transforms = ResourceDescriptorHeap[draw.transforms];
+    StructuredBuffer<uint> instances = heapResource<StructuredBuffer<uint>>(draw.instances);
+    StructuredBuffer<InstanceTransform> transforms = heapResource<StructuredBuffer<InstanceTransform>>(draw.transforms);
     return transforms[instances[instance]];
 }
 
 public uint instanceEntity(uint instance)
 {
-    StructuredBuffer<uint> instances = ResourceDescriptorHeap[draw.instances];
+    StructuredBuffer<uint> instances = heapResource<StructuredBuffer<uint>>(draw.instances);
     return instances[instance];
 }
 
@@ -203,7 +204,7 @@ public uint instanceEntity(uint instance)
 // frame's skinned vertices for a skinned instance (ADR 0080), else the model.
 public ByteAddressBuffer geometryBuffer()
 {
-    return ResourceDescriptorHeap[draw.deformed != 0 ? draw.deformed : draw.model];
+    return heapResource<ByteAddressBuffer>(draw.deformed != 0 ? draw.deformed : draw.model);
 }
 
 public float3 worldPosition(uint vertex, InstanceTransform transform)
@@ -239,7 +240,7 @@ public struct MaterialVertex
 // Every stream of a vertex, in world space.
 public MaterialVertex materialVertexMain(uint vertex, uint instance)
 {
-    ByteAddressBuffer model = ResourceDescriptorHeap[draw.model];
+    ByteAddressBuffer model = heapResource<ByteAddressBuffer>(draw.model);
     ByteAddressBuffer geometry = geometryBuffer();
     const InstanceTransform transform = instanceTransform(instance);
     MaterialVertex output;
@@ -342,7 +343,7 @@ public SurfaceInput surfaceInput(MaterialVertex v, bool frontFace)
 
 public M loadMaterial<M : IMaterial>()
 {
-    ByteAddressBuffer materials = ResourceDescriptorHeap[draw.materials];
+    ByteAddressBuffer materials = heapResource<ByteAddressBuffer>(draw.materials);
     return materials.Load<M>(draw.material);
 }
 
@@ -390,7 +391,7 @@ public float4 shadeMaterial<M : IMaterial>(MaterialVertex v, bool frontFace)
     const M.Shading.Data data = material.shading(input);
     M.Shading.Accumulator accumulator = M.Shading.begin(surface, data, input);
 
-    StructuredBuffer<LightData> lights = ResourceDescriptorHeap[view.lights];
+    StructuredBuffer<LightData> lights = heapResource<StructuredBuffer<LightData>>(view.lights);
     const float viewDepth = mul(float4(input.position, 1.0), view.view).z;
     for (uint i = 0; i < view.directionalLightCount; ++i)
     {
@@ -405,8 +406,8 @@ public float4 shadeMaterial<M : IMaterial>(MaterialVertex v, bool frontFace)
     }
     if (view.lightCount > 0)
     {
-        StructuredBuffer<uint> counts = ResourceDescriptorHeap[view.clusterRanges];
-        StructuredBuffer<uint> lists = ResourceDescriptorHeap[view.clusterLights];
+        StructuredBuffer<uint> counts = heapResource<StructuredBuffer<uint>>(view.clusterRanges);
+        StructuredBuffer<uint> lists = heapResource<StructuredBuffer<uint>>(view.clusterLights);
         const uint cluster = clusterOf(input.screenPosition, input.position);
         const uint count = counts[cluster];
         for (uint j = 0; j < count; ++j)
