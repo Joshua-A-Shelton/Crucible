@@ -1064,6 +1064,7 @@ internal sealed partial class Shell
         Panels.Register("Assets", "Assets", () => new AssetsPanel(this));
         Panels.Register("Game", "Game", () => new GamePanel(this));
         Panels.Register("Log", "Log", () => new LogPanel());
+        Panels.Register("Profiler", "Profiler", () => new ProfilerPanel());
         Panels.Register("BuildSettings", "Build Settings", () => new BuildSettingsPanel(this));
     }
 

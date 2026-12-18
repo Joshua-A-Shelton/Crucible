@@ -2925,3 +2925,17 @@ while building.
 | `ScheduleSetupAttribute` (`[ScheduleSetup]`), `IScheduleSetup`, `Configure(ScheduleBuilder builder)` | Engine C# API (namespace `Crucible.Loop`) | A game's or plugin's change to the frame |
 | `BeginFrame`, `Input`, `FixedTick` (`PrePhysics`, `Physics`, `PostPhysics`), `Update`, `Animation`, `LateUpdate`, `RenderPrepare`, `RenderSubmit`, `EndFrame` (`Phases`) | The default phases | The frame's phases (ADR 0013, 0036) |
 | Added while building: `ISystemRegistration.ConfigureSchedule`; `ScheduleBuilder.IgnoresMissingSystems` (internal); `CRU0008`; `EditorScheduleSetup`, `PlayParts.Of` (internal); the tests `PlayPartsTests`, `CppSystemsAreReplacedAndRemovedByName`, `TheScheduleSetupChangesTheFrameAfterEverySystemIsAdded`; the Walker check's `Frame`, `TakeTurns`, `Walker.Turns` | Engine, editor, tests | The pieces around them |
+
+## The profiler (2026-12-17)
+
+ADR 0180. Settled by the owner (2026-12-17), but those marked as added
+while building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `Profiler.Scope(name)` (namespace `Crucible.Diagnostics`) | Engine C# API | Times a scope until disposed |
+| `ProfilerScope` (owner-settled 2026-12-18) | Engine C# type | The open scope `Profiler.Scope` returns, a `ref struct`; disposing it closes it |
+| `CRUCIBLE_PROFILE_SCOPE(name)` (`crucible/Profiler.h`) | C++ macro | Times the rest of the block |
+| "Profiler" | Editor panel (ID `Profiler`) | The timeline, frame strip, and memory |
+| Slag `RenderGraphDesc::timePasses`, `RenderGraph::passTimings()`, `PassTiming` | Slag API (Slag ADR 0075) | GPU pass times |
+| Added while building: `Profiler.IsRecording`; `crucible::profiler` (`nameId`, `nameText`, `begin`, `end`, `setRecording`, `recording`, `now`, `currentName`, `markFrame`, `addGpuPass`, `takeEvents`, `takeFrames`, `threadCount`, `threadName`, `droppedEvents`, `Scope`); the thread names "Main", "Worker N", "Thread N", "GPU graphics", "GPU compute"; the scope names "Job", "Render", "Record and submit passes", "*Phase* sync"; `ProfilerPanel`, `ProfilerHistory`, `ProfilerSample`; the tests `ProfilerTests`, `ProfilerHistoryTests`, `ProfilerChecks`, `launcher.jit.profiler` | Engine, editor, tests | The pieces around them |

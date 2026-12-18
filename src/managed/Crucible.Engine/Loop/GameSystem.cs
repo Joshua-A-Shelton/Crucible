@@ -30,6 +30,19 @@ public abstract class GameSystem
     /// <summary>Exceptions <see cref="Run"/> has thrown since the loop started.</summary>
     public int ExceptionCount { get; internal set; }
 
+    // The profiler's ID for its name (ADR 0180), looked up on first use.
+    internal uint ProfilerName
+    {
+        get
+        {
+            if (field == 0)
+            {
+                field = Diagnostics.Profiler.NameId(Name);
+            }
+            return field;
+        }
+    }
+
     // The world the system last ran on and its version then, for
     // FrameContext.LastRunVersion.
     internal World? LastRunWorld { get; set; }

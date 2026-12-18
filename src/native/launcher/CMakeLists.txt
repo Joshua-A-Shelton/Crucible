@@ -1223,6 +1223,18 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "PlayToolbarChecks: all [0-9]+ checks passed")
 
+    # The Profiler checking itself (ADR 0180): open during Play of a copy of
+    # the Walker's project, its timeline has the main thread's phases and the
+    # game's systems, the workers' jobs, and the GPU's passes.
+    add_test(NAME launcher.jit.profiler
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${walkerWarm}/Walker.crproject"
+            --game-arg "check-profiler=${CMAKE_CURRENT_BINARY_DIR}"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/profiler-settings.json")
+    set_tests_properties(launcher.jit.profiler PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "ProfilerChecks: all [0-9]+ checks passed")
+
     # Loading a scene while frames go on (ADR 0099): the Walker's Level
     # loaded into the editor's world with Scene.LoadAsync, its entities
     # coming in all in one frame, once nothing they need still loads.
@@ -1326,6 +1338,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.sprite-sheet
         launcher.jit.tilemaps
         launcher.jit.play-toolbar
+        launcher.jit.profiler
         launcher.jit.scene-loading
         launcher.jit.chain-handles
         launcher.jit.physics2d

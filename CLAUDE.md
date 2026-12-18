@@ -150,7 +150,7 @@ Stated by the project owner and refined one at a time (2026-10-24).
   needs an explicit decision from the project owner, recorded in an ADR.
   Each shipped dependency's notice carries over to games (ADR 0007).
 - **Approved dependencies:** Slag (zlib; FetchContent with a pinned tag,
-  or the local checkout through `FETCHCONTENT_SOURCE_DIR_SLAG` during
+  or a pinned commit between releases (ADR 0180), or the local checkout through `FETCHCONTENT_SOURCE_DIR_SLAG` during
   development), .NET (MIT; ADR 0001), SDL3
   (zlib; ADR 0018), HarfBuzz (Old MIT; ADR 0020), FreeType (FTL, which
   asks for a credit in product documentation; ADR 0020), msdfgen (MIT;
@@ -425,7 +425,8 @@ Accepted architecture decisions, summarized. Details live in the ADRs.
   tried: a project written by `make_crossing.py` (run it again after
   changing it, and commit what it writes), its game code in
   `Project/Code`.
-- Slag comes from a pinned tag; to work on Slag side by side, configure with
+- Slag comes from a pinned tag, or a pinned commit between releases (ADR
+  0180); to work on Slag side by side, configure with
   `-DFETCHCONTENT_SOURCE_DIR_SLAG=~/Claude/Slag`.
 - **Verification by hand** (no hosted CI for now: Actions minutes are spent
   elsewhere). Before a milestone is marked done, the full matrix runs on the

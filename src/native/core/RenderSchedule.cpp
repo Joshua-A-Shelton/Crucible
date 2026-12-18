@@ -2,6 +2,7 @@
 
 #include <crucible/Log.h>
 #include <crucible/Memory.h>
+#include <crucible/Profiler.h>
 #include <crucible/RenderSchedule.h>
 #include <crucible/Vector.h>
 
@@ -271,6 +272,8 @@ struct FrameBuilder
         {
             const RenderStep& step = schedule.step(i);
             state.step = schedule.stepName(i);
+            // Named only while recording: the name's lookup takes a lock.
+            const profiler::Scope scope(profiler::recording() ? profiler::nameId(state.step) : 0);
             step.addPasses(context, step.userData);
         }
         if (inputs.stepThrew != nullptr)

@@ -64,6 +64,7 @@ target_sources(crucible_core_objects PRIVATE
     MixerService.cpp
     Module.cpp
     Platform.cpp
+    Profiler.cpp
     Shader.cpp
     SpriteAnimation.cpp
     StateMachine.cpp

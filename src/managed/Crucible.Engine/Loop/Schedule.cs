@@ -28,6 +28,31 @@ public sealed class FramePhase
     /// <summary>How long the phase's last sync point took, in <see cref="System.Diagnostics.Stopwatch"/> ticks.</summary>
     public long LastSyncTicks { get; internal set; }
 
+    // The profiler's IDs for the phase and its sync point (ADR 0180).
+    internal uint ProfilerName
+    {
+        get
+        {
+            if (field == 0)
+            {
+                field = Diagnostics.Profiler.NameId(Name);
+            }
+            return field;
+        }
+    }
+
+    internal uint ProfilerSyncName
+    {
+        get
+        {
+            if (field == 0)
+            {
+                field = Diagnostics.Profiler.NameId($"{Name} sync");
+            }
+            return field;
+        }
+    }
+
     // Arrays, so the loop indexes them without allocating enumerators.
     internal GameSystem[] SystemArray { get; }
 

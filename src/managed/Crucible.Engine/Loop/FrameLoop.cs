@@ -74,6 +74,7 @@ public sealed class FrameLoop(Schedule schedule) : ILoopDriver
                 lastNs = now;
                 accumulatorNs += deltaNs;
                 context.FrameStartNs = now;
+                Diagnostics.Profiler.MarkFrame();
                 context.DeltaSeconds = deltaNs / 1e9;
                 context.FixedSteps = 0;
 
@@ -143,6 +144,22 @@ public sealed class FrameLoop(Schedule schedule) : ILoopDriver
     // system failed, which ends the frame there (ADR 0030).
     private static bool RunPhase(FramePhase phase, FrameContext context)
     {
+        bool timedPhase = Diagnostics.Profiler.Begin(phase.ProfilerName);
+        try
+        {
+            return RunPhaseSystems(phase, context);
+        }
+        finally
+        {
+            if (timedPhase)
+            {
+                Diagnostics.Profiler.End();
+            }
+        }
+    }
+
+    private static bool RunPhaseSystems(FramePhase phase, FrameContext context)
+    {
         context.RefreshNativeContext();
         foreach (GameSystem system in phase.SystemArray)
         {
@@ -151,6 +168,7 @@ public sealed class FrameLoop(Schedule schedule) : ILoopDriver
                 continue;
             }
             long start = Stopwatch.GetTimestamp();
+            bool timed = Diagnostics.Profiler.Begin(system.ProfilerName);
             context.BeginSystem(system);
             try
             {
@@ -165,6 +183,10 @@ public sealed class FrameLoop(Schedule schedule) : ILoopDriver
                 Diagnostics.Log.Error($"Crucible.Loop: {system.Name} threw: {exception}");
             }
             context.EndSystem(system);
+            if (timed)
+            {
+                Diagnostics.Profiler.End();
+            }
             system.LastRunTicks = Stopwatch.GetTimestamp() - start;
             if (context.Failure != Status.Ok)
             {
@@ -172,7 +194,12 @@ public sealed class FrameLoop(Schedule schedule) : ILoopDriver
             }
         }
         long syncStart = Stopwatch.GetTimestamp();
+        bool timedSync = Diagnostics.Profiler.Begin(phase.ProfilerSyncName);
         context.ApplyCommands();
+        if (timedSync)
+        {
+            Diagnostics.Profiler.End();
+        }
         phase.LastSyncTicks = Stopwatch.GetTimestamp() - syncStart;
         return true;
     }

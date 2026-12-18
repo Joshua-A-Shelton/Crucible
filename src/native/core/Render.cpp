@@ -4,6 +4,7 @@
 #include <crucible/Jobs.h>
 #include <crucible/Log.h>
 #include <crucible/Memory.h>
+#include <crucible/Profiler.h>
 #include <crucible/Render.h>
 #include <crucible/Version.h>
 
@@ -296,7 +297,12 @@ Result<void> createFrameResources(Surface& surface, uint32_t index)
                                               .graphicsQueue = renderer.queue,
                                               .framesInFlight = framesInFlight,
                                               .allocatorCallbacks = allocatorCallbacks(),
-                                              .messageCallback = printMessage});
+                                              .messageCallback = printMessage,
+#if !defined(CRUCIBLE_SHIPPING)
+                                              // For the profiler (ADR 0180): two timestamps a pass.
+                                              .timePasses = true
+#endif
+        });
     if (!graph)
     {
         return toStatus(graph.status());
@@ -354,6 +360,7 @@ Result<void> renderWithGraph(Surface& surface, slag::Texture* texture, slag::Att
                              const slag::rendergraph::ImportedTextureDesc& import, ecs::World* world,
                              uint32_t lastRunVersion, const float color[4], bool& stepThrew)
 {
+    CRUCIBLE_PROFILE_SCOPE("Render");
     stepThrew = false;
     slag::rendergraph::RenderGraph& graph = *surface.graph;
     collectAssets();
@@ -362,6 +369,17 @@ Result<void> renderWithGraph(Surface& surface, slag::Texture* texture, slag::Att
     {
         return toStatus(begun.status());
     }
+#if !defined(CRUCIBLE_SHIPPING)
+    if (profiler::recording())
+    {
+        // A finished frame's passes (Slag ADR 0075), on the profiler's clock.
+        for (const slag::rendergraph::PassTiming& pass : graph.passTimings())
+        {
+            profiler::addGpuPass(profiler::nameId(pass.name), pass.queue == slag::CommandQueueType::Compute ? 1 : 0,
+                                 pass.beginNs, pass.endNs);
+        }
+    }
+#endif
     // The graph's frame slot (Slag's PassContext::frameSlot) is free again.
     const auto frameSlot = static_cast<uint32_t>(surface.graphFrames++ % framesInFlight);
     slag::Buffer* viewBuffer = surface.viewBuffers[frameSlot];
@@ -432,6 +450,7 @@ Result<void> renderWithGraph(Surface& surface, slag::Texture* texture, slag::Att
         return toStatus(compiled.status());
     }
     Recording recording{&graph};
+    CRUCIBLE_PROFILE_SCOPE("Record and submit passes");
     jobs::parallelFor(
         graph.passCount(), 1,
         [](void* data, uint32_t begin, uint32_t end) {

@@ -1,6 +1,7 @@
 #include <crucible/Jobs.h>
 #include <crucible/Log.h>
 #include <crucible/Memory.h>
+#include <crucible/Profiler.h>
 #include <crucible/SmallVector.h>
 #include <crucible/Vector.h>
 
@@ -31,6 +32,9 @@ struct QueuedJob
 {
     Job job;
     JobCounter* counter;
+    // The profiler's name for it (ADR 0180): the scope that queued it, or 0
+    // while nothing records.
+    uint32_t profileName;
 };
 
 // A locked double-ended queue on a ring buffer (ADR 0014: locked queues
@@ -41,6 +45,7 @@ class JobQueue
 public:
     void push(std::span<const Job> jobs, JobCounter* counter)
     {
+        const uint32_t profileName = profiler::currentName();
         std::lock_guard lock(mutex);
         if (count + jobs.size() > slots.size())
         {
@@ -49,7 +54,7 @@ public:
         const size_t mask = slots.size() - 1;
         for (const Job& job : jobs)
         {
-            slots[(head + count) & mask] = {job, counter};
+            slots[(head + count) & mask] = {job, counter, profileName};
             ++count;
         }
         size.store(count, std::memory_order_release);
@@ -147,7 +152,15 @@ void bumpEpoch()
 
 void execute(const QueuedJob& queued)
 {
-    queued.job.function(queued.job.data);
+    if (queued.profileName != 0)
+    {
+        profiler::Scope scope(queued.profileName);
+        queued.job.function(queued.job.data);
+    }
+    else
+    {
+        queued.job.function(queued.job.data);
+    }
     if (queued.counter->remaining.fetch_sub(1) == 1)
     {
         bumpEpoch();

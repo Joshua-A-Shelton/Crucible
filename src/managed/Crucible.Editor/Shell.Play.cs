@@ -540,19 +540,36 @@ internal sealed partial class Shell
             {
                 for (int i = 0; i < parts.Length; ++i)
                 {
-                    if (parts[i].IsFixedGroup)
+                    // The game's phase, under the editor's Play system (ADR 0180).
+                    bool timed = Diagnostics.Profiler.Begin(parts[i].ProfilerName);
+                    try
                     {
-                        RunPlayFixedTicks(parts[i], context, delta);
+                        if (parts[i].IsFixedGroup)
+                        {
+                            RunPlayFixedTicks(parts[i], context, delta);
+                        }
+                        else
+                        {
+                            context.RefreshNativeContext();
+                            RunPlaySystems(parts[i].SystemArray, context);
+                        }
                     }
-                    else
+                    finally
                     {
-                        context.RefreshNativeContext();
-                        RunPlaySystems(parts[i].SystemArray, context);
+                        if (timed)
+                        {
+                            Diagnostics.Profiler.End();
+                        }
                     }
                     // Each phase's sync point; the last one's is the editor's phase's.
                     if (i < parts.Length - 1)
                     {
+                        bool timedSync = Diagnostics.Profiler.Begin(parts[i].ProfilerSyncName);
                         context.ApplyCommands();
+                        if (timedSync)
+                        {
+                            Diagnostics.Profiler.End();
+                        }
                     }
                 }
             }
@@ -594,9 +611,14 @@ internal sealed partial class Shell
             {
                 foreach (FramePhase subPhase in group.SubPhaseArray)
                 {
+                    bool timed = Diagnostics.Profiler.Begin(subPhase.ProfilerName);
                     context.RefreshNativeContext();
                     RunPlaySystems(subPhase.SystemArray, context);
                     context.ApplyCommands();
+                    if (timed)
+                    {
+                        Diagnostics.Profiler.End();
+                    }
                 }
             }
             finally
@@ -627,7 +649,12 @@ internal sealed partial class Shell
             {
                 if (system.Enabled)
                 {
+                    bool timed = Diagnostics.Profiler.Begin(system.ProfilerName);
                     Guard(system, () => system.Run(context));
+                    if (timed)
+                    {
+                        Diagnostics.Profiler.End();
+                    }
                 }
             }
         }

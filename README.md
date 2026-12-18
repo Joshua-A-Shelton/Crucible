@@ -411,3 +411,6 @@ Longer explanations of decisions, written to be reread:
 - [Up-to-date builds](docs/learning/up-to-date-builds.md) (ADR 0110): file
   times versus content hashes, what makes a build stamp trustworthy, and
   why copies need one.
+- [Profiling a frame](docs/learning/profiling-a-frame.md) (ADR 0180):
+  scopes versus samples, recording without locks, jobs named after their
+  parent, GPU timestamps and clock calibration.

@@ -2,8 +2,8 @@
 
 This chapter collects the tools for finding out what a game is doing:
 logging, errors, drawing debug shapes, graphics validation, debuggers,
-reproducible runs, measuring latency and audio timing, and crash
-reports. It also says plainly what doesn't exist yet.
+reproducible runs, measuring latency and audio timing, crash reports,
+and the profiler. It also says plainly what doesn't exist yet.
 
 ## 14.1 Logging
 
@@ -228,15 +228,119 @@ A second crash while a note is being written isn't reported, and
 neither is a stack overflow on a thread other than the main one on
 Linux.
 
-## 14.10 Not yet
+## 14.10 The profiler
 
-- **A profiler.** There's no CPU or GPU profiler or frame-time overlay
-  yet: no per-system or per-pass timings shown anywhere. The GPU
-  finishing time is stamped per frame (for the latency harness) but not
-  broken down by pass. An external profiler (perf, Visual Studio's,
-  PIX, RenderDoc, Radeon GPU Profiler, Nsight) works on the editor or a
-  package like on any native program; RenderDoc and PIX also capture
-  frames for inspection.
+**Window > Profiler** opens the Profiler panel. While it's open, every
+frame is recorded and the last ten seconds are kept: the editor's own
+frames, and in Play the game's too. Closing the panel stops recording.
+
+The panel has four parts:
+
+- **The toolbar.** Pause stops recording, so a frame can be looked at
+  without new ones pushing it along; turning Pause off records again.
+  The button beside it follows the newest frame again. The text gives
+  the shown frame's time and the GPU's busy time in it, and, after a
+  click on a bar, what that bar is.
+- **The frame strip.** Each finished frame is a bar, the newest at the
+  right, with lines at 60 and 30 frames a second. A click on one shows
+  that frame below.
+- **The timeline.** A track per thread: the main thread first, then the
+  GPU's queues ("GPU graphics", and "GPU compute" when anything runs
+  there), then the job workers by number. Each scope is a bar; a scope
+  run inside another is a row below it. Faint vertical lines mark where
+  frames start. The wheel zooms around the pointer, Shift and the wheel
+  scroll the tracks, dragging pans, and a click selects a bar. Hovering
+  shows a bar's name, length, and thread. Until it's zoomed, dragged, or
+  a frame is picked, the view follows the newest finished frame.
+- **The memory column.** Each subsystem's memory (the engine's C++
+  allocator counts every allocation by subsystem, Slag's included under
+  Render), .NET's heap, and the total, each now and at its peak since
+  the panel opened.
+
+What's recorded without any code:
+
+| Track | Scopes |
+|---|---|
+| Main | Each phase of the frame, the systems in it (by their `Name`), and its sync point ("Update sync"). In Play, the game's phases and systems inside the editor's Play systems. The renderer's "Render" per view, with each render step's pass setup and "Record and submit passes" |
+| Workers | Each job, named after the scope that queued it: "Record and submit passes" spread over the workers, a system's `parallelFor` under the system's name |
+| GPU graphics, GPU compute | Each render graph pass, by its name, where it ran on the GPU |
+
+Game code marks its own work with `Profiler.Scope` (`Crucible.Diagnostics`):
+
+```csharp
+using Crucible.Diagnostics;
+
+using (Profiler.Scope("Pathfinding"))
+{
+    FindPaths();
+}
+```
+
+The scope shows under the system that ran it. Any thread may open one,
+a job's included. While nothing records, `Profiler.Scope` costs one
+check; recording, a lookup of its name and two calls into the engine's
+C++, tens of nanoseconds. Use it for work that takes microseconds, not
+in a loop over every entity. `Profiler.IsRecording` says whether
+anything is recording.
+
+C++ code (the engine, native plugins) marks a scope with a macro, which
+times the rest of the enclosing block:
+
+```cpp
+#include <crucible/Profiler.h>
+
+void stepCrowd()
+{
+    CRUCIBLE_PROFILE_SCOPE("Crowd.Step");
+    ...
+}
+```
+
+A Shipping build compiles the profiler out: the macro is nothing,
+`Profiler.Scope` does nothing, and the render graph doesn't time passes.
+Development packages carry it, but have no panel yet to show it.
+
+**How it works.** Every thread keeps its own record of scopes. Opening
+one notes its name and the time; closing it, while recording, adds the
+finished scope to the thread's buffer, which holds 32,768 of them. Once
+a frame the panel takes every thread's buffer. A scope open when
+recording starts isn't recorded, and a thread keeps 64 scopes open at
+once; scopes deeper than that, and scopes that don't fit because
+nothing took the buffer in time, are counted as lost, and the toolbar
+says how many. Times come from the system's monotonic clock
+(`std::chrono::steady_clock`), not the frame clock checks can fix
+(§14.6).
+
+The GPU's times come from Slag's render graph (Slag ADR 0075): each
+graphics and compute pass writes a GPU timestamp at its start and end,
+and each queue's last pass copies them out. When the graph reuses that
+frame's slot, a couple of frames later, it converts them to the CPU's
+clock through the device's timestamp calibration. So the GPU's bars
+line up with the CPU's, and arrive a frame or two after them. Copy-queue
+passes aren't timed. A device without timestamp calibration (some
+Vulkan drivers) records no GPU times, and the graph says so in the log.
+
+The panel keeps what it takes for ten seconds before the newest frame,
+and forgets older frames and scopes once a second.
+
+**Limits.**
+
+- Only the editor shows it. A Development package records nothing,
+  since nothing opens a panel there.
+- Pause stops recording; the game goes on running. There's no saving a
+  capture, and no comparing two.
+- Play shows next to the Game panel by default, which hides the
+  Profiler's tab when Play starts. It still records while hidden. Dock
+  it elsewhere to watch both.
+- GPU times are per pass, not per draw.
+
+## 14.11 Not yet
+
+- **A profiler in packages, and saved captures.** The Profiler shows
+  only in the editor (§14.10). An external profiler (perf, Visual
+  Studio's, PIX, RenderDoc, Radeon GPU Profiler, Nsight) works on the
+  editor or a package as on any native program; RenderDoc and PIX also
+  capture frames for inspection.
 - **Collecting crash reports.** Crashes are written on the player's
   machine (§14.9), not sent anywhere; a game sends them itself. There's
   no minidump on Linux.

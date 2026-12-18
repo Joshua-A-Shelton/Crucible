@@ -56,6 +56,7 @@ add_executable(crucible_native_tests
     Transform2DTests.cpp
     PhysicsContractTests.cpp
     PlatformTests.cpp
+    ProfilerTests.cpp
     RenderAssetReloadTests.cpp
     RenderAssetsTests.cpp
     RenderCommandsTests.cpp

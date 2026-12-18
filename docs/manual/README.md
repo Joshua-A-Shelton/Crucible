@@ -81,7 +81,8 @@ works as a whole. These chapters cover the rest:
     menu, mod kits and mod projects.
 14. [Debugging and profiling](debugging-and-profiling.md): logging,
     errors, debug drawing, graphics validation, debuggers, reproducible
-    runs, latency and audio timing, and what's missing.
+    runs, latency and audio timing, crash reports, the Profiler, and
+    what's missing.
 
 ## The generated tables
 

@@ -130,13 +130,11 @@ plugin should cost what it cost in the core. The editor may pay a little
 
 ## Revisit (owner's notes)
 
-- No profiler (found writing the manual, 2026-12-14): nothing shows
-  per-system or per-pass CPU or GPU timings, or frame times, in the
-  editor or a game; the GPU's finishing time is stamped per frame only
-  for the latency harness. Collecting crash reports from players (ADR
+- The Profiler (ADR 0180) shows only in the editor: none in Development
+  packages, no saved captures. Collecting crash reports from players (ADR
   0178 writes them on the player's machine; Linux has no minidump) and
   an in-game console are missing too. The manual
-  (debugging-and-profiling.md §14.10) says so.
+  (debugging-and-profiling.md §14.11) says so.
 
 - Choosing the GPU after ADR 0172: Linux has no software fallback until
   lavapipe (or another software Vulkan driver) supports

@@ -6,7 +6,7 @@ include(FetchContent)
 
 # ---------------------------------------------------------------------------
 # Slag (zlib)
-# Pinned tag by default. During development, configure with
+# Pinned by tag, or by commit between releases. During development, configure with
 # -DFETCHCONTENT_SOURCE_DIR_SLAG=<path to a Slag checkout> to change Slag and
 # Crucible side by side (ADR 0015, docs/milestones.md M0).
 # ---------------------------------------------------------------------------
@@ -14,9 +14,12 @@ include(FetchContent)
 # The optional render graph module (Slag ADR 0072), which the renderer is
 # built on (ADR 0015, 0048).
 set(SLAG_BUILD_RENDERGRAPH ON)
+# A commit on Slag's metal branch (the 2.0 work), for its render graph pass
+# timing (Slag ADR 0075), which the profiler needs (ADR 0180); no release has
+# it yet. Back to a tag once one does.
 FetchContent_Declare(Slag
-    URL https://github.com/Joshua-A-Shelton/Slag/archive/refs/tags/v1.1.2.tar.gz
-    URL_HASH SHA256=99e7eab9cfc93fe785804c4622aaf2fb784f401dd849aefafb576dabce137177)
+    URL https://github.com/Joshua-A-Shelton/Slag/archive/bd29bf973f449a6dc0b58324995c5f0c3db74da4.tar.gz
+    URL_HASH SHA256=eed2a9e69a60d20824ea9085bcac8ae9d002e30e1bae2ba4de17ab6ca556a2c1)
 FetchContent_MakeAvailable(Slag)
 
 # The D3D12 Agility SDK (Slag's pinned D3D12 runtime) loads only in an
