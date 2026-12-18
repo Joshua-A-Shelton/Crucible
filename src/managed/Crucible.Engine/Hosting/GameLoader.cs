@@ -333,12 +333,20 @@ public sealed class LoadedGame
     /// systems: they are new objects, so values in the old ones' fields are
     /// gone.
     /// </summary>
-    /// <remarks>Its plugins' systems first, in the order they load (ADR 0118).</remarks>
+    /// <remarks>
+    /// Its plugins' systems first, in the order they load (ADR 0118). Then
+    /// each assembly's <see cref="IScheduleSetup"/> in the same order, so the
+    /// game's sees, and can change, every system (ADR 0179).
+    /// </remarks>
     public void RegisterSystems(ScheduleBuilder builder)
     {
         foreach (Registrations registrations in Live)
         {
             registrations.Systems?.Register(builder);
+        }
+        foreach (Registrations registrations in Live)
+        {
+            registrations.Systems?.ConfigureSchedule(builder);
         }
     }
 

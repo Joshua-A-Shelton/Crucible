@@ -22,6 +22,9 @@ internal sealed class ThemeLanguage(Shell? shell) : ICodeLanguage
     private static readonly string[] Easings = ["Linear", "Ease", "EaseIn", "EaseOut", "EaseInOut"];
     private static readonly string[] States = ["hover", "pressed", "focus", "disabled"];
     private static bool _registered;
+    // Two readers at once (tests run in parallel) must both wait for every
+    // control's styled properties: the flag is set only once they're in.
+    private static readonly Lock _registering = new();
 
     /// <summary>The fonts in the project, by path: what a font's note lists and Font completes to.</summary>
     internal IReadOnlyList<AssetEntry> Fonts => shell?.Database is { } database
@@ -292,12 +295,20 @@ internal sealed class ThemeLanguage(Shell? shell) : ICodeLanguage
     private static IReadOnlyList<(string Name, Type Type)> ElementTypes()
     {
         IReadOnlyList<(string Name, Type Type)> types = UILayout.Types;
-        if (!_registered)
+        lock (_registering)
         {
-            _registered = true;
-            foreach ((_, Type type) in types)
+            if (!_registered)
             {
-                RuntimeHelpers.RunClassConstructor(type.TypeHandle);
+                // Base classes too: running a control's class constructor
+                // doesn't run its bases', where shared properties live.
+                foreach ((_, Type type) in types)
+                {
+                    for (Type? each = type; each is not null && each != typeof(object); each = each.BaseType)
+                    {
+                        RuntimeHelpers.RunClassConstructor(each.TypeHandle);
+                    }
+                }
+                _registered = true;
             }
         }
         return types;

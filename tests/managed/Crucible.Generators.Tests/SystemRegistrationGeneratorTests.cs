@@ -103,6 +103,57 @@ public class SystemRegistrationGeneratorTests
     }
 
     [Test]
+    public async Task CallsTheScheduleSetupEvenWithoutSystems()
+    {
+        // ADR 0179: an explicit implementation is called through the interface.
+        (string? source, ImmutableArray<Diagnostic> diagnostics, Diagnostic[] errors) = Run(Usings + """
+            namespace Game;
+
+            [ScheduleSetup]
+            internal sealed class Frame : IScheduleSetup
+            {
+                void IScheduleSetup.Configure(ScheduleBuilder builder) => builder.FixedTickRate = 30;
+            }
+            """);
+        await Assert.That(diagnostics).IsEmpty();
+        await Assert.That(errors).IsEmpty();
+        await Assert.That(source).Contains("public void ConfigureSchedule(global::Crucible.Loop.ScheduleBuilder builder)");
+        await Assert.That(source).Contains("((global::Crucible.Loop.IScheduleSetup)new global::Game.Frame()).Configure(builder);");
+        await Assert.That(source).DoesNotContain("builder.AddSystem");
+    }
+
+    [Test]
+    [Arguments("[ScheduleSetup] public sealed class NotASetup { }")]
+    [Arguments("[ScheduleSetup] public abstract class Abstract : IScheduleSetup { Configure }")]
+    [Arguments("[ScheduleSetup] public sealed class NeedsArgs(int x) : IScheduleSetup { Configure }")]
+    [Arguments("public class Outer { [ScheduleSetup] private sealed class Inner : IScheduleSetup { Configure } }")]
+    public async Task ReportsScheduleSetupMisuse(string source)
+    {
+        (string? generated, ImmutableArray<Diagnostic> diagnostics, _) =
+            Run(Usings + source.Replace("Configure }", "public void Configure(ScheduleBuilder builder) { } }"));
+        await Assert.That(diagnostics.Select(diagnostic => diagnostic.Id)).IsEquivalentTo(["CRU0008"]);
+        FileLinePositionSpan where = diagnostics[0].Location.GetLineSpan();
+        await Assert.That(where.Path).IsEqualTo("Game.cs");
+        await Assert.That(where.StartLinePosition.Line).IsEqualTo(1);
+        await Assert.That(generated).IsNull();
+    }
+
+    [Test]
+    public async Task TwoScheduleSetupsAreBothErrorsAndNeitherRuns()
+    {
+        (string? source, ImmutableArray<Diagnostic> diagnostics, _) = Run(Usings + """
+            [ScheduleSetup] public sealed class First : IScheduleSetup { public void Configure(ScheduleBuilder builder) { } }
+            [ScheduleSetup] public sealed class Second : IScheduleSetup { public void Configure(ScheduleBuilder builder) { } }
+            [System(Phases.Update)] public sealed class Move : GameSystem { public override void Run(FrameContext context) { } }
+            """);
+        await Assert.That(diagnostics.Select(diagnostic => diagnostic.Id)).IsEquivalentTo(["CRU0008", "CRU0008"]);
+        await Assert.That(diagnostics.Select(diagnostic => diagnostic.GetMessage()).Any(message =>
+            message.StartsWith("'First'", StringComparison.Ordinal) && message.EndsWith("also has Second", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(source).Contains("builder.AddSystem");
+        await Assert.That(source).DoesNotContain("ConfigureSchedule");
+    }
+
+    [Test]
     public async Task UnrelatedEditsReuseTheCachedResult()
     {
         // The incremental pipeline: a second run after an edit that touches

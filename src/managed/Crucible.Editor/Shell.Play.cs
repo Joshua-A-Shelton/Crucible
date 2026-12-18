@@ -28,17 +28,20 @@ internal sealed partial class Shell
     // kept because the newer wouldn't load (ADR 0110).
     private bool _gameIsCurrent;
     private Schedule? _playSchedule;
-    private Dictionary<string, GameSystem[]> _playPhases = [];
+    private Dictionary<string, FramePhase[]> _playParts = [];
+    // The game's fixed tick in Play (ADR 0179): its own clock, the steps it
+    // ran this frame, and how far the frame is between two of its ticks.
+    private ulong _playAccumulatorNs;
+    private int _playFixedSteps;
+    private double _playAlpha;
     private byte[]? _playSnapshot;
     private HashSet<ulong> _keptAtPlay = []; // entities without scene IDs that were there before Play
     private UndoHistory.Saved? _historyAtPlay;
     private InputEvent[] _hiddenEvents = [];
-    // Pause and Step (ADR 0088): a step asked for, the frame running it, and
-    // the fixed ticks it has run (one, whatever the editor's loop gives).
+    // Pause and Step (ADR 0088): a step asked for, and the frame running it
+    // (one of the game's fixed ticks, ADR 0179).
     private bool _stepPending;
     private bool _stepping;
-    private int _stepTicks;
-    private bool _skippingTick;
 
     /// <summary>Whether the game is playing.</summary>
     public bool IsPlaying { get; private set; }
@@ -436,13 +439,20 @@ internal sealed partial class Shell
     private float _playDelayPeak;
     private uint _lateAtPlay;
 
-    // The game's systems in a schedule of their own, phase by phase; started.
+    // The game's systems in a schedule of their own, run phase by phase from
+    // the editor's; started.
     private void StartSystems()
     {
         // The engine's native systems are in the editor's schedule already;
         // gameplay ones (physics, audio, a native module's) are the game's
-        // (ADR 0074, 0075).
-        ScheduleBuilder builder = new() { IncludeNativeSystems = false, IncludeGameplaySystems = true };
+        // (ADR 0074, 0075). The engine's C# systems are the editor's too: a
+        // game's setup replacing or removing one changes nothing here (ADR 0179).
+        ScheduleBuilder builder = new()
+        {
+            IncludeNativeSystems = false,
+            IncludeGameplaySystems = true,
+            IgnoresMissingSystems = true,
+        };
         foreach (string phase in (string[])[Phases.BeginFrame, Phases.Input, ScheduleBuilder.FixedTick, Phases.Update,
                      Phases.Animation, Phases.LateUpdate, Phases.RenderPrepare, Phases.RenderSubmit, Phases.EndFrame])
         {
@@ -454,19 +464,14 @@ internal sealed partial class Shell
         }
         _game?.RegisterSystems(builder);
         _playSchedule = builder.Build();
+        _playParts = PlayParts.Of(_playSchedule);
+        _playAccumulatorNs = 0;
+        _playFixedSteps = 0;
+        _playAlpha = 0;
         // The game's UI root (ADR 0167), started empty before its systems
         // start; it draws on no surface until the Game panel's is known.
         GameUI.Begin(Main.Window, default(Crucible.Render.SurfaceHandle));
         UpdateGameUI();
-        _playPhases = [];
-        foreach (FramePhase phase in _playSchedule.Phases)
-        {
-            _playPhases[phase.Name] = [.. phase.Systems];
-            foreach (FramePhase sub in phase.SubPhases)
-            {
-                _playPhases[sub.Name] = [.. sub.Systems];
-            }
-        }
         foreach (GameSystem system in _playSchedule.Systems)
         {
             Guard(system, () => system.Start(_context));
@@ -487,7 +492,7 @@ internal sealed partial class Shell
         }
         GameUI.End(); // cleared: the next Play, or a reload's start, begins empty
         _playSchedule = null;
-        _playPhases = [];
+        _playParts = [];
     }
 
     /// <summary>
@@ -501,83 +506,111 @@ internal sealed partial class Shell
         {
             _playDelayPeak = MathF.Max(_playDelayPeak, Audio.AudioMixer.Stats.ScheduleDelay);
         }
-        if (!IsPlaying)
+        if (!IsPlaying || _playSchedule is null)
         {
             return;
         }
+        double stepSeconds = _playSchedule.FixedStepNs / 1e9;
         if (phase == Phases.BeginFrame)
         {
             _stepping = IsPaused && _stepPending;
             if (_stepping)
             {
                 _stepPending = false;
-                _stepTicks = 0;
-                Audio.Api.AdvancePaused((float)context.FixedStepSeconds);
+                Audio.Api.AdvancePaused((float)stepSeconds);
             }
+            _playFixedSteps = 0;
         }
         bool drawing = phase is Phases.RenderPrepare or Phases.RenderSubmit;
-        if (IsPaused && !_stepping && !drawing)
+        bool runs = !IsPaused || _stepping || drawing; // paused: gameplay holds, drawing goes on
+        if (runs && _playParts.TryGetValue(phase, out FramePhase[]? parts) && parts.Length > 0)
         {
-            return; // paused: gameplay holds, drawing goes on
-        }
-        if (!_stepping || drawing)
-        {
-            RunPlaySystems(phase, context);
-            return;
-        }
-        // A step: exactly one fixed tick, whatever the editor's loop runs
-        // this frame, and the rest of the frame as one tick long.
-        bool fixedPhase = phase is Phases.PrePhysics or Phases.Physics or Phases.PostPhysics;
-        if (phase == Phases.PrePhysics)
-        {
-            _skippingTick = _stepTicks > 0;
-            _stepTicks = 1;
-        }
-        if (fixedPhase && _skippingTick)
-        {
-            return;
-        }
-        double delta = context.DeltaSeconds, alpha = context.FixedAlpha;
-        int steps = context.FixedSteps;
-        context.DeltaSeconds = context.FixedStepSeconds;
-        context.FixedSteps = 1;
-        context.FixedAlpha = fixedPhase ? alpha : 1;
-        try
-        {
-            if (phase == Phases.Update && _stepTicks == 0)
+            // The game's fixed tick, not the editor's (ADR 0179); a step is
+            // exactly one tick, and the rest of its frame one tick long.
+            double delta = context.DeltaSeconds, step = context.FixedStepSeconds, alpha = context.FixedAlpha;
+            int steps = context.FixedSteps;
+            context.FixedStepSeconds = stepSeconds;
+            context.FixedSteps = _playFixedSteps;
+            context.FixedAlpha = _stepping ? 1 : _playAlpha;
+            if (_stepping && !drawing)
             {
-                // The editor's loop ran no tick this frame: the step's runs now.
-                _stepTicks = 1;
-                Crucible.Input.Api.BeginFixedTick();
-                try
+                context.DeltaSeconds = stepSeconds;
+            }
+            try
+            {
+                for (int i = 0; i < parts.Length; ++i)
                 {
-                    RunPlaySystems(Phases.PrePhysics, context);
-                    RunPlaySystems(Phases.Physics, context);
-                    RunPlaySystems(Phases.PostPhysics, context);
-                }
-                finally
-                {
-                    Crucible.Input.Api.EndFixedTick();
+                    if (parts[i].IsFixedGroup)
+                    {
+                        RunPlayFixedTicks(parts[i], context, delta);
+                    }
+                    else
+                    {
+                        context.RefreshNativeContext();
+                        RunPlaySystems(parts[i].SystemArray, context);
+                    }
+                    // Each phase's sync point; the last one's is the editor's phase's.
+                    if (i < parts.Length - 1)
+                    {
+                        context.ApplyCommands();
+                    }
                 }
             }
-            RunPlaySystems(phase, context);
-        }
-        finally
-        {
-            context.DeltaSeconds = delta;
-            context.FixedSteps = steps;
-            context.FixedAlpha = alpha;
-            if (phase == Phases.EndFrame)
+            finally
             {
-                _stepping = false;
-                Status("Stepped one tick");
+                context.DeltaSeconds = delta;
+                context.FixedStepSeconds = step;
+                context.FixedSteps = steps;
+                context.FixedAlpha = alpha;
+                context.RefreshNativeContext();
             }
+        }
+        if (phase == Phases.EndFrame && _stepping)
+        {
+            _stepping = false;
+            Status("Stepped one tick");
         }
     }
 
-    private void RunPlaySystems(string phase, FrameContext context)
+    // The game's fixed-tick group (ADR 0179): its sub-phases as many times as
+    // its own clock owes, at its rate and up to its cap, as FrameLoop runs them.
+    private void RunPlayFixedTicks(FramePhase group, FrameContext context, double frameDelta)
     {
-        if (!_playPhases.TryGetValue(phase, out GameSystem[]? systems) || systems.Length == 0)
+        ulong stepNs = _playSchedule!.FixedStepNs;
+        int steps = 1;
+        if (!_stepping)
+        {
+            ulong maxNs = stepNs * (ulong)_playSchedule.MaxFixedSteps;
+            _playAccumulatorNs += Math.Min((ulong)(frameDelta * 1e9), maxNs);
+            steps = (int)Math.Min(_playAccumulatorNs / stepNs, (ulong)_playSchedule.MaxFixedSteps);
+            _playAccumulatorNs -= (ulong)steps * stepNs;
+            _playAccumulatorNs %= stepNs; // anything still owed past the cap
+        }
+        context.FixedSteps = _playFixedSteps = steps;
+        for (int tick = 0; tick < steps; ++tick)
+        {
+            Crucible.Input.Api.BeginFixedTick();
+            try
+            {
+                foreach (FramePhase subPhase in group.SubPhaseArray)
+                {
+                    context.RefreshNativeContext();
+                    RunPlaySystems(subPhase.SystemArray, context);
+                    context.ApplyCommands();
+                }
+            }
+            finally
+            {
+                Crucible.Input.Api.EndFixedTick();
+            }
+        }
+        _playAlpha = (double)_playAccumulatorNs / stepNs;
+        context.FixedAlpha = _stepping ? 1 : _playAlpha;
+    }
+
+    private void RunPlaySystems(GameSystem[] systems, FrameContext context)
+    {
+        if (systems.Length == 0)
         {
             return;
         }

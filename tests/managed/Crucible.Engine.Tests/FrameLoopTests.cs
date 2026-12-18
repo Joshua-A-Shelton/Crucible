@@ -228,6 +228,27 @@ public class FrameLoopTests
     }
 
     [Test]
+    public async Task CppSystemsAreReplacedAndRemovedByName()
+    {
+        // C++ systems join at Build (ADR 0179): the builder remembers.
+        Crucible.Animation.Api.RegisterAnimation();
+        Crucible.Debug.Api.RegisterDebugLines();
+        string PhaseOf(Schedule schedule, string system) => schedule.Phases
+            .SelectMany(phase => (IEnumerable<FramePhase>)[phase, .. phase.SubPhases])
+            .Single(phase => phase.Systems.Any(candidate => candidate.Name == system)).Name;
+        string posePhase = PhaseOf(ScheduleBuilder.CreateDefault().Build(), "Animation.Pose");
+
+        ScheduleBuilder builder = ScheduleBuilder.CreateDefault()
+            .ReplaceSystem("Animation.Pose", new ActionSystem("MyPose", _ => { }))
+            .RemoveSystem("DebugLines.Clear");
+        Schedule changed = builder.Build();
+
+        await Assert.That(changed.Systems.Any(system => system.Name is "Animation.Pose" or "DebugLines.Clear")).IsFalse();
+        await Assert.That(PhaseOf(changed, "MyPose")).IsEqualTo(posePhase);
+        await Assert.That(() => builder.RemoveSystem("No.Such.System")).Throws<ArgumentException>();
+    }
+
+    [Test]
     public async Task TheFixedTickStepsFromTheClockUpToItsCap()
     {
         // 100 Hz: a 10 ms step, at most 4 per frame.

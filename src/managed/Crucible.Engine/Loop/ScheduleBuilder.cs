@@ -22,6 +22,10 @@ public sealed class ScheduleBuilder
     private readonly List<string> _phases = [];
     private readonly List<string> _fixedPhases = [];
     private readonly List<Entry> _systems = [];
+    // C++ systems replaced (or removed, null) by name: they join at Build.
+    private readonly Dictionary<string, GameSystem?> _nativeChanges = new(StringComparer.Ordinal);
+    // Systems removed: others' constraints naming them are ignored.
+    private readonly HashSet<string> _removed = new(StringComparer.Ordinal);
 
     internal sealed record Entry(string Phase, GameSystem System, string[] Before, string[] After);
 
@@ -41,6 +45,11 @@ public sealed class ScheduleBuilder
     /// editor for its play mode, not its own schedule.
     /// </summary>
     public bool IncludeGameplaySystems { get; set; }
+
+    // The editor's Play (ADR 0179): the engine's systems are the editor's, not
+    // in the game's schedule, so a game's setup replacing or removing one
+    // changes nothing there instead of failing.
+    internal bool IgnoresMissingSystems { get; init; }
 
     /// <summary>
     /// ADR 0036's default frame: BeginFrame, Input, FixedTick (PrePhysics,
@@ -130,17 +139,40 @@ public sealed class ScheduleBuilder
         return this;
     }
 
-    /// <summary>Replaces a system, keeping its phase and constraints: how a game swaps an engine system.</summary>
+    /// <summary>
+    /// Replaces a system, keeping its phase and constraints: how a game swaps
+    /// an engine system. A C++ system is named as it registered.
+    /// </summary>
     public ScheduleBuilder ReplaceSystem(string name, GameSystem replacement)
     {
         int index = IndexOfSystem(name);
-        _systems[index] = _systems[index] with { System = replacement };
+        if (index >= 0)
+        {
+            _systems[index] = _systems[index] with { System = replacement };
+        }
+        else if (index == NativeIndex)
+        {
+            _nativeChanges[name] = replacement;
+        }
         return this;
     }
 
+    /// <summary>
+    /// Removes a system, by name; a C++ system as it registered. Other
+    /// systems' constraints naming it are then ignored.
+    /// </summary>
     public ScheduleBuilder RemoveSystem(string name)
     {
-        _systems.RemoveAt(IndexOfSystem(name));
+        int index = IndexOfSystem(name);
+        _removed.Add(name);
+        if (index >= 0)
+        {
+            _systems.RemoveAt(index);
+        }
+        else if (index == NativeIndex)
+        {
+            _nativeChanges[name] = null;
+        }
         return this;
     }
 
@@ -164,13 +196,25 @@ public sealed class ScheduleBuilder
         List<Entry> systems = [.. _systems];
         // Native systems are registered for every schedule: one whose phase
         // this schedule doesn't have is left out of it (ADR 0079).
-        systems.AddRange(NativeSystem.Registered(IncludeNativeSystems, IncludeGameplaySystems)
-            .Where(entry => _phases.Contains(entry.Phase) || _fixedPhases.Contains(entry.Phase)));
+        // Those replaced or removed (ADR 0179) are left out, or swapped.
+        foreach (Entry entry in NativeSystem.Registered(IncludeNativeSystems, IncludeGameplaySystems)
+                     .Where(entry => _phases.Contains(entry.Phase) || _fixedPhases.Contains(entry.Phase)))
+        {
+            if (!_nativeChanges.TryGetValue(entry.System.Name, out GameSystem? replacement))
+            {
+                systems.Add(entry);
+            }
+            else if (replacement is not null)
+            {
+                systems.Add(entry with { System = replacement });
+            }
+        }
         // Native systems this schedule leaves out (gameplay ones while
         // editing): ordering against one is ignored rather than an error, so
         // "Animation.Pose" can run after the gameplay "Animation.Update"
         // where both are (ADR 0079).
         HashSet<string> leftOut = new(NativeSystem.Registered().Select(entry => entry.System.Name), StringComparer.Ordinal);
+        leftOut.UnionWith(_removed);
         leftOut.ExceptWith(systems.Select(entry => entry.System.Name));
 
         // Which phase each system is in; names must be unique.
@@ -302,9 +346,21 @@ public sealed class ScheduleBuilder
         }
     }
 
+    private const int NativeIndex = -2;
+
+    // The C# system's index; NativeIndex for a C++ system (they join at
+    // Build); -1 for none, where that's allowed.
     private int IndexOfSystem(string name)
     {
         int index = _systems.FindIndex(entry => entry.System.Name == name);
-        return index >= 0 ? index : throw new ArgumentException($"There is no system {name}.", nameof(name));
+        if (index >= 0)
+        {
+            return index;
+        }
+        if (NativeSystem.Registered().Any(entry => entry.System.Name == name))
+        {
+            return NativeIndex;
+        }
+        return IgnoresMissingSystems ? -1 : throw new ArgumentException($"There is no system {name}.", nameof(name));
     }
 }

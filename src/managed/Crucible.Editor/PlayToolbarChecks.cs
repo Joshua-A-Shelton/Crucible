@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
 using Crucible.Ecs;
 using Crucible.Loop;
@@ -15,6 +16,8 @@ namespace Crucible.Editor;
 /// Pause on, Play runs one tick and holds; Step runs exactly one more; turning
 /// Pause off lets it fall on; Stop puts it back. Every press is a click on the
 /// toolbar's buttons; the window is saved as play-toolbar.png while paused.
+/// Then a schedule setup added to the game (ADR 0179): Play ticks at its 30
+/// Hz, and runs its own phase.
 /// </summary>
 [System(Phases.RenderPrepare)]
 internal sealed class PlayToolbarChecks : GameSystem
@@ -143,7 +146,67 @@ internal sealed class PlayToolbarChecks : GameSystem
         Click(toolbar.PauseButton);
         yield return 2;
         Check(!shell.IsPaused, "Pause turns off when stopped");
+
+        // The game's schedule setup (ADR 0179): Play ticks at its rate, and
+        // runs its own phase.
+        int built = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(shell.Game);
+        File.WriteAllText(Path.Combine(copy, "Code", "Frame.cs"), """
+            using Crucible.Loop;
+
+            namespace Walker;
+
+            [ScheduleSetup]
+            internal sealed class Frame : IScheduleSetup
+            {
+                public void Configure(ScheduleBuilder builder)
+                {
+                    builder.FixedTickRate = 30;
+                    builder.InsertPhaseAfter(Phases.Update, "Walker.Turns");
+                }
+            }
+
+            [System("Walker.Turns")]
+            internal sealed class TakeTurns : GameSystem
+            {
+                public static int Runs;
+
+                public override void Run(FrameContext context) => ++Runs;
+            }
+            """);
+        long started = Environment.TickCount64;
+        while (System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(shell.Game) == built &&
+               Environment.TickCount64 - started < 60000)
+        {
+            yield return 2;
+        }
+        Check(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(shell.Game) != built,
+            "the game with a schedule setup is built and reloaded", $"after {Environment.TickCount64 - started} ms");
+        int Turns() => TurnsOf(shell.Game);
+        tick = 1.0 / 30;
+        Click(toolbar.PauseButton);
+        yield return 2;
+        Click(toolbar.PlayButton);
+        yield return 8;
+        first = Speed(shell, ball = SceneIds.Of(shell.World).Entities.First(entity => shell.LabelOf(entity) == "Ball"));
+        Check(Math.Abs(first - g * tick) < 0.01, "its first tick is a thirtieth of a second", $"{first:0.0000} m/s");
+        int turns = Turns();
+        Check(turns >= 1, "its own phase ran", $"{turns} runs");
+        Click(toolbar.StepButton);
+        yield return 4;
+        Check(Math.Abs(Speed(shell, ball) - 2 * g * tick) < 0.01, "Step runs one of its ticks", $"{Speed(shell, ball):0.0000} m/s");
+        Check(Turns() == turns + 1, "and its phase once", $"{Turns()} runs");
+        Click(toolbar.PlayButton);
+        yield return 3;
+        Click(toolbar.PauseButton);
+        yield return 2;
+        Check(!shell.IsPlaying && !shell.IsPaused, "stopped, Pause off");
     }
+
+    // How many times the game's TakeTurns ran, from its static field.
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Games load only under the JIT (ADR 0011).")]
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Games load only under the JIT (ADR 0011).")]
+    private static int TurnsOf(Hosting.LoadedGame? game) =>
+        game?.Assembly?.GetType("Walker.TakeTurns")?.GetField("Runs")?.GetValue(null) as int? ?? -1;
 
     // How fast the ball falls, from its RigidBody's velocity.
     private static double Speed(Shell shell, Entity ball) =>

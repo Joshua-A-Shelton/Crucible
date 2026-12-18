@@ -1,6 +1,8 @@
 # 0013 — Frame phases
 
-**Status:** Accepted (2026-10-25). Amended 2026-10-26 (M2): the minimal
+**Status:** Accepted (2026-10-25); the default phase names are final, and
+games change the phases through a schedule setup (ADR 0179). Amended
+2026-10-26 (M2): the minimal
 loop driver.
 
 ## Context

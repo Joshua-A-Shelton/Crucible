@@ -1,6 +1,8 @@
 # 0036 — Systems and the schedule
 
-**Status:** Accepted (2026-10-27). Names are placeholders (docs/naming.md).
+**Status:** Accepted (2026-10-27). Names are placeholders (docs/naming.md);
+the default phases' are final, and games reach the builder through a
+schedule setup (ADR 0179).
 
 ## Context
 

@@ -11,6 +11,14 @@ namespace Crucible.Loop;
 public interface ISystemRegistration
 {
     void Register(ScheduleBuilder builder);
+
+    /// <summary>
+    /// Runs the assembly's <see cref="IScheduleSetup"/>, if it has one (ADR
+    /// 0179), after every assembly's <see cref="Register"/>.
+    /// </summary>
+    void ConfigureSchedule(ScheduleBuilder builder)
+    {
+    }
 }
 
 /// <summary>

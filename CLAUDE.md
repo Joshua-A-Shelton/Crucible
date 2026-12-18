@@ -233,7 +233,9 @@ Accepted architecture decisions, summarized. Details live in the ADRs.
   sorted when the schedule is built. The fixed tick is a phase group with
   a step cap. Structural changes apply at the end of each phase.
   Parallelism in v1 is inside systems. The loop driver is replaceable.
-  The pacing wait comes first, then input.
+  The pacing wait comes first, then input. Games and plugins change the
+  phases, the tick, and the systems with a `[ScheduleSetup]` class, which
+  the editor's Play honors (ADR 0179).
 - **Job system** (ADR 0014): Crucible's own, native, one pool shared by
   C++, C# (through a wrapper and the engine's dispatcher), and third-party
   libraries. Frame and background priorities; work stealing, no fibers;

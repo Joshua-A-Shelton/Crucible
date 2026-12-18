@@ -110,7 +110,6 @@ plugin should cost what it cost in the core. The editor may pay a little
 
 ## Needs a decision from the project owner
 
-- Final names of the default phases (the list is ADR 0036's). → 0013, 0036 [M3]
 - The pixel-art 2D path details. → 0005 [M11]
 - Upscaler licenses: DLSS, XeSS (FSR is MIT); SMAA's license. → 0004
   [when each is added]
@@ -130,14 +129,6 @@ plugin should cost what it cost in the core. The editor may pay a little
   and what else it records. → 0117 [before the editor API's first change]
 
 ## Revisit (owner's notes)
-
-- A game can't change its frame's phases or fixed tick (found writing the
-  manual, 2026-12-12): ADR 0013 says games and plugins insert, replace,
-  and remove phases, and ADR 0036 that the tick rate and step cap change
-  per game, and `ScheduleBuilder` supports all of it, but a game's only
-  way in is its generated `ISystemRegistration`, which only adds its
-  systems. Needs a hook (an attribute or a generated partial method) and
-  names; the manual (systems-and-the-frame.md §3.5) says it's missing.
 
 - No profiler (found writing the manual, 2026-12-14): nothing shows
   per-system or per-pass CPU or GPU timings, or frame times, in the

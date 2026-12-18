@@ -202,13 +202,55 @@ Which phase to use:
 
 ### Changing the phases and the tick rate
 
-The schedule's builder (`ScheduleBuilder`) can insert, remove, and
-replace phases (`InsertPhaseBefore`, `InsertPhaseAfter`, `AddFixedPhase`,
-`RemovePhase`), replace or remove systems by name (`ReplaceSystem`,
-`RemoveSystem`), and set `FixedTickRate` and `MaxFixedSteps`. **A game
-can't reach the builder yet:** its generated registration only adds its
-systems. Until that's added, a game runs the default phases at 60 Hz
-with at most 4 steps; the engine and tests use the builder directly.
+A game changes its frame with a **schedule setup**: a class marked
+`[ScheduleSetup]` implementing `IScheduleSetup`, which gets the
+schedule's builder (`ScheduleBuilder`) once every system is in it.
+
+```csharp
+[ScheduleSetup]
+public sealed class GameFrame : IScheduleSetup
+{
+    public void Configure(ScheduleBuilder builder)
+    {
+        builder.FixedTickRate = 30;   // ticks a second
+        builder.MaxFixedSteps = 8;    // the most a frame runs
+        builder.InsertPhaseAfter(Phases.Update, "Turns");
+        builder.RemoveSystem("Physics2D.Step");
+    }
+}
+
+[System("Turns")]
+public sealed class TakeTurns : GameSystem { … }
+```
+
+What the builder can do:
+
+| Call | What it does |
+|---|---|
+| `FixedTickRate`, `MaxFixedSteps` | The fixed tick's rate and step cap (60 and 4 by default) |
+| `InsertPhaseBefore`, `InsertPhaseAfter` | A new phase, in the frame or in the fixed-tick group; its systems name it in `[System("…")]` |
+| `AddFixedPhase` | A new sub-phase at the end of the fixed-tick group |
+| `RemovePhase` | Takes a phase out; systems still placed in it fail the build |
+| `ReplaceSystem`, `RemoveSystem` | An engine's, a plugin's, or the game's system, by name; C++ systems by the name they registered (`"Physics2D.Step"`) |
+
+How it runs:
+
+- **After every system is added**: the engine's, then each plugin's, then
+  the game's. Plugins may have a setup too; theirs run in the order they
+  load, and the game's runs last, so it has the final word.
+- **One per assembly.** Two are a compile error (`CRU0008`), as is a class
+  that doesn't implement `IScheduleSetup` or has no parameterless
+  constructor.
+- **Removing a system** leaves the systems ordered around it working:
+  their constraints naming it are ignored.
+- **Problems are reported at startup.** A phase that doesn't exist,
+  or one inserted twice, throws as soon as the setup names it. Systems
+  left in a removed phase are reported when the schedule is built,
+  together with every other problem (§3.3).
+- **The editor's Play honors it** (§3.10): the game's tick rate and cap,
+  and its own phases, where they'd run in the game. The engine's systems
+  in Play are the editor's, so replacing or removing one of them only
+  changes the packaged game.
 
 ## 3.6 Services: state that isn't about entities
 
@@ -339,7 +381,11 @@ driver; a custom loop only runs in the standalone game.
 The editor has its own schedule for its panels. When you press Play, it
 builds a schedule of the game's systems (with the engine's gameplay
 systems: physics, audio, native modules') and runs it on the scene, then
-stops them and restores the scene when Play ends. After a hot reload,
+stops them and restores the scene when Play ends. The game's schedule
+setup applies (§3.5): Play ticks at the game's rate and runs its own
+phases. The engine's systems are the editor's: replacing or removing one
+of them changes only the packaged game. Step runs one of the game's
+ticks. After a hot reload,
 systems are new objects made from the rebuilt code, so values in the old
 ones' fields are gone: keep state that must survive a reload in
 components or services, which are saved and restored around it.

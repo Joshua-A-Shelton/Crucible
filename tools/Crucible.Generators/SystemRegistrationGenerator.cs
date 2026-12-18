@@ -9,7 +9,8 @@ namespace Crucible.Generators;
 /// Turns an assembly's <c>[System]</c> classes into one generated
 /// <c>ISystemRegistration</c> with an <c>AddSystem</c> call per class, and the
 /// assembly attribute the game loader finds it by (ADR 0011, 0036). Misuse is
-/// a compile error.
+/// a compile error. An assembly's <c>[ScheduleSetup]</c> class, if it has
+/// one, is called from the same registration (ADR 0179).
 /// </summary>
 /// <remarks>
 /// An incremental generator: Roslyn caches each stage's output and reruns a
@@ -21,6 +22,8 @@ namespace Crucible.Generators;
 public sealed class SystemRegistrationGenerator : IIncrementalGenerator
 {
     private const string AttributeName = "Crucible.Loop.SystemAttribute";
+    private const string SetupAttributeName = "Crucible.Loop.ScheduleSetupAttribute";
+    private const string SetupInterfaceName = "Crucible.Loop.IScheduleSetup";
     private const string GameSystemName = "Crucible.Loop.GameSystem";
     private const string FixedTick = "FixedTick";
 
@@ -32,7 +35,35 @@ public sealed class SystemRegistrationGenerator : IIncrementalGenerator
             AttributeName,
             static (node, _) => node is ClassDeclarationSyntax,
             static (attributeContext, _) => Describe(attributeContext));
-        context.RegisterSourceOutput(systems.Collect(), static (output, all) => Emit(output, all));
+        IncrementalValuesProvider<SetupModel> setups = context.SyntaxProvider.ForAttributeWithMetadataName(
+            SetupAttributeName,
+            static (node, _) => node is ClassDeclarationSyntax,
+            static (attributeContext, _) => DescribeSetup(attributeContext));
+        context.RegisterSourceOutput(systems.Collect().Combine(setups.Collect()),
+            static (output, all) => Emit(output, all.Left, all.Right));
+    }
+
+    // The schedule's setup class (ADR 0179): its type, or what's wrong with it.
+    private static SetupModel DescribeSetup(GeneratorAttributeSyntaxContext context)
+    {
+        INamedTypeSymbol type = (INamedTypeSymbol)context.TargetSymbol;
+        string? problem = Registration.TypeProblem(type);
+        if (problem is null && !type.AllInterfaces.Any(implemented => implemented.ToDisplayString() == SetupInterfaceName))
+        {
+            problem = $"it doesn't implement {SetupInterfaceName}";
+        }
+        if (problem is null && !type.InstanceConstructors.Any(constructor =>
+                constructor.Parameters.Length == 0 && Symbols.IsReachable(constructor.DeclaredAccessibility)))
+        {
+            problem = "it needs a public or internal parameterless constructor";
+        }
+        LocationInfo? location = LocationInfo.From(((ClassDeclarationSyntax)context.TargetNode).Identifier.GetLocation());
+        DiagnosticInfo[] diagnostics = problem is null
+            ? []
+            : [new DiagnosticInfo(Diagnostics.BadScheduleSetup, location,
+                new EquatableArray<string>([type.ToDisplayString(), problem]))];
+        return new SetupModel(Symbols.RuntimeName(type), type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            type.ToDisplayString(), location, new EquatableArray<DiagnosticInfo>(diagnostics));
     }
 
     // One class: its names, phase, and constraints as strings, or what's wrong
@@ -137,18 +168,31 @@ public sealed class SystemRegistrationGenerator : IIncrementalGenerator
 
     // Every class at once: diagnostics, then the registration, if any class
     // is valid. Sorted by name, so the file is the same on every build.
-    private static void Emit(SourceProductionContext output, IReadOnlyList<SystemModel> systems)
+    private static void Emit(SourceProductionContext output, IReadOnlyList<SystemModel> systems,
+        IReadOnlyList<SetupModel> setups)
     {
-        foreach (SystemModel system in systems)
+        foreach (DiagnosticInfo diagnostic in systems.SelectMany(system => system.Diagnostics)
+                     .Concat(setups.SelectMany(setup => setup.Diagnostics)))
         {
-            foreach (DiagnosticInfo diagnostic in system.Diagnostics)
-            {
-                output.ReportDiagnostic(diagnostic.ToDiagnostic());
-            }
+            output.ReportDiagnostic(diagnostic.ToDiagnostic());
         }
         SystemModel[] valid = [.. systems.Where(system => system.Diagnostics.Length == 0)
             .OrderBy(system => system.Name, StringComparer.Ordinal)];
-        if (valid.Length == 0)
+        // One setup an assembly: with more, each is an error, and none runs.
+        SetupModel[] validSetups = [.. setups.Where(setup => setup.Diagnostics.Length == 0)
+            .OrderBy(setup => setup.Name, StringComparer.Ordinal)];
+        if (validSetups.Length > 1)
+        {
+            foreach (SetupModel setup in validSetups)
+            {
+                string others = string.Join(", ", validSetups.Where(other => other != setup).Select(other => other.Display));
+                output.ReportDiagnostic(new DiagnosticInfo(Diagnostics.BadScheduleSetup, setup.Location,
+                    new EquatableArray<string>([setup.Display, $"an assembly has at most one, and this one also has {others}"]))
+                    .ToDiagnostic());
+            }
+        }
+        SetupModel? theSetup = validSetups.Length == 1 ? validSetups[0] : null;
+        if (valid.Length == 0 && theSetup is null)
         {
             return;
         }
@@ -156,7 +200,8 @@ public sealed class SystemRegistrationGenerator : IIncrementalGenerator
         StringBuilder source = new();
         source.Append("""
             // <auto-generated/>
-            // Crucible's system registration (ADR 0036): one AddSystem call per [System] class.
+            // Crucible's system registration (ADR 0036): one AddSystem call per [System] class,
+            // and the [ScheduleSetup] class's Configure (ADR 0179).
             #nullable enable
 
             [assembly: global::Crucible.Loop.SystemRegistration(typeof(global::Crucible.Generated.SystemRegistration))]
@@ -176,8 +221,19 @@ public sealed class SystemRegistrationGenerator : IIncrementalGenerator
                 .Append(system.TypeExpression).Append("(),\n                before: ").Append(Names(system.Before))
                 .Append(", after: ").Append(Names(system.After)).Append(");\n");
         }
+        source.Append("        }\n");
+        if (theSetup is not null)
+        {
+            source.Append("""
+
+                        public void ConfigureSchedule(global::Crucible.Loop.ScheduleBuilder builder)
+                        {
+
+                """);
+            source.Append("            ((global::Crucible.Loop.IScheduleSetup)new ").Append(theSetup.TypeExpression)
+                .Append("()).Configure(builder);\n        }\n");
+        }
         source.Append("""
-                    }
                 }
             }
 
@@ -235,6 +291,14 @@ public sealed class SystemRegistrationGenerator : IIncrementalGenerator
         return false;
     }
 }
+
+// The [ScheduleSetup] class, reduced to strings the same way.
+internal sealed record SetupModel(
+    string Name,
+    string TypeExpression,
+    string Display,
+    LocationInfo? Location,
+    EquatableArray<DiagnosticInfo> Diagnostics);
 
 // One [System] class, reduced to strings so the incremental cache can compare it.
 internal sealed record SystemModel(

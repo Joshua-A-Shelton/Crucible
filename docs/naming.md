@@ -457,7 +457,7 @@ building (marked *) settled as drafted too:
 |---|---|
 | `GameBuilder` (`AssemblyName`*, `ProjectFile`*, `OutputPath`*, `HasCode`*, `IsBuilding`*, `Start`*, `TakeFinished`*, `BuildNow`*, `ProjectText`*), `BuildError`* (`File`*, `Line`*, `Column`*, `Message`*), `GameBuild`* (`Succeeded`*, `Assembly`*, `Errors`*, `Output`*) | Building |
 | The shell's `Game`*, `Builder`*, `BuildCode`*, `Shutdown`* (was `Stop`) | The shell |
-| `GameView`* (`Surface`*, `HasInput`*, `TakeInput`*), `GamePanel.View`*; `PlayPhaseSystem`* and `PlayBeginFrame`*, `PlayInput`*, `PlayPrePhysics`*, `PlayPhysics`*, `PlayPostPhysics`*, `PlayUpdate`*, `PlayAnimation`*, `PlayLateUpdate`*, `PlayRenderPrepare`*, `PlayRenderSubmit`*, `PlayEndFrame`* | Play's parts |
+| `GameView`* (`Surface`*, `HasInput`*, `TakeInput`*), `GamePanel.View`*; `PlayPhaseSystem`* and `PlayBeginFrame`*, `PlayInput`*, `PlayUpdate`*, `PlayAnimation`*, `PlayLateUpdate`*, `PlayRenderPrepare`*, `PlayRenderSubmit`*, `PlayEndFrame`* | Play's parts |
 | `Diorama.Spin`* (`Start`*, `PerFrame`*), `Diorama.SpinSystem`*; `PlayChecks`*, `--game-arg check-play`* | Sample and checks |
 | "Building <name>…", "Build error: …", "The game didn't build", "Reloaded while playing", "Playing (no game code: nothing runs)", "Stopped: the scene is as it was" | Text users see |
 
@@ -2914,3 +2914,14 @@ while building.
 | `--crash-reports <folder>` | Launcher option | Reports written there, for any run |
 | `--game-arg check-crash=native\|abort\|managed`, `crashForTest` (internal) | Check argument, native test hook | A deliberate crash |
 | Added while building: `check-crash=after-<kind>`, `CrashChecks`; `crash::keptReports`, `crash::reportNativeFault` (internal), `CrashReports.ReportIfNativeFault` (internal); the marker file `last-crash`; `LogInternal.h` (`log::recent`, `log::recentCount`, `log::writeToFileRaw`); `cmake/RunExpectingCrash.cmake`; the tests `launcher.<jit\|aot>.crash-<kind>`, `-report`, `-clean`, `CrashReportTests` | Engine, tests | The pieces around them |
+
+## The schedule setup (2026-12-17)
+
+ADR 0179. Settled by the owner (2026-12-17), but those marked as added
+while building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `ScheduleSetupAttribute` (`[ScheduleSetup]`), `IScheduleSetup`, `Configure(ScheduleBuilder builder)` | Engine C# API (namespace `Crucible.Loop`) | A game's or plugin's change to the frame |
+| `BeginFrame`, `Input`, `FixedTick` (`PrePhysics`, `Physics`, `PostPhysics`), `Update`, `Animation`, `LateUpdate`, `RenderPrepare`, `RenderSubmit`, `EndFrame` (`Phases`) | The default phases | The frame's phases (ADR 0013, 0036) |
+| Added while building: `ISystemRegistration.ConfigureSchedule`; `ScheduleBuilder.IgnoresMissingSystems` (internal); `CRU0008`; `EditorScheduleSetup`, `PlayParts.Of` (internal); the tests `PlayPartsTests`, `CppSystemsAreReplacedAndRemovedByName`, `TheScheduleSetupChangesTheFrameAfterEverySystemIsAdded`; the Walker check's `Frame`, `TakeTurns`, `Walker.Turns` | Engine, editor, tests | The pieces around them |

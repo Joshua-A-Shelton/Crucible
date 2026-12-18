@@ -38,6 +38,11 @@ internal static class Diagnostics
         "Invalid [System] constraint",
         "'{0}': {1}");
 
+    // The schedule's setup (ADR 0179).
+    public static readonly DiagnosticDescriptor BadScheduleSetup = Error("CRU0008",
+        "[ScheduleSetup] on a class that can't be one",
+        "'{0}' can't be a schedule setup: {1}");
+
     // Serialization (ADR 0038).
     private const string SerializationCategory = "Crucible.Serialization";
 
