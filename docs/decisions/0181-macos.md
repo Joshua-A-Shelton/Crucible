@@ -149,8 +149,8 @@ Windows and Linux as it lands, and on a Mac when one is at hand:
     `DYLD_LIBRARY_PATH`. The CPU check is x64 only already.
   - File locations follow macOS's convention, `~/Library/Application
     Support/<Game>` for player data (SDL's preferences folder is there
-    too) and `.../Crucible/Editor` for an installed editor; these are
-    placeholders until the owner settles them. Installing the editor
+    too) and `.../Crucible/Editor` for an installed editor, both kept
+    by the owner (2026-12-18). Installing the editor
     stops with a message on macOS until packaging (step 5) makes it an
     app bundle.
   - Checked without a Mac: the suites on Linux and Windows; the
