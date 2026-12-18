@@ -166,8 +166,8 @@ Windows and Linux as it lands, and on a Mac when one is at hand:
     Slag gets its `CAMetalLayer` (`WindowKind::MetalLayer`).
     `destroyWindow` destroys the view first, as SDL asks.
   - Metal is a backend: `GraphicsBackend.Metal` in C# and the core, and
-    `--backend metal` on the launchers (placeholders until the owner
-    settles them). It has no other backend to fall back to, so ADR
+    `--backend metal` on the launchers (both kept by the owner,
+    2026-12-18). It has no other backend to fall back to, so ADR
     0172's chain goes from the GPU asked for to Slag's first, then a
     software GPU. `Graphics.Restart` with no backend and no device uses
     it on macOS.
