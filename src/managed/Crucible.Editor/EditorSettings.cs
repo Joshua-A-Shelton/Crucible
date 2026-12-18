@@ -64,10 +64,11 @@ public sealed class EditorSettings
     public string? SteamworksSdk { get; set; }
 
     /// <summary>
-    /// The other machine (ADR 0146), which builds the other platform's
-    /// packages: this machine's way to it. Null until it's set.
+    /// The other machines (ADR 0146, 0181), each building its platform's
+    /// packages: this machine's way to each, by platform. One isn't there
+    /// until it's set.
     /// </summary>
-    public RemoteMachine? RemoteMachine { get; set; }
+    public Dictionary<PackagePlatform, RemoteMachine> RemoteMachines { get; } = [];
 
     /// <summary>Add Component's groups folded shut, by category path (ADR 0131).</summary>
     public HashSet<string> CollapsedCategories { get; } = new(StringComparer.Ordinal);
@@ -154,16 +155,21 @@ public sealed class EditorSettings
             {
                 settings.SteamworksSdk = sdkFolder;
             }
-            if (root["RemoteMachine"] is JsonObject remote && remote["Host"] is JsonValue host &&
-                host.TryGetValue(out string? hostName) && hostName.Length > 0)
+            if (root["RemoteMachines"] is JsonObject remotes)
             {
-                settings.RemoteMachine = new RemoteMachine
+                foreach ((string platformName, JsonNode? remote) in remotes)
                 {
-                    Host = hostName,
-                    Editor = remote["Editor"] is JsonValue editor && editor.TryGetValue(out string? command) ? command : "",
-                    Folder = remote["Folder"] is JsonValue folder && folder.TryGetValue(out string? where) && where.Length > 0
-                        ? where : RemoteMachine.DefaultFolder,
-                };
+                    if (Enum.TryParse(platformName, out PackagePlatform platform) && ReadRemoteMachine(remote) is { } machine)
+                    {
+                        settings.RemoteMachines[platform] = machine;
+                    }
+                }
+            }
+            // Before macOS (ADR 0181) there was one, the other of Linux and
+            // Windows: kept as that platform's.
+            else if (ReadRemoteMachine(root["RemoteMachine"]) is { } machine && Project.ThisPlatform != PackagePlatform.MacOS)
+            {
+                settings.RemoteMachines[Project.ThisPlatform == PackagePlatform.Linux ? PackagePlatform.Windows : PackagePlatform.Linux] = machine;
             }
             if (root["OpenWith"] is JsonObject openWith)
             {
@@ -184,6 +190,18 @@ public sealed class EditorSettings
     }
 
     /// <summary>Writes the settings (atomically: a crash never leaves half a file).</summary>
+    // A machine's Host, Editor, and Folder; null without a host.
+    private static RemoteMachine? ReadRemoteMachine(JsonNode? node) =>
+        node is JsonObject remote && remote["Host"] is JsonValue host && host.TryGetValue(out string? hostName) && hostName.Length > 0
+            ? new RemoteMachine
+            {
+                Host = hostName,
+                Editor = remote["Editor"] is JsonValue editor && editor.TryGetValue(out string? command) ? command : "",
+                Folder = remote["Folder"] is JsonValue folder && folder.TryGetValue(out string? where) && where.Length > 0
+                    ? where : RemoteMachine.DefaultFolder,
+            }
+            : null;
+
     public void Save(string? path)
     {
         if (path is null)
@@ -237,9 +255,14 @@ public sealed class EditorSettings
         {
             root["SteamworksSdk"] = sdk;
         }
-        if (RemoteMachine is { } machine)
+        if (RemoteMachines.Count > 0)
         {
-            root["RemoteMachine"] = new JsonObject { ["Host"] = machine.Host, ["Editor"] = machine.Editor, ["Folder"] = machine.Folder };
+            JsonObject remotes = [];
+            foreach ((PackagePlatform platform, RemoteMachine machine) in RemoteMachines.OrderBy(pair => pair.Key))
+            {
+                remotes[platform.ToString()] = new JsonObject { ["Host"] = machine.Host, ["Editor"] = machine.Editor, ["Folder"] = machine.Folder };
+            }
+            root["RemoteMachines"] = remotes;
         }
         if (OpenWith.Count > 0)
         {
@@ -302,8 +325,8 @@ public sealed class EditorSettings
 }
 
 /// <summary>
-/// The other machine (ADR 0146): how to reach it and its Crucible, which
-/// builds the other platform's packages.
+/// Another machine (ADR 0146, 0181): how to reach it and its Crucible, which
+/// builds its platform's packages.
 /// </summary>
 public sealed class RemoteMachine
 {

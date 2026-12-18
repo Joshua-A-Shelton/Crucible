@@ -45,6 +45,8 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
     /// <summary>The SDK's steam_api library for this platform: what a package of a game on Steam gets beside it.</summary>
     public static string SteamLibrary(string sdk) => OperatingSystem.IsWindows()
         ? Path.Combine(sdk, "redistributable_bin", "win64", "steam_api64.dll")
+        : OperatingSystem.IsMacOS()
+        ? Path.Combine(sdk, "redistributable_bin", "osx", "libsteam_api.dylib")
         : Path.Combine(sdk, "redistributable_bin", "linux64", "libsteam_api.so");
 
     /// <summary>Why an SDK folder can't give a package steam_api; null when it can.</summary>

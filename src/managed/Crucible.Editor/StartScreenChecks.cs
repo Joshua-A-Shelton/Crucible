@@ -195,14 +195,16 @@ internal sealed class StartScreenChecks : GameSystem
         Check(screen.DeleteQuestion is { IsOpen: true } asked &&
               asked.Message.Contains("Delete Doomed?", StringComparison.Ordinal),
             "Delete Project… asks first", screen.DeleteQuestion?.Message ?? "no question");
-        string answer = OperatingSystem.IsWindows() ? "Cancel" : $"Move to {ProjectTrash.TrashName}";
+        // Only Linux's Trash can be moved for the check (XDG_DATA_HOME); the
+        // Recycle Bin and macOS's Trash are the user's own, so there it's Cancel.
+        string answer = !OperatingSystem.IsLinux() ? "Cancel" : $"Move to {ProjectTrash.TrashName}";
         if (screen.DeleteQuestion is { } question &&
             H.Descendants(question).OfType<Button>().FirstOrDefault(button => button.Text == answer) is { } choice)
         {
             V.Click(shell.Main.Root, V.Center(choice));
         }
         yield return 3;
-        if (OperatingSystem.IsWindows())
+        if (!OperatingSystem.IsLinux())
         {
             Check(Directory.Exists(doomed) && screen.Rows.Count == 2, "Cancel keeps the project");
             shell.RemoveRecentProject(Path.GetFullPath(doomedProject));

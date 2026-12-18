@@ -1,8 +1,10 @@
+using Crucible.Assets;
 
 namespace Crucible.Editor.Tests;
 
 // A remote build's sending (ADR 0146): what's sent of a project, and the
-// other machine's side of a send, deletions kept inside the project.
+// other machine's side of a send, deletions kept inside the project; and a
+// machine for each platform in the editor's settings (ADR 0181).
 public class RemoteBuildTests
 {
     [Test]
@@ -40,6 +42,43 @@ public class RemoteBuildTests
         {
             Directory.Delete(root, recursive: true);
             File.Delete(outside);
+        }
+    }
+
+    [Test]
+    public async Task EachPlatformKeepsItsOwnMachineAndTheOldOneIsTheOtherPlatforms()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "crucible-machines-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            EditorSettings settings = new();
+            settings.RemoteMachines[PackagePlatform.Windows] = new RemoteMachine { Host = "josh@pc", Editor = "Crucible.exe" };
+            settings.RemoteMachines[PackagePlatform.MacOS] = new RemoteMachine { Host = "josh@mac", Editor = "crucible", Folder = "builds" };
+            settings.Save(path);
+            EditorSettings loaded = EditorSettings.Load(path);
+            await Assert.That(loaded.RemoteMachines.Count).IsEqualTo(2);
+            await Assert.That(loaded.RemoteMachines[PackagePlatform.Windows].Host).IsEqualTo("josh@pc");
+            await Assert.That(loaded.RemoteMachines[PackagePlatform.Windows].Folder).IsEqualTo(RemoteMachine.DefaultFolder);
+            await Assert.That(loaded.RemoteMachines[PackagePlatform.MacOS].Editor).IsEqualTo("crucible");
+            await Assert.That(loaded.RemoteMachines[PackagePlatform.MacOS].Folder).IsEqualTo("builds");
+
+            // Settings from before macOS: their one machine is the other of Linux and Windows.
+            File.WriteAllText(path, "{\"RemoteMachine\":{\"Host\":\"wsl\",\"Editor\":\"crucible\",\"Folder\":\"crucible-builds\"}}");
+            EditorSettings old = EditorSettings.Load(path);
+            if (Project.ThisPlatform == PackagePlatform.MacOS)
+            {
+                await Assert.That(old.RemoteMachines.Count).IsEqualTo(0);
+            }
+            else
+            {
+                PackagePlatform other = Project.ThisPlatform == PackagePlatform.Linux ? PackagePlatform.Windows : PackagePlatform.Linux;
+                await Assert.That(old.RemoteMachines.Keys.Single()).IsEqualTo(other);
+                await Assert.That(old.RemoteMachines[other].Host).IsEqualTo("wsl");
+            }
+        }
+        finally
+        {
+            File.Delete(path);
         }
     }
 }

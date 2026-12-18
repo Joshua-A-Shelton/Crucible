@@ -41,13 +41,12 @@ public sealed class BuildSettingsPanel : EditorPanel
     private readonly TextField _steamSdk = new() { MinWidth = 240 };
     private readonly Label _steamStatus = new() { Wrap = true };
     private readonly UIElement _steamCard;
-    // Packages for both platforms (ADR 0146): which, and the other machine.
-    private readonly Toggle _linux = new("Linux");
-    private readonly Toggle _windows = new("Windows");
-    private readonly TextField _remoteHost = new() { MinWidth = 120 };
-    private readonly TextField _remoteEditor = new() { MinWidth = 120 };
-    private readonly Label _remoteStatus = new() { Wrap = true };
-    private readonly UIElement _remoteSection;
+    // Packages for every platform (ADR 0146, 0181): which, and a machine for
+    // each other one.
+    private readonly Toggle _linux = new(PackagePlatform.Linux.DisplayName());
+    private readonly Toggle _windows = new(PackagePlatform.Windows.DisplayName());
+    private readonly Toggle _macOS = new(PackagePlatform.MacOS.DisplayName());
+    private readonly Dictionary<PackagePlatform, RemoteCard> _remotes = [];
     private bool _refreshing;
     private Project? _shown;
 
@@ -171,45 +170,29 @@ public sealed class BuildSettingsPanel : EditorPanel
         _steamCard = new BuildCard("Steam", "Packages start Steam with the game's app ID. The Steamworks SDK is this machine's, from Valve.",
             [ChoiceRow("App ID", _steamAppId), ChoiceRow("Steamworks SDK", _steamSdk), SteamSdkButton, _steamStatus], null, null);
 
-        foreach (Toggle toggle in (Toggle[])[_linux, _windows])
+        foreach (Toggle toggle in (Toggle[])[_linux, _windows, _macOS])
         {
             toggle.Changed += _ =>
             {
                 if (!_refreshing)
                 {
-                    Change(build => build.Platforms = [.. (_linux.IsOn ? [PackagePlatform.Linux] : Array.Empty<PackagePlatform>()),
-                        .. _windows.IsOn ? [PackagePlatform.Windows] : Array.Empty<PackagePlatform>()]);
+                    Change(build => build.Platforms = [.. PlatformToggles.Where(pair => pair.Toggle.IsOn).Select(pair => pair.Platform)]);
                 }
             };
         }
-        _remoteHost.Committed += _ =>
-        {
-            if (!_refreshing)
-            {
-                _shell.SetRemoteMachine(_remoteHost.Text.Trim(), _remoteEditor.Text.Trim());
-            }
-        };
-        _remoteEditor.Committed += _ =>
-        {
-            if (!_refreshing)
-            {
-                _shell.SetRemoteMachine(_remoteHost.Text.Trim(), _remoteEditor.Text.Trim());
-            }
-        };
-        CheckConnectionButton = new Button("Check Connection") { HorizontalAlignment = HorizontalAlignment.Start };
-        CheckConnectionButton.Clicked += _ =>
-        {
-            _remoteStatus.Text = _shell.CheckRemoteMachine();
-            _remoteStatus.Classes.Set("log-error", !_remoteStatus.Text.StartsWith("Connected", StringComparison.Ordinal));
-        };
-        // Under the Platforms row, which it serves: shown while the other platform is ticked.
-        _remoteSection = new BuildCard("Other Machine",
-            "Builds the other platform's package: an SSH host (user@pc), or wsl, and the Crucible editor there, the same build as this one.",
-            [ChoiceRow("Host", _remoteHost), ChoiceRow("Crucible There", _remoteEditor), CheckConnectionButton, _remoteStatus], null, null);
-        _remoteSection.Classes.Add("remote-section");
-        StackPanel platforms = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
+        // One under another: three side by side don't fit the panel's usual width.
+        StackPanel platforms = new() { Spacing = 4 };
         platforms.Add(_linux);
         platforms.Add(_windows);
+        platforms.Add(_macOS);
+        // Under the Platforms row, which they serve: each shown while its platform is ticked.
+        StackPanel remotes = new() { Spacing = 10 };
+        foreach (PackagePlatform platform in Enum.GetValues<PackagePlatform>().Where(platform => platform != Project.ThisPlatform))
+        {
+            RemoteCard card = new(this, platform);
+            _remotes[platform] = card;
+            remotes.Add(card.Section);
+        }
 
         StackPanel page = new() { Spacing = 10 };
         ScenesCard = new BuildCard("Scenes", "The first one starts the game.", [_scenes, SceneAdder], TakesScene, AddScene);
@@ -218,7 +201,7 @@ public sealed class BuildSettingsPanel : EditorPanel
         page.Add(ScenesCard);
         page.Add(IncludeCard);
         page.Add(new BuildCard("Build", "Builds the code, cooks, and packages the game with .NET for this platform.",
-            [ChoiceRow("Platforms", platforms), _remoteSection, ChoiceRow("Runtime", _runtime), ChoiceRow("Configuration", _configuration), ChoiceRow("Icon", _icon), ChoiceRow("UI Theme", _uiTheme), _readyToRun, _allowMods, _where, _lastBuild,
+            [ChoiceRow("Platforms", platforms), remotes, ChoiceRow("Runtime", _runtime), ChoiceRow("Configuration", _configuration), ChoiceRow("Icon", _icon), ChoiceRow("UI Theme", _uiTheme), _readyToRun, _allowMods, _where, _lastBuild,
                 BuildButton], null, null));
         page.Add(new BuildCard("Release", "Updates ship the release's Game.crpak as it was and a patch of what changed since.",
             [ChoiceRow("Version", _version), _versionProblem, ChoiceRow("Patch From", _patchFrom), MarkReleaseButton], null, null));
@@ -313,12 +296,17 @@ public sealed class BuildSettingsPanel : EditorPanel
         }
         _patchFrom.Options = patchOptions;
         _patchFrom.SelectedIndex = patching + 1;
-        // Platforms, and the other machine's card when one builds there.
-        _linux.IsOn = project.PackagePlatforms.Contains(PackagePlatform.Linux);
-        _windows.IsOn = project.PackagePlatforms.Contains(PackagePlatform.Windows);
-        _remoteSection.Visibility = project.PackagePlatforms.Any(platform => platform != Project.ThisPlatform) ? Visibility.Visible : Visibility.Collapsed;
-        _remoteHost.Text = _shell.Settings.RemoteMachine?.Host ?? "";
-        _remoteEditor.Text = _shell.Settings.RemoteMachine?.Editor ?? "";
+        // Platforms, and each other platform's machine card while it's built.
+        foreach ((PackagePlatform platform, Toggle toggle) in PlatformToggles)
+        {
+            toggle.IsOn = project.PackagePlatforms.Contains(platform);
+        }
+        foreach ((PackagePlatform platform, RemoteCard card) in _remotes)
+        {
+            card.Section.Visibility = project.PackagePlatforms.Contains(platform) ? Visibility.Visible : Visibility.Collapsed;
+            card.Host.Text = _shell.Settings.RemoteMachines.GetValueOrDefault(platform)?.Host ?? "";
+            card.Editor.Text = _shell.Settings.RemoteMachines.GetValueOrDefault(platform)?.Editor ?? "";
+        }
         // Steam's card, for a project using the official Steam plugin.
         _steamCard.Visibility = project.PluginNamed("Steam") is { IsOfficial: true } ? Visibility.Visible : Visibility.Collapsed;
         _steamAppId.Text = build.SteamAppId == 0 ? "" : build.SteamAppId.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -389,15 +377,64 @@ public sealed class BuildSettingsPanel : EditorPanel
 
     internal Toggle WindowsToggle => _windows;
 
-    internal UIElement RemoteSection => _remoteSection;
+    internal Toggle MacOSToggle => _macOS;
 
-    internal TextField RemoteHostField => _remoteHost;
+    /// <summary>The platforms' toggles, in the row's order.</summary>
+    internal (PackagePlatform Platform, Toggle Toggle)[] PlatformToggles =>
+        [(PackagePlatform.Linux, _linux), (PackagePlatform.Windows, _windows), (PackagePlatform.MacOS, _macOS)];
 
-    internal TextField RemoteEditorField => _remoteEditor;
+    internal Toggle ToggleFor(PackagePlatform platform) => PlatformToggles.First(pair => pair.Platform == platform).Toggle;
 
-    internal Button CheckConnectionButton { get; }
+    /// <summary>The card of the machine building <paramref name="platform"/>'s packages; none for this machine's own.</summary>
+    internal RemoteCard RemoteFor(PackagePlatform platform) => _remotes[platform];
 
-    internal Label RemoteStatus => _remoteStatus;
+    /// <summary>A machine card's title: "Windows Machine", "macOS Machine".</summary>
+    internal static string RemoteCardTitle(PackagePlatform platform) => $"{platform.DisplayName()} Machine";
+
+    /// <summary>
+    /// The card of the machine that builds one platform's packages (ADR
+    /// 0146, 0181): its host and Crucible there, kept in the editor's
+    /// settings as they're committed, and Check Connection.
+    /// </summary>
+    internal sealed class RemoteCard
+    {
+        public RemoteCard(BuildSettingsPanel panel, PackagePlatform platform)
+        {
+            Platform = platform;
+            void Set()
+            {
+                if (!panel._refreshing)
+                {
+                    panel._shell.SetRemoteMachine(platform, Host.Text.Trim(), Editor.Text.Trim());
+                }
+            }
+            Host.Committed += _ => Set();
+            Editor.Committed += _ => Set();
+            CheckConnectionButton = new Button("Check Connection") { HorizontalAlignment = HorizontalAlignment.Start };
+            CheckConnectionButton.Clicked += _ =>
+            {
+                Status.Text = panel._shell.CheckRemoteMachine(platform);
+                Status.Classes.Set("log-error", !Status.Text.StartsWith("Connected", StringComparison.Ordinal));
+            };
+            string reach = platform == PackagePlatform.Linux ? "an SSH host (user@pc), or wsl" : "an SSH host (user@pc)";
+            Section = new BuildCard(RemoteCardTitle(platform),
+                $"Builds the {platform.DisplayName()} package: {reach}, and the Crucible editor there, the same build as this one.",
+                [ChoiceRow("Host", Host), ChoiceRow("Crucible There", Editor), CheckConnectionButton, Status], null, null);
+            Section.Classes.Add("remote-section");
+        }
+
+        public PackagePlatform Platform { get; }
+
+        public UIElement Section { get; }
+
+        public TextField Host { get; } = new() { MinWidth = 120 };
+
+        public TextField Editor { get; } = new() { MinWidth = 120 };
+
+        public Button CheckConnectionButton { get; }
+
+        public Label Status { get; } = new() { Wrap = true };
+    }
 
     internal Button AddDlcButton { get; }
 

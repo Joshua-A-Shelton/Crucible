@@ -122,14 +122,15 @@ internal sealed class StoreChecks : GameSystem
         // A stand-in SDK: shaped like Valve's, its libraries not real ones.
         string sdk = Path.Combine(folder, "store-sdk");
         foreach (string library in (string[])[Path.Combine("redistributable_bin", "linux64", "libsteam_api.so"),
-                     Path.Combine("redistributable_bin", "win64", "steam_api64.dll")])
+                     Path.Combine("redistributable_bin", "win64", "steam_api64.dll"),
+                     Path.Combine("redistributable_bin", "osx", "libsteam_api.dylib")])
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(sdk, library))!);
             File.WriteAllText(Path.Combine(sdk, library), "not a library: a stand-in for the check");
         }
         shell.SetSteamworksSdk(sdk);
         yield return 2;
-        string libraryName = OperatingSystem.IsWindows() ? "steam_api64.dll" : "libsteam_api.so";
+        string libraryName = Path.GetFileName(Packager.SteamLibrary(sdk));
         Check(shell.Settings.SteamworksSdk == sdk && panel.SteamSdkField.Text == sdk &&
               panel.SteamStatus.Text.StartsWith($"Packages get {libraryName}", StringComparison.Ordinal),
             "the SDK set is kept in the editor's settings and shown", panel.SteamStatus.Text);

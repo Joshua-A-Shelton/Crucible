@@ -336,14 +336,16 @@ public sealed partial class NativeBuilder
         text.Append("    RUNTIME_OUTPUT_DIRECTORY \"${CMAKE_CURRENT_SOURCE_DIR}/bin\")\n");
         // The game first: it refers to the core and the runtime, which
         // follow (static libraries resolve left to right). On Linux, one
-        // group, so their references to each other resolve in any order.
+        // group, so their references to each other resolve in any order;
+        // Apple's linker has no groups and needs none, as it searches every
+        // library until nothing is left to resolve.
         // Official modules (ADR 0138) are static libraries the engine's build
         // made, entry points renamed already; they refer to the core too.
         List<string> libraries = [$"\"{Escape(gameLibrary)}\"",
             .. linked.Select(module => module.PrebuiltStatic).OfType<string>().Select(library => $"\"{Escape(library)}\""),
             .. (toolkit.AotLibraries ?? []).Select(library => $"\"{Escape(library)}\""),
             $"\"LINKER:@{Escape(linkInputs)}\""];
-        bool group = !OperatingSystem.IsWindows();
+        bool group = OperatingSystem.IsLinux();
         text.Append($"target_link_libraries({executable} PRIVATE");
         if (group)
         {
@@ -362,13 +364,21 @@ public sealed partial class NativeBuilder
             text.Append($"\n    {library}");
         }
         text.Append(")\n");
-        if (!OperatingSystem.IsWindows())
+        // Its debug information beside it, for crash reports, not in the
+        // package (ADR 0101): a .debug file on Linux, a .dSYM bundle on
+        // macOS (ADR 0181), where it's dsymutil's from the object files.
+        if (OperatingSystem.IsLinux())
         {
-            // Its debug information beside it, for crash reports, not in
-            // the package (ADR 0101).
             text.Append($"add_custom_command(TARGET {executable} POST_BUILD\n");
             text.Append($"    COMMAND \"${{CMAKE_OBJCOPY}}\" --only-keep-debug \"$<TARGET_FILE:{executable}>\" \"$<TARGET_FILE:{executable}>.debug\"\n");
             text.Append($"    COMMAND \"${{CMAKE_OBJCOPY}}\" --strip-debug \"--add-gnu-debuglink=$<TARGET_FILE:{executable}>.debug\" \"$<TARGET_FILE:{executable}>\"\n");
+            text.Append("    VERBATIM)\n");
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            text.Append($"add_custom_command(TARGET {executable} POST_BUILD\n");
+            text.Append($"    COMMAND xcrun dsymutil \"$<TARGET_FILE:{executable}>\" -o \"$<TARGET_FILE:{executable}>.dSYM\"\n");
+            text.Append($"    COMMAND \"${{CMAKE_STRIP}}\" -S \"$<TARGET_FILE:{executable}>\"\n");
             text.Append("    VERBATIM)\n");
         }
         return text.ToString();

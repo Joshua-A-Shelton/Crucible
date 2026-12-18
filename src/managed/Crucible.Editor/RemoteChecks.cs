@@ -95,55 +95,72 @@ internal sealed class RemoteChecks : GameSystem
             Runtime = PackageRuntime.Jit,
             ReadyToRun = false,
         });
-        shell.SetRemoteMachine("", "");
+        ForgetMachines(shell);
         shell.OpenProject(projectFile);
         shell.RestoreLayout(null);
         shell.TogglePanel("BuildSettings");
         yield return 3;
         BuildSettingsPanel panel = shell.Main.DockSpace.Panels.OfType<BuildSettingsPanel>().Single();
         Project project = shell.Project!;
+        // The other platforms: the next two after this one, in the enum's order.
         PackagePlatform here = Project.ThisPlatform;
-        PackagePlatform other = here == PackagePlatform.Linux ? PackagePlatform.Windows : PackagePlatform.Linux;
-        Toggle hereToggle = here == PackagePlatform.Linux ? panel.LinuxToggle : panel.WindowsToggle;
-        Toggle otherToggle = here == PackagePlatform.Linux ? panel.WindowsToggle : panel.LinuxToggle;
-        Check(hereToggle.IsOn && !otherToggle.IsOn && panel.RemoteSection.Visibility == Visibility.Collapsed,
-            "a project builds this machine's package alone, with no Other Machine section");
+        PackagePlatform[] others = [.. Enum.GetValues<PackagePlatform>().Where(platform => platform != here)];
+        PackagePlatform other = others[0], third = others[1];
+        Check(panel.ToggleFor(here).IsOn && others.All(platform => !panel.ToggleFor(platform).IsOn &&
+                  panel.RemoteFor(platform).Section.Visibility == Visibility.Collapsed),
+            "a project builds this machine's package alone, with no machine cards");
 
-        // The other platform on: saved, and the card shown.
-        otherToggle.IsOn = true;
+        // Another platform on: saved, and its card alone shown.
+        panel.ToggleFor(other).IsOn = true;
         yield return 2;
         Check(project.PackagePlatforms.Count == 2 && Project.Open(projectFile).Build.Platforms.Contains(other) &&
-              panel.RemoteSection.Visibility == Visibility.Visible,
-            "turning the other platform on saves it and shows the Other Machine section", string.Join(",", project.PackagePlatforms));
+              panel.RemoteFor(other).Section.Visibility == Visibility.Visible &&
+              panel.RemoteFor(third).Section.Visibility == Visibility.Collapsed,
+            $"turning {other.DisplayName()} on saves it and shows its machine's card alone", string.Join(",", project.PackagePlatforms));
+        // The third on too: both cards; then off again.
+        panel.ToggleFor(third).IsOn = true;
+        yield return 2;
+        Check(Project.Open(projectFile).Build.Platforms.Count == 3 && panel.RemoteFor(third).Section.Visibility == Visibility.Visible &&
+              panel.RemoteFor(other).Section.Visibility == Visibility.Visible,
+            "every platform on shows a card for each other one", string.Join(",", project.PackagePlatforms));
+        panel.ToggleFor(third).IsOn = false;
+        yield return 2;
 
-        // No other machine: this machine's package built, the other's refused.
+        // No machine for it: this machine's package built, the other's refused.
         PackageResult? first = shell.Build();
+        string card = BuildSettingsPanel.RemoteCardTitle(other);
         Check(first is { Succeeded: true } && Directory.Exists(project.PackageFolderFor(here)) &&
-              Log(shell).Contains($"Can't build: the {other} package is built on another machine: set it in Build Settings' Other Machine",
-                  StringComparison.Ordinal),
-            "with no other machine, this machine's package builds and the other's is refused, saying why");
+              Log(shell).Contains($"Can't build: the {other.DisplayName()} package is built on a {other.DisplayName()} machine: " +
+                                  $"set it in Build Settings' {card}", StringComparison.Ordinal),
+            "with no machine for the other platform, this machine's package builds and the other's is refused, saying why");
 
-        // The other machine: this one ("local"), its projects in the check's folder.
+        // A machine: this one ("local"), its projects in the check's folder,
+        // set as the machine for this platform's packages, which no card shows.
         string editor = $"\"{Environment.ProcessPath}\" --managed-dir \"{Path.GetDirectoryName(GameBuilder.EngineAssembly())}\"";
-        shell.SetRemoteMachine("local", editor);
-        shell.Settings.RemoteMachine!.Folder = builds;
-        string status = shell.CheckRemoteMachine();
-        Check(status == $"Connected: local builds {here} packages with this same Crucible build.", "Check Connection finds this same build", status);
-        Check(panel.RemoteHostField.Text == "local" && panel.RemoteEditorField.Text == editor,
-            "the section shows the machine set", panel.RemoteEditorField.Text);
+        SetLocal(shell, here, editor, builds);
+        string status = shell.CheckRemoteMachine(here);
+        Check(status == $"Connected: local builds {here.DisplayName()} packages with this same Crucible build.", "Check Connection finds this same build", status);
+        // The same machine set for the other platform: its card shows it, and Check Connection says it's the wrong one.
+        SetLocal(shell, other, editor, builds);
+        Check(panel.RemoteFor(other).Host.Text == "local" && panel.RemoteFor(other).Editor.Text == editor &&
+              panel.RemoteFor(third).Host.Text.Length == 0,
+            "the platform's card shows the machine set, and only that one", panel.RemoteFor(other).Editor.Text);
+        status = shell.CheckRemoteMachine(other);
+        Check(status == $"local is {here.DisplayName()}, not {other.DisplayName()}: set a {other.DisplayName()} machine.",
+            "Check Connection says a machine is of another platform than its card's", status);
         // One answering with another build, refused.
-        shell.SetRemoteMachine("local", $"echo crucible-build 0123456789abcdef {here}");
-        status = shell.CheckRemoteMachine();
+        shell.SetRemoteMachine(here, "local", $"echo crucible-build 0123456789abcdef {here}");
+        status = shell.CheckRemoteMachine(here);
         Check(status.Contains("has another Crucible build (0123456789abcdef", StringComparison.Ordinal), "another build is refused", status);
         PackageResult? otherBuild = shell.BuildRemote(here, Path.Combine(folder, "remote-refused"));
         Check(otherBuild is { Succeeded: false } && otherBuild.Errors[0].Contains("build the same engine there", StringComparison.Ordinal),
             "a build on a machine with another Crucible build is refused", string.Join("; ", otherBuild?.Errors ?? []));
-        shell.SetRemoteMachine("local", editor);
-        shell.Settings.RemoteMachine!.Folder = builds;
+        SetLocal(shell, here, editor, builds);
         // A machine of this platform, asked for the other's.
         PackageResult? wrong = shell.BuildRemote(other);
-        Check(wrong is { Succeeded: false } && wrong.Errors[0].Contains($"is {here}, not {other}", StringComparison.Ordinal),
+        Check(wrong is { Succeeded: false } && wrong.Errors[0].Contains($"is {here.DisplayName()}, not {other.DisplayName()}", StringComparison.Ordinal),
             "a machine of another platform than asked is refused", string.Join("; ", wrong?.Errors ?? []));
+        shell.SetRemoteMachine(other, "", "");
 
         // Built there: sent, built without a GPU, brought back, run.
         string package = Path.Combine(folder, "remote-package");
@@ -157,7 +174,7 @@ internal sealed class RemoteChecks : GameSystem
         Check(!sent.Contains("Sending 0 files", StringComparison.Ordinal) && Count(Log(shell), "files changed since the last build") == sentBefore + 1,
             "the first build sends the project", sent);
         string remoteProject = Directory.GetDirectories(builds).Single();
-        Check(!Directory.Exists(Path.Combine(remoteProject, "Build", "Linux")) && File.Exists(Path.Combine(remoteProject, RemoteBuild.SyncFile)) &&
+        Check(!Directory.Exists(Path.Combine(remoteProject, "Build", here.ToString())) && File.Exists(Path.Combine(remoteProject, RemoteBuild.SyncFile)) &&
               !File.Exists(Path.Combine(remoteProject, "Cache", "stamps.json.never")) && Directory.Exists(Path.Combine(remoteProject, "Cache")),
             "there, the project keeps its own Cache and the list of what was sent");
 
@@ -187,23 +204,44 @@ internal sealed class RemoteChecks : GameSystem
         // A real other machine, when given: the other platform's package built there.
         if (_otherHost is not null && _otherEditor is not null)
         {
-            shell.SetRemoteMachine(_otherHost, _otherEditor);
-            status = shell.CheckRemoteMachine();
-            Check(status.StartsWith($"Connected: {_otherHost} builds {other} packages", StringComparison.Ordinal),
+            // Its platform is whichever it says, of the two others.
+            shell.SetRemoteMachine(other, _otherHost, _otherEditor);
+            PackagePlatform target = shell.CheckRemoteMachine(other).Contains($"is {third.DisplayName()}, not", StringComparison.Ordinal) ? third : other;
+            if (target != other)
+            {
+                shell.SetRemoteMachine(other, "", "");
+                shell.SetRemoteMachine(target, _otherHost, _otherEditor);
+            }
+            status = shell.CheckRemoteMachine(target);
+            Check(status.StartsWith($"Connected: {_otherHost} builds {target.DisplayName()} packages", StringComparison.Ordinal),
                 $"{_otherHost} is reached and has this same build", status);
-            PackageResult? real = shell.BuildRemote(other);
-            string executable = Path.Combine(project.PackageFolderFor(other), "Walker" + (other == PackagePlatform.Windows ? ".exe" : ""));
+            PackageResult? real = shell.BuildRemote(target);
+            string executable = Path.Combine(project.PackageFolderFor(target), "Walker" + (target == PackagePlatform.Windows ? ".exe" : ""));
             Check(real is { Succeeded: true } && File.Exists(executable) &&
-                  File.Exists(Path.Combine(project.PackageFolderFor(other), "Data", Cooker.ArchiveName)),
-                $"the {other} package is built on {_otherHost} and brought back", string.Join("; ", real?.Errors ?? []));
-            shell.SetRemoteMachine("local", editor);
-            shell.Settings.RemoteMachine!.Folder = builds;
+                  File.Exists(Path.Combine(project.PackageFolderFor(target), "Data", Cooker.ArchiveName)),
+                $"the {target.DisplayName()} package is built on {_otherHost} and brought back", string.Join("; ", real?.Errors ?? []));
+            shell.SetRemoteMachine(target, "", "");
         }
-        panel.CheckConnectionButton.Focus();
+        panel.RemoteFor(other).CheckConnectionButton.Focus();
         yield return 2;
         V.Save(shell.Main.Surface, Path.Combine(folder, "remote.png"));
-        shell.SetRemoteMachine("", "");
+        ForgetMachines(shell);
         yield return 2;
+    }
+
+    // "local" as the machine for a platform, its projects in the check's folder.
+    private static void SetLocal(Shell shell, PackagePlatform platform, string editor, string builds)
+    {
+        shell.SetRemoteMachine(platform, "local", editor);
+        shell.Settings.RemoteMachines[platform].Folder = builds;
+    }
+
+    private static void ForgetMachines(Shell shell)
+    {
+        foreach (PackagePlatform platform in Enum.GetValues<PackagePlatform>())
+        {
+            shell.SetRemoteMachine(platform, "", "");
+        }
     }
 
     private static string Log(Shell shell) => shell.LogPanel is { } log ? string.Join("\n", log.Lines) : "";

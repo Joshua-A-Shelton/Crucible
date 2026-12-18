@@ -58,25 +58,31 @@ Build Settings' **Configuration**:
 Shipping packages need the engine's shipping build (`cmake --preset
 shipping`); Build says how to make it if it's missing.
 
-## 12.4 Both platforms
+## 12.4 Other platforms
 
 A package is built for one platform at a time, because it needs that
-platform's launcher and C++ compiler. To build the other platform's from
-one machine, Build Settings' **Platforms** row ticks both, and its
-**Other Machine** section names a machine of the other platform:
+platform's launcher and C++ compiler (and, for macOS, Apple's shader
+compiler). To build the others' from one machine, tick them in Build
+Settings' **Platforms** (Linux, Windows, macOS). Each other platform
+ticked gets a card under it, **Windows Machine**, **macOS Machine** or
+**Linux Machine**, naming a machine of that platform:
 
-- an SSH host, as your OpenSSH config knows it;
+- an SSH host, as your OpenSSH config knows it (a Mac needs Remote Login
+  turned on in its Sharing settings);
 - `wsl`, for WSL on this Windows PC (so any Windows PC can build Linux
   packages);
 - with the Crucible editor there, and a folder for projects.
 
-Build then sends the project there (only what changed since last time,
-by content hash, as a `tar` stream; never `Cache/` or `Build/`), runs
-Build there **without a GPU**, and brings the package back. Its output
-joins the Log, marked with the host. Both machines must have **the same
-Crucible build**: a hash of the engine's sources made at every engine
-build, checked before anything is sent. **Check Connection** tests it
-all.
+The machines are the editor's settings, not the project's, so each
+person sets their own. Build makes this machine's package here and each
+other one on its machine, one after another: it sends the project there
+(only what changed since last time, by content hash, as a `tar` stream;
+never `Cache/` or `Build/`), runs Build there **without a GPU**, and
+brings the package back. Its output joins the Log, marked with the
+host. Every machine must have **the same Crucible build**: a hash of
+the engine's sources made at every engine build, checked before
+anything is sent. A card's **Check Connection** tests it all, and that
+the machine is of the card's platform.
 
 A Linux package copied to Windows loses its files' executable bits:
 ship Linux packages from Linux, or set the bits in the store's upload
@@ -92,7 +98,8 @@ tool.
 | Scenes, Always Include | What's cooked (chapter 5, §5.5); the first scene is the start |
 
 The **player data folder** is `~/.local/share/<Game>/` on Linux (or
-`$XDG_DATA_HOME`) and `%LOCALAPPDATA%\<Game>\` on Windows. It holds the
+`$XDG_DATA_HOME`), `%LOCALAPPDATA%\<Game>\` on Windows, and
+`~/Library/Application Support/<Game>/` on macOS. It holds the
 log (`<Game>.log` and the run before's), saves (`Saves/`), input
 bindings (`Input.json`), and mods (`Mods/`, `Mods.json`).
 

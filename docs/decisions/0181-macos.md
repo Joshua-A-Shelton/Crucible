@@ -187,6 +187,39 @@ Windows and Linux as it lands, and on a Mac when one is at hand:
     Mach headers. Not checked: SDL's Metal view with Slag's swapchain,
     and a crash report on macOS.
 
+- **2026-12-18, step 4, the editor.**
+  - `PackagePlatform.MacOS` ("macOS" in the editor, `Build/MacOS/` for
+    its packages), settled by the owner. The editor packages for the
+    platform it runs on with `osx-arm64` on macOS.
+  - Remote builds: a machine for each other platform (the owner's
+    choice, over keeping one Other Machine), so a Linux editor builds
+    Windows and macOS packages in one Build. `EditorSettings.RemoteMachines`
+    holds them by platform; Build Settings shows a card for each other
+    platform ticked ("Windows Machine", "macOS Machine", "Linux Machine",
+    placeholders), and Check Connection also says when a machine is of
+    another platform. Settings from before keep their one machine as the
+    other of Linux and Windows. The platform toggles stack, as three
+    don't fit side by side. A Mac is reached over SSH (Remote Login);
+    its `tar` is bsdtar, which reads the pax archives sent.
+  - The NativeAOT link: Apple's linker has no `--start-group` and needs
+    none (it searches every library until nothing is left to resolve), so
+    the group is Linux's; debug information goes to a `.dSYM` beside the
+    executable (`xcrun dsymutil`, then `strip -S`) as Linux's goes to a
+    `.debug` file. The Steamworks library is `osx/libsteam_api.dylib`.
+  - The system: Open in Default App and Show in Folder use `open` and
+    `open -R` (a kind no app claims opens in the default text editor, as
+    Crucible's own kinds are text); the trash is `NSFileManager`'s, through
+    the Objective-C runtime, so Finder's Put Back restores a project and
+    nothing asks for permission, as scripting Finder would. File dialogs
+    were SDL's already.
+  - Checks: on macOS the start screen's Delete Project check cancels, as
+    on Windows (the Trash is the user's own); the mods check moves the
+    home folder, as macOS's player data is under it.
+  - Checked without a Mac: the suites on Linux and Windows, including
+    the remote check's three-platform cards and a new test for the
+    settings. Not checked: anything on a Mac (the link, `dsymutil`, the
+    trash, `open`), and a remote build to or from one.
+
 ## Consequences
 
 - CLAUDE.md's "No platforms beyond Slag's" and ADR 0008 now include

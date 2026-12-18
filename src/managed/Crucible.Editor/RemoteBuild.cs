@@ -13,8 +13,9 @@ namespace Crucible.Editor;
 /// without a GPU; and the package brought back where Build would have put
 /// it here. The machine is reached with the user's own OpenSSH and keys
 /// (or WSL, or this machine for the checks); what crosses is tar streams,
-/// which Linux and Windows 10+ both have, and the Crucible editor there does
-/// the rest.
+/// which Linux, Windows 10+, and macOS all have (macOS's is bsdtar, which
+/// reads the pax archives sent), and the Crucible editor there does the
+/// rest.
 /// </summary>
 /// <remarks>
 /// There, each project has a folder of its own in the machine's
@@ -67,7 +68,7 @@ internal sealed class RemoteBuild(RemoteMachine machine, Action<string> log)
         }
         if (there != platform)
         {
-            return Failed($"the other machine ({machine.Host}) is {there}, not {platform}");
+            return Failed($"the other machine ({machine.Host}) is {there.DisplayName()}, not {platform.DisplayName()}");
         }
         if (build != CrucibleVersion.Build)
         {
@@ -103,7 +104,7 @@ internal sealed class RemoteBuild(RemoteMachine machine, Action<string> log)
 
         // Built there, without a GPU.
         string package = Join(remote, "Build", "Package");
-        log($"Building {project.Name} for {platform} on {machine.Host}…");
+        log($"Building {project.Name} for {platform.DisplayName()} on {machine.Host}…");
         (int buildCode, byte[] built, string buildError) = Run(
             $"{machine.Editor} --no-gpu --project {Quote(Join(remote, Path.GetFileName(project.ProjectFilePath)))} --build {Quote(package)}");
         string[] lines = [.. (Encoding.UTF8.GetString(built) + buildError).Split('\n').Select(line => line.TrimEnd('\r'))

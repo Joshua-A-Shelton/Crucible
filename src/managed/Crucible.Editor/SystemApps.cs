@@ -29,6 +29,16 @@ internal static class SystemApps
                     Process.Start(new ProcessStartInfo(file) { UseShellExecute = true, Verb = "openas" })?.Dispose();
                 }
             }
+            else if (OperatingSystem.IsMacOS())
+            {
+                // A kind no app claims (a .crstyle) fails at once; Crucible's
+                // own kinds are text, so the default text editor instead.
+                using Process? opened = Process.Start(new ProcessStartInfo("open") { ArgumentList = { file }, UseShellExecute = false });
+                if (opened is not null && opened.WaitForExit(2000) && opened.ExitCode != 0)
+                {
+                    Process.Start(new ProcessStartInfo("open") { ArgumentList = { "-t", file }, UseShellExecute = false })?.Dispose();
+                }
+            }
             else
             {
                 Start("xdg-open", file);
@@ -49,6 +59,12 @@ internal static class SystemApps
             {
                 // Explorer takes "/select," and the path as one argument.
                 Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{file}\"") { UseShellExecute = false })?.Dispose();
+                return;
+            }
+            if (OperatingSystem.IsMacOS())
+            {
+                // Finder, the file selected.
+                Process.Start(new ProcessStartInfo("open") { ArgumentList = { "-R", file }, UseShellExecute = false })?.Dispose();
                 return;
             }
             // The freedesktop file manager interface selects the file (Files, Dolphin, Thunar, Nemo...); without

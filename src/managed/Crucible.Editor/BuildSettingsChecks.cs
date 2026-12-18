@@ -197,7 +197,7 @@ internal sealed class BuildSettingsChecks : GameSystem
         yield return 2;
         Project aot = Project.Open(projectFile);
         Check(aot.Build.Runtime == PackageRuntime.NativeAot && !panel.ReadyToRunToggle.IsEnabled &&
-              aot.PackageFolder.EndsWith(Path.Combine("Build", OperatingSystem.IsWindows() ? "Windows" : "Linux", "AOT-Development"),
+              aot.PackageFolder.EndsWith(Path.Combine("Build", Project.ThisPlatform.ToString(), "AOT-Development"),
                   StringComparison.Ordinal),
             "choosing NativeAOT is saved, greys out ReadyToRun, and builds into AOT(-Development)", aot.PackageFolder);
         panel.RuntimeChoice.SelectedIndex = 0;

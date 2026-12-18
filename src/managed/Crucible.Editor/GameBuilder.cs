@@ -346,11 +346,11 @@ public sealed partial class GameBuilder
     }
 
     /// <summary>
-    /// "win-x64", "win-arm64", "linux-x64", or "linux-arm64": the only platform
-    /// a package is made for is the one the editor runs on.
+    /// "win-x64", "win-arm64", "linux-x64", "linux-arm64", or "osx-arm64": the
+    /// only platform a package is made for is the one the editor runs on.
     /// </summary>
     public static string RuntimeIdentifier =>
-        (OperatingSystem.IsWindows() ? "win-" : "linux-")
+        (OperatingSystem.IsWindows() ? "win-" : OperatingSystem.IsMacOS() ? "osx-" : "linux-")
         + (RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64");
 
     /// <summary>

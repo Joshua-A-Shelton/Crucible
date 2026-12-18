@@ -23,8 +23,8 @@ step is a command run there:
 3. Run Build there.
 4. Bring the package back.
 
-Both Linux and Windows 10+ ship `tar`, so files travel as one tar
-stream through ssh, in either direction, without anything else installed.
+Linux, Windows 10+, and macOS all ship `tar`, so files travel as one tar
+stream through ssh, in any direction, without anything else installed.
 
 ## The same engine on both sides
 

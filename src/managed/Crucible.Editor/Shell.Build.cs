@@ -95,15 +95,17 @@ internal sealed partial class Shell
             }
             else
             {
-                there = BuildRemote(platform);
+                // The first that failed is the one shown, else the last.
+                PackageResult? remote = BuildRemote(platform);
+                there = there is { Succeeded: false } ? there : remote;
             }
         }
         return here ?? there;
     }
 
     /// <summary>
-    /// Builds the project's package for <paramref name="platform"/>, the other
-    /// machine's, there (ADR 0146), into <paramref name="folder"/> here (its
+    /// Builds the project's package for <paramref name="platform"/> on that
+    /// platform's machine (ADR 0146, 0181), into <paramref name="folder"/> here (its
     /// <see cref="Project.PackageFolderFor"/> by default), waiting for it.
     /// </summary>
     internal PackageResult? BuildRemote(PackagePlatform platform, string? folder = null)
@@ -114,12 +116,13 @@ internal sealed partial class Shell
             return null;
         }
         folder = Path.GetFullPath(folder ?? project.PackageFolderFor(platform));
-        if (Settings.RemoteMachine is not { } machine)
+        if (Settings.RemoteMachines.GetValueOrDefault(platform) is not { } machine)
         {
             return Built(project, new PackageResult(false, folder,
-                [$"the {platform} package is built on another machine: set it in Build Settings' Other Machine"], null, 0), platform);
+                [$"the {platform.DisplayName()} package is built on a {platform.DisplayName()} machine: set it in Build Settings' {BuildSettingsPanel.RemoteCardTitle(platform)}"],
+                null, 0), platform);
         }
-        Log($"Building {project.Name} for {platform} on {machine.Host}, into {folder}…");
+        Log($"Building {project.Name} for {platform.DisplayName()} on {machine.Host}, into {folder}…");
         return Built(project, new RemoteBuild(machine, Log).Package(project, platform, folder), platform);
     }
 
@@ -140,7 +143,7 @@ internal sealed partial class Shell
         {
             Log(result.Cook is { } cook
                 ? $"Built {project.Name}: {cook.AssetCount} assets, {result.Size / 1024.0 / 1024.0:0.0} MiB in all, into {result.Folder}"
-                : $"Built {project.Name} for {platform} on the other machine: {result.Size / 1024.0 / 1024.0:0.0} MiB in all, into {result.Folder}");
+                : $"Built {project.Name} for {platform.DisplayName()} on its machine: {result.Size / 1024.0 / 1024.0:0.0} MiB in all, into {result.Folder}");
         }
         else
         {

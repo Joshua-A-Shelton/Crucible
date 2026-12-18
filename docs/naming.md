@@ -2262,6 +2262,9 @@ are marked as such.
 | `Shell.BuildRemote`, `SetRemoteMachine`, `CheckRemoteMachine` (added while building) | Methods | Building there; the machine set and checked |
 | `RemoteBuildTests`; `RemoteChecks`, `check-remote`, `other-host=`, `other-editor=`, `launcher.jit.remote` | Tests | Remote builds |
 
+With macOS (ADR 0181), `EditorSettings.RemoteMachine` and the "Other
+Machine" section became a machine for each platform (see "macOS" below).
+
 ## Adaptive sound timing (2026-12-02, ADR 0147)
 
 Names proposed before building and approved to build as drafted
@@ -2954,3 +2957,6 @@ while building.
 | Added while building: `CRUCIBLE_INSTALL_APPLE` | Build | The install script's macOS switch |
 | `GraphicsBackend.Metal`, `--backend metal` (owner-settled 2026-12-18) | The Metal backend in C#, the core, and the launchers' option | Slag's `Backend::Metal` |
 | Added while building: `crucible.metal_view`; `otherBackend`, `toGraphicsBackend` (Render.cpp); `threadId` (Crash.cpp) | Core internals | A window's SDL Metal view property; backend helpers; the crash handler's thread ID |
+| `PackagePlatform.MacOS`, shown as "macOS" (owner-settled 2026-12-18) | Package platform: project files' `Platforms`, `Build/MacOS/…`, the Platforms row's toggle | macOS packages |
+| One machine per other platform (owner's choice 2026-12-18); placeholders: `EditorSettings.RemoteMachines` (the settings file's `RemoteMachines`, by platform), and the cards "Linux Machine", "Windows Machine", "macOS Machine" | Setting, Build Settings cards | Replaces `RemoteMachine` and "Other Machine" (ADR 0146); an old setting is read as the other of Linux and Windows's |
+| Added while building: `PackagePlatforms.DisplayName`; `BuildSettingsPanel.RemoteCard` (`Section`, `Host`, `Editor`, `CheckConnectionButton`, `Status`), `RemoteFor`, `RemoteCardTitle`, `ToggleFor`, `PlatformToggles`, `MacOSToggle`; `SetRemoteMachine` and `CheckRemoteMachine` taking a platform; `ProjectTrash.MoveToMacTrash`; the test "Each platform keeps its own machine and the old one is the other platform's" | Editor, tests | The pieces around them |

@@ -110,18 +110,27 @@ public partial class BuildSettings
     public uint SteamAppId;
 
     /// <summary>
-    /// The platforms Build makes packages for (ADR 0146): this machine's
-    /// here, the other's on the other machine (the editor's settings). Empty:
-    /// this machine's alone.
+    /// The platforms Build makes packages for (ADR 0146, 0181): this
+    /// machine's here, each other one on its machine (the editor's
+    /// settings). Empty: this machine's alone.
     /// </summary>
     public List<PackagePlatform> Platforms = [];
 }
 
-/// <summary>A package's platform (ADR 0146).</summary>
+/// <summary>A package's platform (ADR 0146; macOS, ADR 0181).</summary>
 public enum PackagePlatform
 {
     Linux,
     Windows,
+    MacOS,
+}
+
+/// <summary>Platforms as people read them.</summary>
+public static class PackagePlatforms
+{
+    /// <summary>The platform's name in the editor: "Linux", "Windows", "macOS".</summary>
+    public static string DisplayName(this PackagePlatform platform) =>
+        platform == PackagePlatform.MacOS ? "macOS" : platform.ToString();
 }
 
 /// <summary>
@@ -243,7 +252,8 @@ public sealed class Project
         (Build.Configuration == PackageConfiguration.Development ? "-Development" : ""));
 
     /// <summary>The platform the editor runs on: the one it packages for itself.</summary>
-    public static PackagePlatform ThisPlatform => OperatingSystem.IsWindows() ? PackagePlatform.Windows : PackagePlatform.Linux;
+    public static PackagePlatform ThisPlatform => OperatingSystem.IsWindows() ? PackagePlatform.Windows
+        : OperatingSystem.IsMacOS() ? PackagePlatform.MacOS : PackagePlatform.Linux;
 
     /// <summary>The platforms Build makes packages for: the build settings', or this one.</summary>
     public IReadOnlyList<PackagePlatform> PackagePlatforms => Build.Platforms.Count > 0 ? [.. Build.Platforms.Distinct()] : [ThisPlatform];

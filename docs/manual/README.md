@@ -75,7 +75,7 @@ works as a whole. These chapters cover the rest:
     material shaders and shading models, materials from code, the render
     steps and adding your own.
 12. [Packaging and shipping](packaging-and-shipping.md): Build, JIT and
-    NativeAOT, Shipping and Development, both platforms, the game's
+    NativeAOT, Shipping and Development, other platforms, the game's
     identity, releases, updates and DLC, stores and Steam.
 13. [Mods](mods.md): what mods can do, taking them, how they load, a mod
     menu, mod kits and mod projects.

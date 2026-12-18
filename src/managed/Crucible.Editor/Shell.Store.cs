@@ -47,17 +47,24 @@ internal sealed partial class Shell
         return true;
     }
 
-    /// <summary>Sets the other machine (ADR 0146), kept in the editor's settings; an empty host forgets it.</summary>
-    internal void SetRemoteMachine(string host, string editor)
+    /// <summary>Sets the machine building <paramref name="platform"/>'s packages (ADR 0146, 0181), kept in the editor's settings; an empty host forgets it.</summary>
+    internal void SetRemoteMachine(PackagePlatform platform, string host, string editor)
     {
-        Settings.RemoteMachine = host.Length == 0 ? null
-            : new RemoteMachine
+        if (host.Length == 0)
+        {
+            Settings.RemoteMachines.Remove(platform);
+        }
+        else
+        {
+            Settings.RemoteMachines[platform] = new RemoteMachine
             {
                 Host = host,
                 Editor = editor,
                 // Its folder kept for the same machine; another starts at the default.
-                Folder = Settings.RemoteMachine is { } old && old.Host == host ? old.Folder : RemoteMachine.DefaultFolder,
+                Folder = Settings.RemoteMachines.GetValueOrDefault(platform) is { } old && old.Host == host
+                    ? old.Folder : RemoteMachine.DefaultFolder,
             };
+        }
         SaveSettings();
         if (_open.GetValueOrDefault("BuildSettings") is BuildSettingsPanel panel)
         {
@@ -65,16 +72,17 @@ internal sealed partial class Shell
         }
     }
 
-    /// <summary>Asks the other machine which Crucible it has (ADR 0146); says what it found.</summary>
-    internal string CheckRemoteMachine()
+    /// <summary>Asks the machine building <paramref name="wanted"/>'s packages which Crucible it has (ADR 0146); says what it found.</summary>
+    internal string CheckRemoteMachine(PackagePlatform wanted)
     {
-        if (Settings.RemoteMachine is not { } machine)
+        if (Settings.RemoteMachines.GetValueOrDefault(wanted) is not { } machine)
         {
-            return "No other machine is set: its host, and its Crucible editor there.";
+            return $"No {wanted.DisplayName()} machine is set: its host, and its Crucible editor there.";
         }
         (string? build, PackagePlatform platform, string? problem) = new RemoteBuild(machine, Log).Identify();
         return problem is not null ? $"Can't reach {machine.Host}: {problem}"
-            : build != CrucibleVersion.Build ? $"{machine.Host} ({platform}) has another Crucible build ({build}; this is {CrucibleVersion.Build}): build the same engine there."
-            : $"Connected: {machine.Host} builds {platform} packages with this same Crucible build.";
+            : platform != wanted ? $"{machine.Host} is {platform.DisplayName()}, not {wanted.DisplayName()}: set a {wanted.DisplayName()} machine."
+            : build != CrucibleVersion.Build ? $"{machine.Host} ({platform.DisplayName()}) has another Crucible build ({build}; this is {CrucibleVersion.Build}): build the same engine there."
+            : $"Connected: {machine.Host} builds {platform.DisplayName()} packages with this same Crucible build.";
     }
 }

@@ -218,8 +218,10 @@ Building a game **cooks** its assets into one archive, `Game.crpak`:
 4. For each scene, the archive also lists every asset it reaches, which
    is what `Scene.LoadAsync` acquires before adding the scene.
 
-One archive serves both platforms, since cooking doesn't depend on the
-operating system. The editor's `--cook <folder>` cooks without a window,
+Cooking doesn't depend on the operating system, except for shaders: an
+archive holds the shader formats its editor imports (SPIR-V on Linux,
+DXIL and SPIR-V on Windows, metallibs on macOS), so each platform's
+package is cooked on a machine of that platform (§12.4). The editor's `--cook <folder>` cooks without a window,
 for build machines.
 
 ### Patches and DLC

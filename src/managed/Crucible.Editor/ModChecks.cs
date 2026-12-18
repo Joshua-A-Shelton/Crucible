@@ -218,10 +218,13 @@ internal sealed class ModChecks : GameSystem
 
         // Played: the mod in the player data folder.
         string player = Path.Combine(folder, "mods-player");
-        _dataVariable = OperatingSystem.IsWindows() ? "LOCALAPPDATA" : "XDG_DATA_HOME";
+        // macOS's player data is under the home folder's Library (ADR 0181),
+        // so there the home moves, put back when the check ends.
+        _dataVariable = OperatingSystem.IsWindows() ? "LOCALAPPDATA" : OperatingSystem.IsMacOS() ? "HOME" : "XDG_DATA_HOME";
         _dataBefore = Environment.GetEnvironmentVariable(_dataVariable);
         Environment.SetEnvironmentVariable(_dataVariable, player);
-        string installed = Path.Combine(player, "Walker", "Mods", "BigRocks");
+        string installed = Path.Combine(player, OperatingSystem.IsMacOS() ? Path.Combine("Library", "Application Support") : "",
+            "Walker", "Mods", "BigRocks");
         Directory.CreateDirectory(installed);
         foreach (string file in Directory.EnumerateFiles(modOut))
         {
