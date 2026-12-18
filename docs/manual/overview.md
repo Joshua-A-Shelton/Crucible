@@ -33,14 +33,19 @@ goals; this manual is part of it.
 ## 1.2 Platforms
 
 - **Games** run on Windows and Linux, on x64. Steam Deck (Linux) is an
-  explicit target. ARM64 compiles but isn't supported yet.
+  explicit target. ARM64 compiles but isn't supported yet, except on
+  Macs.
+- **macOS** (macOS 26 or later, on Apple silicon) is planned for games
+  and the editor alike, and is being ported, but it hasn't run on a Mac
+  yet: until it has, treat it as not working (ADR 0181).
 - **The editor** runs on Windows and Linux with exact feature parity:
-  no editor feature exists on one platform and not the other. The only
-  exceptions are integrations with outside tools that exist on just one
-  platform.
-- **Graphics** go through Slag, which drives Direct3D 12 on Windows and
-  Vulkan on both. Consoles are kept possible by the design but aren't
-  worked on, and public code never names them.
+  no editor feature exists on one platform and not the other, and macOS
+  joins under the same rule. The only exceptions are integrations with
+  outside tools that exist on just one platform.
+- **Graphics** go through Slag, which drives Direct3D 12 on Windows,
+  Vulkan on Windows and Linux, and Metal on macOS. Consoles are kept
+  possible by the design but aren't worked on, and public code never
+  names them.
 
 ## 1.3 The layers
 

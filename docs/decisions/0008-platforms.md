@@ -1,6 +1,7 @@
 # 0008 — Platforms
 
-**Status:** Accepted (2026-10-24).
+**Status:** Accepted (2026-10-24). Amended by ADR 0181 (2026-12-18):
+macOS on Apple silicon, for games and the editor.
 
 ## Context
 

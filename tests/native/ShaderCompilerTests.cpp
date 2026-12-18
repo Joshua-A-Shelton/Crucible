@@ -165,13 +165,12 @@ TEST_CASE("Material shaders describe their materials and get entry points for th
             public float4 tint = float4(1, 0.5, 0.25, 1);
             public TextureSlot albedo;
             public float roughness = 0.75;
-            public float weights[3] = { 1, 2, 3 };
             public uint flags;
             public typealias Shading = ToonShading;
             public SurfaceData surface(SurfaceInput input)
             {
                 SurfaceData s = SurfaceData.defaults(input);
-                s.albedo = tint.rgb * albedo.sample(input.uv0, float4(1, 1, 1, 1)).rgb * weights[1];
+                s.albedo = tint.rgb * albedo.sample(input.uv0, float4(1, 1, 1, 1)).rgb;
                 s.roughness = roughness;
                 return s;
             }
@@ -195,10 +194,10 @@ TEST_CASE("Material shaders describe their materials and get entry points for th
     const std::vector<uint8_t> types = materialTypes(*shader.value());
     REQUIRE(types.size() > 8);
     REQUIRE(at<uint32_t>(types, 0) == 1); // NotAMaterial isn't one
-    REQUIRE(at<uint32_t>(types, 4) == 5);
+    REQUIRE(at<uint32_t>(types, 4) == 4);
     const auto type = at<assets::MaterialTypeInfo>(types, 8);
     CHECK(nameAt(types, type.nameOffset, type.nameLength) == "Brick");
-    CHECK(type.size == 40); // packed as a structured buffer element
+    CHECK(type.size == 28); // packed as a structured buffer element
     const size_t parametersAt = 8 + sizeof(assets::MaterialTypeInfo);
     auto parameter = [&](uint32_t i) {
         return at<assets::MaterialParameter>(types, parametersAt + i * sizeof(assets::MaterialParameter));
@@ -208,11 +207,9 @@ TEST_CASE("Material shaders describe their materials and get entry points for th
     CHECK(parameter(1).kind == assets::MaterialParameterKind::Texture);
     CHECK(parameter(1).offset == 16);
     CHECK(parameter(2).offset == 20);
-    CHECK(parameter(3).arrayLength == 3);
-    CHECK(parameter(3).arrayStride == 4);
+    CHECK(parameter(3).kind == assets::MaterialParameterKind::Uint);
     CHECK(parameter(3).offset == 24);
-    CHECK(parameter(4).kind == assets::MaterialParameterKind::Uint);
-    CHECK(parameter(4).offset == 36);
+    CHECK(parameter(3).arrayLength == 0);
 
     // Defaults from the initializers; zero where there is none.
     const size_t defaults = type.defaultsOffset;
@@ -220,7 +217,6 @@ TEST_CASE("Material shaders describe their materials and get entry points for th
     CHECK(at<float>(types, defaults + 8) == 0.25f);
     CHECK(at<uint32_t>(types, defaults + 16) == 0); // the texture
     CHECK(at<float>(types, defaults + 20) == 0.75f);
-    CHECK(at<float>(types, defaults + 24 + 2 * 4) == 3.0f);
     destroyCompiledShader(shader.value());
 }
 
@@ -266,6 +262,24 @@ TEST_CASE("Material parameters refuse what they can't hold")
                                                            CRUCIBLE_SHADER_LIBRARY_DIR, "spirv");
     CHECK(shader.status() == Status::InvalidData);
     CHECK(error().find("Bad.on") != std::string::npos);
+}
+
+TEST_CASE("Material parameters can't be arrays while Metal can't load them")
+{
+    Result<CompiledShader*> shader = compileMaterialShader("Bad.slang", R"(
+        import crucible.material;
+        public struct Bad : IMaterial
+        {
+            public float weights[3];
+            public typealias Shading = PbrShading;
+            public SurfaceData surface(SurfaceInput input) { return SurfaceData.defaults(input); }
+            public PbrData shading(SurfaceInput input) { return PbrData.defaults(); }
+        }
+    )",
+                                                           CRUCIBLE_SHADER_LIBRARY_DIR, "spirv");
+    CHECK(shader.status() == Status::InvalidData);
+    CHECK(error().find("Bad.weights") != std::string::npos);
+    CHECK(error().find("can't be arrays") != std::string::npos);
 }
 
 TEST_CASE("Material parameters carry the Inspector's hints from their attributes")

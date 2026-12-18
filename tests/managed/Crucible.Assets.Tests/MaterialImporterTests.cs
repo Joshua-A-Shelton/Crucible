@@ -18,13 +18,12 @@ public class MaterialImporterTests
             public float4 tint = float4(1, 0.5, 0.25, 1);
             public TextureSlot albedo;
             public float roughness = 0.75;
-            public float weights[3] = { 1, 2, 3 };
             public uint flags;
             public typealias Shading = ToonShading;
             public SurfaceData surface(SurfaceInput input)
             {
                 SurfaceData s = SurfaceData.defaults(input);
-                s.albedo = tint.rgb * albedo.sample(input.uv0, float4(1, 1, 1, 1)).rgb * weights[1];
+                s.albedo = tint.rgb * albedo.sample(input.uv0, float4(1, 1, 1, 1)).rgb;
                 s.roughness = roughness;
                 return s;
             }
@@ -72,7 +71,7 @@ public class MaterialImporterTests
           "AlphaMode": "Mask",
           "DoubleSided": true,
           "AlphaCutoff": 0.3,
-          "Values": { "roughness": 0.25, "weights": [4, 5, 6], "flags": 9 },
+          "Values": { "roughness": 0.25, "flags": 9 },
           "Textures": { "albedo": "TEXTURE" },
           "Outline": { "Width": 2.5, "Color": [0.2, 0.1, 0.05], "Tint": 0.5 }
         }
@@ -93,12 +92,11 @@ public class MaterialImporterTests
         await Assert.That(new Guid(info.Shader)).IsEqualTo(shader.Value);
         await Assert.That((info.Type, info.AlphaMode, info.DoubleSided, info.AlphaCutoff))
             .IsEqualTo((0u, AlphaMode.Mask, 1u, 0.3f));
-        await Assert.That(info.ParameterSize).IsEqualTo(40u);
-        float[] floats = MemoryMarshal.Cast<byte, float>(record.AsSpan((int)info.ParameterOffset, 36)).ToArray();
+        await Assert.That(info.ParameterSize).IsEqualTo(28u);
+        float[] floats = MemoryMarshal.Cast<byte, float>(record.AsSpan((int)info.ParameterOffset, 24)).ToArray();
         await Assert.That(floats[0]).IsEqualTo(1f);    // tint: the default
         await Assert.That(floats[5]).IsEqualTo(0.25f); // roughness
-        await Assert.That(string.Join(",", floats[6..9])).IsEqualTo("4,5,6");
-        await Assert.That(MemoryMarshal.Read<uint>(record.AsSpan((int)info.ParameterOffset + 36))).IsEqualTo(9u);
+        await Assert.That(MemoryMarshal.Read<uint>(record.AsSpan((int)info.ParameterOffset + 24))).IsEqualTo(9u);
         await Assert.That(info.TextureCount).IsEqualTo(1u);
         MaterialTexture slot = MemoryMarshal.Read<MaterialTexture>(record.AsSpan((int)info.TextureOffset));
         await Assert.That(slot.Offset).IsEqualTo(16u);
@@ -131,7 +129,6 @@ public class MaterialImporterTests
 
     [Test]
     [Arguments("\"Values\": { \"shininess\": 1 }", "has no parameter shininess")]
-    [Arguments("\"Values\": { \"weights\": [1, 2] }", "weights takes an array of 3")]
     [Arguments("\"Values\": { \"albedo\": 1 }", "albedo is a texture")]
     [Arguments("\"Values\": { \"flags\": -1 }", "flags takes whole numbers from 0")]
     [Arguments("\"Textures\": { \"roughness\": \"TEXTURE\" }", "roughness isn't a TextureSlot")]

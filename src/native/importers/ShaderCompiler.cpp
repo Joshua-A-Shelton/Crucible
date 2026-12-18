@@ -470,15 +470,16 @@ Status describeParameter(CompiledShader& shader, std::string_view typeName, slan
     auto refuse = [&](const char* why) {
         return fail("%.*s.%s: %s", static_cast<int>(typeName.size()), typeName.data(), field->getName(), why);
     };
+    // Slang's Metal output loads an array with one as_type cast, which
+    // Apple's compiler rejects, so arrays are refused on every backend and a
+    // material builds everywhere (ADR 0181; rechecked before every release).
+    // The rest of the array path stays for when they come back: arrayLength
+    // and arrayStride, C#'s inline arrays, the Inspector's fixed-length
+    // lists, and material files' arrays.
     if (type->getKind() == slang::TypeReflection::Kind::Array)
     {
-        out.arrayLength = static_cast<uint32_t>(type->getElementCount());
-        out.arrayStride = static_cast<uint32_t>(layout->getElementStride(SLANG_PARAMETER_CATEGORY_UNIFORM));
-        type = type->getElementType();
-        if (out.arrayLength == 0)
-        {
-            return refuse("arrays need a fixed length");
-        }
+        return refuse("material parameters can't be arrays yet, since Metal can't load them (ADR 0181); use a "
+                      "parameter for each element");
     }
     slang::TypeReflection* scalar = type;
     switch (type->getKind())
@@ -503,8 +504,7 @@ Status describeParameter(CompiledShader& shader, std::string_view typeName, slan
         }
         return refuse("a material's parameters can't hold structs other than TextureSlot");
     default:
-        return refuse("a material's parameters are 32-bit scalars, float vectors, float4x4, TextureSlot, and "
-                      "fixed-length arrays of them");
+        return refuse("a material's parameters are 32-bit scalars, float vectors, float4x4, and TextureSlot");
     }
     switch (scalar->getScalarType())
     {
@@ -640,7 +640,7 @@ Status describeHints(CompiledShader& shader, std::string_view typeName, Compiled
             }
             if (!number)
             {
-                return refuse(attribute->getName(), "needs a number (a scalar or an array of them)");
+                return refuse(attribute->getName(), "needs a number");
             }
             if (!(bounds[0] < bounds[1]))
             {

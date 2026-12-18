@@ -122,7 +122,11 @@ reimports its materials.
 
 A material shader is a `.slang` file in `Assets/`. Each struct in it that
 implements `IMaterial` is a material type; its fields are its
-parameters, and its field initializers their defaults.
+parameters, and its field initializers their defaults. A parameter is a
+32-bit number (`float`, `int`, `uint`; a `bool` is written as a `uint`),
+a float vector, a `float4x4`, or a `TextureSlot`. It can't be an array:
+Slang's Metal output can't load one yet (ADR 0181), so use a parameter
+for each element.
 
 **Editing it in the editor.** In the Assets panel, **Create > Shader**
 makes `New Shader.slang` in the folder (numbered if the name is taken):

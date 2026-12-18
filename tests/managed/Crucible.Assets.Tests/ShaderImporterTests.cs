@@ -23,12 +23,11 @@ public class ShaderImporterTests
             public float4 tint = float4(1, 0.5, 0.25, 1);
             public TextureSlot albedo;
             public float roughness = 0.75;
-            public float weights[3] = { 1, 2, 3 };
             public typealias Shading = ToonShading;
             public SurfaceData surface(SurfaceInput input)
             {
                 SurfaceData s = SurfaceData.defaults(input);
-                s.albedo = tinted(tint.rgb * albedo.sample(input.uv0, float4(1, 1, 1, 1)).rgb, weights[1]);
+                s.albedo = tinted(tint.rgb * albedo.sample(input.uv0, float4(1, 1, 1, 1)).rgb, 2.0);
                 s.roughness = roughness;
                 return s;
             }
@@ -67,16 +66,14 @@ public class ShaderImporterTests
         using ImportedFile file = ImportedFile.Open(result.OutputPath!, ShaderImporter.Kind, ShaderImporter.KindVersion);
         List<MaterialTypes.Type> types = MaterialTypes.Read(file.Read(file.Find(MaterialTypes.Tag)));
         await Assert.That(string.Join(",", types.Select(type => type.Name))).IsEqualTo("Brick");
-        await Assert.That(types[0].Size).IsEqualTo(36u);
+        await Assert.That(types[0].Size).IsEqualTo(24u);
 
         string generated = File.ReadAllText(Path.Combine(scratch.Project.CodeFolder, "Generated", "Materials", "Brick.g.cs"));
         AssetId shader = database.Find("Materials/Bricks.slang")!.Id;
         await Assert.That(generated).Contains($"AssetId.Parse(\"{shader}\")");
         await Assert.That(generated).Contains("[FieldOffset(16)] public TextureSlot Albedo;");
-        await Assert.That(generated).Contains("[FieldOffset(24)] public BrickWeightsArray Weights;");
         await Assert.That(generated).Contains("value.Tint = new Vector4(1f, 0.5f, 0.25f, 1f);");
-        await Assert.That(generated).Contains("value.Weights[2] = 3f;");
-        await Assert.That(generated).Contains("[InlineArray(3)]");
+        await Assert.That(generated).Contains("[FieldOffset(20)] public float Roughness;");
     }
 
     [Test]

@@ -54,6 +54,20 @@ is, and record which version fixed it.
 - **Box2D is pinned at v3.2.0** (2026-10-18): before each release, look for
   a newer release, check its changes, and move the pin with its SHA-256
   (cmake/CrucibleDependencies.cmake). → 0093
+- **Slag is pinned at a commit on its `metal` branch** (bd29bf9,
+  2026-12-18), for render graph pass timing, which no release had: before
+  each release, look for a Slag release with it (2.0), and move the pin
+  back to a tag with its SHA-256 (cmake/CrucibleDependencies.cmake). → 0180
+
+- **Material parameters can't be arrays** because Slang's Metal output
+  loads an array from a byte address buffer with one
+  `as_type<array<...>>` cast, which Apple's compiler rejects (Slang
+  2026.18.2; the `bool` form is shader-slang/slang#14157, the array form
+  isn't reported yet, and Slag's open items hold it for the owner to
+  review before it's sent). Before each release, compile a material with
+  an array field for Metal with current Slang; once it builds, allow
+  arrays again (the rest of their path is kept) and lift the refusal in
+  `ShaderCompiler.cpp`'s `describeParameter`. → 0181
 
 ## Measure as more moves into plugins (owner's goal, 2026-12-01)
 
@@ -113,17 +127,6 @@ plugin should cost what it cost in the core. The editor may pay a little
 - The pixel-art 2D path details. → 0005 [M11]
 - Upscaler licenses: DLSS, XeSS (FSR is MIT); SMAA's license. → 0004
   [when each is added]
-- Array parameters in materials on Metal (owner, 2026-12-14): Slang's
-  Metal output loads an array from a byte address buffer with one
-  `as_type<array<...>>` cast, which Apple's compiler rejects, so a
-  material with an array parameter (allowed today) won't build for Metal
-  under Slag 2.0. Every other parameter type loads at the same offsets on
-  D3D12, Vulkan and Metal (checked with Slang 2026.18.2). Kept for now;
-  the `bool` form is shader-slang/slang#14157 (open, assigned), and the
-  array form isn't reported (Slag's open items: the owner reviews each
-  finding before it's sent). To decide: refuse arrays, work around them
-  (a generated per-type load), or rely on a Slang fix.
-  → docs/material-and-sprite-options.md (M5) [decide before v1]
 - A changelog for Crucible, starting with the public editor API's
   changes (free to change until 1.0, every change listed). Where it lives
   and what else it records. → 0117 [before the editor API's first change]

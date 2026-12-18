@@ -1,0 +1,114 @@
+# 0181 — macOS
+
+**Status:** Accepted (2026-12-18), the owner's choices. Amends ADR 0008.
+The port is written without a Mac; nothing in it has run on Apple
+hardware yet.
+
+## Context
+
+ADR 0008 limited Crucible to Slag's platforms: Windows and Linux on x64.
+Slag 2.0 (Slag ADR 0074, its `metal` branch) adds Metal 4 on macOS 26 on
+Apple silicon, and the owner moved Crucible onto that branch (ADR 0180)
+to support Apple hardware. The owner has no Mac yet. Slag's own first run
+on one (an M1 Pro, 2026-12-15) failed 9 of 112 tests in code written
+without hardware, so a port written blind is expected to need a round of
+fixes on its first run.
+
+Crucible's ground at the start:
+
+- SIMD has a NEON path (`Simd.h`); ARM64 compiles.
+- Platform code is split per OS (`PlatformWindows.cpp`, `PlatformX11.cpp`);
+  about 20 C++ files and 25 C# files branch on the OS.
+- Every dependency builds on macOS; DXC is used only for D3D12's shaders.
+- NativeAOT can't compile for another OS, which is why each package is
+  built on its own OS, on this machine or another through remote builds
+  (ADR 0146). Each editor imports shaders only in the formats of the
+  packages it can build.
+- Engine shaders read resources straight from `ResourceDescriptorHeap`
+  (14 modules in `shaders/crucible`); Metal needs Slag's slot accessors
+  (`slag.slang`). Games' material and sprite shaders go through the
+  engine's modules and don't touch the heaps.
+
+## Decision
+
+Decided with the owner (2026-12-18):
+
+1. **macOS is a platform, for games and the editor together.** macOS 26
+   or later on Apple silicon (Slag's floor), Metal only (Slag has no
+   MoltenVK path). The editor's 1:1 feature parity (CLAUDE.md §3) extends
+   to macOS. The owner chose this over games first and the editor after,
+   and over games only.
+2. **Ported now, without hardware, tested later.** The owner chose this
+   over making the shaders Mac-ready first and waiting for a Mac for the
+   rest, and over waiting for hardware. Code is written to run, checked
+   where it can be (builds, the shaders' D3D12 and Vulkan output, CI
+   below), and fixed on the first runs on a Mac.
+3. **Mac games are packaged on a Mac:** by the editor on a Mac, or from
+   Windows or Linux through a remote build to a Mac (ADR 0146), as the
+   two already do for each other. Apple's metallib compiler and NativeAOT
+   both need macOS. The Mac editor imports metallibs only and builds
+   Windows and Linux packages through remote builds.
+4. **Shaders read resources through Slag's slot accessors** on every
+   backend, so one source builds for all three; D3D12 and Vulkan output is
+   unchanged (Slag ADR 0074), so the suites on Windows and Linux check the
+   conversion.
+5. **Material parameters can't be arrays** (refused on every backend, so a
+   material builds everywhere). Slang's Metal output loads an array with
+   one `as_type<array<...>>` cast, which Apple's compiler rejects. The
+   owner chose this over generating per-element loads and over waiting for
+   a Slang fix, and wants it rechecked regularly: it's listed in
+   docs/open-items.md's "Recheck before every release". The rest of the
+   array path stays (C#'s inline arrays, the Inspector's fixed-length
+   lists, material files' arrays) for when they come back. Unreal's and
+   Unity's material parameters have no arrays either.
+6. **CI: a macOS build on demand.** A GitHub Actions workflow started by
+   hand builds Crucible on a hosted macOS runner and runs the GPU-free
+   tests. Hosted runners have no Metal 4 (Slag ADR 0073), so nothing
+   renders there; it catches compile and link errors before a Mac is at
+   hand. Chosen over every push (macOS minutes cost ten times Linux's)
+   and over no CI.
+7. **Signing: ad-hoc now, Developer ID later.** Packages and the editor
+   are ad-hoc signed, which runs on the machine that built them and on
+   test Macs after the user allows it. Developer ID signing and
+   notarization, which need a paid Apple Developer account, come when a
+   game ships to players.
+
+Names users see (the `.app` bundles, folders under `~/Library`, any
+new option) are asked about as the port reaches them.
+
+## The port
+
+In this order, each step building on the one before; each is checked on
+Windows and Linux as it lands, and on a Mac when one is at hand:
+
+1. **Shaders:** the engine's modules read through `slag.slang`'s
+   accessors; the importer gains a Metal target (`slangc -target metal`,
+   then Apple's `metal` into a metallib) on macOS; material arrays refused
+   (done with this ADR).
+2. **The build:** CMake for macOS (Apple clang, arm64, the Metal backend,
+   `.dylib`s, rpaths), the .NET runtime identifier `osx-arm64` for JIT and
+   NativeAOT, the launcher.
+3. **The core's platform code:** an SDL window with a Metal view
+   (`slag::WindowKind::MetalLayer`), module loading, memory, jobs,
+   logging, crash handling (signals and Mach exceptions), file
+   locations.
+4. **The editor:** OS checks in C#, file dialogs and the system's apps,
+   the trash, remote builds to and from a Mac.
+5. **Packaging:** `.app` bundles for games, ad-hoc signed; the editor as
+   an `.app`.
+6. **CI:** the on-demand macOS workflow.
+7. **A Mac run script,** like Slag's `tools/run-mac-tests.sh`: one command
+   that builds and tests both presets on a borrowed Mac and zips the
+   results.
+
+## Consequences
+
+- CLAUDE.md's "No platforms beyond Slag's" and ADR 0008 now include
+  macOS on Apple silicon.
+- Until a Mac run, macOS support is written, not working: the manual and
+  README say so.
+- Material shaders with array parameters stop importing on every
+  platform; none of the samples had any.
+- Each macOS change is a third case in code that had two; parity tests
+  that run on Windows and Linux run on macOS by hand until there's a
+  Mac to run them on.

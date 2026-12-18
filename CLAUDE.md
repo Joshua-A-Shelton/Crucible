@@ -122,8 +122,8 @@ Stated by the project owner and refined one at a time (2026-10-24).
 - **Not state of the art in v1:** no virtualized geometry (Nanite-style),
   no real-time global illumination that depends on denoising, no hardware
   ray tracing. Revisited after v1.
-- **No platforms beyond Slag's:** no macOS, Android, or iOS. Revisited
-  with the platforms item in `docs/open-items.md`.
+- **No platforms beyond Slag's:** no Android, iOS, or Intel Macs.
+  Revisited with the platforms item in `docs/open-items.md`.
 
 ## 3. Constraints
 
@@ -139,12 +139,16 @@ Stated by the project owner and refined one at a time (2026-10-24).
   soft-banded toon shading; action RPG feel between Zelda and Kingdom
   Hearts, faster, with tight parry windows. The first game holds a steady
   60 fps on Steam Deck at 1280×800 with MSAA.
-- **Platforms** (ADR 0008): games ship on Slag's platforms (Windows and
-  Linux, x64; ARM64 compiles but is unsupported in v1) plus Steam Deck as
-  an explicit target. Consoles stay possible and are never referenced by
-  name in public code. The editor runs on Windows and Linux with **1:1
-  feature parity** (hard requirement); integrations with single-platform
-  external tools (e.g. PIX) may exist where the tool does.
+- **Platforms** (ADRs 0008, 0181): games ship on Slag's platforms
+  (Windows and Linux, x64; macOS 26+ on Apple silicon, Metal; ARM64
+  elsewhere compiles but is unsupported in v1) plus Steam Deck as an
+  explicit target. Consoles stay possible and are never referenced by
+  name in public code. The editor runs on Windows, Linux, and macOS with
+  **1:1 feature parity** (hard requirement); integrations with
+  single-platform external tools (e.g. PIX) may exist where the tool
+  does. The macOS port is written without a Mac (ADR 0181): it's checked
+  by builds and CI until it runs on one. Mac packages are built on a Mac,
+  locally or through a remote build.
 - **Third-party licenses must be highly permissive.** zlib is preferred;
   MIT and similar are acceptable. Anything else (e.g. vendor SDK licenses)
   needs an explicit decision from the project owner, recorded in an ADR.
