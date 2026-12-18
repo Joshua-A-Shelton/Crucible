@@ -43,9 +43,9 @@ public sealed class BuildSettingsPanel : EditorPanel
     private readonly UIElement _steamCard;
     // Packages for every platform (ADR 0146, 0181): which, and a machine for
     // each other one.
-    private readonly Toggle _linux = new(PackagePlatform.Linux.DisplayName());
-    private readonly Toggle _windows = new(PackagePlatform.Windows.DisplayName());
-    private readonly Toggle _macOS = new(PackagePlatform.MacOS.DisplayName());
+    private readonly Toggle _linux = new(nameof(PackagePlatform.Linux));
+    private readonly Toggle _windows = new(nameof(PackagePlatform.Windows));
+    private readonly Toggle _macOS = new(nameof(PackagePlatform.MacOS));
     private readonly Dictionary<PackagePlatform, RemoteCard> _remotes = [];
     private bool _refreshing;
     private Project? _shown;
@@ -388,8 +388,8 @@ public sealed class BuildSettingsPanel : EditorPanel
     /// <summary>The card of the machine building <paramref name="platform"/>'s packages; none for this machine's own.</summary>
     internal RemoteCard RemoteFor(PackagePlatform platform) => _remotes[platform];
 
-    /// <summary>A machine card's title: "Windows Machine", "macOS Machine".</summary>
-    internal static string RemoteCardTitle(PackagePlatform platform) => $"{platform.DisplayName()} Machine";
+    /// <summary>A machine card's title: "Windows Machine", "MacOS Machine".</summary>
+    internal static string RemoteCardTitle(PackagePlatform platform) => $"{platform} Machine";
 
     /// <summary>
     /// The card of the machine that builds one platform's packages (ADR
@@ -418,7 +418,7 @@ public sealed class BuildSettingsPanel : EditorPanel
             };
             string reach = platform == PackagePlatform.Linux ? "an SSH host (user@pc), or wsl" : "an SSH host (user@pc)";
             Section = new BuildCard(RemoteCardTitle(platform),
-                $"Builds the {platform.DisplayName()} package: {reach}, and the Crucible editor there, the same build as this one.",
+                $"Builds the {platform} package: {reach}, and the Crucible editor there, the same build as this one.",
                 [ChoiceRow("Host", Host), ChoiceRow("Crucible There", Editor), CheckConnectionButton, Status], null, null);
             Section.Classes.Add("remote-section");
         }

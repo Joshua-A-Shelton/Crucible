@@ -77,12 +77,12 @@ internal sealed partial class Shell
     {
         if (Settings.RemoteMachines.GetValueOrDefault(wanted) is not { } machine)
         {
-            return $"No {wanted.DisplayName()} machine is set: its host, and its Crucible editor there.";
+            return $"No {wanted} machine is set: its host, and its Crucible editor there.";
         }
         (string? build, PackagePlatform platform, string? problem) = new RemoteBuild(machine, Log).Identify();
         return problem is not null ? $"Can't reach {machine.Host}: {problem}"
-            : platform != wanted ? $"{machine.Host} is {platform.DisplayName()}, not {wanted.DisplayName()}: set a {wanted.DisplayName()} machine."
-            : build != CrucibleVersion.Build ? $"{machine.Host} ({platform.DisplayName()}) has another Crucible build ({build}; this is {CrucibleVersion.Build}): build the same engine there."
-            : $"Connected: {machine.Host} builds {platform.DisplayName()} packages with this same Crucible build.";
+            : platform != wanted ? $"{machine.Host} is {platform}, not {wanted}: set a {wanted} machine."
+            : build != CrucibleVersion.Build ? $"{machine.Host} ({platform}) has another Crucible build ({build}; this is {CrucibleVersion.Build}): build the same engine there."
+            : $"Connected: {machine.Host} builds {platform} packages with this same Crucible build.";
     }
 }

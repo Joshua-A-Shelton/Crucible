@@ -188,15 +188,15 @@ Windows and Linux as it lands, and on a Mac when one is at hand:
     and a crash report on macOS.
 
 - **2026-12-18, step 4, the editor.**
-  - `PackagePlatform.MacOS` ("macOS" in the editor, `Build/MacOS/` for
-    its packages), settled by the owner. The editor packages for the
+  - `PackagePlatform.MacOS` ("MacOS" in the editor too, `Build/MacOS/`
+    for its packages), settled by the owner. The editor packages for the
     platform it runs on with `osx-arm64` on macOS.
   - Remote builds: a machine for each other platform (the owner's
     choice, over keeping one Other Machine), so a Linux editor builds
     Windows and macOS packages in one Build. `EditorSettings.RemoteMachines`
     holds them by platform; Build Settings shows a card for each other
-    platform ticked ("Windows Machine", "macOS Machine", "Linux Machine",
-    placeholders), and Check Connection also says when a machine is of
+    platform ticked ("Windows Machine", "MacOS Machine", "Linux Machine",
+    kept by the owner with `RemoteMachines`), and Check Connection also says when a machine is of
     another platform. Settings from before keep their one machine as the
     other of Linux and Windows. The platform toggles stack, as three
     don't fit side by side. A Mac is reached over SSH (Remote Login);

@@ -68,7 +68,7 @@ internal sealed class RemoteBuild(RemoteMachine machine, Action<string> log)
         }
         if (there != platform)
         {
-            return Failed($"the other machine ({machine.Host}) is {there.DisplayName()}, not {platform.DisplayName()}");
+            return Failed($"the other machine ({machine.Host}) is {there}, not {platform}");
         }
         if (build != CrucibleVersion.Build)
         {
@@ -104,7 +104,7 @@ internal sealed class RemoteBuild(RemoteMachine machine, Action<string> log)
 
         // Built there, without a GPU.
         string package = Join(remote, "Build", "Package");
-        log($"Building {project.Name} for {platform.DisplayName()} on {machine.Host}…");
+        log($"Building {project.Name} for {platform} on {machine.Host}…");
         (int buildCode, byte[] built, string buildError) = Run(
             $"{machine.Editor} --no-gpu --project {Quote(Join(remote, Path.GetFileName(project.ProjectFilePath)))} --build {Quote(package)}");
         string[] lines = [.. (Encoding.UTF8.GetString(built) + buildError).Split('\n').Select(line => line.TrimEnd('\r'))

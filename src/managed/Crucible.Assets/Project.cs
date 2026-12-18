@@ -125,13 +125,6 @@ public enum PackagePlatform
     MacOS,
 }
 
-/// <summary>Platforms as people read them.</summary>
-public static class PackagePlatforms
-{
-    /// <summary>The platform's name in the editor: "Linux", "Windows", "macOS".</summary>
-    public static string DisplayName(this PackagePlatform platform) =>
-        platform == PackagePlatform.MacOS ? "macOS" : platform.ToString();
-}
 
 /// <summary>
 /// A DLC (ADR 0143): its scenes and always-included assets, like the game's

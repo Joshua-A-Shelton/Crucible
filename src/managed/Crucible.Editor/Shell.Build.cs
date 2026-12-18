@@ -119,10 +119,10 @@ internal sealed partial class Shell
         if (Settings.RemoteMachines.GetValueOrDefault(platform) is not { } machine)
         {
             return Built(project, new PackageResult(false, folder,
-                [$"the {platform.DisplayName()} package is built on a {platform.DisplayName()} machine: set it in Build Settings' {BuildSettingsPanel.RemoteCardTitle(platform)}"],
+                [$"the {platform} package is built on a {platform} machine: set it in Build Settings' {BuildSettingsPanel.RemoteCardTitle(platform)}"],
                 null, 0), platform);
         }
-        Log($"Building {project.Name} for {platform.DisplayName()} on {machine.Host}, into {folder}…");
+        Log($"Building {project.Name} for {platform} on {machine.Host}, into {folder}…");
         return Built(project, new RemoteBuild(machine, Log).Package(project, platform, folder), platform);
     }
 
@@ -143,7 +143,7 @@ internal sealed partial class Shell
         {
             Log(result.Cook is { } cook
                 ? $"Built {project.Name}: {cook.AssetCount} assets, {result.Size / 1024.0 / 1024.0:0.0} MiB in all, into {result.Folder}"
-                : $"Built {project.Name} for {platform.DisplayName()} on its machine: {result.Size / 1024.0 / 1024.0:0.0} MiB in all, into {result.Folder}");
+                : $"Built {project.Name} for {platform} on its machine: {result.Size / 1024.0 / 1024.0:0.0} MiB in all, into {result.Folder}");
         }
         else
         {

@@ -63,8 +63,8 @@ shipping`); Build says how to make it if it's missing.
 A package is built for one platform at a time, because it needs that
 platform's launcher and C++ compiler (and, for macOS, Apple's shader
 compiler). To build the others' from one machine, tick them in Build
-Settings' **Platforms** (Linux, Windows, macOS). Each other platform
-ticked gets a card under it, **Windows Machine**, **macOS Machine** or
+Settings' **Platforms** (Linux, Windows, MacOS). Each other platform
+ticked gets a card under it, **Windows Machine**, **MacOS Machine** or
 **Linux Machine**, naming a machine of that platform:
 
 - an SSH host, as your OpenSSH config knows it (a Mac needs Remote Login
