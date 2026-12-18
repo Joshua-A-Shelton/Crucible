@@ -1,5 +1,12 @@
 cmake_minimum_required(VERSION 3.25)
 
+# macOS (ADR 0181): Apple silicon only, and Slag's floor, macOS 26. Set
+# before project() so every target, dependencies included, builds for them.
+if(CMAKE_HOST_APPLE OR APPLE)
+    set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "Crucible builds for Apple silicon only (ADR 0181)")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "26.0" CACHE STRING "Slag's Metal backend needs macOS 26 (ADR 0181)")
+endif()
+
 project(Crucible
     VERSION 0.1.0
     DESCRIPTION "Game engine built on Slag"
@@ -30,7 +37,10 @@ set_property(CACHE CRUCIBLE_X86_LEVEL PROPERTY STRINGS v2 v3)
 if(NOT CRUCIBLE_X86_LEVEL MATCHES "^v[23]$")
     message(FATAL_ERROR "CRUCIBLE_X86_LEVEL must be v2 or v3, not '${CRUCIBLE_X86_LEVEL}'")
 endif()
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+if(APPLE AND NOT CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
+    message(FATAL_ERROR "Crucible builds for Apple silicon only on macOS (ADR 0181), not '${CMAKE_OSX_ARCHITECTURES}'")
+endif()
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND NOT APPLE)
     set(CRUCIBLE_X64 ON)
     if(MSVC)
         if(CRUCIBLE_X86_LEVEL STREQUAL "v3")
@@ -44,7 +54,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
     string(APPEND CMAKE_C_FLAGS " ${CRUCIBLE_X86_FLAGS}")
     string(APPEND CMAKE_CXX_FLAGS " ${CRUCIBLE_X86_FLAGS}")
     message(STATUS "Crucible: x64 level ${CRUCIBLE_X86_LEVEL} (${CRUCIBLE_X86_FLAGS})")
-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64)$")
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64)$" OR (APPLE AND CMAKE_OSX_ARCHITECTURES STREQUAL "arm64"))
     set(CRUCIBLE_ARM64 ON)
     message(STATUS "Crucible: ARM64")
 else()

@@ -34,7 +34,9 @@ internal static class PluginSetup
     private static void Load(string folder, string plugin, Assembly runtime)
     {
         string library = Path.Combine(folder, plugin,
-            OperatingSystem.IsWindows() ? $"{plugin}.Native.dll" : $"{plugin}.Native.so");
+            OperatingSystem.IsWindows() ? $"{plugin}.Native.dll"
+            : OperatingSystem.IsMacOS() ? $"{plugin}.Native.dylib"
+            : $"{plugin}.Native.so");
         NativeLibrary.SetDllImportResolver(runtime,
             (name, _, _) => name == $"{plugin}.Native" ? NativeLibrary.Load(library) : 0);
         Crucible.Api.LoadModule(library);

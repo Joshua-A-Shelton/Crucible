@@ -61,7 +61,9 @@ internal static class Dependencies
         {
             return 0;
         }
-        string fileName = OperatingSystem.IsWindows() ? $"{libraryName}.dll" : $"{libraryName}.so";
+        string fileName = OperatingSystem.IsWindows() ? $"{libraryName}.dll"
+            : OperatingSystem.IsMacOS() ? $"{libraryName}.dylib"
+            : $"{libraryName}.so";
         return NativeLibrary.TryLoad(Path.Combine(Path.GetDirectoryName(processPath)!, fileName), out nint handle)
             ? handle
             : 0;

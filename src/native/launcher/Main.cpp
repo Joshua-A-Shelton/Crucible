@@ -31,6 +31,13 @@
 #include <unistd.h>
 #endif
 
+#if defined(__APPLE__)
+#include <mach-o/dyld.h>
+
+#include <climits>
+#include <cstdlib>
+#endif
+
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -54,6 +61,8 @@ using ArgumentView = std::basic_string_view<ArgumentChar>;
 
 #if defined(_WIN32)
 constexpr const wchar_t* moduleExtension = L".dll";
+#elif defined(__APPLE__)
+constexpr const char* moduleExtension = ".dylib";
 #else
 constexpr const char* moduleExtension = ".so";
 #endif
@@ -86,6 +95,18 @@ std::filesystem::path executablePath()
     wchar_t buffer[MAX_PATH];
     const DWORD length = ::GetModuleFileNameW(nullptr, buffer, MAX_PATH);
     return std::filesystem::path(std::wstring(buffer, length));
+#elif defined(__APPLE__)
+    // macOS has no /proc: dyld knows the path it started, maybe through a
+    // symbolic link, which realpath resolves as /proc/self/exe would.
+    char buffer[PATH_MAX];
+    uint32_t size = sizeof(buffer);
+    char resolved[PATH_MAX];
+    if (_NSGetExecutablePath(buffer, &size) == 0 && ::realpath(buffer, resolved) != nullptr)
+    {
+        return resolved;
+    }
+    std::error_code error;
+    return std::filesystem::current_path(error) / "crucible";
 #else
     std::error_code error;
     const std::filesystem::path executable = std::filesystem::read_symlink("/proc/self/exe", error);
@@ -105,6 +126,11 @@ std::filesystem::path executableDirectory()
 #if defined(_WIN32)
     const wchar_t* local = _wgetenv(L"LOCALAPPDATA");
     return local != nullptr && *local != 0 ? std::filesystem::path(local) : std::filesystem::path();
+#elif defined(__APPLE__)
+    // As PlayerData.cs: macOS's own place for an app's files (ADR 0181).
+    const char* home = std::getenv("HOME");
+    return home != nullptr && *home != 0 ? std::filesystem::path(home) / "Library" / "Application Support"
+                                         : std::filesystem::path();
 #else
     if (const char* data = std::getenv("XDG_DATA_HOME"); data != nullptr && *data == '/')
     {

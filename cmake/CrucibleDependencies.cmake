@@ -223,9 +223,15 @@ else()
     set(_crucible_slang_linux slang-2026.18.2-linux-x86_64.tar.gz
         8a097d4365e1cab10265d0b0d77b461b5d30576f99ddc0521a35723c34cad816)
 endif()
+# macOS (ADR 0181): Apple silicon only; the archive and hash Slag's CI pins.
+set(_crucible_slang_macos slang-2026.18.2-macos-aarch64.tar.gz
+    410c0ed14e231089a58437bb0d8e00389c48e29ed9ffe23e3b04a5c74f1ce809)
 if(WIN32)
     list(GET _crucible_slang_windows 0 _crucible_slang_archive)
     list(GET _crucible_slang_windows 1 _crucible_slang_hash)
+elseif(APPLE)
+    list(GET _crucible_slang_macos 0 _crucible_slang_archive)
+    list(GET _crucible_slang_macos 1 _crucible_slang_hash)
 else()
     list(GET _crucible_slang_linux 0 _crucible_slang_archive)
     list(GET _crucible_slang_linux 1 _crucible_slang_hash)
@@ -248,7 +254,8 @@ else()
         SOURCE_SUBDIR do-not-build)
     FetchContent_MakeAvailable(slang)
 endif()
-# The Linux archive keeps the package in lib/cmake/slang, the Windows one in cmake.
+# The Linux (and, as far as is known, macOS) archive keeps the package in
+# lib/cmake/slang, the Windows one in cmake.
 find_package(slang CONFIG REQUIRED PATHS "${slang_SOURCE_DIR}/lib/cmake/slang" "${slang_SOURCE_DIR}/cmake" NO_DEFAULT_PATH)
 
 # ---------------------------------------------------------------------------

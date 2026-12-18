@@ -24,7 +24,7 @@ if(WIN32)
         DOC "libclang, which the binding generator loads")
 else()
     find_library(CRUCIBLE_LIBCLANG
-        NAMES clang libclang.so.1
+        NAMES clang libclang.so.1 libclang.dylib
         HINTS "${_crucible_llvm_prefix}/lib"
         REQUIRED
         DOC "libclang, which the binding generator loads")

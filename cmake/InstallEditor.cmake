@@ -12,6 +12,13 @@
 #   <prefix>/Shipping/   the shipping preset's build, for Shipping packages,
 #                        laid out the same way
 
+# macOS (ADR 0181): the editor is installed as an app bundle, which comes
+# with the port's packaging step; until then this layout's relocation
+# (ELF run paths) doesn't apply there.
+if(CRUCIBLE_INSTALL_APPLE)
+    message(FATAL_ERROR "Crucible: installing the editor on macOS isn't built yet (ADR 0181, the port's packaging step)")
+endif()
+
 set(prefix "${CRUCIBLE_INSTALL_PREFIX}")
 get_filename_component(prefix "${prefix}" ABSOLUTE)
 if(DEFINED ENV{DESTDIR})

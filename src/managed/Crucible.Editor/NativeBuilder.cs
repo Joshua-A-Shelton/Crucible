@@ -109,7 +109,9 @@ public sealed partial class NativeBuilder
     /// <summary>The bindings' C# for the game assembly; there only when the module exposes something.</summary>
     public string BindingsPath => Module.BindingsPath;
 
-    public static string LibraryExtension => OperatingSystem.IsWindows() ? ".dll" : ".so";
+    // CMake's suffix for a SHARED library, which modules are (the launcher's moduleExtension too).
+    public static string LibraryExtension =>
+        OperatingSystem.IsWindows() ? ".dll" : OperatingSystem.IsMacOS() ? ".dylib" : ".so";
 
     /// <summary>The toolkit file beside an executable (the editor's).</summary>
     public static string ToolkitBeside(string executable) =>

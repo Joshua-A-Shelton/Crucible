@@ -51,6 +51,8 @@ add_test(NAME samples.scene-roundtrip
         --work "${CMAKE_CURRENT_BINARY_DIR}/scene-roundtrip")
 if(WIN32)
     set(_libraryPath PATH)
+elseif(APPLE)
+    set(_libraryPath DYLD_LIBRARY_PATH)
 else()
     set(_libraryPath LD_LIBRARY_PATH)
 endif()

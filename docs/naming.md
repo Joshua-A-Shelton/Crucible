@@ -2949,3 +2949,6 @@ while building.
 |---|---|---|
 | `metallib` (owner-settled 2026-12-18) | Shader format name in `CRUCIBLE_SHADER_FORMATS`, shaderfax's `--formats`, the importer's formats | Metal code, Slag's `.slagmetal` |
 | Added while building: `ShaderBinaryFormat::Metallib`; `MetalLibrary.h` (`makeSlagMetal`, `appendSlagMetalHeader`); `ShaderCompileOptions::metalSourceOnly`; `compiledEntryCode`; the `compileMaterialShader` overload taking options; `CRUCIBLE_SLAG_SHADER_DIR`, `CRUCIBLE_TEST_SHADER_DIR`; the tests "Engine shaders and materials compile to Metal source", "Metal shader code carries Slag's header", "Material parameters can't be arrays while Metal can't load them" | Engine, build, tests | The Metal shader path's pieces |
+| Placeholder: `~/Library/Application Support/<Game>` | A packaged game's player data folder on macOS (`PlayerData.Folder`, the launcher's crash folder) | macOS's convention, as SDL's preferences folder |
+| Placeholder: `~/Library/Application Support/Crucible/Editor` | Where `cmake --install` puts the editor on macOS | Until packaging makes the editor an app bundle (ADR 0181 step 5) |
+| Added while building: `CRUCIBLE_INSTALL_APPLE` | Build | The install script's macOS switch |

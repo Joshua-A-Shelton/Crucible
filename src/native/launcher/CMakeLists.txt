@@ -11,7 +11,13 @@ add_executable(crucible_launcher
 
 crucible_set_compile_options(crucible_launcher)
 # A package's copy, renamed after its game, finds the core beside it (ADR 0100).
-set_target_properties(crucible_launcher PROPERTIES OUTPUT_NAME CrucibleLauncher BUILD_RPATH "\$ORIGIN")
+# macOS's name for that folder is @loader_path (ADR 0181).
+if(APPLE)
+    set(crucibleOwnFolder "@loader_path")
+else()
+    set(crucibleOwnFolder "\$ORIGIN")
+endif()
+set_target_properties(crucible_launcher PROPERTIES OUTPUT_NAME CrucibleLauncher BUILD_RPATH "${crucibleOwnFolder}")
 
 # The CPU check (ADR 0024's amendment) is compiled for the base x64 level, so
 # it can run on the processors it turns away; the flag after the global one
@@ -287,6 +293,8 @@ if(CRUCIBLE_BUILD_TESTS)
         "${CRUCIBLE_DOTNET_ARTIFACTS_DIR}/bin/Crucible.Samples.Diorama/${CRUCIBLE_DOTNET_CONFIGURATION_DIR}/Crucible.Samples.Diorama.dll")
     if(WIN32)
         set(_libraryPath PATH)
+    elseif(APPLE)
+        set(_libraryPath DYLD_LIBRARY_PATH)
     else()
         set(_libraryPath LD_LIBRARY_PATH)
     endif()

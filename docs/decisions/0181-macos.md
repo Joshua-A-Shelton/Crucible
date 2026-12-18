@@ -131,6 +131,34 @@ Windows and Linux as it lands, and on a Mac when one is at hand:
     compiler rejects; the macOS branch of `MetalLibrary.cpp` compiled on
     Linux by hand (`posix_spawn` and `mkdtemp` are POSIX). Not checked:
     Apple's compiler accepting the source, and a metallib loading.
+- **2026-12-18, step 2, the build.**
+  - CMake: on macOS everything builds for arm64 with macOS 26 as the
+    deployment target, set before `project()` so the dependencies get
+    them too; an Intel target stops the configure. Slag's own defaults
+    turn on Metal and leave Vulkan off. Slang comes from its
+    `macos-aarch64` archive, pinned to the hash Slag's CI uses.
+  - .NET: the runtime identifier `osx-arm64`. NativeAOT links libc++ and
+    the frameworks SDL links on macOS plus Slag's (Metal, QuartzCore,
+    Foundation), for test executables and for games' executables (the
+    toolkit's `AotSystemLibraries`).
+  - Libraries: CMake names shared libraries `.dylib`, so the core and
+    importers resolvers, the editor's module extension, the launcher's
+    module search and the plugin tests look for that; the launcher finds
+    its folder through `@loader_path` and its own path through
+    `_NSGetExecutablePath`; tests find the core through
+    `DYLD_LIBRARY_PATH`. The CPU check is x64 only already.
+  - File locations follow macOS's convention, `~/Library/Application
+    Support/<Game>` for player data (SDL's preferences folder is there
+    too) and `.../Crucible/Editor` for an installed editor; these are
+    placeholders until the owner settles them. Installing the editor
+    stops with a message on macOS until packaging (step 5) makes it an
+    app bundle.
+  - Checked without a Mac: the suites on Linux and Windows; the
+    launcher's macOS branch compiled on Linux against a stand-in for
+    `mach-o/dyld.h`. Not checked: any CMake configure on macOS, the
+    Slang archive's layout (`lib/cmake/slang`, assumed as on Linux), the
+    framework list, and linking. Left for later steps: the editor's own
+    game builds on a Mac (`--start-group`, `objcopy`) in step 4.
 
 ## Consequences
 
