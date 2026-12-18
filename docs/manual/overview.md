@@ -149,7 +149,7 @@ The launcher's options include:
 
 | Option | Does |
 |---|---|
-| `--backend d3d12` / `--backend vulkan` | Picks the graphics API |
+| `--backend d3d12` / `--backend vulkan` / `--backend metal` | Picks the graphics API (Metal on macOS only) |
 | `--gpu <name or vendor:device>` | Picks the GPU to try first (§12.8) |
 | `--workers N` | How many job threads |
 | `--game <file>` | Loads a game assembly (JIT builds only) |

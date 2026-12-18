@@ -47,7 +47,8 @@ public static unsafe class Graphics
     /// </summary>
     public static void Restart(FrameContext context, GraphicsChoice choice)
     {
-        GraphicsBackend backend = choice.Backend ?? Device?.Backend ?? GraphicsBackend.D3D12;
+        GraphicsBackend backend = choice.Backend ?? Device?.Backend
+            ?? (OperatingSystem.IsMacOS() ? GraphicsBackend.Metal : GraphicsBackend.D3D12);
         Api.RequestRestart(backend, choice.Gpu ?? "");
         context.QuitRequested = true;
     }

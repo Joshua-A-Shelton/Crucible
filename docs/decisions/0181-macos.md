@@ -159,6 +159,33 @@ Windows and Linux as it lands, and on a Mac when one is at hand:
     Slang archive's layout (`lib/cmake/slang`, assumed as on Linux), the
     framework list, and linking. Left for later steps: the editor's own
     game builds on a Mac (`--start-group`, `objcopy`) in step 4.
+- **2026-12-18, step 3, the core's platform code.**
+  - Windows are made with `SDL_WINDOW_METAL`. The first time the
+    renderer asks for one's native window, SDL's Metal view is made and
+    kept in the window's SDL properties (`crucible.metal_view`), and
+    Slag gets its `CAMetalLayer` (`WindowKind::MetalLayer`).
+    `destroyWindow` destroys the view first, as SDL asks.
+  - Metal is a backend: `GraphicsBackend.Metal` in C# and the core, and
+    `--backend metal` on the launchers (placeholders until the owner
+    settles them). It has no other backend to fall back to, so ADR
+    0172's chain goes from the GPU asked for to Slag's first, then a
+    software GPU. `Graphics.Restart` with no backend and no device uses
+    it on macOS.
+  - Crash reports use the signal handler, as on Linux. macOS turns a
+    hardware fault's Mach exception into a signal when no exception port
+    takes it, and .NET's port passes on faults outside managed code, so
+    Crucible has no Mach handler of its own (the step list above named
+    one before this was looked at). Without `/proc`, modules come from
+    dyld's image list (offsets from the image's header, as `atos -l`
+    takes them), readable memory from `vm_region_64`, registers from
+    Darwin's `ucontext`, and the thread from `pthread_threadid_np`.
+  - Memory, jobs, logging, module loading, and archives needed nothing:
+    their POSIX paths are macOS's too, and jobs already named threads
+    the macOS way.
+  - Checked without a Mac: the suites on Linux and Windows; the crash
+    handler's macOS code compiled on Linux against stand-ins for the
+    Mach headers. Not checked: SDL's Metal view with Slag's swapchain,
+    and a crash report on macOS.
 
 ## Consequences
 

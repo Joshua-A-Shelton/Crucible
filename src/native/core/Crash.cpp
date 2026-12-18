@@ -1,11 +1,16 @@
 // Crash reports (ADR 0178). The handlers run with the process broken: no
 // allocation, no locks, nothing from the C runtime that might take one. On
-// Linux they run in a signal handler (on an alternate stack on the main
+// Linux and macOS they run in a signal handler (on an alternate stack on the main
 // thread, so its stack overflowing is reported too) and use only system
 // calls and backtrace() (loaded at install, so it doesn't load anything when
 // called). On Windows the faulting thread hands the report to a thread
 // started at install, which has a whole stack to unwind and write a minidump
 // with, however the faulting one ended up.
+// macOS (ADR 0181) has no /proc: modules come from dyld's image list and
+// readable memory from vm_region, neither of which locks. Its hardware
+// faults are Mach exceptions, which reach the signal handler when no
+// exception port takes them; .NET's port passes on faults outside managed
+// code, so signals are enough there too.
 
 #include <crucible/Crash.h>
 #include <crucible/Version.h>
@@ -36,10 +41,18 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/stat.h>
-#include <sys/syscall.h>
 #include <time.h>
-#include <ucontext.h>
 #include <unistd.h>
+#if defined(__APPLE__)
+#include <mach-o/dyld.h>
+#include <mach-o/loader.h>
+#include <mach/mach.h>
+#include <pthread.h>
+#include <sys/ucontext.h>
+#else
+#include <sys/syscall.h>
+#include <ucontext.h>
+#endif
 #endif
 
 namespace crucible::crash {
@@ -771,8 +784,21 @@ bool installPlatform()
 
 constexpr int handled[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP};
 alignas(16) char alternateStack[128 * 1024];
+#if !defined(__APPLE__)
 char maps[1024 * 1024]; // /proc/self/maps, read at the crash
 size_t mapsLength = 0;
+#endif
+
+uint64_t threadId()
+{
+#if defined(__APPLE__)
+    uint64_t id = 0;
+    pthread_threadid_np(nullptr, &id);
+    return id;
+#else
+    return static_cast<uint64_t>(::syscall(SYS_gettid));
+#endif
+}
 
 void writeAll(int descriptor, const char* text, size_t length)
 {
@@ -787,6 +813,52 @@ void writeAll(int descriptor, const char* text, size_t length)
         length -= static_cast<size_t>(written);
     }
 }
+
+#if defined(__APPLE__)
+
+void readMaps()
+{
+    // Nothing to read ahead: dyld's list and vm_region are asked as needed.
+}
+
+// The image (executable or library) whose segment holds the address, and
+// the address's offset from the image's start, as atos takes it with -l.
+void appendModule(uint64_t address)
+{
+    const uint32_t count = _dyld_image_count();
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        const mach_header_64* header = reinterpret_cast<const mach_header_64*>(_dyld_get_image_header(i));
+        if (header == nullptr || header->magic != MH_MAGIC_64)
+        {
+            continue;
+        }
+        const uint64_t slide = static_cast<uint64_t>(_dyld_get_image_vmaddr_slide(i));
+        const char* command = reinterpret_cast<const char*>(header + 1);
+        for (uint32_t c = 0; c < header->ncmds; ++c)
+        {
+            const load_command* load = reinterpret_cast<const load_command*>(command);
+            if (load->cmd == LC_SEGMENT_64)
+            {
+                const segment_command_64* segment = reinterpret_cast<const segment_command_64*>(load);
+                const uint64_t start = segment->vmaddr + slide;
+                if (segment->vmsize != 0 && address >= start && address < start + segment->vmsize)
+                {
+                    const char* path = _dyld_get_image_name(i);
+                    append(path != nullptr ? baseName({path, std::strlen(path)}) : std::string_view("?"));
+                    append("+");
+                    appendHex(address - reinterpret_cast<uint64_t>(header));
+                    return;
+                }
+            }
+            command += load->cmdsize;
+        }
+    }
+    // .NET's JIT code is in no image.
+    append("(generated code)");
+}
+
+#else
 
 void readMaps()
 {
@@ -862,6 +934,8 @@ void appendModule(uint64_t address)
     append("?");
 }
 
+#endif
+
 const char* signalName(int number)
 {
     switch (number)
@@ -884,6 +958,23 @@ const char* signalName(int number)
 }
 
 // Whether [address, address + size) is in a readable mapping.
+#if defined(__APPLE__)
+bool readable(uint64_t address, uint64_t size)
+{
+    vm_address_t region = static_cast<vm_address_t>(address);
+    vm_size_t regionSize = 0;
+    vm_region_basic_info_data_64_t info{};
+    mach_msg_type_number_t infoCount = VM_REGION_BASIC_INFO_COUNT_64;
+    mach_port_t object = MACH_PORT_NULL;
+    if (vm_region_64(mach_task_self(), &region, &regionSize, VM_REGION_BASIC_INFO_64,
+                     reinterpret_cast<vm_region_info_t>(&info), &infoCount, &object) != KERN_SUCCESS)
+    {
+        return false;
+    }
+    // vm_region gives the region at or after the address.
+    return region <= address && address + size <= region + regionSize && (info.protection & VM_PROT_READ) != 0;
+}
+#else
 bool readable(uint64_t address, uint64_t size)
 {
     const char* line = maps;
@@ -907,6 +998,7 @@ bool readable(uint64_t address, uint64_t size)
     }
     return false;
 }
+#endif
 
 uint64_t faultingFramePointer(void* contextPointer)
 {
@@ -915,7 +1007,9 @@ uint64_t faultingFramePointer(void* contextPointer)
     {
         return 0;
     }
-#if defined(__x86_64__)
+#if defined(__APPLE__) && defined(__aarch64__)
+    return static_cast<uint64_t>(__darwin_arm_thread_state64_get_fp(context->uc_mcontext->__ss));
+#elif defined(__x86_64__)
     return static_cast<uint64_t>(context->uc_mcontext.gregs[REG_RBP]);
 #elif defined(__aarch64__)
     return context->uc_mcontext.regs[29];
@@ -931,7 +1025,9 @@ uint64_t faultingPc(void* contextPointer)
     {
         return 0;
     }
-#if defined(__x86_64__)
+#if defined(__APPLE__) && defined(__aarch64__)
+    return static_cast<uint64_t>(__darwin_arm_thread_state64_get_pc(context->uc_mcontext->__ss));
+#elif defined(__x86_64__)
     return static_cast<uint64_t>(context->uc_mcontext.gregs[REG_RIP]);
 #elif defined(__aarch64__)
     return context->uc_mcontext.pc;
@@ -1014,7 +1110,7 @@ void onSignal(int number, siginfo_t* info, void* contextPointer)
         const Stamp stamp = now();
         beginNote(stamp, signalName(number));
         append("Thread: ");
-        appendDecimal(static_cast<uint64_t>(::syscall(SYS_gettid)));
+        appendDecimal(threadId());
         append("\n");
         readMaps();
         const uint64_t pc = faultingPc(contextPointer);
@@ -1270,7 +1366,7 @@ void reportManaged(std::string_view text)
         const Stamp stamp = now();
         beginNote(stamp, "a C# exception nothing caught");
         append("Thread: ");
-        appendDecimal(static_cast<uint64_t>(::syscall(SYS_gettid)));
+        appendDecimal(threadId());
         append("\n");
         append(text);
         append("\n");

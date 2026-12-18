@@ -174,10 +174,11 @@ by default, so implement what the store has), installed with
 ## 12.8 Players' GPUs
 
 A game starts on the platform's backend (Direct3D 12 on Windows, Vulkan
-on Linux) and the GPU Slag prefers (a discrete one before an integrated
+on Linux, Metal on macOS) and the GPU Slag prefers (a discrete one before an integrated
 one). The launcher's options change that for one run:
 
-- `--backend d3d12` or `--backend vulkan`;
+- `--backend d3d12` or `--backend vulkan` (`--backend metal` on macOS,
+  which has no other);
 - `--gpu` with a GPU's name as its driver gives it, or its ID: the PCI
   vendor and device in hexadecimal, `10de:1f07`. The ID stays the same
   across restarts and driver updates; two identical cards share one, and

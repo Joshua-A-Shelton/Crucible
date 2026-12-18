@@ -2952,3 +2952,5 @@ while building.
 | `~/Library/Application Support/<Game>` (owner-settled 2026-12-18) | A packaged game's player data folder on macOS (`PlayerData.Folder`, the launcher's crash folder) | macOS's convention, as SDL's preferences folder |
 | `~/Library/Application Support/Crucible/Editor` (owner-settled 2026-12-18) | Where `cmake --install` puts the editor on macOS | Until packaging makes the editor an app bundle (ADR 0181 step 5) |
 | Added while building: `CRUCIBLE_INSTALL_APPLE` | Build | The install script's macOS switch |
+| Placeholder: `GraphicsBackend.Metal`, `--backend metal` | The Metal backend in C#, the core, and the launchers' option | Slag's `Backend::Metal` |
+| Added while building: `crucible.metal_view`; `otherBackend`, `toGraphicsBackend` (Render.cpp); `threadId` (Crash.cpp) | Core internals | A window's SDL Metal view property; backend helpers; the crash handler's thread ID |

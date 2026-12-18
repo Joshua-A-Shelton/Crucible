@@ -20,6 +20,9 @@ namespace crucible::platform {
 
 namespace {
 
+// A window's SDL Metal view on macOS, kept in its SDL properties (nativeWindow).
+constexpr const char* metalViewProperty = "crucible.metal_view";
+
 // The latency harness's marker thread and the SDL event type it pushes.
 struct LatencyMarkers
 {
@@ -537,8 +540,12 @@ Result<WindowHandle> createWindow(uint32_t width, uint32_t height, std::string_v
     SmallVector<char, 256> terminated(MemoryTag::Platform);
     terminated.assign(std::span<const char>(title.data(), title.size()));
     terminated.pushBack('\0');
-    SDL_Window* window = SDL_CreateWindow(terminated.data(), static_cast<int>(width), static_cast<int>(height),
-                                          SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#if defined(__APPLE__)
+    // Slag presents through a CAMetalLayer, from SDL's Metal view (nativeWindow).
+    flags |= SDL_WINDOW_METAL;
+#endif
+    SDL_Window* window = SDL_CreateWindow(terminated.data(), static_cast<int>(width), static_cast<int>(height), flags);
     if (window == nullptr)
     {
         log::error("SDL_CreateWindow failed: %s", SDL_GetError());
@@ -579,6 +586,11 @@ void destroyWindow(WindowHandle window)
 {
     if (SDL_Window* sdlWindow = find(window))
     {
+        // SDL wants its Metal view destroyed before the window (macOS).
+        if (void* view = SDL_GetPointerProperty(SDL_GetWindowProperties(sdlWindow), metalViewProperty, nullptr))
+        {
+            SDL_Metal_DestroyView(static_cast<SDL_MetalView>(view));
+        }
         SDL_DestroyWindow(sdlWindow);
     }
 }
@@ -1039,6 +1051,25 @@ Result<void> nativeWindow(WindowHandle window, slag::NativeWindow& native)
         native.kind = slag::WindowKind::Xlib;
         native.display = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr);
         native.window = static_cast<uint64_t>(SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0));
+    }
+    else if (driver != nullptr && std::strcmp(driver, "cocoa") == 0)
+    {
+        // macOS (ADR 0181): SDL's Metal view, made the first time and kept
+        // with the window until destroyWindow; Slag presents to its layer.
+        void* view = SDL_GetPointerProperty(properties, metalViewProperty, nullptr);
+        if (view == nullptr)
+        {
+            view = SDL_Metal_CreateView(sdlWindow);
+            if (view == nullptr)
+            {
+                log::error("SDL_Metal_CreateView failed: %s", SDL_GetError());
+                return Status::Unsupported;
+            }
+            SDL_SetPointerProperty(properties, metalViewProperty, view);
+        }
+        native.kind = slag::WindowKind::MetalLayer;
+        native.display = nullptr;
+        native.window = reinterpret_cast<uint64_t>(SDL_Metal_GetLayer(static_cast<SDL_MetalView>(view)));
     }
     else
     {

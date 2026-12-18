@@ -51,6 +51,7 @@ enum class CRUCIBLE_EXPOSE GraphicsBackend : uint32_t
 {
     D3D12,
     Vulkan,
+    Metal, // macOS (ADR 0181)
 };
 
 enum class CRUCIBLE_EXPOSE GpuType : uint32_t

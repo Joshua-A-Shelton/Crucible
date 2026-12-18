@@ -533,7 +533,30 @@ namespace {
 
 const char* backendName(slag::Backend backend)
 {
-    return backend == slag::Backend::D3D12 ? "D3D12" : "Vulkan";
+    return backend == slag::Backend::D3D12 ? "D3D12" : backend == slag::Backend::Metal ? "Metal" : "Vulkan";
+}
+
+// ADR 0172's other backend, tried when the one asked for doesn't start.
+// D3D12 and Vulkan stand in for each other on Windows; Metal, macOS's only
+// one (ADR 0181), has none and returns itself.
+slag::Backend otherBackend(slag::Backend backend)
+{
+    switch (backend)
+    {
+    case slag::Backend::D3D12:
+        return slag::Backend::Vulkan;
+    case slag::Backend::Vulkan:
+        return slag::Backend::D3D12;
+    default:
+        return backend;
+    }
+}
+
+GraphicsBackend toGraphicsBackend(slag::Backend backend)
+{
+    return backend == slag::Backend::D3D12   ? GraphicsBackend::D3D12
+           : backend == slag::Backend::Metal ? GraphicsBackend::Metal
+                                             : GraphicsBackend::Vulkan;
 }
 
 // CRUCIBLE_TEST_FAIL_GPUS makes every hardware GPU fail to start, so a test
@@ -711,16 +734,22 @@ bool startDevice(const GpuRequest& request, bool fallback)
         destroyInstance();
         return false;
     }
-    const slag::Backend other = request.backend == slag::Backend::D3D12 ? slag::Backend::Vulkan : slag::Backend::D3D12;
-    renderer.fallback = GraphicsFallback::OtherBackend;
-    if (createInstance(other) && startFirst(false, nullptr))
+    const slag::Backend other = otherBackend(request.backend);
+    if (other != request.backend)
     {
-        return true;
+        renderer.fallback = GraphicsFallback::OtherBackend;
+        if (createInstance(other) && startFirst(false, nullptr))
+        {
+            return true;
+        }
     }
     renderer.fallback = GraphicsFallback::Software;
-    for (const slag::Backend backend : {request.backend, other})
+    // Metal has no other backend: its one is tried once.
+    const slag::Backend backends[] = {request.backend, other};
+    const size_t backendCount = other != request.backend ? 2 : 1;
+    for (size_t i = 0; i < backendCount; ++i)
     {
-        if (createInstance(backend) && startFirst(true, nullptr))
+        if (createInstance(backends[i]) && startFirst(true, nullptr))
         {
             return true;
         }
@@ -805,7 +834,7 @@ GpuInfo infoOf(uint32_t index)
         .type = info.deviceType == slag::GraphicsDeviceType::Software     ? GpuType::Software
                 : info.deviceType == slag::GraphicsDeviceType::Integrated ? GpuType::Integrated
                                                                           : GpuType::Discrete,
-        .backend = renderer.backend == slag::Backend::D3D12 ? GraphicsBackend::D3D12 : GraphicsBackend::Vulkan,
+        .backend = toGraphicsBackend(renderer.backend),
         .dedicatedMemory = info.dedicatedMemoryBytes,
         .index = index,
         .pad = 0,
@@ -872,7 +901,9 @@ uint32_t gpuName(uint32_t index, std::span<uint8_t> into)
 void requestRestart(GraphicsBackend backend, std::string_view gpu)
 {
     restart.requested = true;
-    restart.backend = backend == GraphicsBackend::D3D12 ? slag::Backend::D3D12 : slag::Backend::Vulkan;
+    restart.backend = backend == GraphicsBackend::D3D12   ? slag::Backend::D3D12
+                      : backend == GraphicsBackend::Metal ? slag::Backend::Metal
+                                                          : slag::Backend::Vulkan;
     const size_t length = std::min(gpu.size(), sizeof(restart.gpu) - 1);
     std::memcpy(restart.gpu, gpu.data(), length);
     restart.gpu[length] = 0;

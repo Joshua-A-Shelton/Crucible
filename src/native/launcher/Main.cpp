@@ -204,7 +204,9 @@ void relaunch(int argc, ArgumentChar** argv, slag::Backend backend, std::string_
         arguments.emplace_back(argument);
     }
     arguments.emplace_back(CRUCIBLE_ARGUMENT("--backend"));
-    arguments.emplace_back(backend == slag::Backend::D3D12 ? CRUCIBLE_ARGUMENT("d3d12") : CRUCIBLE_ARGUMENT("vulkan"));
+    arguments.emplace_back(backend == slag::Backend::D3D12   ? CRUCIBLE_ARGUMENT("d3d12")
+                           : backend == slag::Backend::Metal ? CRUCIBLE_ARGUMENT("metal")
+                                                             : CRUCIBLE_ARGUMENT("vulkan"));
     if (!gpu.empty())
     {
         arguments.emplace_back(CRUCIBLE_ARGUMENT("--gpu"));
@@ -275,8 +277,9 @@ int run(int argc, ArgumentChar** argv)
 
     // --managed-dir <dir> overrides where the engine's C# assemblies are,
     // for development builds whose assemblies live in the build tree.
-    // --backend d3d12|vulkan overrides Slag's default for the platform (D3D12
-    // on Windows, Vulkan elsewhere), so both can be tested on Windows, and
+    // --backend d3d12|vulkan|metal overrides Slag's default for the platform
+    // (D3D12 on Windows, Metal on macOS, Vulkan on Linux), so both can be
+    // tested on Windows, and
     // --gpu <name or vendor:device> the GPU tried first (ADR 0172); if they
     // can't start, the renderer falls back along ADR 0172's chain.
     // --workers N overrides the job system's worker count (ADR 0014).
@@ -364,8 +367,11 @@ int run(int argc, ArgumentChar** argv)
         }
         else if (option == CRUCIBLE_ARGUMENT("--backend"))
         {
-            valid = value == CRUCIBLE_ARGUMENT("d3d12") || value == CRUCIBLE_ARGUMENT("vulkan");
-            backend = value == CRUCIBLE_ARGUMENT("d3d12") ? slag::Backend::D3D12 : slag::Backend::Vulkan;
+            valid = value == CRUCIBLE_ARGUMENT("d3d12") || value == CRUCIBLE_ARGUMENT("vulkan") ||
+                    value == CRUCIBLE_ARGUMENT("metal");
+            backend = value == CRUCIBLE_ARGUMENT("d3d12")   ? slag::Backend::D3D12
+                      : value == CRUCIBLE_ARGUMENT("metal") ? slag::Backend::Metal
+                                                            : slag::Backend::Vulkan;
         }
         else if (option == CRUCIBLE_ARGUMENT("--gpu"))
         {
