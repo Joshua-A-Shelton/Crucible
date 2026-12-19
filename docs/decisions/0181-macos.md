@@ -220,6 +220,55 @@ Windows and Linux as it lands, and on a Mac when one is at hand:
     settings. Not checked: anything on a Mac (the link, `dsymutil`, the
     trash, `open`), and a remote build to or from one.
 
+- **2026-12-19, step 5, packaging.**
+  - A macOS package is an app bundle in its package folder,
+    `Build/MacOS/JIT/<Project Name>.app` (the name as typed, `/` and `:`
+    replaced, what Finder and the Dock show), its executable keeping the
+    other platforms' sanitized name. Everything that sits beside the
+    executable on Windows and Linux (the core, `Data/`, Steam's library
+    and `steam_appid.txt`) is in `Contents/MacOS`, as .NET apps are
+    bundled, so the launcher finds `Data/` as before; `Contents/Resources`
+    holds the icon and Steam Input's upload folder stays beside the
+    bundle. The owner chose this over Apple's layout (`Frameworks/`,
+    `Resources/Data`), which needed the launcher to look in a third place,
+    and the project's name over the executable's for the bundle.
+    `Project.PackageRoot` gives where a package's executable and Data are,
+    and every check that opened `Data/` or ran an executable goes through
+    it.
+  - `Info.plist`: the executable, the name, the version (Build Settings'),
+    `public.app-category.games`, macOS 26, and the bundle identifier, a
+    new Build Settings field, **Bundle Identifier** (the owner's choice
+    over deriving one always), shown while MacOS is a platform; empty, it's
+    `com.example.<Executable>`.
+  - The icon: `AppIcon.icns`, PNGs from 16 to 512 px (1024 px from a
+    source that large), made by the editor from the game's image; a game
+    without one gets `Crucible.icns`, which `scripts/make_icons.py` now
+    writes from the 1024 px art and the build copies beside the launchers
+    on macOS.
+  - Signing: `codesign --force --sign -` on each Mach-O executable,
+    library and loadable bundle in the bundle (object files aren't
+    signed), then on the bundle, which seals the rest as resources. No
+    hardened runtime: Developer ID, which needs it and the JIT's
+    entitlements, comes later.
+  - The editor: `cmake --install` makes `~/Applications/Crucible.app`
+    (the owner's choice over `/Applications`, which needs `sudo`, and
+    over Application Support, which Launchpad doesn't list); `--prefix`
+    names the bundle and must end in `.app`. The install's layout is its
+    `Contents/MacOS`, run paths rewritten with `install_name_tool`
+    (`@loader_path` for ELF's `$ORIGIN`), then `Info.plist`
+    (`com.crucible.Editor`, settled by the owner) and `Crucible.icns`,
+    then the same ad-hoc signing. Its settings stay in SDL's preferences
+    folder.
+  - `package_game` and `install.editor` check the bundles on macOS (the
+    files in `Contents/MacOS`, `Info.plist`, the icon, `codesign --verify
+    --deep --strict`, player data under `HOME`).
+  - Checked without a Mac: the suites on Linux and Windows, and unit tests
+    for the bundle's name and paths, bundle identifiers, `Info.plist`,
+    ICNS files and which files are code. Not checked: `codesign`,
+    `otool` and `install_name_tool` runs, a bundle opening in Finder, and
+    whether code signed in `Contents/MacOS` beside data passes
+    `codesign --verify --strict` (.NET apps bundled this way do).
+
 ## Consequences
 
 - CLAUDE.md's "No platforms beyond Slag's" and ADR 0008 now include

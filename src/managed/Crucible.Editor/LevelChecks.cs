@@ -146,7 +146,7 @@ internal sealed partial class LevelChecks : GameSystem
                          (_jitPackage, "from the JIT package", "loaded Walker.dll"),
                          (_aotPackage, "from the NativeAOT package", "Walker compiled in")])
             {
-                string executable = Path.Combine(folder, "Walker" + (OperatingSystem.IsWindows() ? ".exe" : ""));
+                string executable = Path.Combine(Assets.Project.PackageRoot(folder, Assets.Project.ThisPlatform), "Walker" + (OperatingSystem.IsWindows() ? ".exe" : ""));
                 Check(File.Exists(executable), $"{what} the game is there", executable);
                 if (!File.Exists(executable))
                 {

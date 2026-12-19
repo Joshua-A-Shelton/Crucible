@@ -38,11 +38,15 @@ crucible_d3d12_agility_exports(crucible_launcher)
 # Windows executables as a resource, and beside every launcher here as
 # Crucible.png, the windows' default (a package's Data/Icon.png comes
 # first) and Crucible.ico, which the packager writes into an executable a
-# game without its own icon gets.
+# game without its own icon gets; on macOS also Crucible.icns, the editor's
+# app bundle's and a game's without its own (ADR 0181).
 set(crucibleIcons "${CMAKE_CURRENT_SOURCE_DIR}/icons")
+set(crucibleIconFiles "${crucibleIcons}/Crucible.png" "${crucibleIcons}/Crucible.ico")
+if(APPLE)
+    list(APPEND crucibleIconFiles "${crucibleIcons}/Crucible.icns")
+endif()
 add_custom_target(crucible_icon_files
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${crucibleIcons}/Crucible.png" "${crucibleIcons}/Crucible.ico"
-        "${CMAKE_CURRENT_BINARY_DIR}"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${crucibleIconFiles} "${CMAKE_CURRENT_BINARY_DIR}"
     VERBATIM)
 add_dependencies(crucible_launcher crucible_icon_files)
 if(WIN32)

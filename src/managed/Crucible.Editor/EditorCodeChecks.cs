@@ -128,7 +128,7 @@ internal sealed class EditorCodeChecks : GameSystem
         string package = Path.Combine(Path.GetFullPath(_folder), "editor-code-package");
         PackageResult? result = shell.Build(package);
         Check(result is { Succeeded: true }, "the project packages", string.Join(" | ", result?.Errors ?? []));
-        string data = Path.Combine(package, "Data");
+        string data = Path.Combine(Project.PackageRoot(package, Project.ThisPlatform), "Data");
         Check(File.Exists(Path.Combine(data, "Walker.dll")) && !File.Exists(Path.Combine(data, "Walker.Editor.dll")) &&
               !TypeNames(Path.Combine(data, "Walker.dll")).Contains("WalkerTools"),
             "the package has the game and none of its editor code");

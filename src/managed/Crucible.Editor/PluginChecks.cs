@@ -138,7 +138,7 @@ internal sealed class PluginChecks : GameSystem
         string package = Path.Combine(folder, "plugins-package");
         PackageResult? packaged = shell.Build(package);
         Check(packaged is { Succeeded: true }, "the project packages", string.Join(" | ", packaged?.Errors ?? []));
-        string data = Path.Combine(package, "Data");
+        string data = Path.Combine(Project.PackageRoot(package, Project.ThisPlatform), "Data");
         Check(File.Exists(Path.Combine(data, "Waypoints.dll")) && !File.Exists(Path.Combine(data, "Waypoints.Editor.dll")),
             "the package has the plugin and none of its editor code");
 

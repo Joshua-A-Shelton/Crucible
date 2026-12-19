@@ -94,10 +94,12 @@ internal sealed partial class Shell
         {
             return false;
         }
-        string executable = Path.Combine(folder, game + (OperatingSystem.IsWindows() ? ".exe" : ""));
+        // On macOS, the executable in the package's app bundle (ADR 0181).
+        string root = Project.PackageRoot(folder, Project.ThisPlatform);
+        string executable = Path.Combine(root, game + (OperatingSystem.IsWindows() ? ".exe" : ""));
         try
         {
-            _standalone.Start(executable, extra, folder);
+            _standalone.Start(executable, extra, root);
         }
         catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException)
         {

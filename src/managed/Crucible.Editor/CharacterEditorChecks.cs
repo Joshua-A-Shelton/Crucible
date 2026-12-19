@@ -182,7 +182,7 @@ internal sealed class CharacterEditorChecks : GameSystem
         string package = Path.Combine(Path.GetFullPath(_folder), "character-editor-package");
         PackageResult? result = shell.Build(package);
         Check(result is { Succeeded: true }, "the Walker packages", string.Join(" | ", result?.Errors ?? []));
-        string data = Path.Combine(package, "Data");
+        string data = Path.Combine(Project.PackageRoot(package, Project.ThisPlatform), "Data");
         Check(File.Exists(Path.Combine(data, "Characters.dll")) && !File.Exists(Path.Combine(data, "Characters.Editor.dll")),
             "the package has the plugin's game code and none of its editor code",
             string.Join(", ", Directory.Exists(data) ? Directory.EnumerateFiles(data, "*.dll").Select(Path.GetFileName) : []));

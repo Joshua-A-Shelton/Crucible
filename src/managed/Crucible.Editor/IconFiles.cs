@@ -10,7 +10,8 @@ namespace Crucible.Editor;
 /// Build Settings picks: the source's pixels exactly (decoded as a sprite
 /// is), centred on a transparent square, scaled down with their alpha
 /// premultiplied (so edges don't darken), and written as a PNG (Data/Icon.png,
-/// Linux's beside the executable) and an ICO of PNGs (Windows' executable).
+/// Linux's beside the executable), an ICO of PNGs (Windows' executable), and
+/// on macOS an ICNS of PNGs (the app bundle's, ADR 0181).
 /// </summary>
 internal static class IconFiles
 {
@@ -152,6 +153,44 @@ internal static class IconFiles
         }
         (int Size, byte[] Png)[] images = [.. IcoSizes.Select(size => (size, Png(Resize(pixels, side, size), size, size)))];
         return (images[0].Png, Ico(images));
+    }
+
+    /// <summary>
+    /// The ICNS types of PNG icons (ADR 0181) by pixel size, as macOS reads
+    /// them: 16 to 512 px each once, and 1024 px (512 at 2x) when the source
+    /// is that large. The 2x types of smaller sizes are left out; macOS picks
+    /// the same pixel sizes by their 1x types.
+    /// </summary>
+    public static readonly (string Type, int Size)[] IcnsTypes =
+        [("icp4", 16), ("icp5", 32), ("icp6", 64), ("ic07", 128), ("ic08", 256), ("ic09", 512), ("ic10", 1024)];
+
+    /// <summary>An ICNS of PNGs (ADR 0181), one per type given: its header, then each image with its type and length.</summary>
+    public static byte[] Icns(IReadOnlyList<(string Type, byte[] Png)> images)
+    {
+        using MemoryStream icns = new();
+        Span<byte> length = stackalloc byte[4];
+        icns.Write("icns"u8);
+        BinaryPrimitives.WriteInt32BigEndian(length, 8 + images.Sum(image => 8 + image.Png.Length));
+        icns.Write(length);
+        foreach ((string type, byte[] png) in images)
+        {
+            icns.Write(System.Text.Encoding.ASCII.GetBytes(type));
+            BinaryPrimitives.WriteInt32BigEndian(length, 8 + png.Length);
+            icns.Write(length);
+            icns.Write(png);
+        }
+        return icns.ToArray();
+    }
+
+    /// <summary>A macOS app bundle's icon from an image file (ADR 0181); null if the image can't be read.</summary>
+    public static byte[]? MakeIcns(ReadOnlySpan<byte> source)
+    {
+        if (SquareOf(source) is not var (pixels, side))
+        {
+            return null;
+        }
+        return Icns([.. IcnsTypes.Where(type => type.Size <= Math.Max(side, 512))
+            .Select(type => (type.Type, Png(Resize(pixels, side, type.Size), type.Size, type.Size)))]);
     }
 
     /// <summary>

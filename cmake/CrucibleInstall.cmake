@@ -15,8 +15,9 @@ if(WIN32)
     file(TO_CMAKE_PATH "$ENV{LOCALAPPDATA}/Crucible/Editor" crucibleInstallDefault)
     set(crucibleCmakeDefault "C:/Program Files/${PROJECT_NAME}")
 elseif(APPLE)
-    # SDL's preferences folder on macOS, as on Linux (ADR 0181).
-    set(crucibleInstallDefault "$ENV{HOME}/Library/Application Support/Crucible/Editor")
+    # An app bundle in the user's Applications (ADR 0181), which Launchpad
+    # and Spotlight list; the settings stay in SDL's preferences folder.
+    set(crucibleInstallDefault "$ENV{HOME}/Applications/Crucible.app")
     set(crucibleCmakeDefault "/usr/local")
 else()
     set(crucibleInstallDefault "$ENV{HOME}/.local/share/Crucible/Editor")
@@ -45,6 +46,7 @@ function(crucible_install_editor)
     install(CODE "
     set(CRUCIBLE_INSTALL_WINDOWS \"${WIN32}\")
     set(CRUCIBLE_INSTALL_APPLE \"${APPLE}\")
+    set(CRUCIBLE_INSTALL_VERSION \"${PROJECT_VERSION}\")
     set(CRUCIBLE_INSTALL_EDITOR \"$<TARGET_FILE:crucible_editor>\")
     set(CRUCIBLE_INSTALL_LAUNCHER_DIR \"$<TARGET_FILE_DIR:crucible_editor>\")
     set(CRUCIBLE_INSTALL_TOOLKIT \"$<TARGET_FILE_DIR:crucible_launcher>/CrucibleModule.json\")

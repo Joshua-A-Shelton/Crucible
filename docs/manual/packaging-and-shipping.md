@@ -44,6 +44,27 @@ launch file to get wrong. On Windows the D3D12 Agility SDK's
 `D3D12/D3D12Core.dll` sits beside the executable, where D3D12 requires
 it.
 
+**On macOS a package is an app bundle**, `Walker.app`, named after the
+project as it's typed (`My Game!.app`; only `/` and `:` are replaced),
+which is what Finder, Launchpad and the Dock show. Inside, everything
+listed above sits in `Contents/MacOS`, the executable keeping the name it
+has on the other platforms; `Contents/Info.plist` gives the bundle its
+identifier, name, version and icon (`Contents/Resources/AppIcon.icns`).
+NativeAOT's debug information is `<Game>.dSYM`, in the Cache like the
+others. Steam Input's upload folder (§12.7) sits beside the bundle, not
+in it.
+
+The bundle is **signed ad hoc** as Build's last step (Xcode's command
+line tools provide `codesign`): each library and executable in it, then
+the bundle, which seals the rest. Apple silicon runs nothing unsigned.
+An ad-hoc signature is enough on the Mac that built it. Another Mac
+refuses a bundle downloaded from the internet until its player allows
+it (System Settings > Privacy & Security > Open Anyway). Signing with a
+Developer ID and Apple's notarization, which a game sold to players
+needs, aren't built yet (ADR 0181). Don't change anything inside a
+signed bundle: that breaks the signature, and macOS then refuses to open
+it.
+
 ## 12.3 Shipping and Development packages
 
 Build Settings' **Configuration**:
@@ -93,7 +114,8 @@ tool.
 | Setting | Does |
 |---|---|
 | Name | The project's name: the executable's, the window's title, the player data folder's |
-| **Icon** | An image of the project (square, 256 px or more is best): the executable's icon and its windows'. None: Crucible's |
+| **Icon** | An image of the project (square, 256 px or more is best, 1024 px for a Mac's largest): the executable's icon and its windows', the app bundle's on macOS. None: Crucible's |
+| **Bundle Identifier** | macOS only, shown while MacOS is a platform: the app's reverse-DNS identity (`com.studio.mygame`), which macOS keys its preferences and permissions to. Letters, digits, `-` and `.`. Empty: `com.example.<Executable>`, enough for ad-hoc signing; Developer ID needs the game's own |
 | **Version** | major.minor.patch, written into its archives: releases are kept under it, DLC requires at least it, mods name it |
 | Scenes, Always Include | What's cooked (chapter 5, §5.5); the first scene is the start |
 

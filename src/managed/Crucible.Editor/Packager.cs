@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Crucible.Assets;
 
@@ -15,7 +17,9 @@ namespace Crucible.Editor;
 /// C++ module, and Data/Game.crpak (and D3D12Core on Windows). A Shipping
 /// package (ADR 0103) is made from the shipping preset's build, its game
 /// compiled with information messages out; a Development one from the
-/// editor's own build.
+/// editor's own build. On macOS (ADR 0181) all of that is in an app bundle's
+/// Contents/MacOS, the package folder holding the bundle, which is ad-hoc
+/// signed.
 /// </summary>
 /// <remarks>
 /// The package is made in a folder beside the target and moved into place
@@ -62,7 +66,7 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
     {
         List<string> errors = [];
         if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any() &&
-            !Directory.Exists(Path.Combine(folder, "Data")))
+            !Directory.Exists(Path.Combine(Project.PackageRoot(folder, Project.ThisPlatform), "Data")))
         {
             return Failed($"{folder} isn't empty and isn't a package, so it's not replaced");
         }
@@ -73,6 +77,10 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
         if (OnSteam && SteamLibraryProblem(SteamworksSdk) is { } steam)
         {
             return Failed($"the game is on Steam (app ID {project.Build.SteamAppId}): {steam}");
+        }
+        if (OperatingSystem.IsMacOS() && BundleIdentifierProblem(project.Build.BundleIdentifier) is { } identifier)
+        {
+            return Failed(identifier);
         }
         ModuleToolkit toolkit = editorToolkit;
         _modules = NativeBuilder.ModulesOf(project, NativeBuilder.ToolkitBeside(Environment.ProcessPath ?? ""));
@@ -100,7 +108,9 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
 
         string staging = folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + ".building";
         DeleteFolder(staging);
-        string data = Path.Combine(staging, "Data");
+        // Where the executable and Data go: the package's folder, or its app bundle's Contents/MacOS.
+        string root = Project.PackageRoot(staging, Project.ThisPlatform, project.AppBundleName);
+        string data = Path.Combine(root, "Data");
         Directory.CreateDirectory(data);
         try
         {
@@ -124,7 +134,7 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
             string executable = _builder.AssemblyName + (OperatingSystem.IsWindows() ? ".exe" : "");
             if (aot)
             {
-                if (LinkAot(Path.Combine(staging, executable)) is { } problems)
+                if (LinkAot(Path.Combine(root, executable)) is { } problems)
                 {
                     return Failed(problems);
                 }
@@ -150,15 +160,15 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
             }
             if (!aot)
             {
-                File.Copy(launcher, Path.Combine(staging, executable));
-                File.Copy(core, Path.Combine(staging, Path.GetFileName(core)));
+                File.Copy(launcher, Path.Combine(root, executable));
+                File.Copy(core, Path.Combine(root, Path.GetFileName(core)));
             }
-            if (OnSteam && WriteSteam(staging) is { } steamProblem)
+            if (OnSteam && WriteSteam(staging, root) is { } steamProblem)
             {
                 return Failed(steamProblem);
             }
             // Its icon (ADR 0140): the window's, the executable's, the desktop's.
-            if (WriteIcons(staging, executable) is { } iconProblem)
+            if (WriteIcons(root, executable) is { } iconProblem)
             {
                 log(iconProblem);
             }
@@ -182,6 +192,10 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
                     Directory.CreateDirectory(Path.Combine(staging, "D3D12"));
                     File.Copy(agility, Path.Combine(staging, "D3D12", "D3D12Core.dll"));
                 }
+            }
+            if (OperatingSystem.IsMacOS() && FinishAppBundle(Path.Combine(staging, project.AppBundleName), executable) is { } bundleProblem)
+            {
+                return Failed(bundleProblem);
             }
 
             long size = Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories).Sum(file => new FileInfo(file).Length);
@@ -259,17 +273,18 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
         file.Write(header[..2]);
     }
 
-    // Steam (ADR 0145): its library beside the executable; in a Development
-    // package, steam_appid.txt, so it runs under Steam without starting
-    // through it; and Steam Input's in-game actions, from the input asset,
-    // in SteamInput/ to upload. Null if all's well.
-    private string? WriteSteam(string staging)
+    // Steam (ADR 0145): its library beside the executable (in `root`); in a
+    // Development package, steam_appid.txt, so it runs under Steam without
+    // starting through it; and Steam Input's in-game actions, from the
+    // input asset, in SteamInput/ to upload, in the package's folder
+    // (`staging`), outside a macOS app bundle. Null if all's well.
+    private string? WriteSteam(string staging, string root)
     {
         string library = SteamLibrary(SteamworksSdk!);
-        File.Copy(library, Path.Combine(staging, Path.GetFileName(library)));
+        File.Copy(library, Path.Combine(root, Path.GetFileName(library)));
         if (project.Build.Configuration == PackageConfiguration.Development)
         {
-            File.WriteAllText(Path.Combine(staging, "steam_appid.txt"),
+            File.WriteAllText(Path.Combine(root, "steam_appid.txt"),
                 project.Build.SteamAppId.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
         if (project.Input.IsNone)
@@ -305,12 +320,13 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
 
     // The game's icon (Build Settings' image, else Crucible's beside the
     // editor) as the windows' (Data/Icon.png), the executable's on Windows,
-    // and on Linux a PNG and a desktop entry beside the executable. A
+    // on Linux a PNG and a desktop entry beside the executable, and on macOS
+    // the app bundle's (Contents/Resources). `root` holds the executable. A
     // problem, said but not failing the package: it runs without an icon.
-    private string? WriteIcons(string staging, string executable)
+    private string? WriteIcons(string root, string executable)
     {
         string beside = Path.GetDirectoryName(Environment.ProcessPath ?? "") ?? "";
-        byte[]? png = null, ico = null;
+        byte[]? png = null, ico = null, icns = null;
         string? problem = null;
         if (!project.Build.Icon.IsNone)
         {
@@ -318,6 +334,7 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
             if (source is not null && File.Exists(source) && IconFiles.Make(File.ReadAllBytes(source)) is var (made, madeIco))
             {
                 (png, ico) = (made, madeIco);
+                icns = OperatingSystem.IsMacOS() ? IconFiles.MakeIcns(File.ReadAllBytes(source)) : null;
             }
             else
             {
@@ -325,27 +342,188 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
             }
         }
         string crucible = Path.Combine(beside, "Crucible.png"), crucibleIco = Path.Combine(beside, "Crucible.ico");
+        string crucibleIcns = Path.Combine(beside, "Crucible.icns");
+        bool own = png is not null;
         png ??= File.Exists(crucible) ? File.ReadAllBytes(crucible) : null;
         ico ??= File.Exists(crucibleIco) ? File.ReadAllBytes(crucibleIco) : null;
+        icns ??= !own && File.Exists(crucibleIcns) ? File.ReadAllBytes(crucibleIcns) : null;
         if (png is null)
         {
             return problem ?? $"No icon: Crucible.png isn't beside the editor ({beside})";
         }
-        File.WriteAllBytes(Path.Combine(staging, "Data", IconFile), png);
+        File.WriteAllBytes(Path.Combine(root, "Data", IconFile), png);
         string name = Path.GetFileNameWithoutExtension(executable);
         if (OperatingSystem.IsWindows())
         {
-            if (ico is null || !SetExecutableIcon(Path.Combine(staging, executable), ico))
+            if (ico is null || !SetExecutableIcon(Path.Combine(root, executable), ico))
             {
                 problem ??= $"{executable}'s icon can't be written";
             }
         }
         else if (OperatingSystem.IsLinux())
         {
-            File.WriteAllBytes(Path.Combine(staging, name + ".png"), png);
-            File.WriteAllText(Path.Combine(staging, name + ".desktop"), DesktopEntry(name, FinalFolderOf(staging)));
+            File.WriteAllBytes(Path.Combine(root, name + ".png"), png);
+            File.WriteAllText(Path.Combine(root, name + ".desktop"), DesktopEntry(name, FinalFolderOf(root)));
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            if (icns is null)
+            {
+                problem ??= "The app bundle has no icon: Crucible.icns isn't beside the editor";
+            }
+            else
+            {
+                string resources = Path.Combine(Path.GetDirectoryName(root)!, "Resources");
+                Directory.CreateDirectory(resources);
+                File.WriteAllBytes(Path.Combine(resources, AppIconFile), icns);
+            }
         }
         return problem;
+    }
+
+    /// <summary>A macOS app bundle's icon in its Contents/Resources (ADR 0181), as its Info.plist names it.</summary>
+    public const string AppIconFile = "AppIcon.icns";
+
+    /// <summary>A bundle identifier when Build Settings has none (ADR 0181): com.example.&lt;the executable&gt;, '_' made '-' as identifiers allow.</summary>
+    public static string DefaultBundleIdentifier(string executable) => "com.example." + executable.Replace('_', '-');
+
+    /// <summary>
+    /// Why a bundle identifier can't be one (ADR 0181), null when it can, or
+    /// is empty (the default's used): Apple allows letters, digits, '-' and
+    /// '.', and the parts between dots can't be empty.
+    /// </summary>
+    public static string? BundleIdentifierProblem(string identifier) =>
+        identifier.Length == 0 || identifier.Split('.').All(part => part.Length > 0 && part.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))
+            ? null
+            : $"\"{identifier}\" isn't a bundle identifier: reverse DNS like com.studio.mygame, of letters, digits, '-' and '.'.";
+
+    // macOS (ADR 0181): the app bundle's Info.plist, then its ad-hoc
+    // signature. The problem, if it failed.
+    private string? FinishAppBundle(string app, string executable)
+    {
+        string identifier = project.Build.BundleIdentifier is { Length: > 0 } own ? own : DefaultBundleIdentifier(_builder.AssemblyName);
+        File.WriteAllText(Path.Combine(app, "Contents", "Info.plist"),
+            InfoPlist(executable, identifier, project.Name, project.Build.Version, "public.app-category.games"));
+        log($"Signing {Path.GetFileName(app)} (ad hoc)…");
+        return SignAdHoc(app);
+    }
+
+    /// <summary>
+    /// A macOS app bundle's Info.plist (ADR 0181): its executable, bundle
+    /// identifier, name, version, category, and icon (<see cref="AppIconFile"/>),
+    /// on macOS 26 or later (Crucible's, as Slag's).
+    /// </summary>
+    internal static string InfoPlist(string executable, string identifier, string name, string version, string category)
+    {
+        static string Escape(string text) => System.Security.SecurityElement.Escape(text)!;
+        return $"""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0">
+            <dict>
+                <key>CFBundleDevelopmentRegion</key>
+                <string>en</string>
+                <key>CFBundleDisplayName</key>
+                <string>{Escape(name)}</string>
+                <key>CFBundleExecutable</key>
+                <string>{Escape(executable)}</string>
+                <key>CFBundleIconFile</key>
+                <string>{Path.GetFileNameWithoutExtension(AppIconFile)}</string>
+                <key>CFBundleIdentifier</key>
+                <string>{Escape(identifier)}</string>
+                <key>CFBundleInfoDictionaryVersion</key>
+                <string>6.0</string>
+                <key>CFBundleName</key>
+                <string>{Escape(name)}</string>
+                <key>CFBundlePackageType</key>
+                <string>APPL</string>
+                <key>CFBundleShortVersionString</key>
+                <string>{Escape(version)}</string>
+                <key>CFBundleVersion</key>
+                <string>{Escape(version)}</string>
+                <key>LSApplicationCategoryType</key>
+                <string>{Escape(category)}</string>
+                <key>LSMinimumSystemVersion</key>
+                <string>26.0</string>
+                <key>NSHighResolutionCapable</key>
+                <true/>
+            </dict>
+            </plist>
+
+            """;
+    }
+
+    /// <summary>
+    /// Signs a macOS app bundle ad hoc (ADR 0181): each executable and
+    /// library in it, then the bundle, which seals the rest (the assemblies,
+    /// Data) as its resources. Ad hoc, a bundle runs where it was made and,
+    /// once allowed, on test Macs; Developer ID comes when a game ships. The
+    /// problem, if codesign failed.
+    /// </summary>
+    internal static string? SignAdHoc(string app)
+    {
+        string main = Path.Combine(app, "Contents", "MacOS");
+        string[] code = [.. Directory.EnumerateFiles(main, "*", SearchOption.AllDirectories).Where(IsMachOCode).Order(StringComparer.Ordinal)];
+        foreach (string[] paths in (string[][])[code, [app]])
+        {
+            if (paths.Length == 0)
+            {
+                continue;
+            }
+            ProcessStartInfo start = new("codesign") { RedirectStandardError = true, RedirectStandardOutput = true };
+            foreach (string argument in (string[])["--force", "--sign", "-", "--timestamp=none", .. paths])
+            {
+                start.ArgumentList.Add(argument);
+            }
+            try
+            {
+                using Process process = Process.Start(start)!;
+                Task<string> output = process.StandardOutput.ReadToEndAsync();
+                string error = process.StandardError.ReadToEnd();
+                process.WaitForExit();
+                if (process.ExitCode != 0)
+                {
+                    return $"signing {Path.GetFileName(app)} failed: {(error + output.Result).Trim()}";
+                }
+            }
+            catch (System.ComponentModel.Win32Exception exception)
+            {
+                return $"codesign can't be run ({exception.Message}): it comes with Xcode's command line tools (xcode-select --install)";
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Whether a file is code codesign signs (ADR 0181): a Mach-O executable,
+    /// library, or loadable bundle, or a universal binary; not object files
+    /// or anything else.
+    /// </summary>
+    internal static bool IsMachOCode(string file)
+    {
+        Span<byte> header = stackalloc byte[16];
+        try
+        {
+            using FileStream stream = File.OpenRead(file);
+            if (stream.Read(header) < header.Length)
+            {
+                return false;
+            }
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        const uint thin = 0xFEEDFACF, universal = 0xCAFEBABE;
+        const uint execute = 2, dylib = 6, bundle = 8;
+        if (BinaryPrimitives.ReadUInt32LittleEndian(header) == thin)
+        {
+            uint type = BinaryPrimitives.ReadUInt32LittleEndian(header[12..]);
+            return type is execute or dylib or bundle;
+        }
+        // A universal binary's header is big-endian, its architecture count
+        // small; a Java class file's magic is the same, its version after it.
+        return BinaryPrimitives.ReadUInt32BigEndian(header) == universal && BinaryPrimitives.ReadUInt32BigEndian(header[4..]) is > 0 and < 20;
     }
 
     // The folder a staging folder becomes once it's moved into place.

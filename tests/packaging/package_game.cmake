@@ -2,7 +2,9 @@
 # the scene with the runtime and configuration given, made by the editor's
 # --build, then copied somewhere else and run as a player would, with no
 # options and with no .NET to find but its own (JIT) or none at all
-# (NativeAOT). A Development package logs everything, to its log file too;
+# (NativeAOT). On macOS (ADR 0181) the package is an app bundle, ad-hoc
+# signed, holding the same files in Contents/MacOS. A Development package
+# logs everything, to its log file too;
 # a Shipping one, made from the shipping preset's build, nothing but
 # warnings and errors. Without that build, a Shipping test is skipped
 # (exit code 77).
@@ -54,16 +56,29 @@ if(NOT result EQUAL 0 OR NOT built MATCHES "Built ${GAME}: ${ASSETS} assets")
     message(FATAL_ERROR "package_game: the build failed (${result})")
 endif()
 
+# The files are checked relative to the package's root: its folder, or on
+# macOS its app bundle's Contents/MacOS.
 if(WIN32)
     set(executable "${GAME}.exe")
+    set(library ".dll")
+    set(bundle "")
+elseif(APPLE)
+    set(executable "${GAME}")
+    set(library ".dylib")
+    set(bundle "${GAME}.app/Contents/MacOS/")
 else()
     set(executable "${GAME}")
+    set(library ".so")
+    set(bundle "")
 endif()
 set(present "${executable}" "Data/Game.crpak")
 # Its icon (ADR 0140): the windows' in Data, and on Linux a PNG and a desktop
-# entry beside the executable (on Windows it's in the executable).
+# entry beside the executable (on Windows it's in the executable, on macOS
+# in the bundle's Resources).
 list(APPEND present "Data/Icon.png")
-if(NOT WIN32)
+if(APPLE)
+    list(APPEND present "../Info.plist" "../Resources/AppIcon.icns" "../_CodeSignature/CodeResources")
+elseif(NOT WIN32)
     list(APPEND present "${GAME}.png" "${GAME}.desktop")
 endif()
 set(absent "")
@@ -71,7 +86,7 @@ if(RUNTIME STREQUAL "Jit")
     if(WIN32)
         list(APPEND present "Crucible.Core.dll" "nethost.dll" "D3D12/D3D12Core.dll" "Data/hostfxr.dll" "Data/coreclr.dll")
     else()
-        list(APPEND present "Crucible.Core.so" "Data/libhostfxr.so" "Data/libcoreclr.so")
+        list(APPEND present "Crucible.Core${library}" "Data/libhostfxr${library}" "Data/libcoreclr${library}")
     endif()
     list(APPEND present "Data/${GAME}.dll" "Data/${GAME}.runtimeconfig.json" "Data/Crucible.Engine.dll")
 else()
@@ -81,20 +96,29 @@ else()
         list(APPEND present "D3D12/D3D12Core.dll")
         list(APPEND absent "Crucible.Core.dll" "nethost.dll" "${GAME}.pdb")
     else()
-        list(APPEND absent "Crucible.Core.so" "${GAME}.debug")
+        list(APPEND absent "Crucible.Core${library}" "${GAME}.debug" "${GAME}.dSYM")
     endif()
     list(APPEND absent "Data/${GAME}.dll" "Data/Crucible.Engine.dll")
 endif()
 foreach(file ${present})
-    if(NOT EXISTS "${package}/${file}")
-        message(FATAL_ERROR "package_game: the package has no ${file}")
+    if(NOT EXISTS "${package}/${bundle}${file}")
+        message(FATAL_ERROR "package_game: the package has no ${bundle}${file}")
     endif()
 endforeach()
 foreach(file ${absent})
-    if(EXISTS "${package}/${file}")
-        message(FATAL_ERROR "package_game: the package has ${file}, which it shouldn't")
+    if(EXISTS "${package}/${bundle}${file}")
+        message(FATAL_ERROR "package_game: the package has ${bundle}${file}, which it shouldn't")
     endif()
 endforeach()
+
+# On macOS the bundle is signed, every library and executable in it too.
+if(APPLE)
+    execute_process(COMMAND codesign --verify --deep --strict "${package}/${GAME}.app"
+        OUTPUT_VARIABLE verified ERROR_VARIABLE verified RESULT_VARIABLE result)
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "package_game: ${GAME}.app's signature doesn't verify: ${verified}")
+    endif()
+endif()
 
 # On Windows a game opens no console: its executable is a GUI program (the
 # PE header's Subsystem, 2) while the editor's launcher is a console one (3).
@@ -111,7 +135,7 @@ endif()
 if(RUNTIME STREQUAL "Jit")
     # ReadyToRun puts machine code beside the IL, so the engine's assembly grows.
     file(SIZE "${ENGINE}/Crucible.Engine.dll" ilSize)
-    file(SIZE "${package}/Data/Crucible.Engine.dll" packagedSize)
+    file(SIZE "${package}/${bundle}Data/Crucible.Engine.dll" packagedSize)
     math(EXPR grown "${packagedSize} * 2 / 3")
     if(NOT grown GREATER ilSize)
         message(FATAL_ERROR "package_game: the engine isn't ReadyToRun (${ilSize} bytes built, ${packagedSize} packaged)")
@@ -127,18 +151,24 @@ endif()
 set(elsewhere "${OUT}/elsewhere/${GAME} Game")
 file(COPY "${package}/" DESTINATION "${elsewhere}")
 set(playerData "${OUT}/player data")
+set(gameData "${playerData}/${GAME}")
 if(WIN32)
     set(path "C:\\Windows\\System32;C:\\Windows")
     set(dataVariable "LOCALAPPDATA=${playerData}")
+elseif(APPLE)
+    # macOS's player data is under the home folder (ADR 0181).
+    set(path "/usr/bin:/bin")
+    set(dataVariable "HOME=${playerData}")
+    set(gameData "${playerData}/Library/Application Support/${GAME}")
 else()
     set(path "/usr/bin:/bin")
     set(dataVariable "XDG_DATA_HOME=${playerData}")
 endif()
-set(logFile "${playerData}/${GAME}/${GAME}.log")
+set(logFile "${gameData}/${GAME}.log")
 foreach(run 1 2)
     execute_process(
-        COMMAND "${CMAKE_COMMAND}" -E env --unset=DOTNET_ROOT --unset=LD_LIBRARY_PATH "PATH=${path}" "${dataVariable}"
-            "${elsewhere}/${executable}" --headless --frames 120
+        COMMAND "${CMAKE_COMMAND}" -E env --unset=DOTNET_ROOT --unset=LD_LIBRARY_PATH --unset=DYLD_LIBRARY_PATH "PATH=${path}" "${dataVariable}"
+            "${elsewhere}/${bundle}${executable}" --headless --frames 120
         WORKING_DIRECTORY "${OUT}"
         OUTPUT_VARIABLE ran ERROR_VARIABLE ran RESULT_VARIABLE result)
     message("${ran}")
@@ -163,7 +193,7 @@ if(CONFIGURATION STREQUAL "Development")
             message(FATAL_ERROR "package_game: the packaged ${GAME} didn't print and log \"${expected}\"")
         endif()
     endforeach()
-    if(NOT EXISTS "${playerData}/${GAME}/${GAME}-previous.log")
+    if(NOT EXISTS "${gameData}/${GAME}-previous.log")
         message(FATAL_ERROR "package_game: the run before's log wasn't kept as ${GAME}-previous.log")
     endif()
 else()

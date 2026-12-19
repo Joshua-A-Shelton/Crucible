@@ -103,7 +103,7 @@ internal sealed class ReleaseChecks : GameSystem
 
         // The release: built, run as a player runs it, and kept.
         string package = Path.Combine(folder, "releases-package");
-        string data = Path.Combine(package, "Data");
+        string data = Path.Combine(Project.PackageRoot(package, Project.ThisPlatform), "Data");
         PackageResult? released = shell.Build(package);
         Check(released is { Succeeded: true }, "version 1.0.0 builds", string.Join("; ", released?.Errors ?? []));
         foreach (int wait in RunPackage(shell, package))

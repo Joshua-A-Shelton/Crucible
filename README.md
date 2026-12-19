@@ -25,7 +25,9 @@ cmake --install build/release
 That copies the editor into `~/.local/share/Crucible/Editor` on Linux or
 `%LOCALAPPDATA%\Crucible\Editor` on Windows (`--prefix <folder>` puts it
 elsewhere), and adds Crucible to the desktop's application menu or the
-Start menu. Started without a project, it opens a small window of recent
+Start menu. On macOS (not yet run on a Mac, ADR 0181) it makes
+`~/Applications/Crucible.app`, signed ad hoc (`--prefix` names another
+`.app`), which Launchpad and Spotlight list. Started without a project, it opens a small window of recent
 projects. After changing the engine, rebuild both presets and install
 again, with the editor closed: an install replaces its folder.
 

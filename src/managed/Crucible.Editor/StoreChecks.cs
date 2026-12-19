@@ -137,8 +137,9 @@ internal sealed class StoreChecks : GameSystem
 
         PackageResult? built = shell.Build(package);
         Check(built is { Succeeded: true }, "with the SDK, the game builds", string.Join("; ", built?.Errors ?? []));
-        Check(File.Exists(Path.Combine(package, libraryName)) &&
-              File.ReadAllText(Path.Combine(package, "steam_appid.txt")) == "480",
+        string beside = Project.PackageRoot(package, Project.ThisPlatform);
+        Check(File.Exists(Path.Combine(beside, libraryName)) &&
+              File.ReadAllText(Path.Combine(beside, "steam_appid.txt")) == "480",
             "its package has steam_api beside the game, and (Development) steam_appid.txt");
 
         // Run: the library isn't one, so Steam doesn't start; the game runs on.
@@ -151,7 +152,7 @@ internal sealed class StoreChecks : GameSystem
         }
         string[] lines = Log(shell).Split('\n');
         string run = string.Join("\n", lines[Math.Max(Array.FindLastIndex(lines, line => line.StartsWith("Running ", StringComparison.Ordinal)), 0)..]);
-        Check(run.Contains($"Crucible.Steam: running without Steam: {Path.Combine(package, libraryName)} can't be loaded", StringComparison.Ordinal) &&
+        Check(run.Contains($"Crucible.Steam: running without Steam: {Path.Combine(beside, libraryName)} can't be loaded", StringComparison.Ordinal) &&
               run.Contains("ran 30 frames", StringComparison.Ordinal),
             "without Steam, the game says why and runs on", string.Join(" | ", run.Split('\n').TakeLast(8)));
         panel.SteamSdkButton.Focus();

@@ -1,6 +1,8 @@
 using Crucible.Assets;
 using Crucible.Loop;
+using Crucible.Platform;
 using Crucible.UI;
+using H = Crucible.Editor.HierarchyChecks;
 using V = Crucible.Editor.ViewportChecks;
 
 namespace Crucible.Editor;
@@ -123,8 +125,34 @@ internal sealed class RemoteChecks : GameSystem
         Check(Project.Open(projectFile).Build.Platforms.Count == 3 && panel.RemoteFor(third).Section.Visibility == Visibility.Visible &&
               panel.RemoteFor(other).Section.Visibility == Visibility.Visible,
             "every platform on shows a card for each other one", string.Join(",", project.PackagePlatforms));
+
+        // MacOS among them: its Bundle Identifier (ADR 0181), refused unless
+        // it's one, kept when it is, and empty again for the rest.
+        Check(panel.BundleIdentifierRow.Visibility == Visibility.Visible &&
+              panel.BundleIdentifierHint.Text.Contains("com.example.Walker", StringComparison.Ordinal),
+            "with MacOS on, the Bundle Identifier shows, its default named", panel.BundleIdentifierHint.Text);
+        foreach (int wait in TypeBundleIdentifier(shell.Main.Root, panel, "com.studio.my_game"))
+        {
+            yield return wait;
+        }
+        Check(Project.Open(projectFile).Build.BundleIdentifier.Length == 0 && panel.BundleIdentifierHint.Classes.Contains("log-error") &&
+              panel.BundleIdentifierHint.Text.Contains("isn't a bundle identifier", StringComparison.Ordinal),
+            "a bundle identifier with '_' is refused, saying why", panel.BundleIdentifierHint.Text);
+        foreach (int wait in TypeBundleIdentifier(shell.Main.Root, panel, "com.studio.walker"))
+        {
+            yield return wait;
+        }
+        Check(Project.Open(projectFile).Build.BundleIdentifier == "com.studio.walker" && !panel.BundleIdentifierHint.Classes.Contains("log-error"),
+            "a reverse-DNS bundle identifier is saved", panel.BundleIdentifierHint.Text);
+        V.Save(shell.Main.Surface, Path.Combine(folder, "remote-bundle-identifier.png"));
+        foreach (int wait in TypeBundleIdentifier(shell.Main.Root, panel, ""))
+        {
+            yield return wait;
+        }
         panel.ToggleFor(third).IsOn = false;
         yield return 2;
+        Check(Project.ThisPlatform == PackagePlatform.MacOS || panel.BundleIdentifierRow.Visibility == Visibility.Collapsed,
+            "with MacOS off, the Bundle Identifier is hidden");
 
         // No machine for it: this machine's package built, the other's refused.
         PackageResult? first = shell.Build();
@@ -166,7 +194,7 @@ internal sealed class RemoteChecks : GameSystem
         string package = Path.Combine(folder, "remote-package");
         int sentBefore = Count(Log(shell), "files changed since the last build");
         PackageResult? remote = shell.BuildRemote(here, package);
-        Check(remote is { Succeeded: true } && Directory.Exists(Path.Combine(package, "Data")) &&
+        Check(remote is { Succeeded: true } && Directory.Exists(Path.Combine(Project.PackageRoot(package, Project.ThisPlatform), "Data")) &&
               Log(shell).Contains("[local] Crucible.Hosting: Crucible running on", StringComparison.Ordinal) &&
               Log(shell).Contains("without a GPU", StringComparison.Ordinal),
             "the package is built on the other machine without a GPU and brought back", string.Join("; ", remote?.Errors ?? []));
@@ -216,9 +244,10 @@ internal sealed class RemoteChecks : GameSystem
             Check(status.StartsWith($"Connected: {_otherHost} builds {target} packages", StringComparison.Ordinal),
                 $"{_otherHost} is reached and has this same build", status);
             PackageResult? real = shell.BuildRemote(target);
-            string executable = Path.Combine(project.PackageFolderFor(target), "Walker" + (target == PackagePlatform.Windows ? ".exe" : ""));
+            string root = Project.PackageRoot(project.PackageFolderFor(target), target);
+            string executable = Path.Combine(root, "Walker" + (target == PackagePlatform.Windows ? ".exe" : ""));
             Check(real is { Succeeded: true } && File.Exists(executable) &&
-                  File.Exists(Path.Combine(project.PackageFolderFor(target), "Data", Cooker.ArchiveName)),
+                  File.Exists(Path.Combine(root, "Data", Cooker.ArchiveName)),
                 $"the {target} package is built on {_otherHost} and brought back", string.Join("; ", real?.Errors ?? []));
             shell.SetRemoteMachine(target, "", "");
         }
@@ -242,6 +271,22 @@ internal sealed class RemoteChecks : GameSystem
         {
             shell.SetRemoteMachine(platform, "", "");
         }
+    }
+
+    private static IEnumerable<int> TypeBundleIdentifier(UIRoot root, BuildSettingsPanel panel, string identifier)
+    {
+        panel.BundleIdentifierField.Focus();
+        panel.BundleIdentifierField.SelectAll();
+        if (identifier.Length > 0)
+        {
+            H.Type(root, identifier);
+        }
+        else
+        {
+            H.Send(root, H.KeyDown(42, Keycode.Backspace));
+        }
+        H.Send(root, H.KeyDown(40, Keycode.Return));
+        yield return 2;
     }
 
     private static string Log(Shell shell) => shell.LogPanel is { } log ? string.Join("\n", log.Lines) : "";

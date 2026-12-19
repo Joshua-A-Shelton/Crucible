@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Makes the editor's icons from CrucibleIcon.png (ADR 0140).
+"""Makes the editor's icons from CrucibleIcon.png (ADR 0140, 0181).
 
 Writes src/native/launcher/icons/Crucible.ico (16, 24, 32, 48, 64, 128 and
-256 px, each a PNG inside the ICO) and Crucible.png (256 px). The small
+256 px, each a PNG inside the ICO), Crucible.png (256 px), and Crucible.icns
+(16 to 1024 px, each a PNG inside the ICNS, for macOS app bundles). The small
 sizes (32 px and under) are cut closer to the crucible, so its glow doesn't
 cost them their size. Run it by hand when the art changes:
 
@@ -20,6 +21,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "CrucibleIcon.png"
 OUT = ROOT / "src" / "native" / "launcher" / "icons"
 SIZES = [256, 128, 64, 48, 32, 24, 16]
+# ICNS types holding PNGs, by pixel size (IconFiles.IcnsTypes in the editor).
+ICNS_TYPES = [(b"icp4", 16), (b"icp5", 32), (b"icp6", 64), (b"ic07", 128), (b"ic08", 256), (b"ic09", 512), (b"ic10", 1024)]
 SMALL = 32  # this size and under are cut closer
 CLOSE_ALPHA = 200  # the close cut: what's at least this opaque, the crucible itself
 
@@ -59,7 +62,16 @@ def main():
     for _, data in pngs:
         ico.write(data)
     (OUT / "Crucible.ico").write_bytes(ico.getvalue())
-    print(f"Wrote {OUT / 'Crucible.ico'} ({', '.join(str(s) for s in SIZES)}) and {OUT / 'Crucible.png'}")
+    # An ICNS of PNGs: "icns" and its length, then each image's type, length, and PNG.
+    entries = []
+    for kind, size in ICNS_TYPES:
+        picture = (close if size <= SMALL else whole).resize((size, size), Image.LANCZOS)
+        data = io.BytesIO()
+        picture.save(data, "PNG", optimize=True)
+        entries.append(kind + struct.pack(">I", 8 + len(data.getvalue())) + data.getvalue())
+    icns = b"icns" + struct.pack(">I", 8 + sum(len(entry) for entry in entries)) + b"".join(entries)
+    (OUT / "Crucible.icns").write_bytes(icns)
+    print(f"Wrote {OUT / 'Crucible.ico'} ({', '.join(str(s) for s in SIZES)}), {OUT / 'Crucible.png'}, and {OUT / 'Crucible.icns'}")
 
 
 if __name__ == "__main__":

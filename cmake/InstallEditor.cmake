@@ -11,18 +11,24 @@
 #                        NativeAOT packages; BindGen
 #   <prefix>/Shipping/   the shipping preset's build, for Shipping packages,
 #                        laid out the same way
-
-# macOS (ADR 0181): the editor is installed as an app bundle, which comes
-# with the port's packaging step; until then this layout's relocation
-# (ELF run paths) doesn't apply there.
-if(CRUCIBLE_INSTALL_APPLE)
-    message(FATAL_ERROR "Crucible: installing the editor on macOS isn't built yet (ADR 0181, the port's packaging step)")
-endif()
+#
+# On macOS (ADR 0181) the prefix is an app bundle, Crucible.app, and that
+# layout is its Contents/MacOS (as a game's package is, the files beside
+# the executable as on the other platforms), with the bundle's Info.plist
+# and icon around it; the bundle is signed ad hoc once it's whole.
 
 set(prefix "${CRUCIBLE_INSTALL_PREFIX}")
 get_filename_component(prefix "${prefix}" ABSOLUTE)
 if(DEFINED ENV{DESTDIR})
     set(prefix "$ENV{DESTDIR}${prefix}")
+endif()
+set(root "${prefix}")
+if(CRUCIBLE_INSTALL_APPLE)
+    if(NOT prefix MATCHES "\\.app$")
+        message(FATAL_ERROR "Crucible: on macOS the editor is installed as an app bundle, so --prefix names it "
+            "(ending in .app, like ~/Applications/Crucible.app), not ${prefix}")
+    endif()
+    set(root "${prefix}/Contents/MacOS")
 endif()
 
 # The shipping build must be there and built from the same engine sources:
@@ -44,7 +50,7 @@ endif()
 
 # A fresh folder each time, so nothing from an older install lingers; the
 # folder is only ever the install's own.
-if(EXISTS "${prefix}/CrucibleModule.json")
+if(EXISTS "${root}/CrucibleModule.json")
     file(REMOVE_RECURSE "${prefix}")
 elseif(EXISTS "${prefix}")
     file(GLOB existing "${prefix}/*")
@@ -53,7 +59,7 @@ elseif(EXISTS "${prefix}")
             "choose an empty or new folder with --prefix")
     endif()
 endif()
-file(MAKE_DIRECTORY "${prefix}")
+file(MAKE_DIRECTORY "${root}")
 
 function(copy_into source destination)
     if(NOT EXISTS "${source}")
@@ -62,11 +68,39 @@ function(copy_into source destination)
     file(COPY "${source}" DESTINATION "${destination}" FOLLOW_SYMLINK_CHAIN)
 endfunction()
 
-# Linux: a library or executable copied out of the build finds its
+# Linux and macOS: a library or executable copied out of the build finds its
 # neighbours by an absolute path into the build; point it at its own folder
-# (and the install's top, for the plugins' libraries) instead.
+# (and the install's top, for the plugins' libraries) instead. `runpath` is
+# ELF's ($ORIGIN, ':' between paths); on macOS $ORIGIN is @loader_path.
 function(relocate file runpath)
     if(CRUCIBLE_INSTALL_WINDOWS)
+        return()
+    endif()
+    if(CRUCIBLE_INSTALL_APPLE)
+        # Mach-O run paths are LC_RPATH load commands, each replaced; this
+        # breaks the file's signature, which the bundle's signing renews.
+        execute_process(COMMAND otool -l "${file}" OUTPUT_VARIABLE commands RESULT_VARIABLE failed)
+        if(failed)
+            message(FATAL_ERROR "Crucible: otool can't read ${file}: install Xcode's command line tools (xcode-select --install)")
+        endif()
+        string(REGEX MATCHALL "cmd LC_RPATH\n +cmdsize [0-9]+\n +path [^\n]+ \\(offset" entries "${commands}")
+        if(NOT entries)
+            return()
+        endif()
+        set(arguments "")
+        foreach(entry IN LISTS entries)
+            string(REGEX REPLACE ".*path (.+) \\(offset$" "\\1" old "${entry}")
+            list(APPEND arguments -delete_rpath "${old}")
+        endforeach()
+        string(REPLACE "$ORIGIN" "@loader_path" runpath "${runpath}")
+        string(REPLACE ":" ";" runpaths "${runpath}")
+        foreach(path IN LISTS runpaths)
+            list(APPEND arguments -add_rpath "${path}")
+        endforeach()
+        execute_process(COMMAND install_name_tool ${arguments} "${file}" RESULT_VARIABLE failed ERROR_VARIABLE error)
+        if(failed)
+            message(FATAL_ERROR "Crucible: the run paths of ${file} can't be changed: ${error}")
+        endif()
         return()
     endif()
     file(READ_ELF "${file}" RUNPATH current)
@@ -176,17 +210,18 @@ endfunction()
 # The editor: its executable and the asset pipeline beside it, the editor's
 # assemblies and data (EditorAssets, Fonts, shaders, the official plugins),
 # and the engine's source generators beside the engine.
-copy_into("${CRUCIBLE_INSTALL_EDITOR}" "${prefix}")
+copy_into("${CRUCIBLE_INSTALL_EDITOR}" "${root}")
 get_filename_component(editorName "${CRUCIBLE_INSTALL_EDITOR}" NAME)
-relocate("${prefix}/${editorName}" "\$ORIGIN")
-copy_into("${CRUCIBLE_INSTALL_IMPORTERS}" "${prefix}")
+relocate("${root}/${editorName}" "\$ORIGIN")
+copy_into("${CRUCIBLE_INSTALL_IMPORTERS}" "${root}")
 get_filename_component(importersName "${CRUCIBLE_INSTALL_IMPORTERS}" NAME)
-relocate("${prefix}/${importersName}" "\$ORIGIN")
-file(COPY "${CRUCIBLE_INSTALL_EDITOR_DIR}/" DESTINATION "${prefix}")
-copy_into("${CRUCIBLE_INSTALL_GENERATORS}" "${prefix}")
-foreach(icon Crucible.png Crucible.ico)
+relocate("${root}/${importersName}" "\$ORIGIN")
+file(COPY "${CRUCIBLE_INSTALL_EDITOR_DIR}/" DESTINATION "${root}")
+copy_into("${CRUCIBLE_INSTALL_GENERATORS}" "${root}")
+# Crucible.icns too on macOS: the packager gives it to a game without its own icon.
+foreach(icon Crucible.png Crucible.ico Crucible.icns)
     if(EXISTS "${CRUCIBLE_INSTALL_LAUNCHER_DIR}/${icon}")
-        copy_into("${CRUCIBLE_INSTALL_LAUNCHER_DIR}/${icon}" "${prefix}")
+        copy_into("${CRUCIBLE_INSTALL_LAUNCHER_DIR}/${icon}" "${root}")
     endif()
 endforeach()
 if(CRUCIBLE_INSTALL_WINDOWS)
@@ -194,37 +229,119 @@ if(CRUCIBLE_INSTALL_WINDOWS)
     # Slang and DXC) and the Agility SDK's runtime.
     file(GLOB dlls "${CRUCIBLE_INSTALL_LAUNCHER_DIR}/*.dll")
     foreach(dll IN LISTS dlls)
-        copy_into("${dll}" "${prefix}")
+        copy_into("${dll}" "${root}")
     endforeach()
     if(IS_DIRECTORY "${CRUCIBLE_INSTALL_LAUNCHER_DIR}/D3D12")
-        file(COPY "${CRUCIBLE_INSTALL_LAUNCHER_DIR}/D3D12" DESTINATION "${prefix}")
+        file(COPY "${CRUCIBLE_INSTALL_LAUNCHER_DIR}/D3D12" DESTINATION "${root}")
     endif()
 else()
     # Slang, which the asset pipeline loads, and the modules it loads beside
     # itself (not slang-llvm, for CPU targets only).
-    file(GLOB slang "${CRUCIBLE_INSTALL_SLANG_DIR}/libslang*.so*")
+    if(CRUCIBLE_INSTALL_APPLE)
+        file(GLOB slang "${CRUCIBLE_INSTALL_SLANG_DIR}/libslang*.dylib")
+    else()
+        file(GLOB slang "${CRUCIBLE_INSTALL_SLANG_DIR}/libslang*.so*")
+    endif()
     foreach(library IN LISTS slang)
         if(NOT library MATCHES "slang-llvm")
-            file(COPY "${library}" DESTINATION "${prefix}")
+            file(COPY "${library}" DESTINATION "${root}")
         endif()
     endforeach()
 endif()
 
-install_toolkit("${CRUCIBLE_INSTALL_TOOLKIT}" "${prefix}" "Shipping/CrucibleModule.json")
-install_toolkit("${shippingToolkit}" "${prefix}/Shipping" "CrucibleModule.json")
+install_toolkit("${CRUCIBLE_INSTALL_TOOLKIT}" "${root}" "Shipping/CrucibleModule.json")
+install_toolkit("${shippingToolkit}" "${root}/Shipping" "CrucibleModule.json")
 if(CRUCIBLE_INSTALL_WINDOWS)
     get_filename_component(shippingLauncherDir "${shippingToolkit}" DIRECTORY)
     file(GLOB dlls "${shippingLauncherDir}/*.dll")
     foreach(dll IN LISTS dlls)
-        copy_into("${dll}" "${prefix}/Shipping")
+        copy_into("${dll}" "${root}/Shipping")
     endforeach()
 endif()
 
+# macOS (ADR 0181): the bundle around the editor, Info.plist and icon, then
+# its ad-hoc signature: each executable and library in it (not object files,
+# which NativeAOT packages link), then the bundle, which seals the rest.
+if(CRUCIBLE_INSTALL_APPLE)
+    file(MAKE_DIRECTORY "${prefix}/Contents/Resources")
+    # Copied, not moved: the packager gives the one beside the editor to games without their own.
+    file(COPY_FILE "${root}/Crucible.icns" "${prefix}/Contents/Resources/Crucible.icns")
+    file(WRITE "${prefix}/Contents/Info.plist" "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">
+<plist version=\"1.0\">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>Crucible</string>
+    <key>CFBundleExecutable</key>
+    <string>${editorName}</string>
+    <key>CFBundleIconFile</key>
+    <string>Crucible</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.crucible.Editor</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Crucible</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>${CRUCIBLE_INSTALL_VERSION}</string>
+    <key>CFBundleVersion</key>
+    <string>${CRUCIBLE_INSTALL_VERSION}</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.developer-tools</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>26.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+</dict>
+</plist>
+")
+    file(GLOB_RECURSE files LIST_DIRECTORIES false "${root}/*")
+    set(code "")
+    foreach(file IN LISTS files)
+        if(IS_SYMLINK "${file}")
+            continue()
+        endif()
+        file(READ "${file}" header LIMIT 16 HEX)
+        # A thin Mach-O (cffaedfe) executable, library or bundle (its file
+        # type, at byte 12, 2, 6 or 8), or a universal binary (cafebabe, a
+        # small count after). CMake's expressions have no {n}: substrings.
+        string(LENGTH "${header}" length)
+        if(length LESS 32)
+            continue()
+        endif()
+        string(SUBSTRING "${header}" 0 8 magic)
+        string(SUBSTRING "${header}" 24 8 type)
+        string(SUBSTRING "${header}" 8 8 count)
+        if((magic STREQUAL "cffaedfe" AND type MATCHES "^0[268]000000$") OR
+           (magic STREQUAL "cafebabe" AND count MATCHES "^0000000[1-9a-f]$"))
+            list(APPEND code "${file}")
+        endif()
+    endforeach()
+    foreach(paths IN ITEMS code prefix)
+        if(paths STREQUAL "code" AND NOT code)
+            continue()
+        endif()
+        execute_process(COMMAND codesign --force --sign - --timestamp=none ${${paths}}
+            RESULT_VARIABLE failed ERROR_VARIABLE error)
+        if(failed)
+            message(FATAL_ERROR "Crucible: signing ${prefix} failed: ${error}")
+        endif()
+    endforeach()
+    message(STATUS "Crucible: signed ${prefix} (ad hoc)")
+endif()
+
 # How the editor is started (ADR 0166): a desktop entry on Linux, a Start
-# menu shortcut on Windows. CRUCIBLE_INSTALL_NO_SHORTCUT in the environment
-# leaves them alone, for installs that are only tried (the install.editor
-# test).
-if(DEFINED ENV{CRUCIBLE_INSTALL_NO_SHORTCUT})
+# menu shortcut on Windows; on macOS the app bundle is its own, Launchpad and
+# Spotlight listing it in ~/Applications. CRUCIBLE_INSTALL_NO_SHORTCUT in
+# the environment leaves them alone, for installs that are only tried (the
+# install.editor test).
+if(CRUCIBLE_INSTALL_APPLE)
+    # Nothing to make.
+elseif(DEFINED ENV{CRUCIBLE_INSTALL_NO_SHORTCUT})
     message(STATUS "Crucible: no shortcut (CRUCIBLE_INSTALL_NO_SHORTCUT)")
 elseif(CRUCIBLE_INSTALL_WINDOWS)
     file(TO_NATIVE_PATH "${prefix}/${editorName}" target)

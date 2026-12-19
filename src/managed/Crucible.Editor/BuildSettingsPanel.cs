@@ -47,6 +47,10 @@ public sealed class BuildSettingsPanel : EditorPanel
     private readonly Toggle _windows = new(nameof(PackagePlatform.Windows));
     private readonly Toggle _macOS = new(nameof(PackagePlatform.MacOS));
     private readonly Dictionary<PackagePlatform, RemoteCard> _remotes = [];
+    // macOS's bundle identifier (ADR 0181), shown while a macOS package is built.
+    private readonly TextField _bundleIdentifier = new() { MinWidth = 120 };
+    private readonly Label _bundleIdentifierHint = new() { Wrap = true };
+    private readonly UIElement _bundleIdentifierRow;
     private bool _refreshing;
     private Project? _shown;
 
@@ -194,6 +198,29 @@ public sealed class BuildSettingsPanel : EditorPanel
             remotes.Add(card.Section);
         }
 
+        _bundleIdentifierHint.Classes.Add("hint");
+        _bundleIdentifier.Committed += field =>
+        {
+            if (_refreshing)
+            {
+                return;
+            }
+            string identifier = field.Text.Trim();
+            if (Packager.BundleIdentifierProblem(identifier) is { } problem)
+            {
+                _bundleIdentifierHint.Text = problem;
+                _bundleIdentifierHint.Classes.Set("log-error", true);
+            }
+            else
+            {
+                Change(build => build.BundleIdentifier = identifier);
+            }
+        };
+        StackPanel bundle = new() { Spacing = 4 };
+        bundle.Add(ChoiceRow("Bundle Identifier", _bundleIdentifier));
+        bundle.Add(_bundleIdentifierHint);
+        _bundleIdentifierRow = bundle;
+
         StackPanel page = new() { Spacing = 10 };
         ScenesCard = new BuildCard("Scenes", "The first one starts the game.", [_scenes, SceneAdder], TakesScene, AddScene);
         IncludeCard = new BuildCard("Always Include", "Assets game code loads by ID, packed whether or not anything names them.",
@@ -201,7 +228,7 @@ public sealed class BuildSettingsPanel : EditorPanel
         page.Add(ScenesCard);
         page.Add(IncludeCard);
         page.Add(new BuildCard("Build", "Builds the code, cooks, and packages the game with .NET for this platform.",
-            [ChoiceRow("Platforms", platforms), remotes, ChoiceRow("Runtime", _runtime), ChoiceRow("Configuration", _configuration), ChoiceRow("Icon", _icon), ChoiceRow("UI Theme", _uiTheme), _readyToRun, _allowMods, _where, _lastBuild,
+            [ChoiceRow("Platforms", platforms), remotes, ChoiceRow("Runtime", _runtime), ChoiceRow("Configuration", _configuration), ChoiceRow("Icon", _icon), _bundleIdentifierRow, ChoiceRow("UI Theme", _uiTheme), _readyToRun, _allowMods, _where, _lastBuild,
                 BuildButton], null, null));
         page.Add(new BuildCard("Release", "Updates ship the release's Game.crpak as it was and a patch of what changed since.",
             [ChoiceRow("Version", _version), _versionProblem, ChoiceRow("Patch From", _patchFrom), MarkReleaseButton], null, null));
@@ -307,6 +334,13 @@ public sealed class BuildSettingsPanel : EditorPanel
             card.Host.Text = _shell.Settings.RemoteMachines.GetValueOrDefault(platform)?.Host ?? "";
             card.Editor.Text = _shell.Settings.RemoteMachines.GetValueOrDefault(platform)?.Editor ?? "";
         }
+        // The bundle identifier, while a macOS package is built.
+        _bundleIdentifierRow.Visibility = project.PackagePlatforms.Contains(PackagePlatform.MacOS) ? Visibility.Visible : Visibility.Collapsed;
+        _bundleIdentifier.Text = build.BundleIdentifier;
+        _bundleIdentifierHint.Text = build.BundleIdentifier.Length > 0
+            ? "The macOS app's identity: its preferences and permissions are kept under it."
+            : $"Empty: {Packager.DefaultBundleIdentifier(GameBuilder.Sanitize(project.Name))}, enough for ad-hoc signing; Developer ID needs the game's own, like com.studio.mygame.";
+        _bundleIdentifierHint.Classes.Set("log-error", false);
         // Steam's card, for a project using the official Steam plugin.
         _steamCard.Visibility = project.PluginNamed("Steam") is { IsOfficial: true } ? Visibility.Visible : Visibility.Collapsed;
         _steamAppId.Text = build.SteamAppId == 0 ? "" : build.SteamAppId.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -321,7 +355,8 @@ public sealed class BuildSettingsPanel : EditorPanel
         // ReadyToRun is the JIT's: NativeAOT compiles everything ahead anyway.
         _readyToRun.State = (_readyToRun.State & ~UIState.Disabled) |
                             (build.Runtime == PackageRuntime.Jit ? 0 : UIState.Disabled);
-        _where.Text = $"Writes the package to {Path.GetRelativePath(project.Root, project.PackageFolder).Replace('\\', '/')}.";
+        _where.Text = $"Writes the package to {Path.GetRelativePath(project.Root, project.PackageFolder).Replace('\\', '/')}" +
+                      (Project.ThisPlatform == PackagePlatform.MacOS ? $"/{project.AppBundleName}." : ".");
         if (_shell.LastBuild is { } last)
         {
             int problems = last.Result.Errors.Count;
@@ -364,6 +399,12 @@ public sealed class BuildSettingsPanel : EditorPanel
     internal Button MarkReleaseButton { get; }
 
     internal TextField SteamAppIdField => _steamAppId;
+
+    internal TextField BundleIdentifierField => _bundleIdentifier;
+
+    internal Label BundleIdentifierHint => _bundleIdentifierHint;
+
+    internal UIElement BundleIdentifierRow => _bundleIdentifierRow;
 
     internal TextField SteamSdkField => _steamSdk;
 
@@ -681,6 +722,7 @@ public sealed class BuildSettingsPanel : EditorPanel
         AllowMods = build.AllowMods,
         SteamAppId = build.SteamAppId,
         Platforms = [.. build.Platforms],
+        BundleIdentifier = build.BundleIdentifier,
     };
 
     private static bool IsScene(string path) => path.EndsWith(Crucible.Scenes.Scene.Extension, StringComparison.OrdinalIgnoreCase);

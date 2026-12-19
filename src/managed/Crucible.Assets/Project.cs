@@ -115,6 +115,14 @@ public partial class BuildSettings
     /// settings). Empty: this machine's alone.
     /// </summary>
     public List<PackagePlatform> Platforms = [];
+
+    /// <summary>
+    /// The game's bundle identifier on macOS (ADR 0181), reverse DNS like
+    /// com.studio.mygame: what macOS keys its preferences and permissions
+    /// to. Empty: com.example.&lt;its executable's name&gt;, enough for
+    /// ad-hoc signing; Developer ID needs the game's own.
+    /// </summary>
+    public string BundleIdentifier = "";
 }
 
 /// <summary>A package's platform (ADR 0146; macOS, ADR 0181).</summary>
@@ -252,7 +260,39 @@ public sealed class Project
     public IReadOnlyList<PackagePlatform> PackagePlatforms => Build.Platforms.Count > 0 ? [.. Build.Platforms.Distinct()] : [ThisPlatform];
 
     /// <summary>Where a package keeps its archive, assemblies, and runtime: its <c>Data</c> folder.</summary>
-    public string PackageDataFolder => Path.Combine(PackageFolder, "Data");
+    public string PackageDataFolder => Path.Combine(PackageRoot(PackageFolder, ThisPlatform, AppBundleName), "Data");
+
+    /// <summary>
+    /// A macOS package's app bundle (ADR 0181): the project's name as it's
+    /// typed, "My Game!.app", what Finder and the Dock show; the executable
+    /// inside keeps the name the other platforms' have. Only what a file
+    /// name can't hold is replaced.
+    /// </summary>
+    public string AppBundleName
+    {
+        get
+        {
+            string name = Name.Replace('/', '-').Replace(':', '-').Trim().TrimStart('.');
+            return (name.Length == 0 ? "Game" : name) + ".app";
+        }
+    }
+
+    /// <summary>
+    /// Where a package in <paramref name="folder"/> keeps its executable and
+    /// Data (ADR 0181): the folder itself, or on macOS its app bundle's
+    /// <c>Contents/MacOS</c>, where the rest sit beside the executable as on
+    /// the other platforms. The bundle is <paramref name="appBundle"/>, else
+    /// the one in the folder.
+    /// </summary>
+    public static string PackageRoot(string folder, PackagePlatform platform, string? appBundle = null)
+    {
+        if (platform != PackagePlatform.MacOS)
+        {
+            return folder;
+        }
+        appBundle ??= Directory.Exists(folder) ? Directory.EnumerateDirectories(folder, "*.app").Select(Path.GetFileName).FirstOrDefault() : null;
+        return Path.Combine(folder, appBundle ?? "Game.app", "Contents", "MacOS");
+    }
     public string ProjectFilePath { get; }
     public string Root { get; }
     public string AssetsFolder => Path.Combine(Root, "Assets");
