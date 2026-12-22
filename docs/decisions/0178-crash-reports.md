@@ -97,6 +97,16 @@ Decided with the owner (2026-12-17):
   the log file through its file handle, bypassing its buffer. Running
   out of memory (ADR 0032) now logs what failed before `abort()`, so
   the note says it.
+- **Amended 2026-12-22: release NativeAOT builds on Windows** reported
+  no fault in C++ at all: only the debug build, whose executable is
+  linked incrementally, was tested. In a release one NativeAOT's handler
+  knows the fault isn't C#'s, takes it for its runtime's own, as they
+  share the executable, and ends the process (`RaiseFailFastException`,
+  which skips every other handler). The launcher now calls the runtime's
+  `RhpContinueOnFatalErrors`, which passes such faults on to Crucible's
+  handler: they're reported as "an access violation", with their stack.
+  The function is the runtime's own, undocumented:
+  docs/open-items.md rechecks it.
 
 ## Consequences
 

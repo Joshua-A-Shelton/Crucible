@@ -28,6 +28,10 @@ is, and record which version fixed it.
   packing. With each new SDK, run `Steam.Tests` with
   `CRUCIBLE_STEAMWORKS_SDK` set to it, check isteaminput.h's packing, and
   try app 480 by hand. → 0145
+- **NativeAOT's `RhpContinueOnFatalErrors`** (.NET 10.0.14), which the
+  Windows launcher calls so that faults in C++ are reported, is
+  undocumented. With each .NET update, run `launcher.aot.crash-*` in a
+  release build on Windows; a link error means it's gone. → 0178
 - **GCC's `-Warray-bounds` false positive** in HarfBuzz 11.2.1's USE
   shaper (`hb-ot-shaper-use.cc`, release builds, GCC 16.2) is silenced for that
   target. Recheck with each HarfBuzz or GCC update. → 0057

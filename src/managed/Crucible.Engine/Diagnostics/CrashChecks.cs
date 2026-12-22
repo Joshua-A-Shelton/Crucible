@@ -67,10 +67,11 @@ internal sealed class CrashChecks(string what) : GameSystem
         string text = File.ReadAllText(note);
         string expected = kind switch
         {
-            // NativeAOT on Windows makes it a C# exception first (CrashReports.ReportIfNativeFault).
+            // NativeAOT in a debug build on Windows makes it a C# exception first (CrashReports.ReportIfNativeFault).
             "native" => !OperatingSystem.IsWindows() ? "What: SIGSEGV"
-                : System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported ? "What: an access violation"
-                : "What: a fault in native code",
+                : !System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported &&
+                  text.Contains("What: a fault in native code", StringComparison.Ordinal) ? "What: a fault in native code"
+                : "What: an access violation",
             "abort" => OperatingSystem.IsWindows() ? "What: abort()" : "What: SIGABRT",
             _ => "What: a C# exception nothing caught",
         };
