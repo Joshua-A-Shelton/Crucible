@@ -5,6 +5,7 @@
 // average of HDR samples would let the brightest sample win.
 
 import slag;
+import crucible.multisample;
 import crucible.shared;
 
 ConstantBuffer<ViewConstants> view : register(b1);
@@ -116,7 +117,7 @@ float4 tonemapPixel(float4 position : SV_Position) : SV_Target
     float3 sum = float3(0.0, 0.0, 0.0);
     for (uint i = 0; i < tonemap.samples; ++i)
     {
-        sum += finish(scene.Load(pixel, i).rgb, bloom);
+        sum += finish(loadSample(scene, pixel, i).rgb, bloom);
     }
     return float4(sum / tonemap.samples, 1.0);
 }

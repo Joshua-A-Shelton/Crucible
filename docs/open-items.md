@@ -63,6 +63,12 @@ is, and record which version fixed it.
   each release, look for a Slag release with it (2.0), and move the pin
   back to a tag with its SHA-256 (cmake/CrucibleDependencies.cmake). → 0180
 
+- **Slang writes `Texture2DMS.Load`'s coordinate as signed for Metal**
+  (2026.18.2), which Apple's compiler refuses: the engine's shaders use
+  `shaders/crucible/multisample.slang` instead, and a game's shader that
+  loads from one won't build for macOS. Fixed in Slang 2026.24
+  (shader-slang/slang pull request 14971): moving the pin to it or later
+  removes the file. → 0181
 - **Material parameters can't be arrays** because Slang's Metal output
   loads an array from a byte address buffer with one
   `as_type<array<...>>` cast, which Apple's compiler rejects (Slang
@@ -197,6 +203,9 @@ plugin should cost what it cost in the core. The editor may pay a little
   run, passing alone (likely the same engine tests, in their AOT build).
   And `launcher.jit.assets` (Linux debug, 2026-11-30), once in a full
   run, passing alone and in a full rerun; its output wasn't kept.
+  Again (Windows release, 2026-12-22), once in a full run: "a drop on a
+  row places it under the row" failed; then 8 passes alone, 5 beside
+  other editor tests, and a full rerun.
   And `Crucible.Editor.Tests` (Windows debug, 2026-12-16, after ADR
   0177), once in a full run, passing alone, twice in parallel with the
   other managed tests, and in a full rerun; its output wasn't kept.

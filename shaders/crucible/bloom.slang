@@ -5,6 +5,7 @@
 // wide, smooth glow, in one frame.
 
 import slag;
+import crucible.multisample;
 import crucible.shared;
 
 ConstantBuffer<ViewConstants> view : register(b1);
@@ -42,7 +43,7 @@ float3 scenePixel(int2 pixel)
     float3 sum = float3(0.0, 0.0, 0.0);
     for (uint i = 0; i < bloom.samples; ++i)
     {
-        sum += scene.Load(pixel, i).rgb;
+        sum += loadSample(scene, pixel, i).rgb;
     }
     return sum / bloom.samples;
 }

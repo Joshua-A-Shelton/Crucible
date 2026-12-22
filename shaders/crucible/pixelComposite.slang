@@ -3,6 +3,7 @@
 // constants every pipeline shares.
 
 import slag;
+import crucible.multisample;
 
 static const uint linearClampSampler = 2;
 
@@ -62,7 +63,7 @@ float4 compositePixel(CompositeVaryings input) : SV_Target
         if (composite.depthSamples > 1)
         {
             Texture2DMS<float> scene = heapResource<Texture2DMS<float>>(composite.depth);
-            depth = scene.Load(at, 0);
+            depth = loadSample(scene, at, 0);
         }
         else
         {

@@ -290,6 +290,10 @@ Windows and Linux as it lands, and on a Mac when one is at hand:
     - The editor's own AOT link passed `-framework Cocoa` as two items,
       the second of which CMake takes for a library; and it built for the
       Mac's own macOS version, not 26.0.
+  - Found by the first run that got a machine (the release job; GitHub was
+    short of Macs, and the others waited 15 minutes and gave up): Slang's
+    Metal output for `Texture2DMS.Load`, in three engine shaders
+    (docs/open-items.md).
 
 ## Consequences
 
