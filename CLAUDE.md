@@ -439,6 +439,10 @@ Accepted architecture decisions, summarized. Details live in the ADRs.
   release). `.github/workflows/ci.yml` is the reference for that matrix and
   runs only when started by hand (`workflow_dispatch`), so a push never
   spends minutes.
+- **macOS** (ADR 0181) has no machine yet: `.github/workflows/macos.yml`,
+  also started by hand (`gh workflow run macos.yml`), builds it on a hosted
+  runner, runs the tests that need no GPU, installs the editor, and
+  packages a game. Hosted runners have no Metal 4, so nothing renders.
 - **Per step** (owner, 2026-12-01): Linux runs debug and release and the
   shipping build; Windows runs debug only, since its release suite took
   about 4 minutes and repeats debug's checks. Windows release and shipping

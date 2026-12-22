@@ -269,6 +269,28 @@ Windows and Linux as it lands, and on a Mac when one is at hand:
     whether code signed in `Contents/MacOS` beside data passes
     `codesign --verify --strict` (.NET apps bundled this way do).
 
+- **2026-12-22, step 6, CI.**
+  - The workflow "macOS" (`.github/workflows/macos.yml`), its own so that
+    starting it never starts ci.yml's Linux and Windows jobs, both the
+    owner's choice. By hand only, on `macos-26`, debug and release: the
+    build, then the tests not labelled `gpu`. After the release build,
+    also the owner's choice, packaging: the shipping build, `cmake
+    --install` to its default place, the installed editor started with
+    `--no-gpu`, and the Walker packaged by it as JIT and NativeAOT, each
+    bundle's `Info.plist` and signature checked. The packages aren't run:
+    a game needs Metal 4. The builds go on past errors and the logs are
+    kept, so one run says as much as it can.
+  - Found by reading for it, before any run:
+    - NuGet restores in locked mode on GitHub, and `osx-arm64` was in no
+      lock file: added to `RuntimeIdentifiers`, the lock files regenerated.
+    - The binding generator: `/usr/bin/clang` has no libclang beside it, so
+      CMake asks `xcrun` for the real one, and libclang is told the SDK.
+    - NativeAOT's link inputs left out the frameworks .NET needs on macOS
+      and its Swift libraries' folder.
+    - The editor's own AOT link passed `-framework Cocoa` as two items,
+      the second of which CMake takes for a library; and it built for the
+      Mac's own macOS version, not 26.0.
+
 ## Consequences
 
 - CLAUDE.md's "No platforms beyond Slag's" and ADR 0008 now include

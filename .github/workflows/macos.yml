@@ -1,0 +1,135 @@
+# macOS on Apple silicon (ADR 0181): builds Crucible, runs the tests that need
+# no GPU, installs the editor as an app bundle, and packages a game.
+#
+# Started by hand only, like ci.yml: from GitHub's Actions page, or
+#   gh workflow run macos.yml
+# Hosted runners have no Metal 4 device (Slag ADR 0073), so nothing renders
+# here: the "gpu" tests, the editor's own checks, and a package's run need a
+# Mac. This catches what fails to compile, link, load, or sign.
+#
+# A run is slow to repeat, so each reports as much as it can: the builds keep
+# going past errors (ninja -k 0), one preset's failure doesn't stop the
+# other, and the logs are kept as artifacts.
+
+name: macOS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The SDK CI builds with: global.json's minimum (ADR 0134), as in ci.yml.
+  DOTNET_SDK_VERSION: 10.0.403
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+defaults:
+  run:
+    # Named, so GitHub adds pipefail: a build piped to tee still fails.
+    shell: bash
+
+jobs:
+  macos:
+    name: macOS (Apple Clang, ${{ matrix.preset }})
+    runs-on: macos-26
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [debug, release]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: ${{ env.DOTNET_SDK_VERSION }}
+
+      - name: Pin the exact SDK
+        # As in ci.yml: exactly this SDK, not the runner image's newest.
+        run: |
+          sed -i.bak 's/"rollForward": "latestMajor"/"rollForward": "disable"/' global.json
+          grep -q '"version": "${{ env.DOTNET_SDK_VERSION }}"' global.json
+
+      # Xcode 26 ships the metal compiler as a separate component.
+      - name: Install the Metal toolchain
+        run: xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+
+      - name: Tool versions
+        run: |
+          mkdir -p logs
+          { sw_vers; xcodebuild -version; xcrun clang --version; xcrun -sdk macosx metal --version
+            cmake --version; ninja --version; dotnet --version; } 2>&1 | tee logs/tools.log
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }} 2>&1 | tee logs/configure.log
+
+      - name: Build
+        id: build
+        run: cmake --build --preset ${{ matrix.preset }} -- -k 0 2>&1 | tee logs/build.log
+
+      - name: Test
+        # A fixture a GPU-free test needs runs whatever its label.
+        run: ctest --preset ${{ matrix.preset }} -LE gpu -j 3 --no-tests=error 2>&1 | tee logs/test.log
+
+      # Packaging, from the release build: what installs and ships. It runs
+      # even when a test failed.
+      - name: Build shipping
+        id: shipping
+        if: ${{ !cancelled() && matrix.preset == 'release' && steps.build.outcome == 'success' }}
+        run: |
+          cmake --preset shipping 2>&1 | tee logs/shipping.log
+          cmake --build --preset shipping -- -k 0 2>&1 | tee -a logs/shipping.log
+
+      - name: Install the editor
+        id: install
+        if: ${{ !cancelled() && steps.shipping.outcome == 'success' }}
+        # Into its default place, then started from there without a GPU: it
+        # prints which Crucible it is, as a remote build asks (ADR 0146).
+        run: |
+          {
+            cmake --install build/release
+            app="$HOME/Applications/Crucible.app"
+            plutil -lint "$app/Contents/Info.plist"
+            codesign --verify --deep --strict --verbose=2 "$app"
+            "$app/Contents/MacOS/CrucibleEditor" --no-gpu --game-arg identify=1 | tee logs/identify.log
+            grep -q "^crucible-build .* MacOS$" logs/identify.log
+          } 2>&1 | tee logs/install.log
+
+      - name: Package a game (JIT)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          RUNTIME: Jit
+        run: &package |
+          {
+            project="$RUNNER_TEMP/$RUNTIME/project"
+            package="$RUNNER_TEMP/$RUNTIME/package"
+            mkdir -p "$RUNNER_TEMP/$RUNTIME"
+            cp -R samples/Walker/Project "$project"
+            jq --arg runtime "$RUNTIME" '.Build.Runtime = $runtime' samples/Walker/Project/Walker.crproject \
+              > "$project/Walker.crproject"
+            "$HOME/Applications/Crucible.app/Contents/MacOS/CrucibleEditor" --no-gpu \
+              --project "$project/Walker.crproject" --build "$package" \
+              --game-arg "settings=$RUNNER_TEMP/$RUNTIME/settings.json"
+            plutil -lint "$package/Walker.app/Contents/Info.plist"
+            codesign --verify --deep --strict --verbose=2 "$package/Walker.app"
+            test -x "$package/Walker.app/Contents/MacOS/Walker"
+            test -s "$package/Walker.app/Contents/MacOS/Data/Game.crpak"
+            du -sh "$package/Walker.app"
+          } 2>&1 | tee "logs/package-$RUNTIME.log"
+
+      - name: Package a game (NativeAOT)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          RUNTIME: NativeAot
+        run: *package
+
+      - name: Keep the logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-${{ matrix.preset }}
+          path: |
+            logs/
+            build/*/Testing/Temporary/*.log

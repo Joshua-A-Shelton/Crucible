@@ -12,7 +12,7 @@
     <IsAotCompatible>true</IsAotCompatible>
 
     <!-- Every project can be published with NativeAOT for every target
-         platform (Windows and Linux, x64 and ARM64), so every restore
+         platform (Windows and Linux, x64 and ARM64; macOS, ARM64), so every restore
          includes the AOT compiler and every platform's packages: the lock
          files then stay identical between a build, a publish, and a machine
          of another architecture.
@@ -22,7 +22,7 @@
          defaults in the JIT build's runtimeconfig.json, one of which turns off
          native hosting, which the JIT launcher needs (ADR 0011). -->
     <PublishAot Condition="'$(MSBuildIsRestoring)' == 'true'">true</PublishAot>
-    <RuntimeIdentifiers>linux-x64;win-x64;linux-arm64;win-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>linux-x64;win-x64;osx-arm64;linux-arm64;win-arm64</RuntimeIdentifiers>
 
     <!-- Shipping builds (ADR 0103, the shipping preset passes
          CrucibleShipping=true) compile Log.Info calls out: every other build

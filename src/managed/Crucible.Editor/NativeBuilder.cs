@@ -204,6 +204,7 @@ public sealed partial class NativeBuilder
         StringBuilder text = new();
         text.Append("# Written by the Crucible editor (ADR 0074); rewritten before every build.\n");
         text.Append("cmake_minimum_required(VERSION 3.25)\n");
+        text.Append(MacDeploymentTarget);
         text.Append($"project({LibraryName.Replace('.', '_')} LANGUAGES CXX)\n\n");
         text.Append($"file(GLOB_RECURSE sources CONFIGURE_DEPENDS \"{native}/*.cpp\")\n");
         text.Append($"add_library({LibraryName} SHARED ${{sources}})\n");
@@ -277,6 +278,7 @@ public sealed partial class NativeBuilder
         StringBuilder text = new();
         text.Append("# Written by the Crucible editor (ADR 0101); rewritten before every build.\n");
         text.Append("cmake_minimum_required(VERSION 3.25)\n");
+        text.Append(MacDeploymentTarget);
         // The static C runtime, as the engine's libraries are built (ADR 0031).
         text.Append("set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded)\n");
         text.Append($"project({executable}_Aot LANGUAGES CXX)\n\n");
@@ -359,9 +361,10 @@ public sealed partial class NativeBuilder
         {
             text.Append("\n    -Wl,--end-group");
         }
+        // Quoted: "-framework Cocoa" is one item, or CMake links a library named Cocoa.
         foreach (string library in toolkit.AotSystemLibraries ?? [])
         {
-            text.Append($"\n    {library}");
+            text.Append($"\n    \"{library}\"");
         }
         text.Append(")\n");
         // Its debug information beside it, for crash reports, not in the
@@ -460,6 +463,11 @@ public sealed partial class NativeBuilder
         }
         return new GameBuild(built, built ? output : null, errors, all);
     }
+
+    // The oldest macOS a game runs on, as the engine's build sets it and its
+    // Info.plist says (ADR 0181): CMake's default is the building Mac's own.
+    private static string MacDeploymentTarget =>
+        OperatingSystem.IsMacOS() ? "set(CMAKE_OSX_DEPLOYMENT_TARGET \"26.0\" CACHE STRING \"\")\n" : "";
 
     // CMake won't build in a folder configured somewhere else: a project
     // moved (or copied) with its Cache configures afresh (ADR 0110).

@@ -129,6 +129,10 @@ internal sealed class Parser
         // source: argv[0] lets libclang's driver find Clang's built-in headers
         // and the platform's C++ headers the way the compiler does.
         List<string> arguments = [clang, "-x", "c++", "-std=c++20", "-DCRUCIBLE_BINDGEN=1"];
+        if (MacSdk() is { } sdk)
+        {
+            arguments.AddRange(["-isysroot", sdk]);
+        }
         arguments.AddRange(includeDirectories.Select(directory => $"-I{directory}"));
         arguments.Add(SyntheticSource);
         string source = string.Concat(headers.Select(header => $"#include \"{Path.GetFullPath(header)}\"\n"));
@@ -169,6 +173,36 @@ internal sealed class Parser
         finally
         {
             allocations.ForEach(Marshal.FreeCoTaskMem);
+        }
+    }
+
+    // macOS keeps its C and C++ headers in Xcode's SDK, not in /usr/include.
+    // /usr/bin/clang finds it through xcrun; libclang doesn't, so it's asked
+    // for here, whether CMake or the editor runs the generator (ADR 0181).
+    private static string? MacSdk()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return null;
+        }
+        if (Environment.GetEnvironmentVariable("SDKROOT") is { Length: > 0 } chosen)
+        {
+            return chosen;
+        }
+        System.Diagnostics.ProcessStartInfo start = new("xcrun", ["--sdk", "macosx", "--show-sdk-path"])
+        {
+            RedirectStandardOutput = true,
+        };
+        try
+        {
+            using System.Diagnostics.Process xcrun = System.Diagnostics.Process.Start(start)!;
+            string path = xcrun.StandardOutput.ReadToEnd().Trim();
+            xcrun.WaitForExit();
+            return xcrun.ExitCode == 0 && path.Length > 0 ? path : null;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return null; // No xcrun: libclang reports the missing headers.
         }
     }
 

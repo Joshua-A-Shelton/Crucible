@@ -6,9 +6,18 @@
 # itself, so the two must come from the same installation.
 
 # LLVM's Windows installer doesn't always add itself to PATH, so its default
-# folder is searched too.
+# folder is searched too. On macOS /usr/bin/clang only forwards to the chosen
+# Xcode's (or its command line tools'), which has libclang beside it: ask xcrun.
+set(_crucible_clang_hints "$ENV{ProgramFiles}/LLVM/bin")
+if(APPLE AND NOT CRUCIBLE_CLANG)
+    execute_process(COMMAND xcrun --find clang OUTPUT_VARIABLE _crucible_xcode_clang
+        OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    if(_crucible_xcode_clang)
+        get_filename_component(_crucible_clang_hints "${_crucible_xcode_clang}" DIRECTORY)
+    endif()
+endif()
 find_program(CRUCIBLE_CLANG NAMES clang
-    HINTS "$ENV{ProgramFiles}/LLVM/bin"
+    HINTS ${_crucible_clang_hints}
     REQUIRED
     DOC "Clang, whose libclang the binding generator uses")
 get_filename_component(_crucible_clang_real "${CRUCIBLE_CLANG}" REALPATH)

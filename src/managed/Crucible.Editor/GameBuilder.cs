@@ -455,7 +455,9 @@ public sealed partial class GameBuilder
               <Target Name="CrucibleWriteNativeLinkInputs" AfterTargets="SetupOSSpecificProps">
                 <ItemGroup Condition="'$(OS)' != 'Windows_NT'">
                   <_CrucibleLinkInput Include="@(NativeLibrary->'%(FullPath)')" />
+                  <_CrucibleLinkInput Include="-L/usr/lib/swift" Condition="'@(NativeFramework)' != ''" />
                   <_CrucibleLinkInput Include="@(NativeSystemLibrary->'-l%(Identity)')" />
+                  <_CrucibleLinkInput Include="@(NativeFramework->'-framework %(Identity)')" />
                 </ItemGroup>
                 <ItemGroup Condition="'$(OS)' == 'Windows_NT'">
                   <_CrucibleLinkInput Include="@(NativeLibrary->'&quot;%(FullPath)&quot;')" />

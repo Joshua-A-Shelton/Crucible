@@ -32,11 +32,15 @@
   <Target Name="CrucibleWriteNativeLinkInputs"
           AfterTargets="SetupOSSpecificProps"
           Condition="'$(NativeLib)' == 'Static' and '$(CrucibleLinkInputsFile)' != ''">
-    <!-- Unix: library paths, then system libraries as -l<name>. Windows (MSVC
-         link.exe): quoted library paths, then the SDK's .lib names. -->
+    <!-- Unix: library paths, then system libraries as -l<name>, and on macOS
+         (ADR 0181) the frameworks, with the folder its Swift libraries are in
+         (under the SDK). Windows (MSVC link.exe): quoted library paths, then
+         the SDK's .lib names. -->
     <ItemGroup Condition="'$(OS)' != 'Windows_NT'">
       <_CrucibleLinkInput Include="@(NativeLibrary->'%(FullPath)')" />
+      <_CrucibleLinkInput Include="-L/usr/lib/swift" Condition="'@(NativeFramework)' != ''" />
       <_CrucibleLinkInput Include="@(NativeSystemLibrary->'-l%(Identity)')" />
+      <_CrucibleLinkInput Include="@(NativeFramework->'-framework %(Identity)')" />
     </ItemGroup>
     <ItemGroup Condition="'$(OS)' == 'Windows_NT'">
       <_CrucibleLinkInput Include="@(NativeLibrary->'&quot;%(FullPath)&quot;')" />
