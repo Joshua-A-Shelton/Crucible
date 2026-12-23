@@ -15,11 +15,12 @@ include(FetchContent)
 # built on (ADR 0015, 0048).
 set(SLAG_BUILD_RENDERGRAPH ON)
 # A commit on Slag's metal branch (the 2.0 work), for its render graph pass
-# timing (Slag ADR 0075), which the profiler needs (ADR 0180); no release has
-# it yet. Back to a tag once one does.
+# timing (Slag ADR 0075), which the profiler needs (ADR 0180), and its
+# transparent swapchains (Slag ADR 0076); no release has them yet. Back to a
+# tag once one does.
 FetchContent_Declare(Slag
-    URL https://github.com/Joshua-A-Shelton/Slag/archive/bd29bf973f449a6dc0b58324995c5f0c3db74da4.tar.gz
-    URL_HASH SHA256=eed2a9e69a60d20824ea9085bcac8ae9d002e30e1bae2ba4de17ab6ca556a2c1)
+    URL https://github.com/Joshua-A-Shelton/Slag/archive/1107adb3eed2ddb77b6bd5c28a017c52e3dc5e18.tar.gz
+    URL_HASH SHA256=df9d2e866d9086b591f5943c6975d4e4aa127d569c4f9ba885e2617427c051ef)
 FetchContent_MakeAvailable(Slag)
 
 # The D3D12 Agility SDK (Slag's pinned D3D12 runtime) loads only in an

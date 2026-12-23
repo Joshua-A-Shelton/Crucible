@@ -58,9 +58,10 @@ is, and record which version fixed it.
 - **Box2D is pinned at v3.2.0** (2026-10-18): before each release, look for
   a newer release, check its changes, and move the pin with its SHA-256
   (cmake/CrucibleDependencies.cmake). → 0093
-- **Slag is pinned at a commit on its `metal` branch** (bd29bf9,
-  2026-12-18), for render graph pass timing, which no release had: before
-  each release, look for a Slag release with it (2.0), and move the pin
+- **Slag is pinned at a commit on its `metal` branch** (1107adb,
+  2026-12-22), for render graph pass timing and transparent swapchains,
+  which no release had (Crucible doesn't use the second yet): before each
+  release, look for a Slag release with them (2.0), and move the pin
   back to a tag with its SHA-256 (cmake/CrucibleDependencies.cmake). → 0180
 
 - **Slang writes `Texture2DMS.Load`'s coordinate as signed for Metal**

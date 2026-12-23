@@ -38,7 +38,8 @@ Decided with the owner (2026-12-17):
    Crucible pins the commit on Slag's `metal` branch (the 2.0 work) that
    adds it, bd29bf9, instead of a tag, until a release does. The owner
    chose this over releasing a 1.2 with the change cherry-picked onto
-   master, and over holding the profiler back.
+   master, and over holding the profiler back. Moved to 1107adb
+   (2026-12-22), which adds transparent swapchains (Slag ADR 0076).
 
 ## How it works
 
