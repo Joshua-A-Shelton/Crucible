@@ -47,7 +47,9 @@ Decided by the owner (2026-11-23):
    insides can change without breaking plugins. Panels are `EditorPanel`s,
    commands the UI's `Command`s.
 3. **Free until 1.0.** Any minor version may change the API, every change
-   listed in a changelog (Crucible has none yet: an open item); revisited
+   listed in a changelog (`CHANGELOG.md` at the root since 2026-12-22,
+   which also lists changes to the engine's API, file formats, and
+   anything an existing project will notice; owner's choice); revisited
    once map mode (step 5) and the first game have used it.
 4. **A save and load hook.** `EditorPanel.SaveState(PanelState)` and
    `LoadState(PanelState)`, a bag of numbers, strings, and bools

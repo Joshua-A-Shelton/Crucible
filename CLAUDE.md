@@ -497,6 +497,9 @@ This project is as much a learning exercise as it is an engine.
 - Record decisions in `docs/decisions/` and update this file when a
   decision changes a rule here. Unresolved questions live in
   `docs/open-items.md`.
+- List in `CHANGELOG.md` every change to the public engine and editor
+  APIs, file formats, and anything an existing project will notice (ADR
+  0117), in the commit that makes it.
 
 ### ADR format
 
