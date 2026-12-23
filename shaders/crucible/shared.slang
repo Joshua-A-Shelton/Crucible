@@ -115,6 +115,9 @@ public struct DrawConstants
     // positions, normals, tangents, and outlineNormals are offsets into;
     // 0 reads them from the model like the other streams.
     public uint deformed;
+    // A mesh batch's (ADR 0183), whose instances slot holds MeshPlacings and
+    // whose transforms is 0: the entity every one of them belongs to.
+    public uint entity;
 };
 
 // One light as shaders read it (ADR 0053), in world space. Directional

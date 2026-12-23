@@ -99,6 +99,10 @@ void gatherDraws(const DrawList& draws, Pass kind, Vector<Draw>& out)
     out.clear();
     for (const DrawBatch& batch : draws.batches)
     {
+        if (kind == Pass::Transparent && batch.placings != 0)
+        {
+            continue; // no blended mesh batches (ADR 0183); DrawList.cpp warned
+        }
         const MeshData& model = *batch.model;
         const assets::MeshEntry& mesh = model.meshes[batch.mesh];
         const assets::MeshLod& lod = model.lods[mesh.lodOffset + batch.lod];
@@ -161,8 +165,10 @@ void recordDraws(slag::CommandBuffer* commands, const DrawList& draws, const Vec
         constants.colors = static_cast<uint32_t>(model.colors.offset + first * 4);
         constants.attributes = mesh.attributes;
         constants.floatUvs = model.info.floatUvs;
-        constants.instances = draws.instances;
-        constants.transforms = draws.transforms;
+        // A mesh batch's own placings (ADR 0183), or the frame's instances.
+        constants.instances = batch.placings != 0 ? batch.placings : draws.instances;
+        constants.transforms = batch.placings != 0 ? 0 : draws.transforms;
+        constants.entity = batch.entity;
         constants.materials = materialBufferDescriptor;
         constants.material = draw.material;
         constants.alphaCutoff = draw.alphaCutoff;
@@ -1302,12 +1308,26 @@ void addPick(RenderStepContext& context, void*)
         draw.pipeline = pickPipeline;
     }
     // Excluded entities: their batches drawn one instance at a time, without them.
-    if (!editor->excluded.empty() && !context.draws.entities.empty())
+    if (!editor->excluded.empty())
     {
         const size_t whole = pickDraws.size();
         for (size_t i = 0; i < whole; ++i)
         {
             const Draw draw = pickDraws[i];
+            if (draw.batch->placings != 0)
+            {
+                // A mesh batch is one entity's.
+                if (std::find(editor->excluded.begin(), editor->excluded.end(), draw.batch->entity) !=
+                    editor->excluded.end())
+                {
+                    pickDraws[i].batch = nullptr;
+                }
+                continue;
+            }
+            if (context.draws.entities.empty())
+            {
+                continue;
+            }
             const uint32_t first = draw.batch->firstInstance, count = draw.batch->instanceCount;
             bool any = false;
             for (uint32_t at = first; at < first + count && !any; ++at)

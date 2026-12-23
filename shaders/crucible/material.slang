@@ -187,8 +187,64 @@ float3 srgbToLinear(float3 c)
     return select(c <= 0.04045, c / 12.92, pow((c + 0.055) / 1.055, 2.4));
 }
 
+// One copy in a mesh batch (ADR 0183): crucible/MeshBatches.h's MeshPlacing.
+struct MeshPlacing
+{
+    float3 position;
+    uint up; // the mesh's +Y in world space, octahedral
+    float turn;
+    float scale;
+    uint random; // two unorm16s
+    uint color;  // sRGB
+}
+
+// Where a placing stands, as a world matrix: turned about +Y, +Y tilted the
+// shortest way onto `up`, scaled, and moved.
+InstanceTransform placedTransform(MeshPlacing placing)
+{
+    const float3 up = octahedral(placing.up);
+    float s, c;
+    sincos(placing.turn, s, c);
+    // The tilt of a vector a: a * up.y + cross(v, a) + v * dot(v, a) / (1 + up.y).
+    const float3 v = float3(up.z, 0.0, -up.x);
+    const float k = 1.0 / max(1.0 + up.y, 1e-4);
+    const float3 turnedX = float3(c, 0.0, -s);
+    const float3 turnedZ = float3(s, 0.0, c);
+    float3 x = turnedX * up.y + cross(v, turnedX) + v * (dot(v, turnedX) * k);
+    float3 z = turnedZ * up.y + cross(v, turnedZ) + v * (dot(v, turnedZ) * k);
+    if (up.y < -0.9999)
+    {
+        // Straight down has no shortest way: half a turn about X.
+        x = float3(turnedX.x, 0.0, -turnedX.z);
+        z = float3(turnedZ.x, 0.0, -turnedZ.z);
+    }
+    x *= placing.scale;
+    const float3 y = up * placing.scale;
+    z *= placing.scale;
+    InstanceTransform transform;
+    transform.x = float4(x.x, y.x, z.x, placing.position.x);
+    transform.y = float4(x.y, y.y, z.y, placing.position.y);
+    transform.z = float4(x.z, y.z, z.z, placing.position.z);
+    return transform;
+}
+
+bool isPlaced()
+{
+    return draw.transforms == 0;
+}
+
+MeshPlacing loadPlacing(uint instance)
+{
+    StructuredBuffer<MeshPlacing> placings = heapResource<StructuredBuffer<MeshPlacing>>(draw.instances);
+    return placings[instance];
+}
+
 public InstanceTransform instanceTransform(uint instance)
 {
+    if (isPlaced())
+    {
+        return placedTransform(loadPlacing(instance));
+    }
     StructuredBuffer<uint> instances = heapResource<StructuredBuffer<uint>>(draw.instances);
     StructuredBuffer<InstanceTransform> transforms = heapResource<StructuredBuffer<InstanceTransform>>(draw.transforms);
     return transforms[instances[instance]];
@@ -196,6 +252,10 @@ public InstanceTransform instanceTransform(uint instance)
 
 public uint instanceEntity(uint instance)
 {
+    if (isPlaced())
+    {
+        return draw.entity;
+    }
     StructuredBuffer<uint> instances = heapResource<StructuredBuffer<uint>>(draw.instances);
     return instances[instance];
 }
@@ -275,6 +335,11 @@ public MaterialVertex materialVertexMain(uint vertex, uint instance)
         const uint packed = model.Load(draw.colors + vertex * 4);
         const float4 color = float4(packed & 0xff, (packed >> 8) & 0xff, (packed >> 16) & 0xff, packed >> 24) / 255.0;
         output.color = float4(srgbToLinear(color.rgb), color.a);
+    }
+    if (isPlaced())
+    {
+        const uint packed = loadPlacing(instance).color;
+        output.color.rgb *= srgbToLinear(float3(packed & 0xff, (packed >> 8) & 0xff, (packed >> 16) & 0xff) / 255.0);
     }
     return output;
 }

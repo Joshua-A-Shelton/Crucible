@@ -454,6 +454,7 @@ struct DrawState
     HashMap<uint64_t, uint32_t> batchOf{MemoryTag::Render};
     Vector<uint64_t> keys{MemoryTag::Render};
     Vector<DrawBatch> batches{MemoryTag::Render};
+    Vector<DrawBatch> merged{MemoryTag::Render}; // with the mesh batches (ADR 0183), then swapped with batches
     Vector<uint32_t> cursors{MemoryTag::Render};
     // Each view's batches: the first, and one past the last.
     Vector<uint32_t> viewStarts{MemoryTag::Render};
@@ -1141,6 +1142,128 @@ Result<void> batch(DrawState& state, uint32_t frameSlot, uint32_t viewCount)
     return {};
 }
 
+// The coarsest level for a mesh batch (ADR 0183), as levelOf's, judged from
+// the batch's nearest point.
+uint32_t placedLevel(const MeshData& model, const assets::MeshEntry& mesh, const MeshBatch& batch, Vector3 center,
+                     Vector3 extent, bool orthographic, Vector3 eye, float pixelsPerMeter)
+{
+    float pixels = pixelsPerMeter * batch.largestScale;
+    if (!orthographic)
+    {
+        const Vector3 away{std::max(std::fabs(eye.x - center.x) - extent.x, 0.0f),
+                           std::max(std::fabs(eye.y - center.y) - extent.y, 0.0f),
+                           std::max(std::fabs(eye.z - center.z) - extent.z, 0.0f)};
+        pixels /= std::max(length(away), 1e-3f);
+    }
+    uint32_t lod = 0;
+    while (lod + 1 < mesh.lodCount && model.lods[mesh.lodOffset + lod + 1].error * pixels <= lodPixelError)
+    {
+        ++lod;
+    }
+    return lod;
+}
+
+// Blended submeshes are sorted one instance at a time, which a batch has no
+// distances for: said once, and they aren't drawn.
+void warnBlended(const MeshData& model, const assets::MeshEntry& mesh, const DrawBatch& batch)
+{
+    static bool warned = false;
+    if (warned)
+    {
+        return;
+    }
+    for (uint32_t submesh = 0; submesh < mesh.submeshCount; ++submesh)
+    {
+        const int32_t slot = model.ranges[model.lods[mesh.lodOffset].rangeOffset + submesh].material;
+        const MaterialHandle material = batch.materialOverride.generation != 0 ? batch.materialOverride
+                                        : slot >= 0 && static_cast<size_t>(slot) < batch.materials.size()
+                                            ? batch.materials[static_cast<size_t>(slot)]
+                                            : MaterialHandle{};
+        if (materialDraw(material).pipelines->transparent != nullptr)
+        {
+            log::warning("a mesh batch has a blended material, which batches can't draw; use an alpha-tested one");
+            warned = true;
+            return;
+        }
+    }
+}
+
+// The sources' mesh batches (ADR 0183), each culled whole against every
+// view, added after that view's instances.
+void addPlaced(DrawState& state, ecs::World& world, const ViewConstants& view, uint32_t height,
+               std::span<const ShadowCullView> shadows)
+{
+    const Vector3 forward{view.inverseView.rows[2].x, view.inverseView.rows[2].y, view.inverseView.rows[2].z};
+    MeshBatchGather gather{.world = &world,
+                           .camera = view.cameraPosition,
+                           .forward = forward,
+                           .orthographic = view.projection.rows[3].w == 1.0f,
+                           .pixelsPerMeter = view.projection.rows[1].y * static_cast<float>(height) * 0.5f};
+    const std::span<const MeshBatch> placed = gatherMeshBatches(gather);
+    if (placed.empty())
+    {
+        return;
+    }
+    const std::array<Plane, 6> planes = frustumPlanes(view.viewProjection);
+    state.merged.clear();
+    uint32_t start = 0; // of the view's instances, in the batches so far
+    for (size_t v = 0; v + 1 < state.viewStarts.size(); ++v)
+    {
+        const uint32_t end = state.viewStarts[v + 1];
+        for (uint32_t b = start; b < end; ++b)
+        {
+            state.merged.pushBack(state.batches[b]);
+        }
+        start = end;
+        const ShadowCullView* shadow = v == 0 ? nullptr : &shadows[v - 1];
+        // Only the sun's cascades (the orthographic ones): an atlas tile is
+        // kept until its casters change, which a field of plants would undo.
+        const bool drawn = shadow == nullptr || shadow->orthographic;
+        for (size_t p = 0; drawn && p < placed.size(); ++p)
+        {
+            const MeshBatch& batch = placed[p];
+            const MeshData* model = meshData(batch.model);
+            // Its block may be gone since the batch was added.
+            const uint32_t placings = instanceBlockDescriptor(batch.block);
+            if ((shadow != nullptr && !batch.castsShadows) || model == nullptr || placings == 0 ||
+                batch.mesh >= model->meshes.size() ||
+                (batch.material.generation != 0 && !isMaterialReady(batch.material)))
+            {
+                continue;
+            }
+            const Vector3 center = (batch.boundsMin + batch.boundsMax) * 0.5f;
+            const Vector3 extent = (batch.boundsMax - batch.boundsMin) * 0.5f;
+            if (!overlaps(shadow == nullptr ? std::span<const Plane>(planes)
+                                            : std::span(shadow->planes.data(), shadow->planeCount),
+                          center, extent))
+            {
+                continue;
+            }
+            const assets::MeshEntry& mesh = model->meshes[batch.mesh];
+            state.merged.pushBack(
+                {.model = model,
+                 .mesh = batch.mesh,
+                 .lod = shadow == nullptr
+                            ? placedLevel(*model, mesh, batch, center, extent, gather.orthographic, gather.camera,
+                                          gather.pixelsPerMeter)
+                            : placedLevel(*model, mesh, batch, center, extent, true, {}, shadow->pixelsPerMeter),
+                 .firstInstance = batch.first,
+                 .instanceCount = batch.count,
+                 .materials = modelMaterials(batch.model.index),
+                 .materialOverride = batch.material,
+                 .placings = placings,
+                 .entity = batch.entity});
+            if (shadow == nullptr)
+            {
+                stats.placed += batch.count;
+                warnBlended(*model, mesh, state.merged[state.merged.size() - 1]);
+            }
+        }
+        state.viewStarts[v + 1] = static_cast<uint32_t>(state.merged.size());
+    }
+    std::swap(state.batches, state.merged);
+}
+
 } // namespace
 
 namespace {
@@ -1243,6 +1366,7 @@ Result<DrawList> buildDrawList(DrawState& state, ecs::World* world, const ViewCo
     {
         return batched.status();
     }
+    addPlaced(state, *world, view, height, shadowViews);
     for (WorkerOutput* out : state.workers)
     {
         stats.instances += out->instances;

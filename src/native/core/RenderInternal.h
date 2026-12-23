@@ -5,6 +5,7 @@
 
 #include <crucible/Camera.h>
 #include <crucible/MaterialFile.h>
+#include <crucible/MeshBatches.h>
 #include <crucible/RenderAssets.h>
 #include <crucible/RenderSchedule.h>
 #include <crucible/Text.h>
@@ -238,6 +239,16 @@ std::span<const float> instanceDistances(const DrawState& state);
 uint64_t shadowCasterHash(const DrawState& state, uint32_t index);
 // Releases every cached model; before stopAssets.
 void stopDrawing();
+
+// MeshBatches.cpp (ADR 0183): every source asked for its batches; valid until
+// the next call. stopMeshBatches tells the sources the renderer is going;
+// before stopAssets, which frees their blocks.
+std::span<const MeshBatch> gatherMeshBatches(MeshBatchGather& gather);
+void stopMeshBatches();
+// A block's placings (RenderAssets.cpp), and its slot
+// (StructuredBuffer<MeshPlacing>); 0 for one that's gone.
+uint32_t instanceBlockSize(InstanceBlock block);
+uint32_t instanceBlockDescriptor(InstanceBlock block);
 // Tests: what the last buildDrawList did.
 struct DrawStats
 {
@@ -245,6 +256,7 @@ struct DrawStats
     uint32_t visible;      // instances drawn
     uint32_t cachedModels; // models held for instances
     uint32_t batches;      // the camera's batches (ADR 0132: overrides batch by model and material)
+    uint32_t placed;       // copies drawn from mesh batches (ADR 0183), not in `visible`
     uint64_t cpuNs;        // building the list, uploads included
 };
 DrawStats drawStats();

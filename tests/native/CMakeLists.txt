@@ -11,6 +11,7 @@ add_executable(crucible_native_tests
     SkinningTests.cpp
     SkinnedCullingTests.cpp
     DrawListTests.cpp
+    MeshBatchTests.cpp
     EditorStepsTests.cpp
     EcsTests.cpp
     InputSourceTests.cpp

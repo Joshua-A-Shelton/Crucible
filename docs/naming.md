@@ -2999,4 +2999,5 @@ ADR 0183. Settled by the owner (2026-12-23), before building.
 | `MeshBatch`, `MeshBatchSource` | Core C++ API | Many copies of a mesh drawn together, and the callback a plugin adds them from |
 | `InstanceBlock` | Core C++ API | Uploaded placings that batches draw from |
 | `ForestBench` | Sample | The forest benchmark |
+| Added while building (placeholders): `crucible/MeshBatches.h`; `MeshPlacing`, `MeshPlacingDesc`, `placing()`; `MeshBatchGather`, `addMeshBatch`, `addMeshBatchSource`, `removeMeshBatchSource`; `createInstanceBlock`, `destroyInstanceBlock`; `MeshBatch`'s `block`, `first`, `count`, `boundsMin`, `boundsMax`, `largestScale`, `castsShadows`, `entity` | Core C++ API | What a plugin calls to draw mesh batches |
 | Added while building (placeholders): `make_forest.py`; `ForestModels`; the game arguments `densities`, `frames`, `warmup`, `seed`, `capture`, `report`; `forest-bench.json`, `forest-bench.txt`; `tests/packaging/forest_bench.cmake`; the tests `samples.forest-bench-warm`, `samples.forest-bench` | Sample, its runner and tests | What makes, runs, and checks ForestBench, as PhysicsBench's |

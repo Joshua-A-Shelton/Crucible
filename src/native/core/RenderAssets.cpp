@@ -124,6 +124,14 @@ struct Table
     }
 };
 
+// A mesh batch's placings (ADR 0183).
+struct LoadedBlock
+{
+    slag::Buffer* buffer = nullptr;
+    uint32_t descriptor = 0;
+    uint32_t count = 0;
+};
+
 struct Assets
 {
     slag::GraphicsDevice* device = nullptr;
@@ -137,6 +145,7 @@ struct Assets
     slag::DescriptorAllocator* slots = nullptr;
     Table<LoadedMesh> meshes;
     Table<LoadedTexture> textures;
+    Table<LoadedBlock> blocks;
 };
 
 Assets state;
@@ -1160,6 +1169,13 @@ void stopAssets()
     // Loads in flight finish first: they hold uploads and slots.
     assets::waitForLoads();
     // Whatever is still loaded goes with the renderer.
+    for (uint32_t i = 0; i < state.blocks.slots.size(); ++i)
+    {
+        if (state.blocks.slots[i].value != nullptr)
+        {
+            destroyInstanceBlock({i, state.blocks.slots[i].generation});
+        }
+    }
     for (uint32_t i = 0; i < state.meshes.slots.size(); ++i)
     {
         if (state.meshes.slots[i].value != nullptr)
@@ -1178,6 +1194,9 @@ void stopAssets()
     }
     state.meshes.byAsset.clear();
     state.textures.byAsset.clear();
+    // What waits for the next frame's value would wait forever: there is no
+    // next frame, and the queue is idle (shutdown), so it's signalled here.
+    (void)state.work->signal(++state.workSignaled);
     destroy(MemoryTag::Render, state.destroyer); // flushes
     destroy(MemoryTag::Render, state.slots);
     state.device->destroy(state.work);
@@ -1397,6 +1416,99 @@ slag::SemaphoreValue lastWorkSignaled()
 void destroyAfterWork(slag::Pipeline* pipeline)
 {
     state.destroyer->destroyAfter(pipeline, lastSignaled());
+}
+
+Result<InstanceBlock> createInstanceBlock(std::span<const MeshPlacing> placings)
+{
+    if (state.device == nullptr)
+    {
+        return Status::Unsupported;
+    }
+    if (placings.empty() || placings.size() > UINT32_MAX / sizeof(MeshPlacing))
+    {
+        return Status::InvalidData;
+    }
+    // Read by every vertex, so kept in GPU memory, as models are.
+    const uint64_t size = placings.size_bytes();
+    const bool direct = state.device->capabilities().gpuUploadMemory && !stagingOnly;
+    slag::Result<slag::Buffer*> buffer = state.device->createBuffer(
+        {.size = size,
+         .placement = slag::Placement::automatic(direct ? slag::MemoryKind::GpuUpload : slag::MemoryKind::GpuOnly),
+         .debugName = "crucible instance block"});
+    if (!buffer)
+    {
+        return toStatus(buffer.status());
+    }
+    if (direct)
+    {
+        std::memcpy(buffer.value()->mappedData(), placings.data(), size);
+    }
+    else
+    {
+        slag::Result<slag::Buffer*> staging =
+            state.device->createBuffer({.size = size,
+                                        .placement = slag::Placement::automatic(slag::MemoryKind::Upload),
+                                        .debugName = "crucible instance block staging"});
+        if (!staging)
+        {
+            state.device->destroy(buffer.value());
+            return toStatus(staging.status());
+        }
+        std::memcpy(staging.value()->mappedData(), placings.data(), size);
+        Result<Upload> upload = submitUpload(
+            [&](slag::CommandBuffer* commands) { commands->copyBuffer(buffer.value(), 0, staging.value(), 0, size); });
+        if (!upload)
+        {
+            state.device->destroy(staging.value());
+            state.device->destroy(buffer.value());
+            return upload.status();
+        }
+        // The frame drawing it is submitted to the same queue after this, so
+        // it needn't wait; what the copy used is freed once it has run.
+        const slag::SemaphoreValue copied{state.uploads, upload.value().value};
+        state.destroyer->destroyAfter(staging.value(), copied);
+        state.destroyer->destroyAfter(upload.value().commands, copied);
+    }
+    state.slots->collect();
+    const uint32_t descriptor = state.slots->allocate();
+    if (descriptor == 0)
+    {
+        destroyAfterFrame(buffer.value());
+        return Status::OutOfDeviceMemory;
+    }
+    const auto count = static_cast<uint32_t>(placings.size());
+    state.device->writeStructuredBuffer(descriptor,
+                                        {.buffer = buffer.value(), .count = count, .stride = sizeof(MeshPlacing)});
+    auto* block = create<LoadedBlock>(MemoryTag::Render);
+    *block = {buffer.value(), descriptor, count};
+    const uint32_t index = state.blocks.add(block);
+    return InstanceBlock{index, state.blocks.slots[index].generation};
+}
+
+void destroyInstanceBlock(InstanceBlock block)
+{
+    Slot<LoadedBlock>* slot = state.blocks.find(block.index, block.generation);
+    if (slot == nullptr)
+    {
+        return;
+    }
+    // This frame may already have a batch of it.
+    state.slots->release(slot->value->descriptor, {state.work, state.workSignaled + 1});
+    destroyAfterFrame(slot->value->buffer);
+    destroy(MemoryTag::Render, slot->value);
+    state.blocks.remove(block.index);
+}
+
+uint32_t instanceBlockSize(InstanceBlock block)
+{
+    const Slot<LoadedBlock>* slot = state.blocks.find(block.index, block.generation);
+    return slot != nullptr ? slot->value->count : 0;
+}
+
+uint32_t instanceBlockDescriptor(InstanceBlock block)
+{
+    const Slot<LoadedBlock>* slot = state.blocks.find(block.index, block.generation);
+    return slot != nullptr ? slot->value->descriptor : 0;
 }
 
 void destroyAfterFrame(slag::Buffer* buffer)

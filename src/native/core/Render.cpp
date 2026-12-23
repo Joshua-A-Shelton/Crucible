@@ -928,6 +928,7 @@ void shutdown()
                 release(surface);
             }
         }
+        stopMeshBatches();
         stopDrawing();
         stopPipelines();
         stopGlyphUpload();

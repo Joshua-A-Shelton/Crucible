@@ -14,6 +14,8 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 - Editor code can ask an asset about itself: `AssetDatabase.LengthOf`
   (animation clips, sprite clips, sounds), `BoundsOf` (models), and
   `PixelSizeOf` (textures) (ADR 0182).
+- Native plugins can draw many copies of a mesh without an entity for each:
+  mesh batches, `crucible/MeshBatches.h` (ADR 0183).
 
 ### Changed
 

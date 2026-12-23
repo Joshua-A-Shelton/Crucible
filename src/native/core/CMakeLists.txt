@@ -163,6 +163,7 @@ endif()
 add_library(crucible_render_objects OBJECT
     Camera.cpp
     DrawList.cpp
+    MeshBatches.cpp
     Font.cpp
     GlyphCache.cpp
     GlyphUpload.cpp

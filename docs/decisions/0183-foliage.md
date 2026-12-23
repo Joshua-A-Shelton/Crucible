@@ -1,7 +1,7 @@
 # 0183 — Foliage
 
-**Status:** Accepted (2026-12-23). Step 1, the baseline, is built and
-measured ("The baseline", at the end); the rest isn't. The owner chose the split
+**Status:** Accepted (2026-12-23). Steps 1 (the baseline, "The baseline"
+below) and 2 (mesh batches, "Mesh batches, as built") are built; the rest isn't. The owner chose the split
 (an official plugin over general hooks in the core), the ground (any mesh
 marked as ground, behind an interface a terrain could implement later), and
 D1 to D6 below as recommended, and the names (`docs/naming.md`).
@@ -219,10 +219,15 @@ the next.
 6. **The ready materials.**
 7. **Pushing it aside,** then the manual and a learning note.
 
-**What would count as success** (to agree before step 2): at a density where
-entities miss 60 frames a second on the RTX 2070, the plugin holds it, with
-less than 0.2 ms a frame of CPU work while the camera stands still, and no
-frame over budget while it moves.
+**What counts as success** (agreed 2026-12-23, before step 2), on
+ForestBench at 8 tufts per square meter, on the RTX 2070 Super:
+
+- a typical frame under 6 ms (entities take 19 to 21);
+- the grass's CPU cost under 0.2 ms a frame while the camera stands still;
+- no frame over 16.7 ms while it moves.
+
+The 6 ms is an estimate, since why the GPU's time doubles there isn't known
+(below). If step 4's first run shows it's wrong, it goes back to the owner.
 
 ## The baseline
 
@@ -267,3 +272,35 @@ What it says:
   reading 15 MB of transforms a frame across the bus, which uploading each
   tile once would end. Step 4's run will tell.
 - Under the JIT (Linux) the median frames are within 3% of NativeAOT's.
+
+## Mesh batches, as built
+
+`crucible/MeshBatches.h`; `MeshBatches.cpp` asks the sources,
+`RenderAssets.cpp` keeps the blocks, and `DrawList.cpp`'s `addPlaced` culls
+the batches and adds them after each view's instances.
+
+- **A batch's draw carries its block's slot** as its instance list, with no
+  transform buffer: that's how `instanceTransform()` knows (`isPlaced()`).
+  `DrawConstants` grew by one number, the entity picking selects.
+- **`largestScale`** was added to a batch: a level's error grows with the
+  copies' scale, and the core never looks at the placings.
+- **`data` waits for step 3.** Nothing can read it until a material can move
+  its vertices; the same goes for the two random numbers, which are stored.
+- **A copy's color** multiplies the vertex color, so ready-made materials
+  tint without knowing about batches.
+- **The up vector is 16 bits a component,** so the image isn't bit for bit
+  the entities': the test allows one pixel in a thousand to differ by more
+  than 2 of 255.
+- **A block is one buffer and one upload.** With resizable BAR it's written
+  straight into GPU memory; otherwise a copy is submitted ahead of the frame
+  that draws it, which the queue's order keeps correct without waiting.
+- **Selecting the ground outlines its plants too,** since they draw as it.
+
+Two mistakes the tests caught: hiding an entity from picking did nothing
+while only batches were in view, and a block freed as the renderer stopped
+waited for a next frame that never came.
+
+**Existing scenes cost the same.** ForestBench run again with this in place
+(its grass still entities): every median within about 2% of the baseline on
+both APIs and both machines' GPUs, except a few CPU times, up to 6% either
+way between runs.

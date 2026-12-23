@@ -36,6 +36,11 @@ struct DrawBatch
     // vertex in the frame's skinned vertices; UINT32_MAX for a batch drawn
     // from the model's own.
     uint32_t deformedOffset = UINT32_MAX;
+    // A mesh batch's (ADR 0183): its block's slot, which firstInstance counts
+    // into instead of the instance list, and the entity picking it selects.
+    // 0 for mesh instances.
+    uint32_t placings = 0;
+    uint32_t entity = 0;
 };
 
 // A skinned instance the Skinning step deforms this frame (ADR 0080): its
