@@ -66,6 +66,7 @@ Crucible's own binary format, ready to load fast. The importers:
 | Input | `.crinput` | `.crinp` | Input actions and bindings |
 | Style | `.crstyle` | `.crsty` | UI styles |
 | Tilemap, Tileset (Tilemaps plugin) | `.crtilemap`, `.crtileset` | | Tile maps and their tile sets |
+| Foliage, Density (Foliage plugin) | `.crfoliage`, `.crdensity` | `.crfol`, `.crden` | What grows on the ground, and where |
 | Chain (Physics2D plugin) | `.crchain` | `.crchn` | 2D chain collider outlines |
 
 glTF is the recommended model format: it's an open standard, and it's
@@ -82,7 +83,9 @@ Some choices worth knowing:
   normal maps, BC1–BC4 where they fit. HDR textures are stored as
   uncompressed 16-bit floats.
 - **Models are optimized** with meshoptimizer, which also makes their
-  levels of detail.
+  levels of detail. That suits closed surfaces; for tufts of grass and
+  other meshes of many thin pieces, the import setting `LodMethod` =
+  `Thin` makes each level of fewer, wider pieces instead.
 
 ### The cache
 

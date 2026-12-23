@@ -126,8 +126,10 @@ public struct DrawConstants
     // A mesh batch's (ADR 0183), whose instances slot holds MeshPlacings and
     // whose transforms is 0: the entity every one of them belongs to.
     public uint entity;
-    public uint unused0; // data starts on 16 bytes
-    public uint unused1;
+    // Its last copies shrink away (MeshBatch::drawn, shrinkOver): instance i
+    // is drawn at (shrinkEnd - i) * shrinkScale of its size; 0 for whole.
+    public float shrinkEnd;
+    public float shrinkScale;
     // What its source says to the material, VertexInput's data; else zero.
     public float4 data;
 };

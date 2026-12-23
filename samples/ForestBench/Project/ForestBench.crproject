@@ -1,5 +1,8 @@
 {
   "Name": "ForestBench",
+  "Official": [
+    "Foliage"
+  ],
   "Plugins": 3,
   "Build": {
     "Scenes": [

@@ -341,6 +341,12 @@ Revisit or address at some point:
   settings in the scene file; or an environment asset scenes point to,
   which day and night or shared moods would want anyway. → 0183
 
+- Foliage's CPU cost standing still (ADR 0183, "The plugin, as built"):
+  0.22 to 0.27 ms on the RTX 2070 Super's machine against a goal of 0.2.
+  It's recording a draw for each tile and layer in view, twice. Bigger
+  tiles far away, or indirect draws, would cut it. When: it shows in a real
+  scene, or M10 measures the Steam Deck. → 0183
+
 - Cutting grass (ADR 0183, "Cutting, for later"), marked by the owner to
   come back to (2026-12-23), not in the foliage plugin's first round: a
   sweep cuts plants flat, the ground remembers it, and the game hears what

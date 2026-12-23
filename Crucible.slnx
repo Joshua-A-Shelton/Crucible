@@ -20,6 +20,8 @@
     <Project Path="plugins/CharacterController/Runtime/CharacterController.csproj" />
     <Project Path="plugins/CharacterController/CharacterController.Editor.csproj" />
     <Project Path="plugins/CharacterController/Checks/CharacterController.Editor.Checks.csproj" />
+    <Project Path="plugins/Foliage/Runtime/Foliage.csproj" />
+    <Project Path="plugins/Foliage/Foliage.Editor.csproj" />
     <Project Path="plugins/SpriteSheets/SpriteSheets.Editor.csproj" />
     <Project Path="plugins/SpriteSheets/Checks/SpriteSheets.Editor.Checks.csproj" />
     <Project Path="plugins/Lights2D/Lights2D.Editor.csproj" />
@@ -40,6 +42,7 @@
     <Project Path="tests/managed/Crucible.Engine.HotReloadTests/Crucible.Engine.HotReloadTests.csproj" />
     <Project Path="tests/managed/Crucible.Generators.Tests/Crucible.Generators.Tests.csproj" />
     <Project Path="tests/managed/Tilemaps.Tests/Tilemaps.Tests.csproj" />
+    <Project Path="tests/managed/Foliage.Tests/Foliage.Tests.csproj" />
     <Project Path="tests/managed/Physics.Tests/Physics.Tests.csproj" />
     <Project Path="tests/managed/Physics2D.Tests/Physics2D.Tests.csproj" />
     <Project Path="tests/managed/Steam.Tests/Steam.Tests.csproj" />

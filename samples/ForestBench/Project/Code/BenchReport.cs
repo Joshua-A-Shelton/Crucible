@@ -30,6 +30,7 @@ public sealed class BenchReport : GameSystem
         public ulong Index;     // Render.Api.FramesSubmitted after it
         public ulong GpuDone;   // 0 until known
         public long Paced, Transforms, Render; // ticks
+        public ulong Foliage;   // the plugin's part of Render
     }
 
     private Sample[] _samples = [];
@@ -105,6 +106,7 @@ public sealed class BenchReport : GameSystem
             Paced = _pacing!.LastRunTicks,
             Transforms = _transforms!.LastRunTicks,
             Render = _render!.LastRunTicks,
+            Foliage = Crucible.Foliage.Api.FoliageStats().GatherNs,
         };
         for (int i = Math.Max(0, frame - Tail); i < frame; ++i)
         {
@@ -173,6 +175,7 @@ public sealed class BenchReport : GameSystem
         Row("CPU", i => Whole(i) - Ms(_samples[i].Paced));
         Row("Transforms", i => Ms(_samples[i].Transforms));
         Row("Render", i => Ms(_samples[i].Render));
+        Row("Foliage", i => _samples[i].Foliage / 1e6); // choosing what to draw; within Render
         // From when it could start: submitted, and the last frame done.
         Row("GPU", i =>
         {

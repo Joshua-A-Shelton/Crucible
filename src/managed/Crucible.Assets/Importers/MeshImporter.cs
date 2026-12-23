@@ -56,13 +56,19 @@ public partial class MeshImportSettings
 
     public bool GenerateLods = true;
 
+    /// <summary>
+    /// How levels are made: Simplify, for surfaces, or Thin, for tufts of
+    /// blades and cards, which keeps fewer pieces and widens them (ADR 0183).
+    /// </summary>
+    public LodMethod LodMethod = LodMethod.Simplify;
+
     /// <summary>Levels after LOD 0, at most.</summary>
     public int MaxLods = 4;
 
-    /// <summary>Each level keeps about this share of the last's triangles.</summary>
+    /// <summary>Each level keeps about this share of the last's triangles, or of its pieces (Thin).</summary>
     public float LodRatio = 0.5f;
 
-    /// <summary>Levels stop once they deviate more than this share of the mesh's size.</summary>
+    /// <summary>Simplify's levels stop once they deviate more than this share of the mesh's size.</summary>
     public float LodMaxError = 0.05f;
 
     /// <summary>
@@ -216,6 +222,7 @@ public sealed class MeshImporter : Importer<MeshImportSettings>
         LodMaxError = Math.Max(0, settings.LodMaxError),
         MaxInfluences = settings.MaxInfluences > 4 ? 8u : 4u,
         ClipSampleRate = Math.Clamp(settings.ClipSampleRate, 1, 240),
+        LodMethod = settings.LodMethod,
     };
 
     /// <summary>

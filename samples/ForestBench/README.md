@@ -1,14 +1,14 @@
 # ForestBench
 
 A forest to measure rendering with (ADR 0183): gentle hills 200 m square,
-800 trees, 300 rocks and bushes, and as much grass as asked for. For now
-every tuft is an ordinary entity: the baseline the Foliage plugin will be
-measured against.
+800 trees, 300 rocks and bushes, and as much grass as asked for, grown by
+the Foliage plugin. With `grass=entities` every tuft is an ordinary entity
+instead: the baseline the plugin is measured against.
 
 The trees and bushes sway (`Assets/Materials/Sway.slang`, and the scene's
-`Wind`); rocks, ground, and grass don't.
+`Wind`); rocks, ground, and grass don't yet.
 
-`make_forest.py` makes the models, textures, materials, and scene. Run it again after
+`make_forest.py` makes the models, textures, materials, foliage, and scene. Run it again after
 changing it, and commit the output.
 
 ## Looking at it
@@ -40,6 +40,7 @@ percentile, and longest, in milliseconds:
 | CPU | That, less the wait for the GPU to be ready for another frame |
 | Transforms | The transform propagation system |
 | Render | The render system: culling, uploads, and recording |
+| Foliage | Within Render: the plugin choosing what to draw |
 | GPU | From when the GPU could start the frame to when it finished |
 
 Frames aren't held to a display's rate. A frame here is about its CPU time
@@ -47,7 +48,8 @@ plus its GPU time: with nothing to wait for but the GPU, the next frame
 starts when the last is done.
 
 `-DARGS=` takes the game's arguments, separated by commas:
-`densities=0/2/16`, `frames`, `warmup`, `seed`, and `capture=<folder>`,
+`densities=0/2/8` (0, 1, 2, 4, or 8; anything with `grass=entities`),
+`grass=entities`, `frames`, `warmup`, `seed`, and `capture=<folder>`,
 which saves pictures of each density (and slows the frames it saves).
 
 CTest's `samples.forest-bench` runs a tiny one, to know it still works.

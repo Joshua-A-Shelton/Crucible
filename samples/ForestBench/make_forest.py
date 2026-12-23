@@ -8,9 +8,11 @@ scene, in samples/ForestBench/Project/Assets.
   Pine      a trunk and stacked cones
   Bush, Rock  lumpy blobs
   Tufts     GrassShort, GrassTall, GrassDry: blades of real geometry; and
-            Flower. The game code plants them (Project/Code).
+            Flower. The Foliage plugin plants them, or, to compare, the
+            game code as entities (Project/Code).
+  Meadow1 to 8  what the ground grows, at 1, 2, 4, and 8 tufts per m²
   Forest.crscene  sky, sun, camera, the ground, 800 trees, 300 rocks and
-            bushes, and ForestModels naming the tufts.
+            bushes, and ForestModels naming the tufts and meadows.
 
 The hills' height and the camera's path are also written in Project/Code
 (Ground.cs, Flight.cs): the two must agree.
@@ -46,6 +48,8 @@ SWAYING = {
     "MapleLeaves": {"color": [0.2, 0.36, 0.07, 1], "flutter": 0.03},
     "Needles": {"color": [0.06, 0.2, 0.1, 1], "flutter": 0.02},
     "BushLeaves": {"color": [0.13, 0.3, 0.08, 1], "bend": 0.02, "flutter": 0.02}}
+# What the ground grows at each density, in tufts per square meter.
+MEADOWS = {total: ID + f"{total + 112:02x}" for total in (1, 2, 4, 8)}
 MATERIALS = {name: ID + f"{i + 97:02x}" for i, name in enumerate(SWAYING)}
 
 HALF = 100.0  # the ground's half side, in meters
@@ -177,21 +181,19 @@ class Mesh:
         across = [math.cos(yaw), 0, math.sin(yaw)]
         lean = [-math.sin(yaw), 0, math.cos(yaw)]
         n = normalize([lean[0] * 0.35, 1, lean[2] * 0.35])
-        # The back a millimeter behind the front: sharing its points, the two
-        # would be a closed shell with no inside, which simplifying for
-        # distance flattens away as if that changed nothing.
-        for behind in (0, 0.001):
-            foot = [root[i] - lean[i] * behind for i in range(3)]
+        # The front and back share their points, so they're one piece: thinned
+        # for distance (LodMethod Thin), a blade keeps both sides or neither.
+        for back in (False, True):
             ids = []
             for up, wide, out in ((0, 1, 0), (0.55, 0.75, 0.3)):
                 for side in (-0.5, 0.5):
-                    ids.append(self.vertex([foot[i] + across[i] * width * wide * side + lean[i] * bend * out
+                    ids.append(self.vertex([root[i] + across[i] * width * wide * side + lean[i] * bend * out
                                             + (tall * up if i == 1 else 0) for i in range(3)], n, [0.5, 1 - up]))
-            ids.append(self.vertex([foot[0] + lean[0] * bend, foot[1] + tall * 0.95, foot[2] + lean[2] * bend], n,
+            ids.append(self.vertex([root[0] + lean[0] * bend, root[1] + tall * 0.95, root[2] + lean[2] * bend], n,
                                    [0.5, 0]))
             a, b, c, d, tip = ids
             for i, j, k in ((a, b, d), (a, d, c), (c, d, tip)):
-                self.triangle(i, j, k, [-v if behind else v for v in lean])
+                self.triangle(i, j, k, [-v if back else v for v in lean])
 
 
 def png(width, tall, pixel, alpha=False):
@@ -320,6 +322,20 @@ def swaying_materials():
                                               "MaxOffset": 1, **masked, "Values": values})
 
 
+# Distant tufts have fewer, wider blades.
+THIN = {"LodMethod": "Thin"}
+
+
+def meadows():
+    """What the ground grows, for each density the benchmark runs: the same mix the entities have."""
+    for total, guid in MEADOWS.items():
+        write(ASSETS / "Foliage" / f"Meadow{total}.crfoliage", {"$guid": guid, "Layers": [
+            {"Name": name, "Model": MODELS[model], "Density": round(total * share, 4), "MinScale": 0.75,
+             "MaxScale": 1.35}
+            for name, model, share in (("Short grass", "GrassShort", 0.5), ("Tall grass", "GrassTall", 0.3),
+                                       ("Dry grass", "GrassDry", 0.12), ("Flowers", "Flower", 0.08))]})
+
+
 def models():
     rng = random.Random(183)
     bark = material("Bark", [0.2, 0.13, 0.08])
@@ -364,9 +380,9 @@ def models():
     write_model("Rock", [(rock, material("Stone", [0.32, 0.31, 0.29]))])
 
     # The texture darkens each blade toward its root.
-    write_model("GrassShort", [(tuft(rng, 12, 0.26, 0.03, 0.22), material("ShortGrass", [0.3, 0.5, 0.13], "Blade.png"))])
-    write_model("GrassTall", [(tuft(rng, 10, 0.5, 0.032, 0.2), material("TallGrass", [0.24, 0.44, 0.1], "Blade.png"))])
-    write_model("GrassDry", [(tuft(rng, 10, 0.42, 0.026, 0.18), material("DryGrass", [0.55, 0.5, 0.2], "Blade.png"))])
+    write_model("GrassShort", [(tuft(rng, 12, 0.26, 0.03, 0.22), material("ShortGrass", [0.3, 0.5, 0.13], "Blade.png"))], THIN)
+    write_model("GrassTall", [(tuft(rng, 10, 0.5, 0.032, 0.2), material("TallGrass", [0.24, 0.44, 0.1], "Blade.png"))], THIN)
+    write_model("GrassDry", [(tuft(rng, 10, 0.42, 0.026, 0.18), material("DryGrass", [0.55, 0.5, 0.2], "Blade.png"))], THIN)
     stem, petals = tuft(rng, 5, 0.3, 0.02, 0.06), Mesh()
     for k in range(6):
         a = 2 * math.pi * k / 6
@@ -375,7 +391,7 @@ def models():
         for i, j, k2 in ((0, 1, 2), (0, 2, 3)):
             petals.triangle(ids[i], ids[j], ids[k2], [0, 1, 0])
     write_model("Flower", [(stem, material("Stem", [0.24, 0.44, 0.1], "Blade.png")),
-                           (petals, {**material("Petals", [0.85, 0.75, 0.95]), "doubleSided": True})])
+                           (petals, {**material("Petals", [0.85, 0.75, 0.95]), "doubleSided": True})], THIN)
 
     folder = ASSETS / "Textures"
     folder.mkdir(parents=True, exist_ok=True)
@@ -426,9 +442,11 @@ def scene():
                                                  "Priority": 0},
                       "Crucible.Audio.AudioListener": {},
                       **transform([x, height(x, z) + 1.7, z], [0, math.sin(math.pi / 4), 0, math.cos(math.pi / 4)])})
-    entity("Ground", {**mesh("Ground"), **transform([0, 0, 0])})
+    entity("Ground", {**mesh("Ground"), **transform([0, 0, 0]),
+                      "Crucible.Foliage.GroundCover": {"Foliage": MEADOWS[2], "Density": NONE}})
     entity("Forest", {"ForestBench.ForestModels": {name: MODELS[name] for name in
-                                                   ("GrassShort", "GrassTall", "GrassDry", "Flower")}})
+                                                   ("GrassShort", "GrassTall", "GrassDry", "Flower")} |
+                      {f"Meadow{total}": guid for total, guid in MEADOWS.items()}})
 
     walk = [path(t / 100) for t in range(-10, 121)]
     placed = []
@@ -459,10 +477,11 @@ def scene():
     write(ASSETS / "Scenes" / "Forest.crscene",
           f'{{\n  "$guid": "{SCENE}",\n  "Entities": [\n    {body}\n  ]\n}}\n')
     write(HERE / "Project" / "ForestBench.crproject",
-          {"Name": "ForestBench", "Plugins": 3, "Build": {"Scenes": [SCENE], "Include": []}})
+          {"Name": "ForestBench", "Official": ["Foliage"], "Plugins": 3, "Build": {"Scenes": [SCENE], "Include": []}})
 
 
 if __name__ == "__main__":
     swaying_materials()
     models()
+    meadows()
     scene()

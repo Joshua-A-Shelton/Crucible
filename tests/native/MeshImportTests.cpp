@@ -232,6 +232,70 @@ TEST_CASE("Mirroring keeps an asset facing forward with its right side on +X")
     }
 }
 
+TEST_CASE("Thinned levels keep fewer and wider pieces covering as much")
+{
+    // Eight blades in a row, 0.04 wide and 1 tall, each a front and a back
+    // sharing their points, turned different ways.
+    Gltf gltf;
+    std::vector<float> p, n, t;
+    std::vector<uint32_t> i;
+    for (int b = 0; b < 8; ++b)
+    {
+        const float angle = static_cast<float>(b) * 0.7f, c = std::cos(angle) * 0.02f, s = std::sin(angle) * 0.02f;
+        const auto x = static_cast<float>(b);
+        constexpr float base = 0;
+        const auto first = static_cast<uint32_t>(p.size() / 3);
+        p.insert(p.end(), {x - c, base, -s, x + c, base, s, x + c, base + 1, s, x - c, base + 1, -s});
+        for (int v = 0; v < 4; ++v)
+        {
+            n.insert(n.end(), {0, 1, 0});
+        }
+        t.insert(t.end(), {0, 1, 1, 1, 1, 0, 0, 0});
+        for (const uint32_t k : {0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2})
+        {
+            i.push_back(first + k);
+        }
+    }
+    const int positions = gltf.floats(p, 3), normals = gltf.floats(n, 3), uvs = gltf.floats(t, 2);
+    gltf.primitive("\"POSITION\":" + std::to_string(positions) + ",\"NORMAL\":" + std::to_string(normals) +
+                       ",\"TEXCOORD_0\":" + std::to_string(uvs),
+                   gltf.indices(i));
+    gltf.mesh("tuft");
+    MeshSettings thin = settings();
+    thin.lodMethod = LodMethod::Thin;
+    for (const bool optimize : {true, false})
+    {
+        CAPTURE(optimize);
+        thin.optimize = optimize;
+        const Imported imported(gltf.json(), thin);
+        const MeshEntry entry = imported.table<MeshEntry>("MSHS")[0];
+        REQUIRE(entry.lodCount == 4); // 8, 4, 2, 1: one can't be fewer
+        for (uint32_t level = 0; level < 4; ++level)
+        {
+            CAPTURE(level);
+            const auto triangles = imported.triangles(0, level);
+            CHECK(triangles.size() == size_t{32} >> level);
+            double area = 0, tallest = 0;
+            for (const auto& triangle : triangles)
+            {
+                const Vec3 a = imported.position(triangle[0]);
+                const Vec3 face =
+                    cross(minus(imported.position(triangle[1]), a), minus(imported.position(triangle[2]), a));
+                area += std::sqrt(dot(face, face)) / 2;
+                for (const uint32_t v : triangle)
+                {
+                    tallest = std::max(tallest, double{imported.position(v)[1]});
+                }
+            }
+            CHECK(area == doctest::Approx(8 * 0.04 * 2).epsilon(0.001)); // both sides
+            CHECK(tallest == doctest::Approx(1));                        // wider, not taller
+            // How far widening moved an edge: 0.02 for twice as wide.
+            const float error = imported.table<MeshLod>("LODS")[entry.lodOffset + level].error;
+            CHECK(error == doctest::Approx(0.02 * ((1 << level) - 1)).epsilon(0.001));
+        }
+    }
+}
+
 TEST_CASE("A closed mesh has no inside-out faces at any level of detail")
 {
     Gltf gltf;

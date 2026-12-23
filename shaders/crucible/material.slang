@@ -299,7 +299,12 @@ public InstanceTransform instanceTransform(uint instance)
 {
     if (isPlaced())
     {
-        return placedTransform(loadPlacing(instance));
+        MeshPlacing placing = loadPlacing(instance);
+        if (draw.shrinkScale > 0.0)
+        {
+            placing.scale *= saturate((draw.shrinkEnd - float(instance)) * draw.shrinkScale);
+        }
+        return placedTransform(placing);
     }
     StructuredBuffer<uint> instances = heapResource<StructuredBuffer<uint>>(draw.instances);
     StructuredBuffer<InstanceTransform> transforms = heapResource<StructuredBuffer<InstanceTransform>>(draw.transforms);

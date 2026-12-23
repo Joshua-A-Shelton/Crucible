@@ -34,6 +34,7 @@ Crucible uses plugins the same way for its own optional features. The
 | CharacterController | A capsule character that walks, steps, and slides | Physics |
 | CharacterController2D | The same in 2D | Physics2D |
 | Tilemaps | Map mode, the Palette, tilesets, tilemap drawing and collision | Physics2D |
+| Foliage | Grass and small plants over the ground | |
 | Lights2D | Gizmos for 2D lights in the viewport | |
 | SpriteSheets | The Sprite Sheet Editor: slicing textures into sprites | |
 | SpriteEffects | Ready sprite materials: a flash, an outline, a dissolve (§11.6); assets only, no code | |

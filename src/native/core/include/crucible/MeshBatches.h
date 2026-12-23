@@ -82,6 +82,12 @@ struct MeshBatch
     bool castsShadows = false; // into the sun's shadows
     uint32_t entity = 0;       // the index of the entity picking it selects (ecs::indexOf)
     Vector4 data{};            // for materials that move their vertices: VertexInput's data
+    // Thinning without popping: with `shrinkOver` above 0, copy i of the run
+    // is drawn at (drawn - i) / shrinkOver of its size, up to all of it. As
+    // `drawn` falls smoothly with distance, the last copies shrink away one
+    // after another; `count` need only reach it.
+    float drawn = 0;
+    float shrinkOver = 0;
 };
 
 // The view being gathered for, as a source sees it.

@@ -2,20 +2,22 @@ using System.Diagnostics;
 using System.Numerics;
 using Crucible.Assets;
 using Crucible.Ecs;
+using Crucible.Foliage;
 using Crucible.Loop;
 using Crucible.Scenes;
 
 namespace ForestBench;
 
 /// <summary>
-/// Plants the run's grass: tufts at random over the whole ground, from a
-/// seed, each an entity of its own. A denser run keeps the last one's tufts
-/// and adds more.
+/// Plants the run's grass. By the Foliage plugin, the ground's GroundCover
+/// is given the meadow of that density. As entities, tufts go at random over
+/// the whole ground, from a seed; a denser run keeps the last one's and adds
+/// more.
 /// </summary>
 [System(Phases.BeginFrame)]
 public sealed class Meadow : GameSystem
 {
-    /// <summary>The tufts standing.</summary>
+    /// <summary>The tufts on the whole ground.</summary>
     internal static int Tufts { get; private set; }
 
     /// <summary>How long the last planting took.</summary>
@@ -26,6 +28,7 @@ public sealed class Meadow : GameSystem
 
     private static int _planted;
     private Query? _models;
+    private Query? _grounds;
     private uint _random;
 
     public override void Start(FrameContext context)
@@ -36,11 +39,12 @@ public sealed class Meadow : GameSystem
         _planted = -1;
         _random = BenchSettings.Seed;
         _models = context.World.CreateQuery([Components.Of<ForestModels>()]);
+        _grounds = context.World.CreateQuery([Components.Of<GroundCover>()]);
     }
 
     public override void Run(FrameContext context)
     {
-        if (Ready || _models is null)
+        if (Ready || _models is null || _grounds is null)
         {
             return;
         }
@@ -53,7 +57,27 @@ public sealed class Meadow : GameSystem
         ForestModels models = context.World.Read<ForestModels>(find.Found[0]);
         long start = Stopwatch.GetTimestamp();
         const float side = 2 * Ground.Half - 1;
-        int wanted = (int)(BenchSettings.Densities[BenchRun.Index] * (2 * Ground.Half) * (2 * Ground.Half));
+        float density = BenchSettings.Densities[BenchRun.Index];
+        int wanted = (int)(density * (2 * Ground.Half) * (2 * Ground.Half));
+        Find grounds = new() { Found = [] };
+        _grounds.ForEachChunk(ref grounds);
+        foreach (Entity ground in grounds.Found)
+        {
+            AssetId meadow = BenchSettings.Entities ? AssetId.None : density switch
+            {
+                0 => AssetId.None,
+                1 => models.Meadow1,
+                2 => models.Meadow2,
+                4 => models.Meadow4,
+                8 => models.Meadow8,
+                _ => throw new InvalidOperationException($"ForestBench: there's no meadow of density {density}; there are 0, 1, 2, 4, and 8 (or grass=entities)"),
+            };
+            context.World.Set(ground, new GroundCover { Foliage = meadow });
+        }
+        if (!BenchSettings.Entities)
+        {
+            Tufts = wanted;
+        }
         for (; Tufts < wanted; ++Tufts)
         {
             uint kind = Next() % 100;
@@ -74,7 +98,11 @@ public sealed class Meadow : GameSystem
         _planted = BenchRun.Index;
     }
 
-    public override void Stop(FrameContext context) => _models?.Dispose();
+    public override void Stop(FrameContext context)
+    {
+        _models?.Dispose();
+        _grounds?.Dispose();
+    }
 
     // A small, fixed sequence (xorshift32): the same meadow every run.
     private uint Next()

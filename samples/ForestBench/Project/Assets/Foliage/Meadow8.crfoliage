@@ -1,0 +1,33 @@
+{
+  "$guid": "f04e5700-0183-4000-8000-000000000078",
+  "Layers": [
+    {
+      "Name": "Short grass",
+      "Model": "f04e5700-0183-4000-8000-000000000016",
+      "Density": 4.0,
+      "MinScale": 0.75,
+      "MaxScale": 1.35
+    },
+    {
+      "Name": "Tall grass",
+      "Model": "f04e5700-0183-4000-8000-000000000017",
+      "Density": 2.4,
+      "MinScale": 0.75,
+      "MaxScale": 1.35
+    },
+    {
+      "Name": "Dry grass",
+      "Model": "f04e5700-0183-4000-8000-000000000018",
+      "Density": 0.96,
+      "MinScale": 0.75,
+      "MaxScale": 1.35
+    },
+    {
+      "Name": "Flowers",
+      "Model": "f04e5700-0183-4000-8000-000000000019",
+      "Density": 0.64,
+      "MinScale": 0.75,
+      "MaxScale": 1.35
+    }
+  ]
+}

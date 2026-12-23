@@ -20,6 +20,9 @@ crucible_add_dotnet_test(Crucible.Generators.Tests)
 # The official Tilemaps plugin's (ADR 0138): editor-side, so JIT only.
 crucible_add_dotnet_test(Tilemaps.Tests)
 
+# The official Foliage plugin's (ADR 0183), likewise.
+crucible_add_dotnet_test(Foliage.Tests)
+
 # The official Physics plugin's (ADR 0156): JIT only, on its native module
 # in the editor's Plugins/Physics.
 crucible_add_dotnet_test(Physics.Tests)

@@ -30,17 +30,28 @@ using assets::MeshNode;
 using assets::MeshRange;
 using assets::TextureRole;
 
+// How a mesh's levels of detail are made.
+enum class CRUCIBLE_EXPOSE LodMethod : uint32_t
+{
+    Simplify, // collapses edges: for surfaces
+    // Drops some of the mesh's separate pieces and widens the rest to cover
+    // as much (ADR 0183): for tufts of blades and cards, which simplifying
+    // takes apart.
+    Thin,
+};
+
 struct CRUCIBLE_EXPOSE MeshSettings
 {
     bool optimize;         // vertex cache, overdraw, and fetch order
     bool generateTangents; // with MikkTSpace, where the source has none and has UVs
     bool generateLods;
     uint32_t maxLods;  // levels after LOD 0
-    float lodRatio;    // each level keeps about this share of the last's triangles
-    float lodMaxError; // stop when a level deviates more than this share of the mesh's size
+    float lodRatio;    // each level keeps about this share of the last's triangles (Thin: of its pieces)
+    float lodMaxError; // Simplify: stop when a level deviates more than this share of the mesh's size
     // Skins and clips (ADR 0078):
     uint32_t maxInfluences; // bones per vertex, 4 or 8; the strongest are kept, renormalized
     float clipSampleRate;   // samples per second clips are resampled at
+    LodMethod lodMethod;
 };
 
 struct CRUCIBLE_EXPOSE MeshSectionInfo

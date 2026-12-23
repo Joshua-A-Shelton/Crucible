@@ -19,6 +19,13 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 - Materials can move their vertices: a material type that also implements
   `IVertexMaterial` has an `offset`, and its `.crmaterial` says how far it
   moves them, `MaxOffset` (ADR 0183).
+- An official plugin, `Foliage`: a `GroundCover` component grows the layers
+  of a `.crfoliage` over a mesh, everywhere or by a `.crdensity` map
+  (ADR 0183).
+- Models have an import setting `LodMethod`: `Simplify`, as before, or
+  `Thin`, for tufts of grass (ADR 0183).
+- A `MeshBatch` can shrink its last copies away as fewer are drawn: `drawn`
+  and `shrinkOver` (ADR 0183).
 - The Hierarchy has a search field, over names and components (ADR 0184).
 - A `Wind` component: the direction, speed, and gusts those materials sway
   by (ADR 0183).

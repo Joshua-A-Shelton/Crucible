@@ -198,6 +198,355 @@ void tangentSet(const SMikkTSpaceContext* context, const float tangent[], float 
     out[3] = sign;
 }
 
+// A piece of a submesh for thinning: the triangles joined by shared points.
+struct Piece
+{
+    Vector<uint32_t> indices{MemoryTag::Assets}; // its corners, in the submesh's order
+    double area = 0;
+    double center[3] = {0, 0, 0}; // by area
+    double across[3] = {1, 0, 0}; // the direction it's widened in
+    double halfWidth = 0;         // how far it reaches from the center, across
+    double halfLength = 0;        // and along
+};
+
+double dot3(const double* a, const double* b)
+{
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+// The direction a sum of outer products (xx, xy, xz, yy, yz, zz) is largest in.
+void principal(const double (&m)[6], double (&axis)[3])
+{
+    const int widest = m[0] >= m[3] && m[0] >= m[5] ? 0 : m[3] >= m[5] ? 1 : 2;
+    // Not quite along an axis, so it can't start square to the answer.
+    double v[3] = {0.1, 0.13, 0.17};
+    v[widest] = 1;
+    for (int i = 0; i < 64; ++i)
+    {
+        const double next[3] = {m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[1] * v[0] + m[3] * v[1] + m[4] * v[2],
+                                m[2] * v[0] + m[4] * v[1] + m[5] * v[2]};
+        const double size = std::sqrt(dot3(next, next));
+        if (size < 1e-30)
+        {
+            break;
+        }
+        for (int c = 0; c < 3; ++c)
+        {
+            v[c] = next[c] / size;
+        }
+    }
+    const double size = std::sqrt(dot3(v, v));
+    for (int c = 0; c < 3; ++c)
+    {
+        axis[c] = v[c] / size;
+    }
+}
+
+void addOuter(double (&m)[6], const double* v, double weight)
+{
+    m[0] += v[0] * v[0] * weight;
+    m[1] += v[0] * v[1] * weight;
+    m[2] += v[0] * v[2] * weight;
+    m[3] += v[1] * v[1] * weight;
+    m[4] += v[1] * v[2] * weight;
+    m[5] += v[2] * v[2] * weight;
+}
+
+// Its area, center, and the two ways it runs: along its length, and across,
+// which is square to that and lies in its faces (so a blade that bends still
+// widens sideways, not along its bend).
+void measurePiece(Piece& piece, const Vector<float>& positions)
+{
+    struct Face
+    {
+        double normal[3]; // twice its area long
+        double middle[3];
+    };
+    Vector<Face> faces(MemoryTag::Assets);
+    for (size_t i = 0; i + 2 < piece.indices.size(); i += 3)
+    {
+        double p[3][3];
+        for (int k = 0; k < 3; ++k)
+        {
+            for (int c = 0; c < 3; ++c)
+            {
+                p[k][c] = positions[size_t{piece.indices[i + k]} * 3 + c];
+            }
+        }
+        double u[3], v[3];
+        Face face{};
+        for (int c = 0; c < 3; ++c)
+        {
+            u[c] = p[1][c] - p[0][c];
+            v[c] = p[2][c] - p[0][c];
+            face.middle[c] = (p[0][c] + p[1][c] + p[2][c]) / 3;
+        }
+        face.normal[0] = u[1] * v[2] - u[2] * v[1];
+        face.normal[1] = u[2] * v[0] - u[0] * v[2];
+        face.normal[2] = u[0] * v[1] - u[1] * v[0];
+        const double area = std::sqrt(dot3(face.normal, face.normal)) / 2;
+        piece.area += area;
+        for (int c = 0; c < 3; ++c)
+        {
+            piece.center[c] += face.middle[c] * area;
+        }
+        faces.pushBack(face);
+    }
+    for (double& c : piece.center)
+    {
+        c /= std::max(piece.area, 1e-30);
+    }
+    // How its surface is spread, by area: the corners alone would lean
+    // toward where the triangles happen to meet.
+    double spread[6] = {};
+    for (size_t i = 0; i < faces.size(); ++i)
+    {
+        const double area = std::sqrt(dot3(faces[i].normal, faces[i].normal)) / 2;
+        double sum[3] = {};
+        for (int k = 0; k < 3; ++k)
+        {
+            double from[3];
+            for (int c = 0; c < 3; ++c)
+            {
+                from[c] = positions[size_t{piece.indices[i * 3 + k]} * 3 + c] - piece.center[c];
+                sum[c] += from[c];
+            }
+            addOuter(spread, from, area);
+        }
+        addOuter(spread, sum, area);
+    }
+    double along[3];
+    principal(spread, along);
+    double sideways[6] = {};
+    for (const Face& face : faces)
+    {
+        const double* n = face.normal;
+        const double side[3] = {n[1] * along[2] - n[2] * along[1], n[2] * along[0] - n[0] * along[2],
+                                n[0] * along[1] - n[1] * along[0]};
+        addOuter(sideways, side, 1);
+    }
+    principal(sideways, piece.across);
+    for (uint32_t index : piece.indices)
+    {
+        double from[3];
+        for (int c = 0; c < 3; ++c)
+        {
+            from[c] = positions[size_t{index} * 3 + c] - piece.center[c];
+        }
+        piece.halfWidth = std::max(piece.halfWidth, std::fabs(dot3(from, piece.across)));
+        piece.halfLength = std::max(piece.halfLength, std::fabs(dot3(from, along)));
+    }
+}
+
+// The submesh's pieces, the ones to keep longest first: the largest, then
+// always the one that is large and far from those before it, so what's left
+// at any level is spread over the mesh.
+void findPieces(const Vector<uint32_t>& indices, const Submesh& submesh, const Vector<float>& positions,
+                Vector<Piece*>& ordered)
+{
+    // Vertices at the same position are one point: a blade's front and back
+    // are joined, and so are faces split by their normals or UVs.
+    const auto vertexCount = static_cast<uint32_t>(positions.size() / 3);
+    Vector<uint32_t> parent(MemoryTag::Assets), order(MemoryTag::Assets);
+    for (uint32_t v = 0; v < vertexCount; ++v)
+    {
+        parent.pushBack(v);
+        order.pushBack(v);
+    }
+    auto find = [&](uint32_t v) {
+        while (parent[v] != v)
+        {
+            v = parent[v] = parent[parent[v]];
+        }
+        return v;
+    };
+    auto join = [&](uint32_t a, uint32_t b) {
+        a = find(a);
+        b = find(b);
+        parent[std::max(a, b)] = std::min(a, b);
+    };
+    auto same = [&](uint32_t a, uint32_t b) {
+        return std::memcmp(positions.data() + size_t{a} * 3, positions.data() + size_t{b} * 3, 12);
+    };
+    std::sort(order.data(), order.data() + order.size(), [&](uint32_t a, uint32_t b) {
+        const int compared = same(a, b);
+        return compared != 0 ? compared < 0 : a < b;
+    });
+    for (uint32_t i = 1; i < vertexCount; ++i)
+    {
+        if (same(order[i - 1], order[i]) == 0)
+        {
+            join(order[i - 1], order[i]);
+        }
+    }
+    const uint32_t end = submesh.firstCorner + submesh.cornerCount;
+    for (uint32_t i = submesh.firstCorner; i + 2 < end; i += 3)
+    {
+        join(indices[i], indices[i + 1]);
+        join(indices[i], indices[i + 2]);
+    }
+    Vector<Piece*> pieces(MemoryTag::Assets);
+    Vector<uint32_t> pieceOf(MemoryTag::Assets);
+    for (uint32_t v = 0; v < vertexCount; ++v)
+    {
+        pieceOf.pushBack(UINT32_MAX);
+    }
+    for (uint32_t i = submesh.firstCorner; i + 2 < end; i += 3)
+    {
+        uint32_t& at = pieceOf[find(indices[i])];
+        if (at == UINT32_MAX)
+        {
+            at = static_cast<uint32_t>(pieces.size());
+            pieces.pushBack(create<Piece>(MemoryTag::Assets));
+        }
+        for (uint32_t k = 0; k < 3; ++k)
+        {
+            pieces[at]->indices.pushBack(indices[i + k]);
+        }
+    }
+    Vector<double> apart(MemoryTag::Assets); // from the nearest one taken
+    for (Piece* piece : pieces)
+    {
+        measurePiece(*piece, positions);
+        apart.pushBack(1);
+    }
+    bool first = true;
+    while (!pieces.empty())
+    {
+        size_t best = 0;
+        for (size_t i = 1; i < pieces.size(); ++i)
+        {
+            best = pieces[i]->area * apart[i] > pieces[best]->area * apart[best] ? i : best;
+        }
+        Piece* taken = pieces[best];
+        ordered.pushBack(taken);
+        size_t kept = 0;
+        for (size_t i = 0; i < pieces.size(); ++i)
+        {
+            if (i == best)
+            {
+                continue;
+            }
+            double from[3];
+            for (int c = 0; c < 3; ++c)
+            {
+                from[c] = pieces[i]->center[c] - taken->center[c];
+            }
+            const double distance = std::sqrt(dot3(from, from));
+            pieces[kept] = pieces[i];
+            apart[kept++] = first ? distance : std::min(apart[i], distance);
+        }
+        pieces.resize(kept);
+        apart.resize(kept);
+        first = false;
+    }
+}
+
+// Levels of fewer, wider pieces (ADR 0183). A level's error is how far
+// widening moved a vertex, so it's used once that is under a pixel. Its
+// pieces have vertices of their own, after the ones before.
+void thinLevels(const Vector<uint32_t>& lod0, const Vector<Submesh>& submeshes, const MeshSettings& settings,
+                BuiltMesh& built, size_t& vertexCount)
+{
+    constexpr size_t mostPieces = 4096; // ordering them is quadratic
+    Vector<Vector<Piece*>*> pieces(MemoryTag::Assets);
+    for (const Submesh& submesh : submeshes)
+    {
+        auto* found = create<Vector<Piece*>>(MemoryTag::Assets, MemoryTag::Assets);
+        pieces.pushBack(found);
+        findPieces(lod0, submesh, built.positions, *found);
+    }
+    float share = 1;
+    for (uint32_t level = 1; level <= settings.maxLods; ++level)
+    {
+        const float last = share;
+        share *= settings.lodRatio;
+        auto keptAt = [](size_t count, float of) {
+            return count == 0 ? size_t{0}
+                              : std::max<size_t>(1, static_cast<size_t>(std::lround(static_cast<float>(count) * of)));
+        };
+        bool shrank = false;
+        for (const Vector<Piece*>* found : pieces)
+        {
+            shrank |= found->size() <= mostPieces && keptAt(found->size(), share) < keptAt(found->size(), last);
+        }
+        if (!shrank)
+        {
+            break;
+        }
+        double levelError = 0;
+        for (uint32_t s = 0; s < submeshes.size(); ++s)
+        {
+            const Vector<Piece*>& all = *pieces[s];
+            const size_t kept = all.size() <= mostPieces ? keptAt(all.size(), share) : all.size();
+            double whole = 0, left = 0;
+            for (size_t i = 0; i < all.size(); ++i)
+            {
+                whole += all[i]->area;
+                left += i < kept ? all[i]->area : 0;
+            }
+            const auto first = static_cast<uint32_t>(built.indices.size());
+            for (size_t i = 0; i < kept; ++i)
+            {
+                const Piece& piece = *all[i];
+                // As wide as covers what's gone, but never wider than long.
+                double widen = left > 0 ? whole / left : 1;
+                widen = std::clamp(widen, 1.0, std::max(1.0, piece.halfLength / std::max(piece.halfWidth, 1e-9)));
+                levelError = std::max(levelError, (widen - 1) * piece.halfWidth);
+                // Its vertices, each once.
+                Vector<uint32_t> from(MemoryTag::Assets);
+                from.assign(piece.indices.span());
+                std::sort(from.data(), from.data() + from.size());
+                from.resize(static_cast<size_t>(std::unique(from.data(), from.data() + from.size()) - from.data()));
+                for (uint32_t v : from)
+                {
+                    auto copy = [&](Vector<float>& stream, size_t components) {
+                        for (size_t c = 0; c < components; ++c)
+                        {
+                            const float value = stream[v * components + c];
+                            stream.pushBack(value);
+                        }
+                    };
+                    double away[3];
+                    for (int c = 0; c < 3; ++c)
+                    {
+                        away[c] = built.positions[size_t{v} * 3 + c] - piece.center[c];
+                    }
+                    const double side = dot3(away, piece.across) * (widen - 1);
+                    copy(built.positions, 3);
+                    for (int c = 0; c < 3; ++c)
+                    {
+                        built.positions[built.positions.size() - 3 + c] += static_cast<float>(side * piece.across[c]);
+                    }
+                    copy(built.normals, 3);
+                    copy(built.tangents, 4);
+                    copy(built.uv0, 2);
+                    copy(built.uv1, 2);
+                    copy(built.colors, 4);
+                    copy(built.bones, 8);
+                    copy(built.weights, 8);
+                }
+                for (uint32_t index : piece.indices)
+                {
+                    const auto at = std::lower_bound(from.data(), from.data() + from.size(), index) - from.data();
+                    built.indices.pushBack(static_cast<uint32_t>(vertexCount + static_cast<size_t>(at)));
+                }
+                vertexCount += from.size();
+            }
+            built.ranges.pushBack({first, static_cast<uint32_t>(built.indices.size()) - first, submeshes[s].material});
+        }
+        built.lodErrors.pushBack(std::max(static_cast<float>(levelError), built.lodErrors[built.lodErrors.size() - 1]));
+    }
+    for (Vector<Piece*>* found : pieces)
+    {
+        for (Piece* piece : *found)
+        {
+            destroy(MemoryTag::Assets, piece);
+        }
+        destroy(MemoryTag::Assets, found);
+    }
+}
+
 // Builds one mirrored source mesh; its corners are used up.
 void buildMesh(SourceMesh& mesh, const char* meshName, const MeshSettings& settings, BuiltMesh& built,
                StringList& warnings)
@@ -301,8 +650,7 @@ void buildMesh(SourceMesh& mesh, const char* meshName, const MeshSettings& setti
     };
     Vector<uint32_t> remap(MemoryTag::Assets);
     remap.resize(cornerCount);
-    const size_t vertexCount =
-        meshopt_generateVertexRemapMulti(remap.data(), nullptr, cornerCount, cornerCount, streams, 8);
+    size_t vertexCount = meshopt_generateVertexRemapMulti(remap.data(), nullptr, cornerCount, cornerCount, streams, 8);
     Vector<uint32_t> lod0(MemoryTag::Assets);
     lod0.resize(cornerCount);
     meshopt_remapIndexBuffer(lod0.data(), nullptr, cornerCount, remap.data());
@@ -340,10 +688,14 @@ void buildMesh(SourceMesh& mesh, const char* meshName, const MeshSettings& setti
     built.indices.assign(lod0.span());
     built.lodErrors.pushBack(0.0f);
 
+    if (settings.generateLods && settings.lodMethod == LodMethod::Thin)
+    {
+        thinLevels(lod0, submeshes, settings, built, vertexCount);
+    }
     // LODs: each level simplified from LOD 0 towards a smaller target, with
     // the error capped; a submesh that won't shrink further repeats its last
     // level. Levels stop when none shrinks.
-    if (settings.generateLods)
+    else if (settings.generateLods)
     {
         const float scale = meshopt_simplifyScale(built.positions.data(), vertexCount, 12);
         float target = 1.0f;

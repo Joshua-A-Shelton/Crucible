@@ -6,8 +6,9 @@ using Crucible.Serialization;
 namespace ForestBench;
 
 // The forest benchmark (ADR 0183). Forest.crscene holds the ground, trees,
-// rocks, and bushes. For each density in turn, Meadow plants more grass,
-// every tuft an entity; Flight moves the camera by the frame's number; and
+// rocks, and bushes. For each density in turn, Meadow has the Foliage plugin
+// grow more grass (or, with grass=entities, plants every tuft as an entity,
+// as the plugin was measured against); Flight moves the camera by the frame's number; and
 // BenchReport times the frames, then writes the report and quits. Without a
 // `report` argument (Play in the editor), there's grass at one density, and
 // the camera flies its path over and over.
@@ -20,6 +21,12 @@ public partial struct ForestModels
     [AssetKind(".crmesh")] public AssetId GrassTall;
     [AssetKind(".crmesh")] public AssetId GrassDry;
     [AssetKind(".crmesh")] public AssetId Flower;
+
+    // What the ground grows at 1, 2, 4, and 8 tufts per square meter.
+    [AssetKind(".crfol")] public AssetId Meadow1;
+    [AssetKind(".crfol")] public AssetId Meadow2;
+    [AssetKind(".crfol")] public AssetId Meadow4;
+    [AssetKind(".crfol")] public AssetId Meadow8;
 }
 
 /// <summary>The benchmark's sizes, from <c>--game-arg</c>.</summary>
@@ -27,6 +34,9 @@ internal static class BenchSettings
 {
     /// <summary>Tufts per square meter, each run's, rising (<c>densities=0/1/2/4/8</c>).</summary>
     public static float[] Densities { get; private set; } = [];
+
+    /// <summary>Every tuft an entity (<c>grass=entities</c>), rather than the Foliage plugin's.</summary>
+    public static bool Entities { get; private set; }
 
     /// <summary>Frames measured in each run: 5/9 walking, 1/9 still, 3/9 rising.</summary>
     public static int Frames { get; private set; }
@@ -51,6 +61,7 @@ internal static class BenchSettings
         Capture = arguments.GetValueOrDefault("capture");
         Densities = [.. arguments.GetValueOrDefault("densities", Report is null ? "2" : "0/1/2/4/8")
             .Split('/').Select(text => float.Parse(text, CultureInfo.InvariantCulture)).Order()];
+        Entities = arguments.GetValueOrDefault("grass") == "entities";
         Frames = Math.Max(9, Int("frames", 540));
         Warmup = Int("warmup", 60);
         Seed = (uint)Int("seed", 183);

@@ -22,6 +22,7 @@ add_executable(crucible_native_tests
     ConvexColliderTests.cpp
     MeshColliderTests.cpp
     Chain2DTests.cpp
+    FoliageTests.cpp
     Tilemap2DTests.cpp
     InputActionTests.cpp
     CharacterController2DTests.cpp
@@ -91,6 +92,9 @@ target_link_libraries(crucible_native_tests PRIVATE crucible::core_static SDL3::
 # collision tests: started by them, as its module's start would.
 target_link_libraries(crucible_native_tests PRIVATE Tilemaps_Native_static)
 target_include_directories(crucible_native_tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/Tilemaps/Native")
+# The official Foliage plugin's (ADR 0183), likewise.
+target_link_libraries(crucible_native_tests PRIVATE Foliage_Native_static)
+target_include_directories(crucible_native_tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/Foliage/Native")
 # The official Physics2D and CharacterController2D plugins' (ADR 0159), for
 # the Box2D tests: registered by them (registerPhysics2D,
 # registerCharacterController2D), as their modules' starts would.

@@ -42,6 +42,8 @@ struct DrawBatch
     uint32_t placings = 0;
     uint32_t entity = 0;
     Vector4 data{}; // for the material (VertexInput's data)
+    float shrinkEnd = 0; // DrawConstants::shrinkEnd, shrinkScale
+    float shrinkScale = 0;
 };
 
 // A skinned instance the Skinning step deforms this frame (ADR 0080): its

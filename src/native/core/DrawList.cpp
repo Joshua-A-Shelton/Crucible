@@ -1298,7 +1298,9 @@ void addPlaced(DrawState& state, ecs::World& world, const ViewConstants& view, u
                  .materialOverride = batch.material,
                  .placings = placings,
                  .entity = batch.entity,
-                 .data = batch.data});
+                 .data = batch.data,
+                 .shrinkEnd = static_cast<float>(batch.first) + batch.drawn,
+                 .shrinkScale = batch.shrinkOver > 0 ? 1.0f / batch.shrinkOver : 0});
             if (shadow == nullptr)
             {
                 stats.placed += batch.count;

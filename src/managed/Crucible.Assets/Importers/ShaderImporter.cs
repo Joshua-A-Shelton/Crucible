@@ -28,7 +28,7 @@ public sealed class ShaderImporter : Importer<ShaderImportSettings>
 
     public override string Name => "Shader";
 
-    public override int Version => 4;
+    public override int Version => 5; // 5: batches shrink their last copies
 
     public override IReadOnlyList<string> Extensions => [".slang"];
 

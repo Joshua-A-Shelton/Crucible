@@ -288,6 +288,62 @@ TEST_SUITE("gpu")
         });
     }
 
+    TEST_CASE("A mesh batch shrinks its last copies as fewer are drawn")
+    {
+        const assets::AssetId cube = test::idOf(27);
+        onEveryBackend([&] {
+            test::library[27] = test::cubeModel(false, {.baseColor = {0.9f, 0.5f, 0.2f, 1}});
+            constexpr uint32_t width = 320, height = 180;
+            Result<render::SurfaceHandle> surface = render::createOffscreenSurface(width, height);
+            REQUIRE(surface);
+            TestSource source;
+            {
+                test::Scene scene;
+                addCamera(scene);
+                scene.defaultLighting();
+                Result<render::MeshHandle> model = render::acquireMesh(cube);
+                REQUIRE(model);
+                waitForModel(scene, surface.value(), model.value());
+                // The image of the first `count` spots, each at its share of
+                // its size, or drawn at full size and shrunk by the batch.
+                auto imageOf = [&](std::initializer_list<float> shares, float drawn, float over) {
+                    std::vector<MeshPlacing> placings{render::placing({})}; // not drawn
+                    size_t i = 0;
+                    for (const float share : shares)
+                    {
+                        const Spot& spot = spots[i++];
+                        placings.push_back(render::placing({.position = spot.position,
+                                                            .up = normalize(spot.up),
+                                                            .turn = spot.turn,
+                                                            .scale = spot.scale * share}));
+                    }
+                    const InstanceBlock block = blockOf(placings);
+                    source.batches = {{.model = model.value(),
+                                       .block = block,
+                                       .first = 1,
+                                       .count = static_cast<uint32_t>(shares.size()),
+                                       .boundsMin = {-4, 0, -1},
+                                       .boundsMax = {4, 3, 4},
+                                       .largestScale = 1.1f,
+                                       .drawn = drawn,
+                                       .shrinkOver = over}};
+                    scene.render(surface.value());
+                    source.batches.clear();
+                    std::vector<uint8_t> image = test::readPixels(surface.value(), width, height);
+                    render::destroyInstanceBlock(block);
+                    return image;
+                };
+                // 4.5 drawn, shrinking over 2: the fourth is at 0.75, the fifth at 0.25.
+                const std::vector<uint8_t> shrunk = imageOf({1, 1, 1, 1, 1}, 4.5f, 2);
+                CHECK(differing(shrunk, imageOf({1, 1, 1, 0.75f, 0.25f}, 0, 0), 2) < 60);
+                CHECK(differing(shrunk, imageOf({1, 1, 1, 1, 1}, 0, 0), 16) > 200);
+                CHECK(differing(imageOf({1, 1, 1, 1, 1}, 7, 2), imageOf({1, 1, 1, 1, 1}, 0, 0), 2) == 0);
+                render::releaseMesh(model.value());
+            }
+            render::destroySurface(surface.value());
+        });
+    }
+
     TEST_CASE("Mesh batches tint and pick as their entity and refuse blended materials")
     {
         const assets::AssetId white = test::idOf(25), glass = test::idOf(26);

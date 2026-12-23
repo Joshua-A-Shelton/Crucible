@@ -725,11 +725,11 @@ if(CRUCIBLE_BUILD_TESTS)
     add_test(NAME samples.forest-bench
         COMMAND "${CMAKE_COMMAND}" "-DEDITOR=$<TARGET_FILE:crucible_editor>" "-DENGINE=${engineDirectory}"
             "-DPROJECT=${forestWarm}/ForestBench.crproject" -DRUNTIME=Jit -DCONFIGURATION=Development
-            "-DARGS=densities=0/0.05,frames=18,warmup=5" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/samples.forest-bench"
+            "-DARGS=densities=0/1,frames=18,warmup=5" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/samples.forest-bench"
             -P "${PROJECT_SOURCE_DIR}/tests/packaging/forest_bench.cmake")
     set_tests_properties(samples.forest-bench PROPERTIES LABELS "integration;gpu" TIMEOUT 600
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" FIXTURES_REQUIRED forest-bench-warm
-        PASS_REGULAR_EXPRESSION "forest_bench: ForestBench \\(Jit, Development\\) ran 2 densities, up to 2000 tufts")
+        PASS_REGULAR_EXPRESSION "forest_bench: ForestBench \\(Jit, Development\\) ran 2 densities, up to 40000 tufts")
 
     # The Build Settings window checking itself (ADR 0098, 0100): on a copy
     # of the Walker's project (in the test's folder), scenes added from the

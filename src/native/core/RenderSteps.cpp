@@ -172,6 +172,8 @@ void recordDraws(slag::CommandBuffer* commands, const DrawList& draws, const Vec
         constants.transforms = batch.placings != 0 ? 0 : draws.transforms;
         constants.entity = batch.entity;
         constants.data = batch.data;
+        constants.shrinkEnd = batch.shrinkEnd;
+        constants.shrinkScale = batch.shrinkScale;
         constants.materials = materialBufferDescriptor;
         constants.material = draw.material;
         constants.alphaCutoff = draw.alphaCutoff;

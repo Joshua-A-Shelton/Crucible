@@ -1,8 +1,9 @@
 # 0183 — Foliage
 
 **Status:** Accepted (2026-12-23). Steps 1 (the baseline, "The baseline"
-below), 2 (mesh batches, "Mesh batches, as built"), and 3 (moving vertices
-and wind, "Moving vertices and wind, as built") are built; the rest isn't.
+below), 2 (mesh batches, "Mesh batches, as built"), 3 (moving vertices
+and wind, "Moving vertices and wind, as built"), and 4 (the plugin's
+runtime, "The plugin, as built") are built; the rest isn't.
 The owner chose the split
 (an official plugin over general hooks in the core), the ground (any mesh
 marked as ground, behind an interface a terrain could implement later), and
@@ -313,6 +314,7 @@ ForestBench at 8 tufts per square meter, on the RTX 2070 Super:
 
 The 6 ms is an estimate, since why the GPU's time doubles there isn't known
 (below). If step 4's first run shows it's wrong, it goes back to the owner.
+(It didn't: "What it costs now".)
 
 ## The baseline
 
@@ -444,3 +446,64 @@ camera:
   and 19.57 against 19.85 at 8. That's at most 1.5% apart, where runs of the
   same code vary by about 7%. The machine had drifted, not the code: only
   runs made side by side compare to a few percent.
+
+## The plugin, as built
+
+`plugins/Foliage`: `Ground.cpp` answers for a mesh, `Plants.cpp` places a
+tile (arithmetic only, tested without a GPU), `FoliageDrawing.cpp` keeps
+tiles and adds the batches, and the importers are C#.
+
+- **The keys of a `.crfoliage`** are in `docs/naming.md`. Without a density
+  map everything grows everywhere (the owner's choice).
+- **A map's layers match by name,** so reordering a `.crfoliage` doesn't
+  swap what was painted. The name also seeds a layer's places.
+- **Tiles lie on the ground's own plan,** scaled to meters but not rotated
+  with the world, so plants keep their places when the ground is moved or
+  turned.
+- **A ground first seen is placed whole, at once;** after that, background
+  jobs place up to 24 tiles at a time and up to 6 are uploaded a frame.
+- **Thinning** keeps all to a third of `ViewDistance`, then falls evenly to
+  none. The last eighth of a tile's drawn plants are the ones shrinking.
+  The core does that (`MeshBatch`'s `drawn` and `shrinkOver`), so it works
+  with any material.
+- **Far tufts are the importer's,** by a setting on the model (the owner's
+  choice): `LodMethod` `Thin`. A level keeps some of the pieces, joined
+  triangles, and widens them to cover what all did. How far that moved a
+  vertex is the level's error, and `LodMaxError` doesn't apply.
+- **A density map** can be read and written (`DensityData`), but only code
+  makes one until step 5's brush.
+- **Changing the forest's tufts** went with it: a blade's front and back now
+  share their points, being separate pieces otherwise.
+
+**What it costs now.** ForestBench as in "The baseline", grass by the
+plugin instead of entities. It also has step 3's swaying trees, and ground
+cover ends at 60 m, where the entities were drawn as far as they could be
+seen. Medians while the camera moves, in ms, with the 95th percentile in
+brackets.
+
+| Tufts per m² | RTX 2070 Super, D3D12: frame | CPU | GPU | Vulkan: frame | CPU | GPU | RX 7900 XT, Vulkan: frame | CPU | GPU |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 1.63 (2.00) | 0.43 | 1.22 | 1.45 (1.67) | 0.39 | 1.06 | 0.98 (1.04) | 0.20 | 0.79 |
+| 1 | 2.13 (2.67) | 0.84 | 1.29 | 1.72 (2.01) | 0.63 | 1.08 | 1.16 (1.35) | 0.30 | 0.86 |
+| 2 | 2.06 (2.40) | 0.69 | 1.37 | 1.82 (1.96) | 0.63 | 1.18 | 1.25 (1.45) | 0.33 | 0.91 |
+| 4 | 2.18 (2.52) | 0.70 | 1.47 | 1.98 (2.27) | 0.67 | 1.30 | 1.28 (1.52) | 0.33 | 0.96 |
+| 8 | **2.39 (2.72)** | 0.69 | 1.68 | **2.13 (2.34)** | 0.66 | 1.47 | 1.43 (1.65) | 0.33 | 1.10 |
+
+Against what counts as success:
+
+- **A typical frame at 8 per square meter: met.** 2.4 and 2.1 ms, where
+  entities took 18.9 and 20.8 and the goal was 6.
+- **No frame over 16.7 ms while moving: met.** The longest at 8 was 3.7 ms.
+  At other densities D3D12 had a single frame near 14 ms in some runs, not
+  explained; one at 1 per square meter, standing still, took 16.9.
+- **Grass's CPU cost under 0.2 ms standing still: just missed.** 0.22 ms on
+  D3D12 and 0.27 on Vulkan (0.13 on the RX 7900 XT's machine). Choosing
+  what to draw is 0.06 of it; the rest is recording a draw per tile and
+  layer in view, in the prepass and again in color. It's the same at 1 and
+  8 per square meter. Grouping the draws by model to bind its indices once
+  made no difference. Left in `docs/open-items.md`.
+
+Planting is no longer an entity each: changing the whole field's density
+makes one frame of 18 to 86 ms on D3D12, 13 to 19 on Vulkan, against about
+155 (and 50 ms before it) at the most tufts. That's all the tiles in view
+at once, as when a scene loads; walking brings a few at a time.

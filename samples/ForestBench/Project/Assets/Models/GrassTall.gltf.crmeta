@@ -1,4 +1,7 @@
 {
   "Guid": "f04e5700-0183-4000-8000-000000000017",
-  "Importer": "Mesh"
+  "Importer": "Mesh",
+  "Settings": {
+    "LodMethod": "Thin"
+  }
 }
