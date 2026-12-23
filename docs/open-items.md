@@ -68,7 +68,8 @@ is, and record which version fixed it.
   `shaders/crucible/multisample.slang` instead, and a game's shader that
   loads from one won't build for macOS. Fixed in Slang 2026.24
   (shader-slang/slang pull request 14971): moving the pin to it or later
-  removes the file. → 0181
+  removes the file. To do once the owner's Mac mini is here (decided
+  2026-12-22), testing Slag and Crucible with it together. → 0181
 - **Material parameters can't be arrays** because Slang's Metal output
   loads an array from a byte address buffer with one
   `as_type<array<...>>` cast, which Apple's compiler rejects (Slang
@@ -134,12 +135,8 @@ plugin should cost what it cost in the core. The editor may pay a little
 
 ## Needs a decision from the project owner
 
-- The pixel-art 2D path details. → 0005 [M11]
 - Upscaler licenses: DLSS, XeSS (FSR is MIT); SMAA's license. → 0004
   [when each is added]
-- A changelog for Crucible, starting with the public editor API's
-  changes (free to change until 1.0, every change listed). Where it lives
-  and what else it records. → 0117 [before the editor API's first change]
 
 ## Revisit (owner's notes)
 
@@ -182,45 +179,11 @@ plugin should cost what it cost in the core. The editor may pay a little
   out why: the workers (try fewer), how Box2D's and Box3D's tasks are
   handed to the job system, the compiler and its flags (GCC against
   MSVC), or the processor's two dies. → 0155, 0158
-- Flaky `samples.walker` (Windows debug, 2026-12-10 and 11): in full
-  parallel runs its footstep check failed twice at 30 fps, one of four
-  steps 19 frames late ("every step starts within a frame of its time",
-  "no step starts late"); alone it passes, and at 144 fps every step was
-  on time. Likely a hitch under load on the 7-worker machine; find what
-  stalls the frame, or make the check tell a hitch from a late step.
-- Flaky Crucible.Engine.Tests (Linux debug, 2026-11-25): in full parallel
-  runs, `SettingsComeFromAProjectFileAndTellTheRendererWhichLayersYSort`
-  and `ADefaultIsInstalledWhenNothingElseIs` each failed once and passed
-  on rerun (the earlier unnamed engine-tests failure is likely the same).
-  Again in the full run after ADR 0140 (Linux debug, 2026-11-30; the
-  test wasn't recorded), passing three times alone after.
-  Both read state the engine keeps per process; look for a test changing
-  it in parallel. Also once each in the first full runs after ADR 0129
-  (Linux, 2026-11-25): `launcher.jit.editor` (debug) and
-  `launcher.jit.sprite-sheet` (release), both passing alone and in four
-  full reruns of each preset; their output wasn't kept. And
-  `Crucible.Engine.Tests.aot` (Linux release, 2026-11-26), once in a full
-  run, passing alone (likely the same engine tests, in their AOT build).
-  And `launcher.jit.assets` (Linux debug, 2026-11-30), once in a full
-  run, passing alone and in a full rerun; its output wasn't kept.
-  Again (Windows release, 2026-12-22), once in a full run: "a drop on a
-  row places it under the row" failed; then 8 passes alone, 5 beside
-  other editor tests, and a full rerun.
-  And `Crucible.Editor.Tests` (Windows debug, 2026-12-16, after ADR
-  0177), once in a full run, passing alone, twice in parallel with the
-  other managed tests, and in a full rerun; its output wasn't kept.
-  → testing
-
 - Other systems as official plugins (owner, 2026-11-24): go over the
   engine's systems that could follow Tilemaps (ADR 0123) as swappable
-  official plugins, used by default and removable per project.
-  Tilemaps' own runtime (drawing, collision, components) and importers
-  join it once plugins can carry native code. → 0123; a deeper
-  investigation, then a discussion (owner, 2026-12-03; review findings)
-- A Plugins window (ADR 0123): the project's official plugins are listed
-  in its file by hand for now; a window to see and change them (and the
-  project's own) would replace that. → 0123; built as File > Plugins…
-  (ADR 0153)
+  official plugins, used by default and removable per project. A deeper
+  investigation, then a discussion (owner, 2026-12-03; review findings).
+  → 0123
 
 - Viewport tool keys (owner's try of ADR 0121, 2026-11-24): W, E, R, P
   and extensions' tool keys work only while a scene view has focus, so
@@ -280,20 +243,30 @@ noted to come back to, copied here so they're tracked with the rest
 gives it. Findings already listed
 elsewhere in this file aren't repeated.
 
-Before v1 or the first game:
+Before the turn-based RPG (the owner's order, 2026-12-22):
 
+- **Editor code can't ask an asset about itself** (a clip's length, a
+  mesh's bounds, a texture's size): an asset info API.
 - **UI composition bugs found late:** the tests cover controls one at a
   time, not combined (a menu in a scroll view, a list in a dialog).
-  [revisit before v1]
-- **Editor code can't ask an asset about itself** (a clip's length, a
-  mesh's bounds, a texture's size): an asset info API. [before the first
-  game]
+
+Decide in the RPG's plan, as its look says which matter: rendering to a
+texture and sorting layers in the editor (both below), auto-tiling and
+importing levels made elsewhere (above).
+
+Before v1:
+
 - **File watching is timing-sensitive:** watchers wait for quiet, and one
-  settled late on Windows during a package run. [before v1]
+  settled late on Windows during a package run.
+- **Intermittent test failures:** the section below.
+
+Before the action RPG (moved from before v1, owner, 2026-12-22: a
+turn-based game needs neither):
+
 - **No physics while editing:** the world isn't stepped and queries find
-  nothing; a simulate mode, physics only, for level building. [before v1]
+  nothing; a simulate mode, physics only, for level building.
 - **No ragdoll workflow:** bodies per bone, joints between them, and
-  blending from animation are all by hand. [before v1]
+  blending from animation are all by hand.
 
 Come back to:
 
@@ -318,49 +291,11 @@ Revisit or address at some point:
 
 ## Revisit once there is a prototype to test against
 
-
 - **What the scene's animation preview leaves out** (ADR 0161): root
   motion (a walk plays in place), events (no footsteps heard), layers and
   IK set by game code, and state machine parameters other than their
   defaults. Revisit when building a level shows which of these people
   miss; parameters set from the strip would be the likely first. → 0161
-- **`launcher.jit.particles` failed twice on Windows** (debug, in full
-  parallel runs, 2026-11-03: during M6 steps 3 and 8), each time with its
-  output lost, and passed in every rerun since (dozens alone and in full
-  runs). A third time on 2026-11-23 (release, full parallel run): its
-  expected line "Crucible.Particles: 5000 particles, 60 fixed steps" was
-  missing, the rest of the output again lost; it passed 5 times alone and
-  in a full rerun. Again on 2026-11-30 (release, full parallel run, ADR
-  0141's step), the same line missing; it passed 3 times alone. Run
-  Windows suites with `--output-on-failure` and keep the log; investigate
-  from the first one caught. → 0037
-- **`Crucible.Engine.Tests.aot` failed once on Linux** (release, full
-  parallel run, 2026-12-11, ADR 0161's step): its
-  `SettingsComeFromAProjectFileAndTellTheRendererWhichLayersYSort` read
-  `YSortLayers()` as 0, not 0b1010; it passed 3 times alone. Likely the
-  review's per-process state finding (registries shared by tests running
-  at once). → findings, Core
-- **`samples.walker` footstep timing failed twice on Windows** (release,
-  in full parallel runs, 2026-11-23): at 144 fps one of four steps was
-  heard 437 frames late. Passed three times alone after the first, and in
-  the next full run after the second. Once on Linux too (debug, full run,
-  2026-11-24), passing three times alone after. Again on Windows in both
-  debug and release full runs (2026-11-30, ADR 0138's step): the 30 fps
-  run had 7 frames clamped ("the machine is busy") and its steps fell
-  39.9 ms from the 144 fps run's; it passed alone after (three times in
-  release, once in debug). Investigate under load.
-  → 0037
-- **Stray KB in NativeAOT's allocation counter:** the "allocates nothing"
-  tests (frames, ECS iteration, `ParallelFor`, the latency recorder) saw
-  about 8 KB (8112 bytes) more on their own thread in some NativeAOT
-  release runs (6 in 25), when `ControlsTests` ran beside them: never
-  with those classes alone (0 in 25), not under the JIT, not from any
-  frame-loop system (a per-system probe found none), and not a
-  collection moving the counter (probed, idle and busy). They now measure
-  several windows and pass if one allocated nothing (`AllocationWindows`),
-  which still fails code that allocates every frame (tested). Find what
-  lands on that thread, then measure in one window again. → 0063
-
 - Games bringing assemblies (ADR 0056): the launcher loads a game alone
   into its own load context, and nothing resolves the assemblies beside it
   (the Diorama sample resolves its own). Packages a game uses will need
@@ -427,25 +362,11 @@ Revisit or address at some point:
 - Changing a component's storage (archetype, sparse, managed) across a hot
   reload: it throws and needs a restart today; migrate it instead if the
   editor makes it common. → 0035
-- An intermittent failure of `EventClockMovesForward` in
-  `Crucible.Engine.Tests` (2026-12-22, once, NativeAOT, Windows release;
-  8 of 8 repeats passed): the clock went back about a millisecond. SDL
-  starts its clock on first use without a lock, so two tests asking first at
-  once can start it twice. Only the tests can: the launcher starts SDL before
-  any thread asks. Starting the clock before the suite's tests would fix it.
-- An intermittent allocation-test failure ("Expected to be 0"): first seen
-  once under NativeAOT (2026-10-28, M4 step 2), name lost. Caught again on
-  2026-10-28 (M5 step 1) under the JIT, release:
-  `EcsTests.IteratingMakesNoGarbageOnceWarm` saw 7,600 bytes allocated on
-  its own thread across 50 `ForEachChunk`/`ParallelForEachChunk` passes, in
-  1 run of 5 (and once in a full ctest run). Ruled out: garbage collections
-  on other threads (a probe saw no counter drift in 348 GC windows). Next:
-  find what the waiting thread allocates (tiered JIT, job helping). → 0036,
-  0038
 - Textures embedded in glTF files (`.glb` images, `data:` URIs): imported as
   sub-assets with IDs of their own, when a real model needs it; a warning
   until then. → 0043
-- Skins and morph targets in imported meshes, with animation. → 0026, 0043
+- Morph targets in imported meshes (skins are imported, ADR 0078); a
+  warning until then. → 0026, 0043
 - Mesh LODs: Blender's Suzanne (seven materials, UV seams) gets no level
   beyond LOD 0; find out whether seams or the per-submesh stopping rule
   hold simplification back. → 0043, 0046
@@ -478,11 +399,8 @@ Revisit or address at some point:
   frame to be read (8 ms median at 60 Hz, measured 2026-12-02); latching
   the camera could win that back. Decide with a game's camera to measure.
   → 0003
-- JSON as the authored text format. → 0021 [M4]
 - No AOT-analyzer opt-out for game code: expected to stay, but confirm
   with real game code. → 0001 [M10]
-- Native modules (ADR 0074) in plugins: a plugin's C++, per platform when compiled. → 0118
-- The save-data format. → 0021 [first game]
 - SDL3 audio output latency per platform (miniaudio if it falls short).
   → 0028 [M8]
 - Steam Deck: no test device yet; check that SteamOS ships Mesa 26.2+
@@ -508,6 +426,91 @@ Revisit or address at some point:
 - **Box3D checkpoint, before the action RPG starts:** ragdoll-capable
   joints, character mover maturity, stability and release cadence. Switch
   to Jolt if any fall short. → 0027
+
+## Intermittent test failures [before v1]
+
+Tests that failed now and then and passed when run again, gathered here to
+work through together (owner, 2026-12-22). Add new ones here, with the log.
+
+- Flaky `samples.walker` (Windows debug, 2026-12-10 and 11): in full
+  parallel runs its footstep check failed twice at 30 fps, one of four
+  steps 19 frames late ("every step starts within a frame of its time",
+  "no step starts late"); alone it passes, and at 144 fps every step was
+  on time. Likely a hitch under load on the 7-worker machine; find what
+  stalls the frame, or make the check tell a hitch from a late step.
+- **`samples.walker` footstep timing failed twice on Windows** (release,
+  in full parallel runs, 2026-11-23): at 144 fps one of four steps was
+  heard 437 frames late. Passed three times alone after the first, and in
+  the next full run after the second. Once on Linux too (debug, full run,
+  2026-11-24), passing three times alone after. Again on Windows in both
+  debug and release full runs (2026-11-30, ADR 0138's step): the 30 fps
+  run had 7 frames clamped ("the machine is busy") and its steps fell
+  39.9 ms from the 144 fps run's; it passed alone after (three times in
+  release, once in debug). Investigate under load.
+  → 0037
+- Flaky Crucible.Engine.Tests (Linux debug, 2026-11-25): in full parallel
+  runs, `SettingsComeFromAProjectFileAndTellTheRendererWhichLayersYSort`
+  and `ADefaultIsInstalledWhenNothingElseIs` each failed once and passed
+  on rerun (the earlier unnamed engine-tests failure is likely the same).
+  Again in the full run after ADR 0140 (Linux debug, 2026-11-30; the
+  test wasn't recorded), passing three times alone after.
+  Both read state the engine keeps per process; look for a test changing
+  it in parallel. Also once each in the first full runs after ADR 0129
+  (Linux, 2026-11-25): `launcher.jit.editor` (debug) and
+  `launcher.jit.sprite-sheet` (release), both passing alone and in four
+  full reruns of each preset; their output wasn't kept. And
+  `Crucible.Engine.Tests.aot` (Linux release, 2026-11-26), once in a full
+  run, passing alone (likely the same engine tests, in their AOT build).
+  And `launcher.jit.assets` (Linux debug, 2026-11-30), once in a full
+  run, passing alone and in a full rerun; its output wasn't kept.
+  Again (Windows release, 2026-12-22), once in a full run: "a drop on a
+  row places it under the row" failed; then 8 passes alone, 5 beside
+  other editor tests, and a full rerun.
+  And `Crucible.Editor.Tests` (Windows debug, 2026-12-16, after ADR
+  0177), once in a full run, passing alone, twice in parallel with the
+  other managed tests, and in a full rerun; its output wasn't kept.
+  → testing
+- **`Crucible.Engine.Tests.aot` failed once on Linux** (release, full
+  parallel run, 2026-12-11, ADR 0161's step): its
+  `SettingsComeFromAProjectFileAndTellTheRendererWhichLayersYSort` read
+  `YSortLayers()` as 0, not 0b1010; it passed 3 times alone. Likely the
+  review's per-process state finding (registries shared by tests running
+  at once). → findings, Core
+- **`launcher.jit.particles` failed twice on Windows** (debug, in full
+  parallel runs, 2026-11-03: during M6 steps 3 and 8), each time with its
+  output lost, and passed in every rerun since (dozens alone and in full
+  runs). A third time on 2026-11-23 (release, full parallel run): its
+  expected line "Crucible.Particles: 5000 particles, 60 fixed steps" was
+  missing, the rest of the output again lost; it passed 5 times alone and
+  in a full rerun. Again on 2026-11-30 (release, full parallel run, ADR
+  0141's step), the same line missing; it passed 3 times alone. Run
+  Windows suites with `--output-on-failure` and keep the log; investigate
+  from the first one caught. → 0037
+- An intermittent failure of `EventClockMovesForward` in
+  `Crucible.Engine.Tests` (2026-12-22, once, NativeAOT, Windows release;
+  8 of 8 repeats passed): the clock went back about a millisecond. SDL
+  starts its clock on first use without a lock, so two tests asking first at
+  once can start it twice. Only the tests can: the launcher starts SDL before
+  any thread asks. Starting the clock before the suite's tests would fix it.
+- An intermittent allocation-test failure ("Expected to be 0"): first seen
+  once under NativeAOT (2026-10-28, M4 step 2), name lost. Caught again on
+  2026-10-28 (M5 step 1) under the JIT, release:
+  `EcsTests.IteratingMakesNoGarbageOnceWarm` saw 7,600 bytes allocated on
+  its own thread across 50 `ForEachChunk`/`ParallelForEachChunk` passes, in
+  1 run of 5 (and once in a full ctest run). Ruled out: garbage collections
+  on other threads (a probe saw no counter drift in 348 GC windows). Next:
+  find what the waiting thread allocates (tiered JIT, job helping). → 0036,
+  0038
+- **Stray KB in NativeAOT's allocation counter:** the "allocates nothing"
+  tests (frames, ECS iteration, `ParallelFor`, the latency recorder) saw
+  about 8 KB (8112 bytes) more on their own thread in some NativeAOT
+  release runs (6 in 25), when `ControlsTests` ran beside them: never
+  with those classes alone (0 in 25), not under the JIT, not from any
+  frame-loop system (a per-system probe found none), and not a
+  collection moving the counter (probed, idle and busy). They now measure
+  several windows and pass if one allocated nothing (`AllocationWindows`),
+  which still fails code that allocates every frame (tested). Find what
+  lands on that thread, then measure in one window again. → 0063
 
 ## After v1
 
