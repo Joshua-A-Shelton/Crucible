@@ -198,6 +198,9 @@ internal sealed class RemoteChecks : GameSystem
               Log(shell).Contains("[local] Crucible.Hosting: Crucible running on", StringComparison.Ordinal) &&
               Log(shell).Contains("without a GPU", StringComparison.Ordinal),
             "the package is built on the other machine without a GPU and brought back", string.Join("; ", remote?.Errors ?? []));
+        // Its Cache starts empty, so this imports everything, plugins' shaders among it.
+        Check(!Log(shell).Contains("[local] Crucible.Editor: can't import", StringComparison.Ordinal), "every asset imports there",
+            Log(shell).Split('\n').FirstOrDefault(line => line.Contains("can't import", StringComparison.Ordinal)) ?? "");
         string sent = Log(shell).Split('\n').Last(line => line.Contains("files changed since the last build", StringComparison.Ordinal));
         Check(!sent.Contains("Sending 0 files", StringComparison.Ordinal) && Count(Log(shell), "files changed since the last build") == sentBefore + 1,
             "the first build sends the project", sent);

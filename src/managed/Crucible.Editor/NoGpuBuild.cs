@@ -36,7 +36,10 @@ public sealed class NoGpuBuild : INoGpuEntry
             Diagnostics.Log.Error("Crucible.Editor: --no-gpu builds a package: give it --project <file> and --build <folder>");
             return 1;
         }
-        Crucible.Assets.OfficialPlugins.Folder = Path.Combine(Path.GetDirectoryName(GameBuilder.EditorAssembly())!, "Plugins");
+        string editorFolder = Path.GetDirectoryName(GameBuilder.EditorAssembly())!;
+        Crucible.Assets.OfficialPlugins.Folder = Path.Combine(editorFolder, "Plugins");
+        // As the Shell does: .NET hosted by the launcher has no base directory to find it by.
+        Crucible.Assets.Importers.ShaderImporter.LibraryFolder = Path.Combine(editorFolder, "shaders");
         // What a remote build sent (ADR 0146): its deletions done, its list kept.
         RemoteBuild.Apply(Path.GetDirectoryName(Path.GetFullPath(projectFile))!);
         EditorSettings settings = EditorSettings.Load(arguments.GetValueOrDefault("settings") ?? EditorSettings.DefaultPath);

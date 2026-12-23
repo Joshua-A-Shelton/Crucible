@@ -118,6 +118,8 @@ jobs:
             test -s "$package/Walker.app/Contents/Resources/Data/Game.crpak"
             du -sh "$package/Walker.app"
           } 2>&1 | tee "logs/package-$RUNTIME.log"
+          # An import that fails only fails the build if the game uses it.
+          if grep "can't import" "logs/package-$RUNTIME.log"; then exit 1; fi
 
       - name: Package a game (NativeAOT)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}

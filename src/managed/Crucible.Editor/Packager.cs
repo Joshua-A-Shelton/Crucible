@@ -456,9 +456,9 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
     /// <summary>
     /// Signs a macOS app bundle ad hoc (ADR 0181): each library in its
     /// Contents/Resources, then the bundle, which signs its executable and
-    /// seals the rest (the assemblies, Data) as its resources. Ad hoc, a bundle runs where it was made and,
-    /// once allowed, on test Macs; Developer ID comes when a game ships. The
-    /// problem, if codesign failed.
+    /// seals the rest (the assemblies, Data) as its resources. Ad hoc, a
+    /// bundle runs where it was made and, once allowed, on test Macs;
+    /// Developer ID comes when a game ships. The problem, if codesign failed.
     /// </summary>
     internal static string? SignAdHoc(string app)
     {
@@ -483,7 +483,10 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
                 process.WaitForExit();
                 if (process.ExitCode != 0)
                 {
-                    return $"signing {Path.GetFileName(app)} failed: {(error + output.Result).Trim()}";
+                    // Without its note on every file it signed again, which would bury the reason.
+                    IEnumerable<string> reason = (error + output.Result).Split('\n')
+                        .Where(line => line.Trim().Length > 0 && !line.EndsWith(": replacing existing signature", StringComparison.Ordinal));
+                    return $"signing {Path.GetFileName(app)} failed ({process.ExitCode}): {string.Join('\n', reason)}";
                 }
             }
             catch (System.ComponentModel.Win32Exception exception)

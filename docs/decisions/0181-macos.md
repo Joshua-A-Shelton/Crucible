@@ -327,6 +327,15 @@ Windows and Linux as it lands, and on a Mac when one is at hand:
       accepts them is for the next run, and notarization for Developer ID.
     - Found while changing it: the Steam plugin looked for `libsteam_api.so`
       on macOS, not the `libsteam_api.dylib` that Build copies.
+  - The fourth run (release): the installed editor's bundle signs, verifies
+    with `--deep --strict`, and starts, so libraries in `Resources` are
+    accepted; the NativeAOT package builds and verifies. Open: signing the
+    JIT package fails, its reason cut off in the log by `codesign`'s notes,
+    which are left out now.
+    - Its log showed shaders failing to import on every platform:
+      `--no-gpu` builds (remote ones too, ADR 0146) never said where the
+      shader library is, so plugins' shaders didn't compile with an empty
+      Cache. Said now; the remote check and the workflow fail on it.
 
 ## Consequences
 
