@@ -398,6 +398,7 @@ struct Variant
 {
     uint32_t model;
     MaterialHandle material;
+    float reach = 0; // the material's maxOffset (ADR 0183)
 };
 
 // Every override instance, waiting while its material loads.
@@ -479,6 +480,9 @@ struct DrawState
     Vector<Variant> variants{MemoryTag::Render};
     HashMap<uint32_t, uint32_t> overrideOf{MemoryTag::Render};
     HashMap<uint64_t, uint32_t> variantOf{MemoryTag::Render};
+    // The furthest any of a model's materials moves a vertex (ADR 0183), by
+    // MeshHandle index; empty while no loaded material moves them.
+    Vector<float> reaches{MemoryTag::Render};
     uint32_t paletteSlot = 0;
     uint32_t deformedSlot = 0;
 };
@@ -631,7 +635,16 @@ void cullChunk(const ecs::ChunkView& view, void* data)
             const float e = localExtent[axis];
             extent = extent + Vector3{std::fabs(row.x) * e, std::fabs(row.y) * e, std::fabs(row.z) * e};
         }
-        if (overlaps(job.planes, center, extent))
+        // A material that moves its vertices takes them past the bounds.
+        Vector3 reach = extent;
+        if (!job.state->reaches.empty())
+        {
+            const float r = (modelKey & variantModelBit) != 0
+                                ? job.state->variants[modelKey & ~variantModelBit].reach
+                                : (handle.index < job.state->reaches.size() ? job.state->reaches[handle.index] : 0.0f);
+            reach = extent + Vector3{r, r, r};
+        }
+        if (overlaps(job.planes, center, reach))
         {
             const uint32_t lod =
                 levelOf(*model, mesh, world, center, extent, job.orthographic, job.camera, job.pixelsPerMeter);
@@ -646,7 +659,7 @@ void cullChunk(const ecs::ChunkView& view, void* data)
         for (size_t v = 0; v < job.shadows.size(); ++v)
         {
             const ShadowCullView& shadow = job.shadows[v];
-            if (!overlaps(std::span(shadow.planes.data(), shadow.planeCount), center, extent))
+            if (!overlaps(std::span(shadow.planes.data(), shadow.planeCount), center, reach))
             {
                 continue;
             }
@@ -753,6 +766,32 @@ Result<void> ensurePalettes(DrawState& state, uint32_t frameSlot, uint32_t capac
     device.writeStructuredBuffer(state.descriptorBase + skinPaletteDescriptor + frameSlot,
                                  {.buffer = frame.palettes, .count = capacity * 3, .stride = sizeof(Vector4)});
     return {};
+}
+
+// How far each cached model's materials move its vertices (ADR 0183);
+// nothing to do, or for culling to add, while none do.
+void gatherReaches(DrawState& state)
+{
+    state.reaches.clear();
+    if (!anyMaterialMoves())
+    {
+        return;
+    }
+    state.reaches.resize(std::max<size_t>(cache.lastBuild.size(), 1));
+    for (const auto& entry : cache.models)
+    {
+        const MeshHandle handle = entry.value->handle;
+        if (handle.generation == 0)
+        {
+            continue;
+        }
+        float reach = 0;
+        for (const MaterialHandle material : modelMaterials(handle.index))
+        {
+            reach = std::max(reach, materialMaxOffset(material));
+        }
+        state.reaches[handle.index] = reach;
+    }
 }
 
 // The entity's pose (ADR 0079): a PoseHandle on it or its nearest ancestor
@@ -992,7 +1031,7 @@ void gatherOverrides(DrawState& state, ecs::World& world)
                 auto [variant, added] = state.variantOf.tryEmplace(key, static_cast<uint32_t>(state.variants.size()));
                 if (added)
                 {
-                    state.variants.pushBack({handle.index, material});
+                    state.variants.pushBack({handle.index, material, materialMaxOffset(material)});
                 }
                 state.overrideOf.insertOrAssign(entity, *variant);
             }
@@ -1233,9 +1272,15 @@ void addPlaced(DrawState& state, ecs::World& world, const ViewConstants& view, u
             }
             const Vector3 center = (batch.boundsMin + batch.boundsMax) * 0.5f;
             const Vector3 extent = (batch.boundsMax - batch.boundsMin) * 0.5f;
+            float r = materialMaxOffset(batch.material);
+            for (size_t m = 0; batch.material.generation == 0 && m < modelMaterials(batch.model.index).size(); ++m)
+            {
+                r = std::max(r, materialMaxOffset(modelMaterials(batch.model.index)[m]));
+            }
+            const Vector3 reach = extent + Vector3{r, r, r};
             if (!overlaps(shadow == nullptr ? std::span<const Plane>(planes)
                                             : std::span(shadow->planes.data(), shadow->planeCount),
-                          center, extent))
+                          center, reach))
             {
                 continue;
             }
@@ -1252,7 +1297,8 @@ void addPlaced(DrawState& state, ecs::World& world, const ViewConstants& view, u
                  .materials = modelMaterials(batch.model.index),
                  .materialOverride = batch.material,
                  .placings = placings,
-                 .entity = batch.entity});
+                 .entity = batch.entity,
+                 .data = batch.data});
             if (shadow == nullptr)
             {
                 stats.placed += batch.count;
@@ -1358,6 +1404,7 @@ Result<DrawList> buildDrawList(DrawState& state, ecs::World* world, const ViewCo
         return skins.status();
     }
     gatherOverrides(state, *world);
+    gatherReaches(state);
     if (Result<void> culled = cull(state, *world, view, height, frameSlot, shadowViews); !culled)
     {
         return culled.status();

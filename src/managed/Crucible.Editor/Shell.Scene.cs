@@ -681,6 +681,7 @@ internal sealed partial class Shell
         Components.NameOf(typeof(Crucible.Render.PointLight)),
         Components.NameOf(typeof(Crucible.Render.SpotLight)),
         Components.NameOf(typeof(Crucible.Render.Sky)),
+        Components.NameOf(typeof(Crucible.Render.Wind)),
         Components.NameOf(typeof(Crucible.Render.AmbientLight)),
         Components.NameOf(typeof(Crucible.Render.PostProcess)),
         Components.NameOf(typeof(Crucible.Render2D.PointLight2D)),

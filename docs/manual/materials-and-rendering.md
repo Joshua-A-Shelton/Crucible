@@ -77,7 +77,8 @@ its name open for typing, with every parameter at the shader's default.
 
 **Editing one.** Selecting a material shows it in the Inspector:
 - first its own settings: the shader and type, the alpha mode (with the
-  cutoff for `Mask`), and whether it's double-sided;
+  cutoff for `Mask`), whether it's double-sided, and, for a type that
+  moves its vertices, how far it moves them;
 - then a row for each of its type's parameters, in the shader's order:
   numbers, vectors, colours, and a texture picker for each `TextureSlot`,
   drawn as component fields are, with the hints the shader gives (§11.4).
@@ -110,6 +111,9 @@ The file is plain JSON, so it can also be written by hand:
 - `AlphaMode`: `Opaque`; `Mask` (alpha-tested against `AlphaCutoff`:
   foliage, fences); or `Blend` (drawn in the transparent pass, sorted back
   to front: glass, smoke).
+- `MaxOffset` is only for a type that moves its vertices (§11.4): the
+  furthest it moves one, in meters, 0.5 if left out. On other types it's
+  an error.
 - `Values` and `Textures` set parameters **by name**; parameters left out
   keep the shader's defaults.
 
@@ -242,6 +246,86 @@ defaults as `Defaults`), so code can set them (§11.5). Modules it imports from 
 error fails the import, with Slang's message on the asset. **Saving the
 shader** in the editor recompiles it and swaps the pipelines in place:
 materials and models using it update without reloading.
+
+### Materials that move their vertices
+
+A material type that also implements `IVertexMaterial` can move the mesh
+it's on: leaves in the wind, a flag, waves. It adds one function,
+`offset`, which returns how far to move a vertex from where it rests, in
+world space, in meters:
+
+```slang
+public struct Leaves : IMaterial, IVertexMaterial
+{
+    [Color] public float4 color = float4(0.2, 0.4, 0.1, 1);
+    [Tooltip("Meters it leans, at 1 m up, per m/s of wind")] public float bend = 0.01;
+    public typealias Shading = ToonShading;
+
+    public float3 offset(VertexInput input)
+    {
+        // Rocks about where the wind pushes it, each plant in its own time.
+        float rock = 1 + 0.3 * sin(input.time * 2 + input.random.x * 6.283);
+        float height = max(input.height, 0);
+        return input.wind * bend * height * height * rock;
+    }
+
+    public SurfaceData surface(SurfaceInput input)
+    {
+        SurfaceData s = SurfaceData.defaults(input);
+        s.albedo = color.rgb;
+        return s;
+    }
+
+    public ToonData shading(SurfaceInput input) { return ToonData.defaults(); }
+}
+```
+
+What it gets, in `VertexInput`:
+
+| Field | Is |
+|---|---|
+| `position` | The vertex's world position, at rest |
+| `origin` | Its instance's world position |
+| `height` | How far the vertex is above the origin, along the instance's up, in meters |
+| `normal` | The vertex normal, in world space |
+| `uv0`, `uv1`, `color` | The vertex's UVs and colour. Painting how much a vertex may move into its colour is a common trick |
+| `random` | Two numbers from 0 to 1, each instance's own and the same every frame, so neighbours don't move in step |
+| `data` | Four numbers from the plugin drawing the instance, if it's drawn by a mesh batch; zero for entities |
+| `time` | Seconds since the renderer started |
+| `wind` | The wind at the origin, gusts included, in meters per second (the `Wind` component; zero without one) |
+
+`windAt(position)` gives the wind anywhere else. Use it for things wide
+enough that one end should feel a gust before the other.
+
+**Every pass moves the surface the same way.** A mesh is drawn several
+times in a frame: its depth first, into each shadow map, its outline, its
+colour, and in the editor for picking. If one of them disagreed about
+where a vertex is, the surface would vanish behind its own depth, or stand
+beside its shadow. So a type with an `offset` gets vertex shaders of its
+own that all call it. Other types keep the shared ones and cost nothing
+more.
+
+**Say how far it moves.** The renderer skips what's outside the view by
+its bounds, and it can't know what a shader does to them. `MaxOffset` in
+the `.crmaterial` widens them. Too small, and things pop out of sight at
+the screen's edge; much too large, and more is drawn than needed. Keep
+`offset` within it: clamp what grows with the wind's speed.
+
+Worth knowing:
+
+- **Two materials on one model** (a trunk and its leaves) come apart
+  unless they move alike. Use one type for both, with the same numbers for
+  the shared part.
+- **Lamps' shadows stay still.** Point and spot lights' shadow maps are
+  kept until something in them moves, so they're drawn with the time and
+  the wind at zero. The sun's shadows move.
+- **Normals aren't changed.** For small sways it doesn't show.
+- **Textures** can be sampled in `offset`, but only at a level you give
+  (`SampleLevel`): a vertex has no neighbouring pixels to choose one by.
+- **Physics doesn't see it.** Colliders stay where they are.
+
+The forest benchmark's trees (`samples/ForestBench`,
+`Assets/Materials/Sway.slang`) are a complete example.
 
 ### A shading model of your own
 

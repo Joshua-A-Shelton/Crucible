@@ -116,7 +116,7 @@ public sealed class MeshImporter : Importer<MeshImportSettings>
 {
     public static readonly uint Kind = Tag.Of("MESH");
     public static readonly uint MaterialSection = Tag.Of("MATL");
-    public const uint KindVersion = 5; // as meshFileVersion
+    public const uint KindVersion = 6; // as meshFileVersion
 
     /// <summary>An animation clip's file (ADR 0078), as ClipFile.h lays it out.</summary>
     public static readonly uint ClipKind = Tag.Of("CLIP");
@@ -129,8 +129,8 @@ public sealed class MeshImporter : Importer<MeshImportSettings>
     // clips; 6: clip events and windows; 7: collision data (COLM, COLH; the
     // Physics plugin's import extension's now, ADR 0156); 8: skin sections
     // renamed from joints to bones (BONE, BIDX, BWGT); 9: its references
-    // recorded for cooking (ADR 0098).
-    public override int Version => 10;
+    // recorded for cooking (ADR 0098); 11: MaterialInfo's MaxOffset (ADR 0183).
+    public override int Version => 11;
 
     public override IReadOnlyList<string> Extensions => [".gltf", ".glb"];
 

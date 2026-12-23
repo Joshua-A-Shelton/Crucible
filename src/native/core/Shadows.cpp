@@ -695,6 +695,13 @@ const ShadowFrame& finishShadows(ShadowState& state, const DrawState& draws, con
         // shaders project with.
         ViewConstants shadow = view;
         shadow.viewProjection = info.viewProjection;
+        if (!info.cascade)
+        {
+            // Time and wind at rest (ADR 0183): a kept tile would freeze
+            // whatever sway it caught.
+            shadow.time = 0;
+            shadow.wind = {0, 0, 0};
+        }
         std::memcpy(constants + written * viewConstantsStride(), &shadow, sizeof(shadow));
         const ShadowPass pass{.cullView = static_cast<uint32_t>(v),
                               .layer = info.layer,

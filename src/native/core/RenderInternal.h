@@ -336,6 +336,9 @@ struct MaterialPipelines
     slag::Pipeline* sprite;
     slag::Pipeline* spritePixel;
     slag::Pipeline* spritePick;
+    // The Pick step's, for a material that moves its vertices (ADR 0183);
+    // others share the editor's.
+    slag::Pipeline* pick;
 };
 // A material's outline (MaterialInfo's), for DrawConstants.
 struct MaterialOutline
@@ -357,6 +360,10 @@ void stopMaterials();
 Result<MaterialHandle> createMaterial(const assets::MaterialInfo& info, std::span<const uint8_t> parameters,
                                       std::span<const assets::MaterialTexture> textures);
 void destroyMaterial(MaterialHandle material);
+// The furthest it moves a vertex, in meters (ADR 0183), and whether any
+// loaded material moves them.
+float materialMaxOffset(MaterialHandle material);
+bool anyMaterialMoves();
 // A stale or missing handle, or a sprite material, draws as the fallback
 // (white toon).
 MaterialDraw materialDraw(MaterialHandle material);

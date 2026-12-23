@@ -228,6 +228,50 @@ TEST_CASE("Material shaders describe their materials and get entry points for th
     destroyCompiledShader(shader.value());
 }
 
+TEST_CASE("A material that moves its vertices gets vertex shaders of its own")
+{
+    const std::string shading = R"(
+            public typealias Shading = ToonShading;
+            public SurfaceData surface(SurfaceInput input) { return SurfaceData.defaults(input); }
+            public ToonData shading(SurfaceInput input) { return ToonData.defaults(); }
+        }
+    )";
+    const std::string moves = "public float3 offset(VertexInput input) { return input.wind * sway * input.height; }";
+    Result<CompiledShader*> shader = compileMaterialShader(
+        "Leaves.slang",
+        "import crucible.material;\npublic struct Leaves : IMaterial, IVertexMaterial {\npublic float sway = 0.1;\n" +
+            moves + shading + "public struct Stone : IMaterial {\npublic float unused;\n" + shading,
+        librarySearchPaths, "spirv");
+    INFO(error());
+    REQUIRE(shader);
+    std::vector<std::string_view> entries;
+    for (uint32_t i = 0; i < compiledEntryCount(*shader.value()); ++i)
+    {
+        entries.push_back(compiledEntryName(*shader.value(), i));
+    }
+    auto has = [&](std::string_view name) {
+        return std::find(entries.begin(), entries.end(), name) != entries.end();
+    };
+    for (const char* suffix : {"_vertex", "_outlineVertex", "_pickVertex", "_pick"})
+    {
+        CAPTURE(suffix);
+        CHECK(has(std::string("Leaves") + suffix));
+        CHECK_FALSE(has(std::string("Stone") + suffix));
+    }
+    const std::vector<uint8_t> types = materialTypes(*shader.value());
+    CHECK(at<assets::MaterialTypeInfo>(types, 8).movesVertices == 1);
+    CHECK(at<assets::MaterialTypeInfo>(types, 8 + sizeof(assets::MaterialTypeInfo)).movesVertices == 0);
+    destroyCompiledShader(shader.value());
+
+    shader = compileMaterialShader("Lost.slang",
+                                   "import crucible.material;\npublic struct Lost : IVertexMaterial {\n"
+                                   "public float3 offset(VertexInput input) { return input.wind; } }",
+                                   librarySearchPaths, "spirv");
+    CHECK_FALSE(shader);
+    CHECK(std::string_view(error()).find("Lost implements IVertexMaterial without IMaterial") !=
+          std::string_view::npos);
+}
+
 TEST_CASE("Material shaders compile whatever their file is called")
 {
     // The module is named after its file, and the generated entries import it: a space, a dash, or a digit first
@@ -429,7 +473,7 @@ TEST_CASE("Engine shaders and materials compile to Metal source")
     {
         files.push_back(entry.path());
     }
-    for (const char* material : {"TestMaterials.slang", "TestSpriteMaterials.slang"})
+    for (const char* material : {"TestMaterials.slang", "TestMovingMaterials.slang", "TestSpriteMaterials.slang"})
     {
         files.push_back(std::filesystem::path(CRUCIBLE_TEST_SHADER_DIR) / material);
     }

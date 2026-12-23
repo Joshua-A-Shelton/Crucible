@@ -5,7 +5,10 @@ A forest to measure rendering with (ADR 0183): gentle hills 200 m square,
 every tuft is an ordinary entity: the baseline the Foliage plugin will be
 measured against.
 
-`make_forest.py` makes the models, textures, and scene. Run it again after
+The trees and bushes sway (`Assets/Materials/Sway.slang`, and the scene's
+`Wind`); rocks, ground, and grass don't.
+
+`make_forest.py` makes the models, textures, materials, and scene. Run it again after
 changing it, and commit the output.
 
 ## Looking at it

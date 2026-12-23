@@ -24,7 +24,8 @@ inline constexpr uint32_t meshMaterialsTag = binary::tag("MTLS");
 inline constexpr uint32_t meshRemappedMaterialsTag = binary::tag("MRMP");
 // A .crmat file: kind MATR, one record in an MTLS section.
 inline constexpr uint32_t materialFileKind = binary::tag("MATR");
-inline constexpr uint32_t materialFileVersion = 3; // 2: outlines (ADR 0055); 3: sprite blend modes (ADR 0171)
+inline constexpr uint32_t materialFileVersion =
+    4; // 2: outlines (ADR 0055); 3: sprite blend modes (ADR 0171); 4: maxOffset (ADR 0183)
 
 enum class CRUCIBLE_EXPOSE AlphaMode : uint32_t
 {
@@ -59,6 +60,7 @@ struct CRUCIBLE_EXPOSE MaterialInfo
     float outlineColor[3];
     float outlineTint;
     SpriteBlendMode blendMode; // a sprite material's (ADR 0171); Alpha for a 3D one
+    float maxOffset;           // the furthest it moves a vertex, in meters (ADR 0183); 0 for one that doesn't
 };
 
 struct CRUCIBLE_EXPOSE MaterialTexture
@@ -101,6 +103,10 @@ struct CRUCIBLE_EXPOSE MaterialTypeInfo
     uint32_t parameterCount;
     uint32_t defaultsOffset; // `size` bytes: field initializers, zero elsewhere
     MaterialKind kind;
+    // 1: it implements IVertexMaterial (ADR 0183), and has entry points
+    // "<name>_vertex" (for every pass), "<name>_outlineVertex",
+    // "<name>_pickVertex", and "<name>_pick".
+    uint32_t movesVertices;
 };
 
 struct CRUCIBLE_EXPOSE MaterialParameter

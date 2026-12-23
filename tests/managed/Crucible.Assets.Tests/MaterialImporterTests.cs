@@ -156,6 +156,43 @@ public class MaterialImporterTests
         await Assert.That(result.Error!).Contains("no material Stone; it has Brick");
     }
 
+    // A material that moves its vertices (ADR 0183) says how far; others can't.
+    [Test]
+    public async Task OnlyAMaterialThatMovesItsVerticesHasAMaxOffset()
+    {
+        using Scratch scratch = new();
+        string leaves = Bricks.Replace("Brick : IMaterial", "Leaves : IMaterial, IVertexMaterial")
+            .Replace("public uint flags;", "public uint flags;\n    public float3 offset(VertexInput input) { return input.wind; }");
+        File.WriteAllText(scratch.PathOf("Materials/Leaves.slang"), leaves);
+        File.WriteAllText(scratch.PathOf("Materials/Bricks.slang"), Bricks);
+        AssetDatabase database = scratch.Open();
+        AssetId moving = database.Find("Materials/Leaves.slang")!.Id;
+        AssetId still = database.Find("Materials/Bricks.slang")!.Id;
+        void Write(string name, AssetId shader, string type, string rest) =>
+            File.WriteAllText(scratch.PathOf($"Materials/{name}.crmaterial"),
+                $$"""{ "$guid": "{{AssetId.New()}}", "Shader": "{{shader}}", "Type": "{{type}}"{{rest}} }""");
+        Write("given", moving, "Leaves", ", \"MaxOffset\": 1.25");
+        Write("left", moving, "Leaves", "");
+        Write("negative", moving, "Leaves", ", \"MaxOffset\": -1");
+        Write("wall", still, "Brick", "");
+        Write("refused", still, "Brick", ", \"MaxOffset\": 1");
+        database.Refresh();
+        List<ImportResult> results = [.. database.ImportAll()];
+        ImportResult Of(string name) => results.Single(r => r.Path == $"Materials/{name}.crmaterial");
+        float MaxOffset(string name)
+        {
+            using ImportedFile file = ImportedFile.Open(Of(name).OutputPath!, MaterialImporter.Kind, MaterialImporter.KindVersion);
+            return MemoryMarshal.Read<MaterialInfo>(file.Read(file.Find(MaterialImporter.RecordSection))).MaxOffset;
+        }
+
+        await Assert.That(database.MaterialTypesOf(moving).Single().MovesVertices).IsTrue();
+        await Assert.That(MaxOffset("given")).IsEqualTo(1.25f);
+        await Assert.That(MaxOffset("left")).IsEqualTo(0.5f);
+        await Assert.That(MaxOffset("wall")).IsEqualTo(0f);
+        await Assert.That(Of("negative").Error).Contains("MaxOffset is a distance in meters");
+        await Assert.That(Of("refused").Error).Contains("Brick doesn't implement IVertexMaterial");
+    }
+
     private const string Glints = """
         import crucible.sprite;
 

@@ -2994,10 +2994,14 @@ ADR 0183. Settled by the owner (2026-12-23), before building.
 | `Trampler` | Component (plugin) | Pushes plants aside within its radius |
 | `.crfoliage` | Asset file | The layers of plants a ground grows |
 | `.crdensity` | Asset file | How dense each layer is, seen from above |
-| `Wind` | Component (core) | The scene's wind: direction, strength, gusts |
+| `Wind`: `Direction`, `Speed`, `Gusts`, `GustLength` | Component (core) | The scene's wind: where it blows toward, meters per second, how far gusts rise and fall (0 to 1), and meters between them (fields settled 2026-12-23) |
 | `IVertexMaterial`, its `offset` | Shader interface (core) | A mesh material that moves its vertices |
+| `VertexInput`: `position`, `origin`, `height`, `normal`, `uv0`, `uv1`, `color`, `random`, `data`, `time`, `wind` | Shader struct (core) | What `offset` is given (settled 2026-12-23) |
+| `windAt(position)` | Shader function (core) | The wind at a place, gusts included (settled 2026-12-23) |
+| `MaxOffset` | `.crmaterial` key | The furthest a material moves a vertex, in meters (settled 2026-12-23) |
 | `MeshBatch`, `MeshBatchSource` | Core C++ API | Many copies of a mesh drawn together, and the callback a plugin adds them from |
 | `InstanceBlock` | Core C++ API | Uploaded placings that batches draw from |
 | `ForestBench` | Sample | The forest benchmark |
 | Added while building (placeholders): `crucible/MeshBatches.h`; `MeshPlacing`, `MeshPlacingDesc`, `placing()`; `MeshBatchGather`, `addMeshBatch`, `addMeshBatchSource`, `removeMeshBatchSource`; `createInstanceBlock`, `destroyInstanceBlock`; `MeshBatch`'s `block`, `first`, `count`, `boundsMin`, `boundsMax`, `largestScale`, `castsShadows`, `entity` | Core C++ API | What a plugin calls to draw mesh batches |
-| Added while building (placeholders): `make_forest.py`; `ForestModels`; the game arguments `densities`, `frames`, `warmup`, `seed`, `capture`, `report`; `forest-bench.json`, `forest-bench.txt`; `tests/packaging/forest_bench.cmake`; the tests `samples.forest-bench-warm`, `samples.forest-bench` | Sample, its runner and tests | What makes, runs, and checks ForestBench, as PhysicsBench's |
+| Added while building (placeholders): `MeshBatch`'s `data`; `MaterialTypes.Type.MovesVertices`; `MaterialImporter.DefaultMaxOffset` | Core C++ and engine C# API | A batch's four numbers for its material; whether a type implements `IVertexMaterial`; the 0.5 m a file leaves out |
+| Added while building (placeholders): `make_forest.py`; `ForestModels`; the game arguments `densities`, `frames`, `warmup`, `seed`, `capture`, `report`; `forest-bench.json`, `forest-bench.txt`; `tests/packaging/forest_bench.cmake`; the material type `Sway` and its `color`, `baseColor`, `bend`, `flutter`; the tests `samples.forest-bench-warm`, `samples.forest-bench` | Sample, its runner and tests | What makes, runs, and checks ForestBench, as PhysicsBench's |

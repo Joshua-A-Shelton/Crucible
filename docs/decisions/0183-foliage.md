@@ -1,7 +1,9 @@
 # 0183 — Foliage
 
 **Status:** Accepted (2026-12-23). Steps 1 (the baseline, "The baseline"
-below) and 2 (mesh batches, "Mesh batches, as built") are built; the rest isn't. The owner chose the split
+below), 2 (mesh batches, "Mesh batches, as built"), and 3 (moving vertices
+and wind, "Moving vertices and wind, as built") are built; the rest isn't.
+The owner chose the split
 (an official plugin over general hooks in the core), the ground (any mesh
 marked as ground, behind an interface a terrain could implement later), and
 D1 to D6 below as recommended, and the names (`docs/naming.md`).
@@ -124,7 +126,8 @@ An authored JSON asset shared by any number of grounds, as a tileset is by
 tilemaps. A layer has a mesh, an optional material, the most plants per
 square meter, a range of sizes, the steepest slope it grows on, whether it
 stands upright or follows the slope, two colors it varies between, how far
-it's drawn, and whether it casts shadows.
+it's drawn, whether it casts shadows, and how it clumps (added 2026-12-23,
+"What we took from Ghost of Tsushima" below).
 
 The mesh is one the game brings, normally a **tuft of several blades** rather than one
 blade: a tenth of the instances for the same look.
@@ -151,6 +154,22 @@ mesh again keeps it, and a terrain can use the same file.
   work per plant. The shader shrinks each plant to nothing just before the
   tile stops drawing it, so none pops.
 
+**Plants grow in clumps.** Points are scattered over the ground, a few
+meters apart, and each plant belongs to the nearest: it takes some of its
+height, color, turn, and lean from its clump and the rest from its own
+random numbers. That's worked out when a tile is built, into the placing's
+size, color, and up vector, so it costs nothing per frame. The points come
+from the ground's own coordinates, not the tile's, so clumps cross tiles
+without a seam.
+
+**Far plants have fewer, wider blades.** Eight tufts a square meter to 60 m
+puts some 200,000 blades or more in view, most of them thinner than a
+pixel. So distance does two things: fewer tufts (the rank order above), and
+tufts of fewer, wider blades, so the field keeps its cover. The mesh
+simplifier's levels are made for closed surfaces and thin blades out badly;
+step 4 finds out whether it can be taught to widen what it keeps, or
+whether a tuft brings its own levels.
+
 A layer drawn to 60 m at 8 tufts per square meter is about 90,000 plants,
 2.9 MB, in about 180 tiles, of which a camera sees a quarter to a third.
 Three layers make roughly 150 draws a pass. These are estimates; the
@@ -165,8 +184,17 @@ data. A vertex reads one place in it, however many characters there are.
 
 ### Ready to use
 
-Foliage material types (toon and PBR) with sway and pushing built in, their
-functions importable from a game's own shader, as SpriteEffects does.
+Foliage material types (toon and PBR) with sway and pushing built in,
+their functions importable from a game's own shader, as SpriteEffects does. They also:
+
+- **widen a blade seen edge-on,** moving its vertices apart across the view,
+  so blades don't vanish and fewer of them look full. The sun's shadow maps
+  widen by the camera's view, not the sun's, so a blade and its shadow agree;
+- **shade a blade as if it were rounded,** its normals tilted outward to
+  either side, with no extra vertices;
+- **settle with distance:** normals blend toward the ground's, and color
+  toward the ground's color, so far grass doesn't shimmer. Temporal
+  anti-aliasing usually hides that, and we don't rely on it (ADR 0004).
 
 ### In the editor
 
@@ -185,8 +213,62 @@ blocks are what it would cull, so this doesn't stand in its way.
 ## Not in the first version
 
 Placement by rules alone without painting (beyond slope), impostors, grass
-cut or burned at run time, plants with collision, blending into the ground's
-texture (the ground's vertex colors only), and GPU-driven culling.
+cut (below) or burned at run time, plants with collision, blades made on the
+GPU, blending into the ground's texture (the ground's vertex colors only),
+and GPU-driven culling.
+
+### Cutting, for later
+
+Wanted, but not on this round (the owner, 2026-12-23); it's in
+`docs/open-items.md`. How it would go:
+
+A game would cut plants along a sweep: a sword's, a scythe's, a cart's wheels.
+Unlike pressing, a cut stays, so it isn't in the grid around the camera:
+
+- **The ground keeps a cut map** while the game runs: the height plants are
+  cut to, seen from above, as the density map is, kept only for the tiles
+  something was cut in. It isn't written to the `.crdensity`.
+- **A cut changes its tiles' plants once.** Those tiles are built again on
+  the job system (about 16 KB each at 8 tufts per square meter) and cost
+  nothing more after that. A tile that leaves and comes back reads the map
+  again, so it's still cut.
+- **The plant is cut off flat** at that height, not shrunk, in the material's
+  vertex shader. The placing's 32 bytes have no room for it as they are, so
+  bits have to be found.
+- **The game hears what was cut,** where and how many of which layer, to
+  play a sound, throw blades about, or drop an item.
+
+To settle with the owner first: the names; whether cut plants grow back, and
+how fast; whether a saved game remembers it; and which layers can be cut.
+
+## What we took from Ghost of Tsushima
+
+The owner asked for a look at it (2026-12-23). The GDC 2021 talks weren't
+read first-hand: this is from write-ups, reimplementations, and the
+developers' posts, so the numbers are secondhand.
+
+It makes every blade on the GPU each frame: a compute shader fills tiles
+near the camera, skips what's out of view, and draws 15 vertices a blade up
+close and 7 far away, keeping one blade in four in the distant tiles. About
+83,000 blades are on screen in about 2.5 ms.
+
+| Theirs | Here |
+|---|---|
+| Tiles, thinning with distance, scrolling-noise wind, characters pressing grass down | Already in the design |
+| Clumps sharing height, color, and lean | **Taken,** step 4 |
+| Fewer, cheaper blades far away | **Taken,** step 4, as levels of a tuft |
+| Edge-on blades widened | **Taken,** step 6 |
+| Rounded normals; normals and gloss settling with distance | **Taken,** step 6 |
+| Cutting (its sequel, Ghost of Yotei: sweeps drawn into a buffer the grass samples) | Later: wanted, but not on this round ("Cutting, for later") |
+| Blades made on the GPU | Not now: indirect draws and compute in the core, and no plant models of a game's own. The first thing to reconsider if step 4 misses its target |
+| Raised ground standing in for grass in shadow maps, with screen-space shadows for detail | Not now: noted with lamps' shadows in `docs/open-items.md` |
+
+Sources: [the grass talk](https://www.youtube.com/watch?v=Ibe1JBF5i5Y),
+notes on it [one](https://tigerabrodi.blog/grass-in-ghost-of-tsushima) and
+[two](https://tigerabrodi.blog/what-we-can-learn-from-grass-in-ghost-of-tsushima-renders),
+[a Unity version](https://cainrademan.github.io/Unity-Grass/),
+[on its wind](https://gamedeveloper.com/design/using-vorticles-to-simulate-wind-in-i-ghost-of-tsushima-i-),
+and [on Yotei](https://blog.playstation.com/?p=411201).
 
 ## Decisions
 
@@ -199,6 +281,7 @@ texture (the ground's vertex colors only), and GPU-driven culling.
 | D5 | Pushing it aside | **a.** in the first version; **b.** later | **a.**, as the last step: it's separate, and the RPG's characters walk in grass |
 | D6 | Saving the density map | **a.** its own file beside the scene, shareable; **b.** inside the scene | **a.** Scenes are JSON, and this is binary |
 | D7 | Names | `docs/naming.md`, "Foliage" | Settled |
+| D8 | Ideas from Ghost of Tsushima | Clumps; far tufts of fewer, wider blades; blades widened edge-on; normals and color settling with distance; cutting | The first four, in steps 4 and 6. Cutting later (2026-12-23) |
 
 ## Steps
 
@@ -213,10 +296,12 @@ the next.
    the image matches the same meshes drawn as entities.
 3. **Moving vertices, and wind.** The forest's trees sway; a scene without a
    moving material costs what it did.
-4. **The plugin's runtime:** ground, layers, tiles, thinning, and a density
-   map filled evenly. The baseline is run again.
+4. **The plugin's runtime:** ground, layers, tiles, clumps, thinning, far
+   tufts of fewer and wider blades, and a density map filled evenly. The
+   baseline is run again.
 5. **The brush and its panel.**
-6. **The ready materials.**
+6. **The ready materials,** with blades widened edge-on and settling with
+   distance.
 7. **Pushing it aside,** then the manual and a learning note.
 
 **What counts as success** (agreed 2026-12-23, before step 2), on
@@ -304,3 +389,56 @@ waited for a next frame that never came.
 (its grass still entities): every median within about 2% of the baseline on
 both APIs and both machines' GPUs, except a few CPU times, up to 6% either
 way between runs.
+
+## Moving vertices and wind, as built
+
+`material.slang` has `IVertexMaterial`, `VertexInput`, and `windAt`;
+`ShaderCompiler.cpp` makes such a type's own vertex shaders;
+`crucible/Wind.h` is the component, gathered in `Lights.cpp`.
+
+- **One vertex shader for every pass** of a type that moves its vertices:
+  prepass, shadows, color, transparency. They can't disagree, since they're
+  the same one. Its outline and picking have theirs, calling the same
+  `offset`. Types without it keep the shared, positions-only depth pipeline.
+- **`IVertexMaterial` without `IMaterial` fails the import,** saying so.
+- **`MaxOffset`** (0.5 m if left out) widens bounds for culling only, not
+  for choosing a level of detail. It's refused on types that don't move.
+  Only when some loaded material moves are the models looked through for it.
+- **The wind's direction is a field,** not the entity's rotation (the
+  owner's choice): rotating the entity does nothing.
+- **Gusts are smooth noise carried along by the wind.** How far they've
+  travelled is added up each frame rather than multiplied from the time, so
+  a new speed doesn't make them jump. It wraps every 256 gust lengths, where
+  the noise repeats.
+- **An entity's random numbers** come from its index, so they stay the same
+  while it lives but not between runs. A batch's placings store theirs.
+- **A batch's `data`** made `DrawConstants` 112 bytes of the 128 there are.
+- **Lamps' shadows are drawn at rest,** as decided above. Swaying ones, and
+  batches in them, are in `docs/open-items.md`, marked by the owner.
+- **Normals don't follow the movement,** and physics doesn't see it.
+- Imported shaders, materials, and models gained fields, so a project's are
+  imported again once.
+
+ForestBench's trees and bushes sway by `Assets/Materials/Sway.slang`, trunk
+and crown with the same bend. Its grass is still entities that stand still,
+so step 4 compares with the baseline.
+
+**What it costs.** One build ran the forest as step 2 left it, with nothing
+that moves, and the swaying one. Median frame, and GPU time, in ms, moving
+camera:
+
+| Tufts per m² | RX 7900 XT, Vulkan: still | swaying | RTX 2070 Super, D3D12: still | swaying | Vulkan: still | swaying |
+|---|---|---|---|---|---|---|
+| 0 | 0.96, 0.77 | 0.93, 0.75 | 1.68, 1.25 | 1.60, 1.17 | 1.44, 1.06 | 1.40, 1.03 |
+| 2 | 2.93, 1.07 | 2.95, 1.07 | 5.26, 1.78 | 5.14, 1.76 | 5.12, 1.71 | 4.98, 1.67 |
+| 8 | 9.47, 1.62 | 9.22, 1.61 | 20.00, 5.87 | 19.47, 5.96 | 20.99, 7.60 | 20.57, 7.79 |
+
+- **Swaying trees cost nothing measurable:** the differences are within what
+  runs vary by, and most are the wrong way round.
+- **A scene with nothing that moves costs what it did.** On the RTX 2070
+  Super these were up to 9% over the baseline, so step 2's code was built
+  again and both run alternately, five times each, on D3D12: 1.65 against
+  1.65 ms with no tufts, 4.98 (step 2) against 5.06 at 2 per square meter,
+  and 19.57 against 19.85 at 8. That's at most 1.5% apart, where runs of the
+  same code vary by about 7%. The machine had drifted, not the code: only
+  runs made side by side compare to a few percent.

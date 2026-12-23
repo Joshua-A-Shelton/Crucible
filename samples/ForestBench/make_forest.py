@@ -33,10 +33,20 @@ ASSETS = HERE / "Project" / "Assets"
 ID = "f04e5700-0183-4000-8000-0000000000"  # and two digits
 
 SCENE = ID + "01"
+NONE = "00000000-0000-0000-0000-000000000000"
 MODELS = {name: ID + f"{i + 16:02x}" for i, name in enumerate(
     ["Ground", "Oak", "Maple", "Pine", "Bush", "Rock", "GrassShort", "GrassTall", "GrassDry", "Flower"])}
 BUFFERS = {name: ID + f"{i + 48:02x}" for i, name in enumerate(MODELS)}
 TEXTURES = {"Leaves.png": ID + "50", "Blade.png": ID + "51"}
+SWAY = ID + "60"  # Materials/Sway.slang, written by hand
+# What sways in the wind (ADR 0183): its color, and how it's drawn.
+SWAYING = {
+    "Bark": {"color": [0.2, 0.13, 0.08, 1]},
+    "OakLeaves": {"color": [1, 1, 1, 1], "texture": "Leaves.png", "flutter": 0.05},
+    "MapleLeaves": {"color": [0.2, 0.36, 0.07, 1], "flutter": 0.03},
+    "Needles": {"color": [0.06, 0.2, 0.1, 1], "flutter": 0.02},
+    "BushLeaves": {"color": [0.13, 0.3, 0.08, 1], "bend": 0.02, "flutter": 0.02}}
+MATERIALS = {name: ID + f"{i + 97:02x}" for i, name in enumerate(SWAYING)}
 
 HALF = 100.0  # the ground's half side, in meters
 CELLS = 80    # and its squares along a side
@@ -248,6 +258,10 @@ def write_model(name, primitives, settings=None):
     models = ASSETS / "Models"
     write(models / f"{name}.gltf", gltf)
     (models / f"{name}.bin").write_bytes(bytes(buffer))
+    # The ones that sway, in place of the glTF's own.
+    remapped = [MATERIALS.get(m["name"], NONE) for m in materials]
+    if any(id_ != NONE for id_ in remapped):
+        settings = {**(settings or {}), "Materials": remapped}
     write(models / f"{name}.gltf.crmeta", {"Guid": MODELS[name], "Importer": "Mesh",
                                            **({"Settings": settings} if settings else {})})
     write(models / f"{name}.bin.crmeta", {"Guid": BUFFERS[name], "Importer": ""})
@@ -293,6 +307,17 @@ def tuft(rng, blades, tall, width, spread):
         mesh.blade([math.cos(angle) * far, 0, math.sin(angle) * far], rng.uniform(0, 2 * math.pi), size, width,
                    size * rng.uniform(0.2, 0.55))
     return mesh
+
+
+def swaying_materials():
+    folder = ASSETS / "Materials"
+    write(folder / "Sway.slang.crmeta", {"Guid": SWAY, "Importer": "Shader"})
+    for name, look in SWAYING.items():
+        values = {key: look[key] for key in ("color", "bend", "flutter") if key in look}
+        masked = {"AlphaMode": "Mask", "AlphaCutoff": 0.5, "DoubleSided": True,
+                  "Textures": {"baseColor": TEXTURES[look["texture"]]}} if "texture" in look else {}
+        write(folder / f"{name}.crmaterial", {"$guid": MATERIALS[name], "Shader": SWAY, "Type": "Sway",
+                                              "MaxOffset": 1, **masked, "Values": values})
 
 
 def models():
@@ -427,6 +452,8 @@ def scene():
     scatter(["Oak", "Maple", "Pine"], TREES, 3.6, 3.0, 0.8, 1.35, 0.05)
     scatter(["Rock"], ROCKS, 1.5, 1.5, 0.5, 1.8, 0.05)
     scatter(["Bush"], BUSHES, 1.5, 1.5, 0.7, 1.5, 0.05)
+    # Last, so the others keep their IDs.
+    entity("Wind", {"Crucible.Render.Wind": {"Direction": [1, 0, 0.4], "Speed": 4, "Gusts": 0.6, "GustLength": 18}})
     # One entity a line: a thousand of them stay readable in a diff.
     body = ",\n    ".join(json.dumps(e) for e in entities)
     write(ASSETS / "Scenes" / "Forest.crscene",
@@ -436,5 +463,6 @@ def scene():
 
 
 if __name__ == "__main__":
+    swaying_materials()
     models()
     scene()

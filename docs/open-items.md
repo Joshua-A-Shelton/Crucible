@@ -319,6 +319,27 @@ Revisit or address at some point:
   meshes cast only from their front. Measure the shadow passes on Steam
   Deck once there is one (M10). → 0054
 
+- Lamps' shadows and foliage (ADR 0183), marked by the owner to come back
+  to (2026-12-23). Point and spot lights' shadow maps are kept until a
+  caster changes, so:
+  - **what sways casts a still shadow,** drawn with the wind at zero.
+    Choices: a setting on each light, off by default, that redraws its maps
+    every frame while something in them sways; only within a distance of
+    the camera; or keeping two layers, still casters in one and moving ones
+    drawn over a copy of it each frame, which would also make a character
+    walking past a lamp cheaper. A big sway may shadow its own surface
+    wrongly: look for it first. Measure a point light among trees.
+  - **mesh batches (grass) cast none.** Choices: a short distance limit, a
+    setting on each light, or screen-space contact shadows, which would do
+    for every light and need no maps.
+  When: a lantern-lit scene in the vertical slice looks wrong. → 0054, 0183
+
+- Cutting grass (ADR 0183, "Cutting, for later"), marked by the owner to
+  come back to (2026-12-23), not in the foliage plugin's first round: a
+  sweep cuts plants flat, the ground remembers it, and the game hears what
+  was cut. To settle first: names; whether it grows back; whether saved
+  games remember it; which layers can be cut. → 0183
+
 - Lighting after step 7 (ADR 0053): lights past a cluster's 64 are dropped
   silently (count them in debug, or raise the cap if scenes need it);
   spot lights are culled and clustered by their range sphere, not their

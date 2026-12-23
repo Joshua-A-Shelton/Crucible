@@ -129,6 +129,62 @@ public interface IMaterial
     Shading.Data shading(SurfaceInput input);
 }
 
+// A vertex before a material moves it, in world space.
+public struct VertexInput
+{
+    public float3 position; // at rest
+    public float3 origin;   // its instance's
+    public float height;    // above the origin, along the instance's up, in meters
+    public float3 normal;   // normalized
+    public float2 uv0;
+    public float2 uv1;
+    public float4 color;  // the vertex color, linear
+    public float2 random; // two numbers from 0 to 1, each instance's own
+    public float4 data;   // what a mesh batch's source gave it (ADR 0183); zero for entities
+    public float time;    // seconds since the renderer started
+    public float3 wind;   // at the origin, gusts included, in meters per second
+}
+
+// A material that moves its vertices, implemented beside IMaterial (ADR
+// 0183): swaying grass, flags, water. Every pass that draws the surface
+// moves it alike. Its .crmaterial says the furthest it moves one (MaxOffset),
+// which widens the bounds instances are culled by. Normals stay as they were.
+public interface IVertexMaterial
+{
+    // How far this vertex moves from where it rests, in world space, in
+    // meters. Texture samples need an explicit level (SampleLevel) here.
+    float3 offset(VertexInput input);
+}
+
+// A lattice point's value from 0 to 1, repeating every 256.
+float windLattice(int2 cell)
+{
+    uint h = uint(cell.x & 255) * 0x8da6b343 + uint(cell.y & 255) * 0xd8163841;
+    h = (h ^ (h >> 15)) * 0x2c1b3c6d;
+    h = (h ^ (h >> 12)) * 0x297a2d39;
+    return float((h ^ (h >> 15)) & 0xffff) / 65535.0;
+}
+
+float windNoise(float2 at)
+{
+    const float2 cell = floor(at);
+    const float2 f = at - cell;
+    const float2 s = f * f * (3.0 - 2.0 * f);
+    const int2 c = int2(cell);
+    return lerp(lerp(windLattice(c), windLattice(c + int2(1, 0)), s.x),
+                lerp(windLattice(c + int2(0, 1)), windLattice(c + int2(1, 1)), s.x), s.y);
+}
+
+// The wind at a world position, in meters per second: gusts travel with it.
+// For things whose parts feel different gusts, like a flag or a wide tree;
+// VertexInput's wind is this at the instance's origin.
+public float3 windAt(float3 position)
+{
+    const float2 at = position.xz / view.windGustLength - view.windTravel;
+    const float gust = windNoise(at) * 0.7 + windNoise(at * 2.0 + 17.0) * 0.3;
+    return view.wind * (1.0 + view.windGusts * (gust * 2.0 - 1.0));
+}
+
 // ---------------------------------------------------------------------------
 // Vertices: pulled from the model's buffer (ADR 0051)
 // ---------------------------------------------------------------------------
@@ -344,6 +400,51 @@ public MaterialVertex materialVertexMain(uint vertex, uint instance)
     return output;
 }
 
+// Two numbers from 0 to 1 of the instance's own: a placing's, or made from
+// the entity's index.
+float2 instanceRandom(uint instance)
+{
+    uint packed;
+    if (isPlaced())
+    {
+        packed = loadPlacing(instance).random;
+    }
+    else
+    {
+        packed = instanceEntity(instance) * 0x9e3779b9 + 0x7f4a7c15;
+        packed = (packed ^ (packed >> 16)) * 0x85ebca6b;
+        packed = (packed ^ (packed >> 13)) * 0xc2b2ae35;
+        packed ^= packed >> 16;
+    }
+    return float2(packed & 0xffff, packed >> 16) / 65535.0;
+}
+
+// materialVertexMain, moved by the material. The one vertex shader of all
+// its passes (the depth prepass and shadows ignore what they don't need), so
+// they can't disagree about where a vertex is.
+public MaterialVertex movedVertexMain<M : IMaterial & IVertexMaterial>(uint vertex, uint instance)
+{
+    MaterialVertex output = materialVertexMain(vertex, instance);
+    const InstanceTransform transform = instanceTransform(instance);
+    const float3 up = float3(transform.x.y, transform.y.y, transform.z.y);
+    VertexInput input;
+    input.position = output.world;
+    input.origin = float3(transform.x.w, transform.y.w, transform.z.w);
+    input.height = dot(output.world - input.origin, up / max(length(up), 1e-6));
+    input.normal = output.normal;
+    input.uv0 = output.uv0;
+    input.uv1 = output.uv1;
+    input.color = output.color;
+    input.random = instanceRandom(instance);
+    input.data = draw.data;
+    input.time = view.time;
+    input.wind = windAt(input.origin);
+    const M material = loadMaterial<M>();
+    output.world += material.offset(input);
+    output.position = mul(float4(output.world, 1.0), view.viewProjection);
+    return output;
+}
+
 // Outlines (ADR 0055): this far from the camera, an outline is its full
 // width in pixels; past it, it thins in proportion, so distant crowds and
 // scenery don't turn into dark blobs.
@@ -353,7 +454,17 @@ public static const float outlineFadeDistance = 10.0;
 // normal without that stream) by the material's width, measured on screen.
 public MaterialVertex outlineVertexMain(uint vertex, uint instance)
 {
-    MaterialVertex output = materialVertexMain(vertex, instance);
+    return outlinedVertex(materialVertexMain(vertex, instance), vertex, instance);
+}
+
+public MaterialVertex movedOutlineVertexMain<M : IMaterial & IVertexMaterial>(uint vertex, uint instance)
+{
+    return outlinedVertex(movedVertexMain<M>(vertex, instance), vertex, instance);
+}
+
+MaterialVertex outlinedVertex(MaterialVertex v, uint vertex, uint instance)
+{
+    MaterialVertex output = v;
     float3 direction = output.normal;
     if ((draw.attributes & outlineNormalsAttribute) != 0)
     {
@@ -364,6 +475,38 @@ public MaterialVertex outlineVertexMain(uint vertex, uint instance)
     const float width = draw.outlineWidth * min(1.0, outlineFadeDistance / depth);
     const float2 screen = mul(float4(direction, 0.0), view.viewProjection).xy;
     output.position.xy += screen / max(length(screen), 1e-6) * width * 2.0 / view.viewportSize * output.position.w;
+    return output;
+}
+
+// The Pick step's (ADR 0067): an entity's index plus one (0 is nothing), and
+// the depth there (ADR 0071: where a dragged model lands). Here for
+// materials that move their vertices, which bring their own pick shaders.
+public struct PickVaryings
+{
+    public float4 position : SV_Position;
+    public nointerpolation uint entity : ENTITY;
+};
+
+public struct PickOutput
+{
+    public uint entity : SV_Target0;
+    public float depth : SV_Target1;
+};
+
+public PickVaryings movedPickVertexMain<M : IMaterial & IVertexMaterial>(uint vertex, uint instance)
+{
+    const MaterialVertex moved = movedVertexMain<M>(vertex, instance);
+    PickVaryings output;
+    output.position = moved.position;
+    output.entity = moved.entity + 1;
+    return output;
+}
+
+public PickOutput pickPixelMain(PickVaryings input)
+{
+    PickOutput output;
+    output.entity = input.entity;
+    output.depth = input.position.z;
     return output;
 }
 

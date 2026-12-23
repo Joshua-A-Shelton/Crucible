@@ -1859,4 +1859,5 @@ backend, with a fallback to a software GPU when there's no hardware one
 and ground cover as an official plugin, over general hooks in the renderer.
 Step 1, the forest benchmark (`samples/ForestBench`) with grass as
 entities, built and measured (2026-12-23). Step 2, mesh batches in the core
-(`crucible/MeshBatches.h`), built (2026-12-23).
+(`crucible/MeshBatches.h`), built (2026-12-23). Step 3, materials that move
+their vertices (`IVertexMaterial`) and `Wind`, built (2026-12-23).

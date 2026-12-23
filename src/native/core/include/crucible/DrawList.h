@@ -41,6 +41,7 @@ struct DrawBatch
     // 0 for mesh instances.
     uint32_t placings = 0;
     uint32_t entity = 0;
+    Vector4 data{}; // for the material (VertexInput's data)
 };
 
 // A skinned instance the Skinning step deforms this frame (ADR 0080): its

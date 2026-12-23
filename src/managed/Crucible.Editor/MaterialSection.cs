@@ -228,10 +228,11 @@ public sealed class MaterialSection : UIElement
             return;
         }
         List<string> dropped = [];
-        // The other kind's settings (ADR 0171), which the importer refuses.
+        // The other kind's settings (ADR 0171), which the importer refuses,
+        // and MaxOffset, for one that doesn't move its vertices (ADR 0183).
         foreach (string key in chosen.Kind == MaterialKind.Sprite
-                     ? (string[])["AlphaMode", "AlphaCutoff", "DoubleSided", "Outline"]
-                     : ["BlendMode"])
+                     ? (string[])["AlphaMode", "AlphaCutoff", "DoubleSided", "Outline", "MaxOffset"]
+                     : chosen.MovesVertices ? ["BlendMode"] : ["BlendMode", "MaxOffset"])
         {
             if (_document.Remove(key))
             {
@@ -335,6 +336,13 @@ public sealed class MaterialSection : UIElement
                     new("AlphaCutoff", FieldKind.Single, min: 0, max: 1, shownWhen: "AlphaMode",
                         shownWhenValues: ["Mask"]),
                     new("DoubleSided", FieldKind.Boolean, tooltip: "Drawn from behind too"),
+                    .. _type is { MovesVertices: true }
+                        ? (SerializedField[])
+                        [
+                            new("MaxOffset", FieldKind.Single, min: 0, max: float.MaxValue,
+                                tooltip: "The furthest it moves a vertex, in meters. Too small, and things vanish at the screen's edge"),
+                        ]
+                        : [],
                 ],
         ];
         foreach (SerializedField field in settings)
@@ -488,7 +496,7 @@ public sealed class MaterialSection : UIElement
     // The two kinds of field
     // ---------------------------------------------------------------------
 
-    // Shader, Type, then AlphaMode, AlphaCutoff, DoubleSided, or a sprite
+    // Shader, Type, then AlphaMode, AlphaCutoff, DoubleSided, MaxOffset, or a sprite
     // material's BlendMode: top-level keys.
     private sealed class SettingsOwner(MaterialSection section) : IFieldOwner
     {
@@ -497,6 +505,7 @@ public sealed class MaterialSection : UIElement
             "AlphaMode" => JsonValue.Create("Opaque"),
             "AlphaCutoff" => JsonValue.Create(0.5f),
             "DoubleSided" => JsonValue.Create(false),
+            "MaxOffset" => JsonValue.Create(MaterialImporter.DefaultMaxOffset),
             "BlendMode" => JsonValue.Create("Alpha"),
             _ => null,
         };

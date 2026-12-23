@@ -81,6 +81,7 @@ struct Draw
     MaterialOutline outline;
     uint32_t instance = UINT32_MAX; // one instance (sorted transparency); else the whole batch
     float distance = 0;             // sorted transparency: the instance's view depth
+    slag::Pipeline* pick = nullptr; // a moving material's own (ADR 0183)
 };
 
 enum class Pass : uint8_t
@@ -126,7 +127,8 @@ void gatherDraws(const DrawList& draws, Pass kind, Vector<Draw>& out)
                                                                    : material.pipelines->outline;
             if (pipeline != nullptr)
             {
-                out.pushBack({&batch, submesh, pipeline, material.offset, material.alphaCutoff, material.outline});
+                out.pushBack({&batch, submesh, pipeline, material.offset, material.alphaCutoff, material.outline,
+                              UINT32_MAX, 0, material.pipelines->pick});
             }
         }
     }
@@ -169,6 +171,7 @@ void recordDraws(slag::CommandBuffer* commands, const DrawList& draws, const Vec
         constants.instances = batch.placings != 0 ? batch.placings : draws.instances;
         constants.transforms = batch.placings != 0 ? 0 : draws.transforms;
         constants.entity = batch.entity;
+        constants.data = batch.data;
         constants.materials = materialBufferDescriptor;
         constants.material = draw.material;
         constants.alphaCutoff = draw.alphaCutoff;
@@ -1305,7 +1308,7 @@ void addPick(RenderStepContext& context, void*)
     gatherDraws(context.draws, Pass::Depth, pickDraws);
     for (Draw& draw : pickDraws)
     {
-        draw.pipeline = pickPipeline;
+        draw.pipeline = draw.pick != nullptr ? draw.pick : pickPipeline;
     }
     // Excluded entities: their batches drawn one instance at a time, without them.
     if (!editor->excluded.empty())

@@ -12,6 +12,7 @@ add_executable(crucible_native_tests
     SkinnedCullingTests.cpp
     DrawListTests.cpp
     MeshBatchTests.cpp
+    MovingMaterialTests.cpp
     EditorStepsTests.cpp
     EcsTests.cpp
     InputSourceTests.cpp
@@ -115,6 +116,7 @@ crucible_add_shader(crucible_native_tests SOURCE shaders/StepProbe.slang)
 target_compile_definitions(crucible_native_tests PRIVATE CRUCIBLE_TEST_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fonts")
 # A game's material shader (ADR 0052), compiled as the Shader importer does.
 crucible_add_shader(crucible_native_tests SOURCE shaders/TestMaterials.slang MATERIALS)
+crucible_add_shader(crucible_native_tests SOURCE shaders/TestMovingMaterials.slang MATERIALS)
 # A game's sprite material shader (ADR 0171).
 crucible_add_shader(crucible_native_tests SOURCE shaders/TestSpriteMaterials.slang MATERIALS)
 # The SpriteEffects plugin's shader, as projects import it (ADR 0171).

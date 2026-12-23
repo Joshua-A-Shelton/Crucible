@@ -79,6 +79,7 @@ internal sealed partial class Shell
         threeD.Add("Point Light", () => Create(parent, "Point Light", twoD: false, new PointLight()));
         threeD.Add("Spot Light", () => Create(parent, "Spot Light", twoD: false, new SpotLight()));
         threeD.Add("Sky", () => Create(parent, "Sky", twoD: false, new Sky()));
+        threeD.Add("Wind", () => Create(parent, "Wind", twoD: false, new Wind()));
         create.Add(new MenuItem("3D") { Submenu = threeD });
         Menu twoD = new();
         twoD.Add("Sprite", () => Create(parent, "Sprite", twoD: true, new Sprite()));

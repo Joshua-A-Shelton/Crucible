@@ -26,6 +26,7 @@ public partial class MaterialImportSettings;
 ///   "AlphaMode": "Opaque",               a 3D material's: Opaque, Mask, or Blend
 ///   "DoubleSided": false,                a 3D material's
 ///   "AlphaCutoff": 0.5,                  a 3D material's
+///   "MaxOffset": 0.5,                    a material's that moves its vertices (ADR 0183): the furthest, in meters
 ///   "BlendMode": "Alpha",                a sprite material's (ADR 0171): Alpha, Additive, or Multiply
 ///   "Values": { "roughness": 0.25, "tint": [1, 0.5, 0.25, 1] },
 ///   "Textures": { "albedo": "…" }        texture asset IDs
@@ -36,8 +37,9 @@ public partial class MaterialImportSettings;
 public sealed class MaterialImporter : Importer<MaterialImportSettings>
 {
     public static readonly uint Kind = Tag.Of("MATR");
-    public const uint KindVersion = 3; // as materialFileVersion
+    public const uint KindVersion = 4; // as materialFileVersion
     public const string FileExtension = ".crmaterial";
+    public const float DefaultMaxOffset = 0.5f;
     public static readonly uint RecordSection = Tag.Of("MTLS");
 
     public override string Name => "Material";
@@ -45,7 +47,7 @@ public sealed class MaterialImporter : Importer<MaterialImportSettings>
     public override bool IsText => true;
 
     // 3: its shader and textures recorded as references for cooking (ADR 0098).
-    public override int Version => 4;
+    public override int Version => 5;
 
     public override IReadOnlyList<string> Extensions => [FileExtension];
 
@@ -125,7 +127,7 @@ public sealed class MaterialImporter : Importer<MaterialImportSettings>
         // Each kind's own settings (ADR 0171); the other kind's are refused,
         // so a material changed to another kind doesn't keep them unseen.
         bool sprite = type.Kind == MaterialKind.Sprite;
-        foreach (string key in sprite ? (string[])["AlphaMode", "DoubleSided", "AlphaCutoff", "Outline"] : ["BlendMode"])
+        foreach (string key in sprite ? (string[])["AlphaMode", "DoubleSided", "AlphaCutoff", "Outline", "MaxOffset"] : ["BlendMode"])
         {
             if (root.TryGetProperty(key, out _))
             {
@@ -133,6 +135,17 @@ public sealed class MaterialImporter : Importer<MaterialImportSettings>
                     ? $"{key} is a 3D material's, and {typeName} is a sprite material"
                     : $"{key} is a sprite material's, and {typeName} is a 3D material");
             }
+        }
+        float maxOffset = type.MovesVertices ? DefaultMaxOffset : 0;
+        if (root.TryGetProperty("MaxOffset", out JsonElement furthest))
+        {
+            if (!type.MovesVertices)
+            {
+                throw new InvalidDataException($"MaxOffset is for materials that move their vertices, and {typeName} doesn't implement IVertexMaterial");
+            }
+            maxOffset = furthest.ValueKind == JsonValueKind.Number && furthest.GetSingle() is >= 0 and <= float.MaxValue and float given
+                ? given
+                : throw new InvalidDataException("MaxOffset is a distance in meters, 0 or more");
         }
         SpriteBlendMode blendMode = root.TryGetProperty("BlendMode", out JsonElement blend)
             ? Enum.TryParse(blend.GetString(), out SpriteBlendMode chosenBlend) && Enum.IsDefined(chosenBlend)
@@ -151,6 +164,7 @@ public sealed class MaterialImporter : Importer<MaterialImportSettings>
             DoubleSided = root.TryGetProperty("DoubleSided", out JsonElement sides) && sides.GetBoolean() ? 1u : 0u,
             AlphaCutoff = root.TryGetProperty("AlphaCutoff", out JsonElement cutoff) ? cutoff.GetSingle() : 0.5f,
             BlendMode = blendMode,
+            MaxOffset = maxOffset,
         };
         if (root.TryGetProperty("Outline", out JsonElement outline))
         {

@@ -604,13 +604,17 @@ inline std::vector<uint8_t> materialFile(const assets::AssetId& shader, uint32_t
                                          assets::AlphaMode alphaMode = assets::AlphaMode::Opaque,
                                          bool doubleSided = false,
                                          const std::vector<assets::MaterialTexture>& textures = {},
-                                         assets::SpriteBlendMode blendMode = assets::SpriteBlendMode::Alpha)
+                                         assets::SpriteBlendMode blendMode = assets::SpriteBlendMode::Alpha,
+                                         float maxOffset = 0, float outlineWidth = 0)
 {
     assets::MaterialInfo info{};
+    info.maxOffset = maxOffset;
+    info.outlineWidth = outlineWidth;
     info.blendMode = blendMode;
     std::memcpy(info.shader, shader.bytes, 16);
     info.type = type;
     info.alphaMode = alphaMode;
+    info.alphaCutoff = 0.5f;
     info.doubleSided = doubleSided ? 1 : 0;
     info.parameterOffset = sizeof(info);
     info.parameterSize = static_cast<uint32_t>(parameters.size());

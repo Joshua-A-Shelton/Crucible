@@ -2,11 +2,11 @@
 
 The 3D rendering components: what's drawn (meshes and materials), what
 it's seen through (cameras and their post-processing), and how it's lit
-(the sky, ambient light, and lights). They're the engine's own, so every
+(the sky, ambient light, and lights), with the wind that moves it. They're the engine's own, so every
 project has them.
 
 All of them are **plain data** declared in C++ (`crucible/MeshInstance.h`,
-`Camera.h`, `PostProcess.h`, `Sky.h`, `Lights.h`) and mirrored into C#.
+`Camera.h`, `PostProcess.h`, `Sky.h`, `Wind.h`, `Lights.h`) and mirrored into C#.
 The renderer reads them straight from the world each frame, in
 `RenderPrepare`: there's no scene graph of the renderer's own to keep in
 step, so changing a component changes the next frame, from either
@@ -193,6 +193,39 @@ used. Without one, the background is the clear colour.
 | `Intensity` | Intensity | float | `1` |  |
 | `SunSize` | Sun Size | float | `0.04` | 0 to 0.5; The disk's angular diameter, in radians; 0 for none |
 | `SunIntensity` | Sun Intensity | float | `6` | Times the sun's color with its intensity |
+<!-- /reference -->
+
+## Wind
+
+The wind that materials moving their vertices sway by: grass, leaves,
+flags. It does nothing by itself; a material has to read it (the manual's
+chapter 11, "Materials that move their vertices").
+
+`Direction` is where it blows **toward**, in world space. Its length
+doesn't matter, and zero is calm. Rotating the entity does nothing.
+`Speed` is in meters per second: about 3 is a breeze, 10 a strong wind.
+
+**Gusts** are stronger and weaker patches of wind that travel along with
+it, about `GustLength` meters from one to the next, so a field ripples
+instead of moving all at once. `Gusts` is how far they rise and fall
+around `Speed`: 0 is steady, 1 goes from nothing to twice the speed.
+Changing any of it while the game runs is smooth: a new speed changes how
+fast the gusts travel from then on, not where they are.
+
+One per world: with several, the one with the lowest entity index is
+used. Without one, it's calm.
+
+<!-- reference: Crucible.Render.Wind -->
+**`Crucible.Render.Wind`** · Rendering · from `Crucible.Engine`
+
+> The wind that grass, leaves, and flags sway in.
+
+| Property | Inspector | Type | Default | Notes |
+|---|---|---|---|---|
+| `Direction` | Direction | Vector3 | `[1,0,0]` | Where it blows toward, any length; zero is calm |
+| `Speed` | Speed | float | `3` | Meters per second |
+| `Gusts` | Gusts | float | `0.5` | 0 to 1; How far it rises and falls around speed: 0 steady, 1 from none to twice |
+| `GustLength` | Gust Length | float | `12` | Meters from one gust to the next |
 <!-- /reference -->
 
 ## AmbientLight

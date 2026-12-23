@@ -11,6 +11,7 @@
 #include <crucible/Lights.h>
 #include <crucible/Sky.h>
 #include <crucible/Transform.h>
+#include <crucible/Wind.h>
 
 #include <slag/Slag.h>
 
@@ -28,6 +29,7 @@ void registerLights()
     ecs::registerComponent<SpotLight>("Crucible.Render.SpotLight");
     ecs::registerComponent<AmbientLight>("Crucible.Render.AmbientLight");
     ecs::registerComponent<Sky>("Crucible.Render.Sky");
+    ecs::registerComponent<Wind>("Crucible.Render.Wind");
 }
 
 namespace {
@@ -164,7 +166,18 @@ struct LightState
     std::array<slag::Buffer*, framesInFlight> buffers{};
     Vector<Vector<Found>*> workers{MemoryTag::Render};
     Vector<Found> all{MemoryTag::Render};
+    // How far the wind has blown, in gust lengths, and when that was: added
+    // up frame by frame, so changing its speed doesn't make the gusts jump.
+    Vector2 windTravel{};
+    float windTime = 0;
 };
+
+// The wind (ADR 0183) into the view's constants.
+void gatherWind(LightState& state, ecs::World* world, ViewConstants& view);
+
+// windAt() (material.slang) repeats after this many gust lengths, so the
+// travel can wrap there and stay precise.
+constexpr float windPeriod = 256;
 
 LightState* createLightState(uint32_t descriptorBase)
 {
@@ -213,6 +226,31 @@ void destroyLightState(LightState* state)
         destroy(MemoryTag::Render, worker);
     }
     destroy(MemoryTag::Render, state);
+}
+
+void gatherWind(LightState& state, ecs::World* world, ViewConstants& view)
+{
+    const float elapsed = std::max(view.time - state.windTime, 0.0f);
+    state.windTime = view.time;
+    view.wind = {0, 0, 0};
+    view.windGusts = 0;
+    view.windGustLength = 1;
+    Wind wind{};
+    if (world != nullptr && lowestEntity(*world, wind))
+    {
+        const float length = std::sqrt(dot(wind.direction, wind.direction));
+        if (length > 1e-6f)
+        {
+            view.wind = wind.direction * (wind.speed / length);
+        }
+        view.windGusts = std::clamp(wind.gusts, 0.0f, 1.0f);
+        view.windGustLength = std::max(wind.gustLength, 0.1f);
+        state.windTravel.x += view.wind.x * elapsed / view.windGustLength;
+        state.windTravel.y += view.wind.z * elapsed / view.windGustLength;
+        state.windTravel.x -= std::floor(state.windTravel.x / windPeriod) * windPeriod;
+        state.windTravel.y -= std::floor(state.windTravel.y / windPeriod) * windPeriod;
+    }
+    view.windTravel = state.windTravel;
 }
 
 void gatherLights(LightState& state, ecs::World* world, uint32_t frameSlot, ViewConstants& view,
@@ -351,6 +389,8 @@ void gatherLights(LightState& state, ecs::World* world, uint32_t frameSlot, View
             view.skySunIntensity = gradient.sunSize > 0 ? gradient.sunIntensity : 0.0f;
         }
     }
+
+    gatherWind(state, world, view);
 
     // The clusters: 16 x 9 screen tiles, and depth slices growing
     // exponentially from the near plane to the farthest light's reach.

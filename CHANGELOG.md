@@ -16,8 +16,16 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
   `PixelSizeOf` (textures) (ADR 0182).
 - Native plugins can draw many copies of a mesh without an entity for each:
   mesh batches, `crucible/MeshBatches.h` (ADR 0183).
+- Materials can move their vertices: a material type that also implements
+  `IVertexMaterial` has an `offset`, and its `.crmaterial` says how far it
+  moves them, `MaxOffset` (ADR 0183).
+- A `Wind` component: the direction, speed, and gusts those materials sway
+  by (ADR 0183).
 
 ### Changed
+
+- Shaders, materials, and models are imported again the first time a
+  project is opened: their imported files gained fields (ADR 0183).
 
 UI (ADR 0063, controls together):
 

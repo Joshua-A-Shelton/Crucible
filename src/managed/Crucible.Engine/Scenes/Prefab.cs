@@ -165,7 +165,7 @@ internal static class PrefabIds
 internal static class ModelPrefab
 {
     public static readonly uint Kind = Tag.Of("MESH");
-    public const uint KindVersion = 5; // as MeshImporter.KindVersion
+    public const uint KindVersion = 6; // as MeshImporter.KindVersion
     public const ulong RootId = 1;
 
     // The MESH file's MeshNode (src/native/importers/include/crucible/importers/Mesh.h).

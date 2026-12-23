@@ -1,0 +1,21 @@
+{
+  "$guid": "f04e5700-0183-4000-8000-000000000062",
+  "Shader": "f04e5700-0183-4000-8000-000000000060",
+  "Type": "Sway",
+  "MaxOffset": 1,
+  "AlphaMode": "Mask",
+  "AlphaCutoff": 0.5,
+  "DoubleSided": true,
+  "Textures": {
+    "baseColor": "f04e5700-0183-4000-8000-000000000050"
+  },
+  "Values": {
+    "color": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "flutter": 0.05
+  }
+}

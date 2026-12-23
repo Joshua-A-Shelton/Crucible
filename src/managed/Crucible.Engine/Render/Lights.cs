@@ -82,3 +82,18 @@ public partial struct Sky
         SunIntensity = 6;
     }
 }
+
+/// <summary>The wind that materials moving their vertices sway by (ADR 0183). One per world; calm without one.</summary>
+[System.ComponentModel.Category("Rendering"), System.ComponentModel.Description("The wind that grass, leaves, and flags sway in.")]
+[Serialized]
+[Crucible.Scenes.ComponentIcon("wind")]
+public partial struct Wind
+{
+    public Wind()
+    {
+        Direction = Vector3.UnitX;
+        Speed = 3;
+        Gusts = 0.5f;
+        GustLength = 12;
+    }
+}

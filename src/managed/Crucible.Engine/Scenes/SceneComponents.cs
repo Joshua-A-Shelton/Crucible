@@ -91,6 +91,7 @@ internal static class EngineComponents
         Components.Register<Crucible.Render.SpotLight>();
         Components.Register<Crucible.Render.AmbientLight>();
         Components.Register<Crucible.Render.Sky>();
+        Components.Register<Crucible.Render.Wind>();
         Components.Register<Crucible.Audio.AudioSource>();
         Components.RegisterTag<Crucible.Audio.AudioListener>();
         Components.Register<Crucible.Animation.Animator>();
@@ -128,6 +129,7 @@ internal static class EngineComponents
         SavedComponents.Add<Crucible.Render.SpotLight>();
         SavedComponents.Add<Crucible.Render.AmbientLight>();
         SavedComponents.Add<Crucible.Render.Sky>();
+        SavedComponents.Add<Crucible.Render.Wind>();
         SavedComponents.Add<Crucible.Render2D.Sprite>();
         SavedComponents.Add<Crucible.Render2D.PixelCamera>();
         SavedComponents.Add<Crucible.Render2D.SpriteAnimator>();

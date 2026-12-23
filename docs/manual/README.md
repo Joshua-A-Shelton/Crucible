@@ -37,7 +37,7 @@ themselves (see below); the text around them is written by hand.
 - [Scene](reference/scenes.md): EntityName, LocalTransform, Transform2D,
   Saved
 - [Rendering](reference/rendering.md): MeshInstance, MaterialOverride,
-  Camera, PostProcess, Sky, and the lights
+  Camera, PostProcess, Sky, Wind, and the lights
 - [Animation](reference/animation.md): Animator, its sources,
   BoneAttachment
 - [Audio](reference/audio.md): AudioSource, AudioListener

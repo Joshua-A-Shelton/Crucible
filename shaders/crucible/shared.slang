@@ -73,6 +73,14 @@ public struct ViewConstants
     public float bloomStrength;
     public float bloomThreshold;
     public uint bloomLevels; // the bloom chain's levels this frame; 0 for none
+    // The wind (ADR 0183), read through windAt() (crucible.material): its
+    // velocity in meters per second, how far gusts take it from that, how
+    // far it has blown along x and z in gust lengths, and that length.
+    public float3 wind;
+    public float windGusts;
+    public float2 windTravel;
+    public float windGustLength;
+    public float windUnused;
 };
 
 // A world matrix as shaders read it (ADR 0051): its first three columns, so
@@ -118,6 +126,10 @@ public struct DrawConstants
     // A mesh batch's (ADR 0183), whose instances slot holds MeshPlacings and
     // whose transforms is 0: the entity every one of them belongs to.
     public uint entity;
+    public uint unused0; // data starts on 16 bytes
+    public uint unused1;
+    // What its source says to the material, VertexInput's data; else zero.
+    public float4 data;
 };
 
 // One light as shaders read it (ADR 0053), in world space. Directional

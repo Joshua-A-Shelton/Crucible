@@ -332,6 +332,40 @@ internal sealed class MaterialChecks : GameSystem
             shell.Thumbnails.Release(thumbnail);
         }
 
+        // One that moves its vertices (ADR 0183) shows how far; the others don't.
+        File.WriteAllText(Path.Combine(copy, "Assets", "Materials", "Leaves.slang"), """
+            import crucible.material;
+
+            public struct Leaves : IMaterial, IVertexMaterial
+            {
+                public float sway = 0.1;
+                public typealias Shading = ToonShading;
+                public float3 offset(VertexInput input) { return input.wind * sway * input.height; }
+                public SurfaceData surface(SurfaceInput input) { return SurfaceData.defaults(input); }
+                public ToonData shading(SurfaceInput input) { return ToonData.defaults(); }
+            }
+            """);
+        shell.RefreshAssets();
+        AssetId leaves = AssetId.None;
+        foreach (int frame in Until(() => (leaves = database.Find("Materials/Leaves.slang")?.Id ?? AssetId.None) != AssetId.None &&
+                                          database.MaterialTypesOf(leaves).Count == 1))
+        {
+            yield return frame;
+        }
+        File.WriteAllText(Path.Combine(copy, "Assets", "Materials", "Tree.crmaterial"),
+            $$"""{ "$guid": "{{AssetId.New()}}", "Shader": "{{leaves}}", "Type": "Leaves" }""");
+        shell.RefreshAssets();
+        AssetId tree = AssetId.None;
+        foreach (int frame in Until(() => (tree = database.Find("Materials/Tree.crmaterial")?.Id ?? AssetId.None) != AssetId.None))
+        {
+            yield return frame;
+        }
+        shell.InspectedAsset = tree;
+        yield return 2;
+        string[] treeSettings = [.. inspector.Material?.Settings.Select(editor => editor.Field.Name) ?? []];
+        Check(treeSettings.SequenceEqual(["Shader", "Type", "AlphaMode", "AlphaCutoff", "DoubleSided", "MaxOffset"]),
+            "a material that moves its vertices shows its Max Offset", string.Join(", ", treeSettings));
+
         // A material naming no shader says so.
         File.WriteAllText(Path.Combine(copy, "Assets", "Materials", "Empty.crmaterial"), $$"""{ "$guid": "{{AssetId.New()}}" }""");
         shell.RefreshAssets();

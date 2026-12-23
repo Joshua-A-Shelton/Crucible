@@ -32,6 +32,7 @@
 #include <crucible/Result.h>
 #include <crucible/Sky.h>
 #include <crucible/Transform.h>
+#include <crucible/Wind.h>
 
 #include <cstdint>
 #include <string_view>

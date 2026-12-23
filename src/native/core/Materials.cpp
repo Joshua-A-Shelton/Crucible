@@ -92,6 +92,7 @@ struct LoadedMaterial
     // fallback until it's reloaded too (ADR 0072).
     bool mismatched = false;
     bool sprite = false; // a sprite material (ADR 0171)
+    float maxOffset = 0; // the furthest it moves a vertex, in meters (ADR 0183)
     assets::SpriteBlendMode blendMode = assets::SpriteBlendMode::Alpha;
 };
 
@@ -125,6 +126,7 @@ struct Materials
     HashMap<assets::AssetId, GameShader*, AssetIdHash> shaders{MemoryTag::Render};
     HashMap<assets::AssetId, MaterialHandle, AssetIdHash> byAsset{MemoryTag::Render};
     MaterialHandle fallback{};
+    uint32_t moving = 0; // loaded materials with a maxOffset
 };
 
 Materials state;
@@ -226,7 +228,7 @@ void destroyPipelines(MaterialPipelines& pipelines)
         state.device->destroy(pipelines.forward);
     }
     for (slag::Pipeline* pipeline : {pipelines.shadow, pipelines.transparent, pipelines.outline, pipelines.sprite,
-                                     pipelines.spritePixel, pipelines.spritePick})
+                                     pipelines.spritePixel, pipelines.spritePick, pipelines.pick})
     {
         if (pipeline != nullptr)
         {
@@ -248,18 +250,22 @@ bool isZero(const assets::AssetId& id)
     return true;
 }
 
-// A pipeline from a loaded game shader's entry points.
+// A pipeline from a loaded game shader's entry points; depth only without a
+// pixel shader.
 Result<slag::Pipeline*> createGamePipeline(const ShaderFile& file, const char* vertexEntry, const char* pixelEntry,
                                            slag::GraphicsPipelineDesc desc)
 {
     const int32_t vertex = findShaderEntry(file, vertexEntry);
-    const int32_t pixel = findShaderEntry(file, pixelEntry);
-    if (vertex < 0 || pixel < 0)
+    const int32_t pixel = pixelEntry != nullptr ? findShaderEntry(file, pixelEntry) : -1;
+    if (vertex < 0 || (pixelEntry != nullptr && pixel < 0))
     {
         return Status::InvalidData;
     }
     shaderStage(file, static_cast<uint32_t>(vertex), desc.vertex);
-    shaderStage(file, static_cast<uint32_t>(pixel), desc.pixel);
+    if (pixel >= 0)
+    {
+        shaderStage(file, static_cast<uint32_t>(pixel), desc.pixel);
+    }
     slag::Result<slag::Pipeline*> pipeline = state.device->createGraphicsPipeline(desc);
     if (!pipeline)
     {
@@ -270,7 +276,7 @@ Result<slag::Pipeline*> createGamePipeline(const ShaderFile& file, const char* v
 
 // The name of material type `type` in a game shader's MTYP section, or empty.
 std::string_view typeName(const GameShader& shader, uint32_t type, uint32_t* size = nullptr,
-                          assets::MaterialKind* kind = nullptr)
+                          assets::MaterialKind* kind = nullptr, bool* movesVertices = nullptr)
 {
     const Vector<uint8_t>& types = shader.types;
     uint32_t count = 0;
@@ -297,6 +303,10 @@ std::string_view typeName(const GameShader& shader, uint32_t type, uint32_t* siz
     {
         *kind = info.kind;
     }
+    if (movesVertices != nullptr)
+    {
+        *movesVertices = info.movesVertices != 0;
+    }
     return {reinterpret_cast<const char*>(types.data()) + info.nameOffset, info.nameLength};
 }
 
@@ -309,7 +319,8 @@ constexpr float shadowDepthBias = 2.0f;
 constexpr float shadowSlopeBias = 2.0f;
 
 // A pipeline from the material's own entry points: a game shader's
-// `materialVertex` and `<Type>_<suffix>`, or default.slang's
+// `materialVertex` (or `<Type>_vertex`, for a type that moves its vertices)
+// and `<Type>_<suffix>` (none: depth only), or default.slang's
 // `materialVertex` and `engineEntry`.
 Result<slag::Pipeline*> materialPipeline(const PipelineKey& key, const char* suffix, const char* engineEntry,
                                          const slag::GraphicsPipelineDesc& desc)
@@ -323,13 +334,18 @@ Result<slag::Pipeline*> materialPipeline(const PipelineKey& key, const char* suf
     {
         return Status::InvalidData;
     }
-    const std::string_view name = typeName(**found, key.type);
-    char entry[256];
-    std::snprintf(entry, sizeof(entry), "%.*s_%s", static_cast<int>(name.size()), name.data(), suffix);
-    return createGamePipeline(*(*found)->file, "materialVertex", entry, desc);
+    bool moves = false;
+    const std::string_view name = typeName(**found, key.type, nullptr, nullptr, &moves);
+    char entry[256], vertex[256];
+    std::snprintf(entry, sizeof(entry), "%.*s_%s", static_cast<int>(name.size()), name.data(),
+                  suffix != nullptr ? suffix : "");
+    std::snprintf(vertex, sizeof(vertex), "%.*s_vertex", static_cast<int>(name.size()), name.data());
+    return createGamePipeline(*(*found)->file, moves ? vertex : "materialVertex", suffix != nullptr ? entry : nullptr,
+                              desc);
 }
 
-// The material's outline entries: `outlineVertex` and `<Type>_outline`, or
+// The material's outline entries: `outlineVertex` (or
+// `<Type>_outlineVertex`) and `<Type>_outline`, or
 // default.slang's `outlineVertex` and `engineEntry`.
 Result<slag::Pipeline*> materialOutlinePipeline(const PipelineKey& key, const char* engineEntry,
                                                 const slag::GraphicsPipelineDesc& desc)
@@ -343,10 +359,20 @@ Result<slag::Pipeline*> materialOutlinePipeline(const PipelineKey& key, const ch
     {
         return Status::InvalidData;
     }
-    const std::string_view name = typeName(**found, key.type);
-    char entry[256];
+    bool moves = false;
+    const std::string_view name = typeName(**found, key.type, nullptr, nullptr, &moves);
+    char entry[256], vertex[256];
     std::snprintf(entry, sizeof(entry), "%.*s_outline", static_cast<int>(name.size()), name.data());
-    return createGamePipeline(*(*found)->file, "outlineVertex", entry, desc);
+    std::snprintf(vertex, sizeof(vertex), "%.*s_outlineVertex", static_cast<int>(name.size()), name.data());
+    return createGamePipeline(*(*found)->file, moves ? vertex : "outlineVertex", entry, desc);
+}
+
+// Whether the material moves its vertices (ADR 0183).
+bool movesVertices(const PipelineKey& key)
+{
+    GameShader* const* found = isZero(key.shader) ? nullptr : state.shaders.find(key.shader);
+    bool moves = false;
+    return found != nullptr && !typeName(**found, key.type, nullptr, nullptr, &moves).empty() && moves;
 }
 
 // Positions only: opaque materials' depth (ADR 0051).
@@ -442,14 +468,19 @@ Result<void> createPipelines(const PipelineKey& key, MaterialPipelines& out)
                                             .depthStencil = shadowDepth,
                                             .depthStencilFormat = shadows,
                                             .debugName = "Shadows"};
+    // One that moves its vertices can't share the positions-only pipeline.
+    const bool moves = movesVertices(key);
+    auto depthOnly = [&](const slag::GraphicsPipelineDesc& desc) {
+        return moves ? materialPipeline(key, nullptr, nullptr, desc) : positionsPipeline(desc);
+    };
     Status failed = Status::Ok;
     bool made = true;
     switch (key.alphaMode)
     {
     case AlphaMode::Opaque:
-        made = keep(positionsPipeline(prepass), out.depth, failed) &&
+        made = keep(depthOnly(prepass), out.depth, failed) &&
                keep(materialPipeline(key, "forward", pbr ? "pbrPixel" : "toonPixel", forward), out.forward, failed) &&
-               (shadows == slag::PixelFormat::Undefined || keep(positionsPipeline(shadow), out.shadow, failed));
+               (shadows == slag::PixelFormat::Undefined || keep(depthOnly(shadow), out.shadow, failed));
         break;
     case AlphaMode::Mask:
     {
@@ -484,6 +515,22 @@ Result<void> createPipelines(const PipelineKey& key, MaterialPipelines& out)
             out.transparent, failed);
         break;
     }
+    }
+    if (made && moves && key.alphaMode != AlphaMode::Blend)
+    {
+        // The Pick step's, as the editor's own (RenderSteps.cpp).
+        const std::string_view name = typeName(**state.shaders.find(key.shader), key.type);
+        char vertex[256], pixel[256];
+        std::snprintf(vertex, sizeof(vertex), "%.*s_pickVertex", static_cast<int>(name.size()), name.data());
+        std::snprintf(pixel, sizeof(pixel), "%.*s_pick", static_cast<int>(name.size()), name.data());
+        const slag::PixelFormat pickFormats[] = {slag::PixelFormat::R32Uint, slag::PixelFormat::R32Float};
+        const slag::GraphicsPipelineDesc picks{
+            .depthStencil = {.depthTest = true, .depthWrite = true, .depthCompareOp = slag::CompareOp::GreaterEqual},
+            .colorFormats = pickFormats,
+            .depthStencilFormat = sceneDepthFormat,
+            .debugName = "Pick"};
+        made =
+            keep(createGamePipeline(*(*state.shaders.find(key.shader))->file, vertex, pixel, picks), out.pick, failed);
     }
     // Inverted-hull outlines (ADR 0055): front faces culled, so only the
     // pushed-out back faces show around the mesh; depth written, so what's
@@ -610,6 +657,7 @@ MaterialHandle add(LoadedMaterial* material)
 
 void releaseMaterial(LoadedMaterial* material)
 {
+    state.moving -= material->maxOffset > 0 ? 1 : 0;
     freeRange(material->offset, material->size);
     for (TextureHandle texture : material->textures)
     {
@@ -777,6 +825,11 @@ Result<MaterialHandle> createMaterial(const MaterialInfo& info, std::span<const 
         }
         std::memcpy(target + texture.offset, &slot, sizeof(slot));
     }
+    if (movesVertices(key) && info.maxOffset > 0)
+    {
+        material->maxOffset = info.maxOffset;
+        ++state.moving;
+    }
     return add(material);
 }
 
@@ -793,6 +846,17 @@ void destroyMaterial(MaterialHandle handle)
         ++state.slots[handle.index].generation;
         state.freeSlots.pushBack(handle.index);
     }
+}
+
+float materialMaxOffset(MaterialHandle handle)
+{
+    const LoadedMaterial* material = find(handle);
+    return material != nullptr && !material->mismatched ? material->maxOffset : 0.0f;
+}
+
+bool anyMaterialMoves()
+{
+    return state.moving > 0;
 }
 
 bool isMaterialReady(MaterialHandle handle)

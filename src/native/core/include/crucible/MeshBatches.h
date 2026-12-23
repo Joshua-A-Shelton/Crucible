@@ -76,11 +76,12 @@ struct MeshBatch
     InstanceBlock block;
     uint32_t first = 0; // the run of the block's placings to draw
     uint32_t count = 0;
-    Vector3 boundsMin{}; // of every copy drawn, in world space
+    Vector3 boundsMin{}; // of every copy drawn at rest, in world space; the material's MaxOffset is added
     Vector3 boundsMax{};
     float largestScale = 1;    // of the copies: sizes the level of detail's error
     bool castsShadows = false; // into the sun's shadows
     uint32_t entity = 0;       // the index of the entity picking it selects (ecs::indexOf)
+    Vector4 data{};            // for materials that move their vertices: VertexInput's data
 };
 
 // The view being gathered for, as a source sees it.
