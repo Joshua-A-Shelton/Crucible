@@ -3005,3 +3005,13 @@ ADR 0183. Settled by the owner (2026-12-23), before building.
 | Added while building (placeholders): `crucible/MeshBatches.h`; `MeshPlacing`, `MeshPlacingDesc`, `placing()`; `MeshBatchGather`, `addMeshBatch`, `addMeshBatchSource`, `removeMeshBatchSource`; `createInstanceBlock`, `destroyInstanceBlock`; `MeshBatch`'s `block`, `first`, `count`, `boundsMin`, `boundsMax`, `largestScale`, `castsShadows`, `entity` | Core C++ API | What a plugin calls to draw mesh batches |
 | Added while building (placeholders): `MeshBatch`'s `data`; `MaterialTypes.Type.MovesVertices`; `MaterialImporter.DefaultMaxOffset` | Core C++ and engine C# API | A batch's four numbers for its material; whether a type implements `IVertexMaterial`; the 0.5 m a file leaves out |
 | Added while building (placeholders): `make_forest.py`; `ForestModels`; the game arguments `densities`, `frames`, `warmup`, `seed`, `capture`, `report`; `forest-bench.json`, `forest-bench.txt`; `tests/packaging/forest_bench.cmake`; the material type `Sway` and its `color`, `baseColor`, `bend`, `flutter`; the tests `samples.forest-bench-warm`, `samples.forest-bench` | Sample, its runner and tests | What makes, runs, and checks ForestBench, as PhysicsBench's |
+
+## Hierarchy search (2026-12-23)
+
+ADR 0184. Placeholders until the owner settles them.
+
+| Name | What it names | What it is |
+|---|---|---|
+| "Search" (the field's hint), "Clear the search", "No matches", "Nothing in this scene is named ... or has a component that is." | UI text | The Hierarchy's search |
+| `HierarchyPanel.Search` | Editor C# API | Its text field |
+| `search`, `search-hint`, `search-clear`, `holds-match` | Style classes | The field, its hint and clear button, and a parent shown only for what it holds |

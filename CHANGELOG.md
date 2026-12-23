@@ -19,6 +19,7 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 - Materials can move their vertices: a material type that also implements
   `IVertexMaterial` has an `offset`, and its `.crmaterial` says how far it
   moves them, `MaxOffset` (ADR 0183).
+- The Hierarchy has a search field, over names and components (ADR 0184).
 - A `Wind` component: the direction, speed, and gusts those materials sway
   by (ADR 0183).
 

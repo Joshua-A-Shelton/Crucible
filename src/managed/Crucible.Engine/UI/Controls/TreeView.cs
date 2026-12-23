@@ -204,7 +204,7 @@ public class TreeView : UIElement
     private readonly DropIndicator _indicator = new();
     private readonly List<(ulong Node, int Depth, bool HasChildren)> _rows = [];
     private readonly Dictionary<ulong, int> _indexOf = [];
-    private readonly HashSet<ulong> _expanded = [];
+    private HashSet<ulong> _expanded = [];
     private ulong? _selected; // the active node, the last of _selection
     private readonly List<ulong> _selection = [];
     private readonly HashSet<ulong> _selectionSet = [];
@@ -340,6 +340,17 @@ public class TreeView : UIElement
         {
             Refresh();
         }
+    }
+
+    /// <summary>
+    /// Which nodes are expanded, to swap for others and back: a search opens
+    /// what holds its matches, and leaves the folds as they were. Setting it
+    /// doesn't refresh.
+    /// </summary>
+    internal HashSet<ulong> ExpandedNodes
+    {
+        get => _expanded;
+        set => _expanded = value;
     }
 
     /// <summary>Reads the nodes again from <see cref="ChildrenOf"/>; every row is bound again.</summary>

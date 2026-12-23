@@ -201,6 +201,14 @@ The wind that materials moving their vertices sway by: grass, leaves,
 flags. It does nothing by itself; a material has to read it (the manual's
 chapter 11, "Materials that move their vertices").
 
+**Why it's on an entity.** A scene is only entities and their components,
+so anything saved with one is a component on some entity, `Sky` and
+`PostProcess` included. Where that entity stands doesn't matter, and `Wind`
+can sit on one that's there for something else, like the sun. No system
+runs it: each frame the renderer finds it, works out where the gusts have
+got to, and gives the result to every shader. Physics and game code don't
+feel it; a game that wants wind to push things reads the component.
+
 `Direction` is where it blows **toward**, in world space. Its length
 doesn't matter, and zero is calm. Rotating the entity does nothing.
 `Speed` is in meters per second: about 3 is a breeze, 10 a strong wind.
@@ -209,8 +217,10 @@ doesn't matter, and zero is calm. Rotating the entity does nothing.
 it, about `GustLength` meters from one to the next, so a field ripples
 instead of moving all at once. `Gusts` is how far they rise and fall
 around `Speed`: 0 is steady, 1 goes from nothing to twice the speed.
-Changing any of it while the game runs is smooth: a new speed changes how
-fast the gusts travel from then on, not where they are.
+Changing any of it while the game runs is smooth: the wind eases to what
+you set over about a second, so nothing jumps. A `Wind` that appears, as
+when a scene opens, blows at full strength at once, and one that's removed
+stops at once: to calm it smoothly, set `Speed` to 0.
 
 One per world: with several, the one with the lowest entity index is
 used. Without one, it's calm.

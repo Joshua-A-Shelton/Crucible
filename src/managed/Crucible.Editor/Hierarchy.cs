@@ -12,7 +12,10 @@ namespace Crucible.Editor;
 /// a row onto another reparents or reorders it; a right-click opens a menu
 /// (Create Empty, Rename, Duplicate, Delete). Each entity is labeled by its
 /// <see cref="EntityName"/>, else its prefab's name, else its main
-/// component. It's read again a frame after the scene changes.
+/// component. It's read again a frame after the scene changes. Typing in the
+/// search field above it shows only the entities whose name or a component's
+/// matches, under their parents, which are quieter; clearing it (Escape)
+/// brings the rest back, folded as before, at what's selected.
 /// </summary>
 public sealed class HierarchyPanel : EditorPanel
 {
@@ -25,6 +28,15 @@ public sealed class HierarchyPanel : EditorPanel
     private readonly Label _emptyTitle = new() { HorizontalAlignment = HorizontalAlignment.Center };
     private readonly Label _emptyHint = new() { Wrap = true, HorizontalAlignment = HorizontalAlignment.Center };
     private bool _syncing;
+    private const int ScancodeReturn = 40, ScancodeEscape = 41, ScancodeDown = 81, ScancodeKeypadEnter = 88; // SDL's
+    private readonly Label _searchHint = new("Search") { VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+    private readonly Button _clearSearch;
+    private string _query = "";
+    private string? _scenePath;
+    // While searching: what matches, that and what holds it, and the folds to put back.
+    private readonly HashSet<ulong> _matches = [];
+    private readonly HashSet<ulong> _found = [];
+    private HashSet<ulong>? _foldsBefore;
 
     internal HierarchyPanel(Shell shell) : base("Hierarchy", "Hierarchy")
     {
@@ -43,7 +55,34 @@ public sealed class HierarchyPanel : EditorPanel
         Tree.Dropped += (_, drop) => Move(drop);
         Tree.DragOut = DragOut;
         Tree.ContextRequested += (_, node, at) => ShowMenu(node, at);
-        AddChild(Tree);
+        Search = new TextField();
+        Search.TextChanged += _ => SearchChanged();
+        Search.KeyDown += (_, e) => SearchKey(e);
+        _clearSearch = new Button
+        {
+            Content = EditorIcons.Icon("x"),
+            ToolTip = "Clear the search",
+            HorizontalAlignment = HorizontalAlignment.End,
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Visibility.Collapsed,
+        };
+        _clearSearch.Classes.Add("search-clear");
+        _clearSearch.Clicked += _ => ClearSearch();
+        _searchHint.Classes.Add("search-hint");
+        Grid search = new();
+        search.Classes.Add("search");
+        search.Rows.Add(GridLength.Auto); // the field's height
+        search.Add(Search);
+        search.Add(_searchHint);
+        search.Add(_clearSearch);
+        Grid rows = new();
+        rows.Add(Tree);
+        rows.Add(_empty);
+        DockPanel body = new();
+        DockPanel.SetDock(search, Dock.Top);
+        body.Add(search);
+        body.Add(rows);
+        AddChild(body);
         _empty.Classes.Add("empty-state");
         _emptyIcon.Classes.Add("empty-icon");
         _emptyTitle.Classes.Add("placeholder");
@@ -51,7 +90,6 @@ public sealed class HierarchyPanel : EditorPanel
         _empty.Add(_emptyIcon);
         _empty.Add(_emptyTitle);
         _empty.Add(_emptyHint);
-        AddChild(_empty);
         AllowDrop = true;
     }
 
@@ -61,9 +99,24 @@ public sealed class HierarchyPanel : EditorPanel
         TitleDetail = name;
         HasUnsavedChanges = unsaved;
         TitleToolTip = path ?? "Not saved yet";
+        if (path != _scenePath)
+        {
+            _scenePath = path;
+            ClearSearch(); // another scene's
+        }
     }
 
     public TreeView Tree { get; }
+
+    /// <summary>The search field above the tree.</summary>
+    public TextField Search { get; }
+
+    /// <summary>Whether the tree shows only what a search found.</summary>
+    internal bool IsSearching => _query.Length > 0;
+
+    /// <summary>The entities the search matches, in the tree's order; not the parents shown to hold them.</summary>
+    internal IEnumerable<Entity> Matches =>
+        Enumerable.Range(0, Tree.RowCount).Select(Tree.RowNode).Where(_matches.Contains).Select(EntityOf);
 
     protected override void OnAttached(UIRoot root)
     {
@@ -92,6 +145,10 @@ public sealed class HierarchyPanel : EditorPanel
         }
         _stale = false;
         _syncing = true;
+        if (IsSearching)
+        {
+            FindMatches();
+        }
         Tree.Refresh();
         Tree.SetSelection(_shell.Selection.All.Select(entity => entity.Value));
         _syncing = false;
@@ -109,6 +166,13 @@ public sealed class HierarchyPanel : EditorPanel
         {
             return;
         }
+        if (project && IsSearching)
+        {
+            _emptyIcon.Glyph = EditorIcons.Glyph("search");
+            _emptyTitle.Text = "No matches";
+            _emptyHint.Text = $"Nothing in this scene is named \"{_query}\" or has a component that is.";
+            return;
+        }
         _emptyIcon.Glyph = EditorIcons.Glyph(project ? "box" : "folder-open");
         _emptyTitle.Text = project ? "This scene is empty" : "No project open";
         _emptyHint.Text = project
@@ -122,6 +186,10 @@ public sealed class HierarchyPanel : EditorPanel
     /// <summary>Starts renaming an entity's row, showing it first.</summary>
     internal bool BeginRename(Entity entity)
     {
+        if (IsSearching && !_found.Contains(entity.Value))
+        {
+            ClearSearch(); // hidden by it
+        }
         Reveal(entity);
         return Tree.BeginRename(entity.Value);
     }
@@ -168,7 +236,107 @@ public sealed class HierarchyPanel : EditorPanel
         Tree.ScrollIntoView(entity.Value);
     }
 
+    private void SearchChanged()
+    {
+        string query = Search.Text.Trim();
+        _searchHint.Visibility = Search.Text.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
+        _clearSearch.Visibility = Search.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (query == _query)
+        {
+            return;
+        }
+        _query = query;
+        _found.Clear(); // everything holding a match opens again
+        if (IsSearching)
+        {
+            _foldsBefore ??= Tree.ExpandedNodes;
+            Tree.ExpandedNodes = [];
+        }
+        else if (_foldsBefore is { } folds)
+        {
+            Tree.ExpandedNodes = folds;
+            _foldsBefore = null;
+        }
+        _stale = true;
+        Update();
+        if (!IsSearching && _shell.HasWorld && _shell.World.IsAlive(_shell.Selection.Selected))
+        {
+            Reveal(_shell.Selection.Selected); // what was looked for, where it lives
+        }
+    }
+
+    internal void ClearSearch() => Search.Text = "";
+
+    // Down goes into the tree, Enter to the first match, and Escape clears.
+    private void SearchKey(KeyEvent e)
+    {
+        if (e.Scancode is ScancodeReturn or ScancodeKeypadEnter or ScancodeDown)
+        {
+            if (IsSearching)
+            {
+                e.Handled = Matches.FirstOrDefault() is { IsNull: false } first && Tree.FocusNode(first.Value);
+            }
+            else if (e.Scancode == ScancodeDown && Tree.RowCount > 0)
+            {
+                e.Handled = Tree.FocusNode(Tree.RowNode(0));
+            }
+        }
+        else if (e.Scancode == ScancodeEscape && Search.Text.Length > 0)
+        {
+            e.Handled = true;
+            ClearSearch();
+        }
+    }
+
+    // What the search shows: entities whose label, or the name of one of
+    // their components (as it's written, or as the Inspector shows it),
+    // has the text in it; and what holds them, expanded the first time.
+    private void FindMatches()
+    {
+        _matches.Clear();
+        HashSet<ulong> before = [.. _found];
+        _found.Clear();
+        if (!_shell.HasWorld)
+        {
+            return;
+        }
+        World world = _shell.World;
+        ComponentId[] components = [.. SavedComponents.All()
+            .Where(saved => !Shell.IsPlainComponent(saved.Type) && (Has(saved.Type.Name) || Has(InspectorPanel.Pretty(saved.Type.Name))))
+            .Select(saved => saved.Id)];
+        Stack<Entity> pending = new(RootOrder.RootsOf(world));
+        while (pending.TryPop(out Entity entity))
+        {
+            foreach (Entity child in SceneIds.ChildrenOf(world, entity))
+            {
+                pending.Push(child);
+            }
+            if (!Has(_shell.LabelOf(entity)) && !Array.Exists(components, id => world.Has(entity, id)))
+            {
+                continue;
+            }
+            _matches.Add(entity.Value);
+            _found.Add(entity.Value);
+            for (Entity parent = world.ParentOf(entity); !parent.IsNull; parent = world.ParentOf(parent))
+            {
+                _found.Add(parent.Value);
+                if (!before.Contains(parent.Value))
+                {
+                    Tree.ExpandedNodes.Add(parent.Value);
+                }
+            }
+        }
+
+        bool Has(string text) => text.Contains(_query, StringComparison.OrdinalIgnoreCase);
+    }
+
     private IReadOnlyList<ulong> ChildrenOf(ulong? node)
+    {
+        IReadOnlyList<ulong> children = EveryChildOf(node);
+        return IsSearching ? [.. children.Where(_found.Contains)] : children;
+    }
+
+    private IReadOnlyList<ulong> EveryChildOf(ulong? node)
     {
         if (!_shell.HasWorld)
         {
@@ -187,6 +355,7 @@ public sealed class HierarchyPanel : EditorPanel
     {
         Entity entity = EntityOf(row.Node);
         row.Text = _shell.HasWorld ? _shell.LabelOf(entity) : "";
+        row.Classes.Set("holds-match", IsSearching && !_matches.Contains(row.Node));
         // Its icon, and a prefab instance's mark (ADR 0131).
         row.Icon.IconFont = EditorIcons.Font;
         string icon = _shell.HasWorld ? _shell.IconOf(entity) : "";

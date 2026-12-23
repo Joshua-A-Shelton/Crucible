@@ -334,6 +334,13 @@ Revisit or address at some point:
     for every light and need no maps.
   When: a lantern-lit scene in the vertical slice looks wrong. → 0054, 0183
 
+- Positionless things as entities (`Sky`, `Wind`, the ambient lights):
+  kept on entities for now (the owner, 2026-12-23), though it feels a
+  little odd. If it keeps bothering: a section of their own in the
+  Hierarchy, with a warning when a scene has two of what it uses one of;
+  settings in the scene file; or an environment asset scenes point to,
+  which day and night or shared moods would want anyway. → 0183
+
 - Cutting grass (ADR 0183, "Cutting, for later"), marked by the owner to
   come back to (2026-12-23), not in the foliage plugin's first round: a
   sweep cuts plants flat, the ground remembers it, and the game hears what

@@ -22,7 +22,7 @@ namespace Crucible.Editor;
 [System(Phases.RenderPrepare)]
 internal sealed class HierarchyChecks : GameSystem
 {
-    private const int ScancodeReturn = 40, ScancodeF2 = 59;
+    private const int ScancodeReturn = 40, ScancodeEscape = 41, ScancodeF2 = 59;
 
     private IEnumerator<int>? _script;
     private int _wait;
@@ -224,6 +224,68 @@ internal sealed class HierarchyChecks : GameSystem
         shell.Cut(child);
         yield return 2;
         Check(!world.IsAlive(child) && shell.CanPaste() && HouseCount(shell, tree) == houses, "Cut removes it, keeping it to paste");
+
+        // Searching: by name or component, whatever holds a match shown and opened, the rest hidden.
+        shell.Selection.Clear();
+        yield return 2;
+        int rows = tree.RowCount;
+        string[] Shown() => [.. Enumerable.Range(0, tree.RowCount).Select(i => shell.LabelOf(EntityOf(tree.RowNode(i))))];
+        ViewportChecks.Click(root, ViewportChecks.Center(hierarchy.Search));
+        Type(root, "HOUS");
+        yield return 2;
+        int found = hierarchy.Matches.Count(); // those in folded parents too
+        Check(found >= houses && tree.RowCount == found && Shown().All(label => label == "House"), "typing shows the matches alone", string.Join(",", Shown()));
+        Send(root, KeyDown(ScancodeReturn, Keycode.Return));
+        yield return 2;
+        Check(shell.LabelOf(shell.Selection.Selected) == "House", "Enter selects the first");
+        shell.Commands.Find("Edit.SelectAll")!.Execute();
+        Check(shell.Selection.All.Count == found && shell.Selection.All.All(entity => shell.LabelOf(entity) == "House"),
+            "Select All selects the matches, not what's hidden", shell.Selection.All.Count.ToString());
+        shell.Selection.Clear();
+        hierarchy.Search.Text = "directional light";
+        yield return 2;
+        Check(tree.RowCount > 0 && hierarchy.Matches.Any() && hierarchy.Matches.All(entity =>
+                world.Has(entity, Components.Of<Crucible.Render.DirectionalLight>())),
+            "a component's name finds what has it", string.Join(",", Shown()));
+
+        // One inside another: its parent is shown, opened, and quieter, and folded again after.
+        Entity holder = shell.CreateEmpty(Entity.Null);
+        Entity held = shell.CreateEmpty(holder);
+        shell.Rename(holder, "Holder");
+        shell.Rename(held, "Needle");
+        shell.Selection.Clear();
+        tree.SetExpanded(holder.Value, false);
+        hierarchy.Search.Text = "needle";
+        yield return 2;
+        Check(Shown().SequenceEqual(["Holder", "Needle"]) && tree.RowDepth(1) == 1, "a match shows under its parent", string.Join(",", Shown()));
+        Check(tree.RowOf(holder.Value)!.Classes.Contains("holds-match") && !tree.RowOf(held.Value)!.Classes.Contains("holds-match"),
+            "the parent is quieter");
+        ViewportChecks.Save(shell.Main.Surface, Path.ChangeExtension(_capture, "search.png"));
+        yield return 2;
+        tree.SetExpanded(holder.Value, false);
+        shell.Rename(holder, "Holds");
+        yield return 2;
+        Check(Shown().SequenceEqual(["Holds"]), "folding one lasts while searching", string.Join(",", Shown()));
+        hierarchy.Search.Text = "nothing at all";
+        yield return 2;
+        Check(tree.RowCount == 0 && hierarchy.EmptyTitle == "No matches", "no matches says so", hierarchy.EmptyTitle ?? "none");
+        hierarchy.Search.Focus();
+        Send(root, KeyDown(ScancodeEscape, Keycode.Escape));
+        yield return 2;
+        Check(hierarchy.Search.Text == "" && tree.RowCount == rows + 1 && !tree.IsExpanded(holder.Value),
+            "Escape brings the rest back, folded as before", $"{tree.RowCount} of {rows + 1}");
+        hierarchy.Search.Text = "needle";
+        yield return 1;
+        shell.Selection.Selected = held;
+        hierarchy.ClearSearch();
+        yield return 2;
+        Check(tree.IndexOf(held.Value) >= 0 && tree.SelectedNode == held.Value, "clearing it shows the selection where it lives");
+        hierarchy.Search.Text = "house";
+        yield return 2;
+        Check(hierarchy.BeginRename(held) && !hierarchy.IsSearching, "renaming what a search hides clears it");
+        Send(root, KeyDown(ScancodeEscape, Keycode.Escape));
+        shell.Delete(holder);
+        yield return 2;
 
         // A handle drag's moves undo as one.
         shell.Selection.Selected = house;

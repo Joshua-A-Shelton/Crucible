@@ -374,18 +374,45 @@ TEST_SUITE("gpu")
             CHECK(view.windTravel.x - start == doctest::Approx(2));
             ecs::get<render::Wind>(*scene.world, entity)->speed = 60;
             CHECK(at(11).windTravel.x == doctest::Approx(view.windTravel.x)); // the same moment, the same place
-            CHECK(at(11.1f).windTravel.x - start == doctest::Approx(4).epsilon(0.001));
-            for (int second = 12; second < 120; ++second)
+            // The wind itself turns, rises, and changes its gusts without a
+            // jump, starting gently, and gets there.
+            const float before = view.windTravel.x;
+            ecs::get<render::Wind>(*scene.world, entity)->direction = {0, 0, 1};
+            ecs::get<render::Wind>(*scene.world, entity)->gusts = 0;
+            ecs::get<render::Wind>(*scene.world, entity)->gustLength = 6;
+            float step = 0;
+            for (int i = 1; i <= 120; ++i)
+            {
+                const render::ViewConstants next = at(11 + static_cast<float>(i) / 60);
+                const Vector3 change = next.wind - view.wind;
+                step = std::max(step, std::sqrt(dot(change, change)));
+                if (i == 1)
+                {
+                    CHECK(step < 0.5f); // of the 60.3 there are to go
+                }
+                CHECK(std::abs(next.windGusts - view.windGusts) < 0.03f);
+                CHECK(std::abs(next.windGustLength - view.windGustLength) < 0.1f);
+                view = next;
+            }
+            CHECK(step < 2);
+            CHECK(view.wind.z == doctest::Approx(60).epsilon(0.01));
+            CHECK(view.wind.x == doctest::Approx(0).epsilon(0.1));
+            CHECK(view.windGusts < 0.01f);
+            CHECK(view.windGustLength == doctest::Approx(6).epsilon(0.01));
+            CHECK(view.windTravel.x - before < 1);
+            for (int second = 14; second < 120; ++second)
             {
                 view = at(static_cast<float>(second));
                 CHECK(view.windTravel.x >= 0);
                 CHECK(view.windTravel.x < 256);
+                CHECK(view.windTravel.y >= 0);
+                CHECK(view.windTravel.y < 256);
             }
             ecs::get<render::Wind>(*scene.world, entity)->direction = {};
-            CHECK(at(130).wind.x == 0);
+            CHECK(std::abs(at(130).wind.z) < 0.001f);
             ecs::destroyEntity(*scene.world, entity);
             view = at(131);
-            CHECK(view.wind.x == 0);
+            CHECK(view.wind.z == 0);
             CHECK(view.windGustLength > 0); // divided by
             render::destroyLightState(lights);
         });

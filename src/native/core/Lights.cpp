@@ -158,6 +158,16 @@ bool lowestEntity(ecs::World& world, T& out)
     return best.entity != UINT32_MAX;
 }
 
+struct WindNow
+{
+    Vector3 velocity{};
+    float gusts = 0;
+    float gustLength = 1;
+};
+
+// Each step of the chase is this long: a change is nearly all there in a second.
+constexpr float windEaseSeconds = 0.25f;
+
 } // namespace
 
 struct LightState
@@ -170,6 +180,11 @@ struct LightState
     // up frame by frame, so changing its speed doesn't make the gusts jump.
     Vector2 windTravel{};
     float windTime = 0;
+    // The wind as it blows, and what it follows: a change to the component
+    // is chased by one, chased by the other, so things sway to where it puts
+    // them instead of jumping, and start gently.
+    std::array<WindNow, 2> wind{};
+    bool windBlows = false; // there was a Wind last frame
 };
 
 // The wind (ADR 0183) into the view's constants.
@@ -236,20 +251,33 @@ void gatherWind(LightState& state, ecs::World* world, ViewConstants& view)
     view.windGusts = 0;
     view.windGustLength = 1;
     Wind wind{};
-    if (world != nullptr && lowestEntity(*world, wind))
+    const bool blows = world != nullptr && lowestEntity(*world, wind);
+    if (blows)
     {
         const float length = std::sqrt(dot(wind.direction, wind.direction));
+        WindNow set{.gusts = std::clamp(wind.gusts, 0.0f, 1.0f), .gustLength = std::max(wind.gustLength, 0.1f)};
         if (length > 1e-6f)
         {
-            view.wind = wind.direction * (wind.speed / length);
+            set.velocity = wind.direction * (wind.speed / length);
         }
-        view.windGusts = std::clamp(wind.gusts, 0.0f, 1.0f);
-        view.windGustLength = std::max(wind.gustLength, 0.1f);
+        // One that just appeared, as a scene opens, blows at once.
+        const float share = state.windBlows ? 1 - std::exp(-elapsed / windEaseSeconds) : 1;
+        for (WindNow& now : state.wind)
+        {
+            now.velocity = now.velocity + (set.velocity - now.velocity) * share;
+            now.gusts += (set.gusts - now.gusts) * share;
+            now.gustLength += (set.gustLength - now.gustLength) * share;
+            set = now;
+        }
+        view.wind = set.velocity;
+        view.windGusts = set.gusts;
+        view.windGustLength = set.gustLength;
         state.windTravel.x += view.wind.x * elapsed / view.windGustLength;
         state.windTravel.y += view.wind.z * elapsed / view.windGustLength;
         state.windTravel.x -= std::floor(state.windTravel.x / windPeriod) * windPeriod;
         state.windTravel.y -= std::floor(state.windTravel.y / windPeriod) * windPeriod;
     }
+    state.windBlows = blows;
     view.windTravel = state.windTravel;
 }
 

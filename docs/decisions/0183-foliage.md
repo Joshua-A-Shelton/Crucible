@@ -408,7 +408,9 @@ way between runs.
   owner's choice): rotating the entity does nothing.
 - **Gusts are smooth noise carried along by the wind.** How far they've
   travelled is added up each frame rather than multiplied from the time, so
-  a new speed doesn't make them jump. It wraps every 256 gust lengths, where
+  a new speed doesn't make them jump. The wind itself eases to a change over
+  about a second: at first a new speed snapped the trees' lean, which the
+  owner saw on trying it. The travel wraps every 256 gust lengths, where
   the noise repeats.
 - **An entity's random numbers** come from its index, so they stay the same
   while it lives but not between runs. A batch's placings store theirs.

@@ -84,7 +84,10 @@ internal sealed partial class Shell
             Shortcut = new Shortcut(KeyModifiers.None, Keycode.Delete),
         });
         // The top-level entities: a click picks those, and what's under them goes with them (ADR 0149).
-        Commands.Add(new Command("Edit.SelectAll", "Select All", () => Selection.Set(RootOrder.RootsOf(World)), () => _context.HasWorld)
+        // During a search of the Hierarchy, what it found: never the rest, which is out of sight.
+        Commands.Add(new Command("Edit.SelectAll", "Select All", () => Selection.Set(HierarchyPanel is { IsSearching: true } hierarchy
+            ? hierarchy.Matches.ToArray()
+            : RootOrder.RootsOf(World)), () => _context.HasWorld)
         {
             Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.A),
         });
@@ -672,6 +675,8 @@ internal sealed partial class Shell
     // What every entity has, saying nothing about what it is.
     private static readonly HashSet<Type> _plainComponents =
         [typeof(LocalTransform), typeof(Transform2D), typeof(EntityName)];
+
+    internal static bool IsPlainComponent(Type type) => _plainComponents.Contains(type);
 
     // Which of an entity's components says what it is, most telling first.
     private static readonly string[] _mainComponents =

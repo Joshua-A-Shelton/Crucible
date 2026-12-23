@@ -308,6 +308,13 @@ How it works:
   writes an empty `New Scene.crscene` into the folder (numbered if the
   name's taken) as one undo step, with its name ready to type. It doesn't
   open it, so the scene you're editing stays; double-click to open it.
+- **Finding an entity:** type in the search field above the Hierarchy. It
+  shows the entities whose name has the text in it, or that have a
+  component whose name does, so "light" finds the sun whatever it's
+  called. They stay under their parents, which are greyed when they don't
+  match themselves. Enter goes to the first match, and Edit > Select All
+  selects all of them. Escape clears the search, with the tree folded as it
+  was and what you selected in view.
 - Every edit is an undo step, recorded as JSON before and after, so undo
   works the same for every component.
 - **Autosave and recovery:** the editor keeps recovery copies of unsaved

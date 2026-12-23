@@ -18,7 +18,11 @@ public struct Sway : IMaterial, IVertexMaterial
         // at a time of its own.
         const float height = max(input.height, 0.0);
         const float rock = 1.0 + 0.35 * sin(input.time * 1.7 + input.random.x * 6.283);
-        const float3 lean = input.wind * (min(bend * height * height, 0.1) * rock);
+        float3 lean = input.wind * (min(bend * height * height, 0.1) * rock);
+        // A gale bends it ever less: never past the materials' MaxOffset,
+        // 1 m, with the shaking's share left over.
+        const float furthest = 0.85;
+        lean *= furthest / sqrt(furthest * furthest + dot(lean, lean));
         const float shake = min(length(input.wind) * 0.25, 1.5) * flutter;
         const float3 phase = input.position * float3(2.1, 1.7, 2.6) + input.random.y * 6.283;
         return lean + sin(input.time * float3(6.1, 7.3, 5.3) + phase.yzx) * shake;
