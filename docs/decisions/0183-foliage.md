@@ -471,7 +471,7 @@ tiles and adds the batches, and the importers are C#.
   triangles, and widens them to cover what all did. How far that moved a
   vertex is the level's error, and `LodMaxError` doesn't apply.
 - **A density map** can be read and written (`DensityData`), but only code
-  makes one until step 5's brush.
+  made one until step 5's brush.
 - **Changing the forest's tufts** went with it: a blade's front and back now
   share their points, being separate pieces otherwise.
 
@@ -507,3 +507,38 @@ Planting is no longer an entity each: changing the whole field's density
 makes one frame of 18 to 86 ms on D3D12, 13 to 19 on Vulkan, against about
 155 (and 50 ms before it) at the most tufts. That's all the tiles in view
 at once, as when a scene loads; walking brings a few at a time.
+
+## The brush, as built
+
+Step 5, in the plugin's editor half, on the editor's public API alone. The
+owner chose (2026-12-23): the names in `docs/naming.md`; a stroke changes
+**every ticked layer**; a ground without a map is **asked about** (Start
+Full or Start Empty) rather than given one silently; and the panel **edits
+the `.crfoliage`** too, which this step hadn't included.
+
+- **A stroke doesn't depend on speed or frame rate.** It keeps the map as it
+  was and, for each texel, the strongest the brush has been over it; the
+  result is worked out from those two. One stroke goes Strength of the way
+  however often it crosses itself, and another goes that much of what's left.
+- **Seen as it's painted.** Each move writes its rectangle into the map the
+  runtime has loaded, and the tiles under it are placed again on background
+  jobs, the longest-unchanged first, their old plants drawn until the new
+  are uploaded. The file is written once, when the button is let go; the
+  runtime already has it, so nothing is loaded again.
+- **An undo step holds the rectangle it changed,** before and after, for each
+  layer, not the map.
+- **The ground is hit by a ray against its mesh** (`groundUnder`), not by the
+  viewport's picking, which would hit the plants.
+- **A stroke stays on the ground it began on.** Pressing on another ground
+  selects it, and paints straight away only if it grows the same
+  `.crfoliage`: otherwise the panel shows its layers first.
+- **A new map** has two texels a meter over the mesh's bounds, in meters
+  whatever the ground's scale, and at most 4096 a side. It's saved beside the
+  scene, named after the ground's entity.
+- **Layer edits change only the keys they mean to** in the JSON, are checked
+  by the importer's own reader before they're written, and are an undo step
+  each. A dragged number is saved when it's let go, since each save places
+  the field again.
+- **Renaming a layer renames it in the maps** of this scene's grounds that
+  grow it, in the same undo step. Other scenes' maps keep the old name.
+  Deleting a layer leaves its painting in the maps.

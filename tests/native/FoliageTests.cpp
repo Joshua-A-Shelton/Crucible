@@ -358,12 +358,89 @@ TEST_CASE("Damaged foliage files are refused")
     CHECK(ground.read(test::quadModel(), 0));
 }
 
+TEST_CASE("A ray finds the nearest ground")
+{
+    MeshGround level(MemoryTag::General);
+    levelGround(level, 2);
+    float distance = 0;
+    REQUIRE(level.raycast({3, 12, 4}, {0, -1, 0}, distance)); // straight down
+    CHECK(distance == doctest::Approx(10));
+    REQUIRE(level.raycast({-40, 12, 0}, {2, -1, 0}, distance)); // from outside, slanting
+    CHECK(distance == doctest::Approx(10));
+    REQUIRE(level.raycast({0, -3, 0}, {0, 1, 0}, distance)); // from under it
+    CHECK(distance == doctest::Approx(5));
+    CHECK_FALSE(level.raycast({0, 12, 0}, {0, 1, 0}, distance));   // away
+    CHECK_FALSE(level.raycast({40, 12, 0}, {0, -1, 0}, distance)); // past its edge
+    CHECK_FALSE(level.raycast({0, 12, 0}, {0, 0, 0}, distance));
+    CHECK_FALSE(MeshGround(MemoryTag::General).raycast({0, 1, 0}, {0, -1, 0}, distance));
+
+    // A bumpy grid: every ray lands where the surface is, whichever cells it
+    // crosses, and nothing nearer was missed.
+    constexpr uint32_t side = 40;
+    std::vector<Vector3> points;
+    std::vector<uint32_t> corners;
+    for (uint32_t z = 0; z <= side; ++z)
+    {
+        for (uint32_t x = 0; x <= side; ++x)
+        {
+            const float px = static_cast<float>(x) - 20, pz = static_cast<float>(z) - 20;
+            points.push_back({px, 2 * std::sin(px * 0.7f) * std::cos(pz * 0.5f), pz});
+            if (x < side && z < side)
+            {
+                const uint32_t at = z * (side + 1) + x;
+                corners.insert(corners.end(), {at, at + side + 1, at + side + 2, at, at + side + 2, at + 1});
+            }
+        }
+    }
+    MeshGround hills(MemoryTag::General);
+    hills.build(points, corners);
+    for (int i = 0; i < 200; ++i)
+    {
+        const float way = static_cast<float>(i) * 0.37f;
+        const Vector3 from{std::cos(way) * 25, 6, std::sin(way) * 25};
+        const Vector3 to{std::sin(way * 3) * 15, 0, std::cos(way * 5) * 15};
+        const Vector3 direction = to - from;
+        REQUIRE(hills.raycast(from, direction, distance));
+        const Vector3 hit = from + direction * distance;
+        SurfacePoint surface{};
+        REQUIRE(hills.surfaceAt(hit.x, hit.z, surface));
+        CHECK(surface.height == doctest::Approx(hit.y).epsilon(0.01));
+        for (int step = 0; step < 100; ++step)
+        {
+            const Vector3 before = from + direction * (distance * static_cast<float>(step) / 101);
+            if (hills.surfaceAt(before.x, before.z, surface))
+            {
+                CHECK(surface.height < before.y + 1e-3f);
+            }
+        }
+    }
+}
+
+TEST_CASE("Painting replaces part of a density map")
+{
+    DensityMap map(MemoryTag::General);
+    REQUIRE(map.read(densityFile({0, 0, 1, 4, 3, 1}, "Grass", std::vector<uint8_t>(12, 255))));
+    const uint8_t two[] = {0, 51};
+    CHECK(map.write(layerKey("Grass"), 1, 1, 2, 1, two));
+    CHECK(map.at(0, 1.5f, 1.5f) == 0);
+    CHECK(map.at(0, 2.5f, 1.5f) == doctest::Approx(0.2));
+    CHECK(map.at(0, 3.5f, 1.5f) == 1);
+    // A layer it hasn't is added, empty but for what's painted.
+    CHECK(map.write(layerKey("Flowers"), 3, 2, 1, 1, std::span(two).last(1)));
+    CHECK(map.info.layerCount == 2);
+    CHECK(map.layerOf(layerKey("Flowers")) == 1);
+    CHECK(map.at(1, 3.5f, 2.5f) == doctest::Approx(0.2));
+    CHECK(map.at(1, 0.5f, 0.5f) == 0);
+    CHECK(map.at(0, 0.5f, 0.5f) == 1);
+    CHECK_FALSE(map.write(layerKey("Grass"), 3, 0, 2, 1, two)); // past the edge
+    CHECK_FALSE(map.write(layerKey("Grass"), 0, 0, 1, 1, two)); // too many
+}
+
 TEST_SUITE("gpu")
 {
     TEST_CASE("Ground cover grows around the camera on every backend")
     {
-        const assets::AssetId floor = test::idOf(41), plant = test::idOf(42), meadow = test::idOf(43),
-                              map = test::idOf(44);
+        const assets::AssetId floor = test::idOf(41), meadow = test::idOf(43), map = test::idOf(44);
         scenes::registerTransforms();
         scenes::registerMeshInstance();
         render::registerCamera();
@@ -473,6 +550,39 @@ TEST_SUITE("gpu")
                 CHECK(foliageStats().plants == 0);
                 CHECK(foliageStats().tiles > 30);
                 CHECK(render::drawStats().placed == 0);
+
+                // Painted where it's loaded: only the tiles it reaches are
+                // placed again.
+                const uint32_t kept = foliageStats().tiles;
+                const std::vector<uint8_t> full(10 * 10, 255);
+                CHECK(paintDensity(map, "Grass", {60, 45, 10, 10}, full));
+                scene.render(surface);
+                CHECK(foliageStats().tiles == kept); // none dropped meanwhile
+                CHECK(foliageStats().building > 0);
+                CHECK(foliageStats().building <= 42);
+                settle();
+                CHECK(foliageStats().tiles == kept);
+                CHECK(foliageStats().plants > 500);
+                CHECK(foliageStats().plants < 1700);
+                CHECK_FALSE(paintDensity(map, "Grass", {95, 95, 10, 10}, full));
+                CHECK_FALSE(paintDensity(test::idOf(99), "Grass", {0, 0, 10, 10}, full));
+                // Every frame of a stroke, the plants follow it.
+                for (int frame = 0; frame < 60; ++frame)
+                {
+                    CHECK(paintDensity(map, "Grass", {60, 45, 10, 10},
+                                       std::vector<uint8_t>(100, frame < 30 ? uint8_t{255} : uint8_t{0})));
+                    scene.render(surface);
+                }
+                CHECK(foliageStats().plants < 500);
+                settle();
+                CHECK(foliageStats().plants == 0);
+                // What the brush asks of the ground.
+                CHECK(groundSurface(floor, 0).ready == 1);
+                CHECK(groundSurface(floor, 0).max.x == doctest::Approx(0.5));
+                CHECK(groundUnder(floor, 0, {0.25f, 1, 0}, {0, -0.5f, 0}).distance == doctest::Approx(2));
+                CHECK(groundUnder(floor, 0, {2, 1, 0}, {0, -1, 0}).hit == 0);
+                CHECK(groundAt(floor, 0, 0.1f, 0.2f).hit == 1);
+                CHECK(groundAt(floor, 0, 0.6f, 0.2f).hit == 0);
 
                 // Without its component, nothing's kept.
                 cover()->density = {};

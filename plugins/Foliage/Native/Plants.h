@@ -47,6 +47,10 @@ struct DensityMap
     int32_t layerOf(uint64_t key) const;
     // 0 to 1, between the four texels around; 0 outside.
     float at(int32_t layer, float x, float z) const;
+    // A rectangle of a layer's texels replaced, the layer added if need be;
+    // false if it isn't inside the map or there aren't as many texels.
+    bool write(uint64_t key, uint32_t left, uint32_t top, uint32_t across, uint32_t down,
+               std::span<const uint8_t> from);
 
     DensityInfo info{};
     Vector<uint64_t> keys;

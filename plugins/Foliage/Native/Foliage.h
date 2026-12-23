@@ -8,8 +8,11 @@
 
 #include <crucible/AssetSource.h>
 #include <crucible/Expose.h>
+#include <crucible/Math.h>
 
 #include <cstdint>
+#include <span>
+#include <string_view>
 
 namespace crucible::foliage {
 
@@ -34,6 +37,40 @@ struct CRUCIBLE_EXPOSE FoliageStats
     uint64_t gatherNs; // the last gather's time
 };
 CRUCIBLE_EXPOSE FoliageStats foliageStats();
+
+// For the editor's brush. A mesh's surface is read when first asked about:
+// until it has been, nothing is found and `ready` is 0.
+struct CRUCIBLE_EXPOSE GroundSurface
+{
+    uint32_t ready;
+    Vector3 min; // in the model's space
+    Vector3 max;
+};
+CRUCIBLE_EXPOSE_INTERNAL GroundSurface groundSurface(assets::AssetId model, uint32_t mesh);
+
+struct CRUCIBLE_EXPOSE GroundHit
+{
+    uint32_t hit;
+    float distance; // in lengths of the ray's direction; 0 for groundAt
+    Vector3 point;  // in the model's space
+};
+// The nearest surface along a ray, and the topmost one over a point.
+CRUCIBLE_EXPOSE_INTERNAL GroundHit groundUnder(assets::AssetId model, uint32_t mesh, Vector3 origin, Vector3 direction);
+CRUCIBLE_EXPOSE_INTERNAL GroundHit groundAt(assets::AssetId model, uint32_t mesh, float x, float z);
+
+// Texels of a density map's layer (added, empty, if it has none of that
+// name) replaced where it's loaded, not in its file: the tiles they reach are
+// placed again, their old plants shown until then. False for a map nothing
+// has loaded, or a rectangle outside it.
+struct CRUCIBLE_EXPOSE DensityRect
+{
+    uint32_t x;
+    uint32_t z;
+    uint32_t width;
+    uint32_t height;
+};
+CRUCIBLE_EXPOSE_INTERNAL bool paintDensity(assets::AssetId map, std::string_view layer, DensityRect rect,
+                                           std::span<const uint8_t> texels);
 
 void startFoliage();
 void stopFoliage();

@@ -96,7 +96,10 @@ struct Tile
     int32_t z = 0;
     std::atomic<bool> placed{false}; // by its job
     bool ready = false;              // uploaded (or empty)
+    bool stale = false;              // painted since it was placed
+    Tile* next = nullptr;            // placed again, to take its place
     uint64_t lastNear = 0;
+    uint64_t order = 0; // of all tiles ever placed
     render::InstanceBlock block{};
     uint32_t plants = 0;
     Vector<render::MeshPlacing> placings{tag}; // until it's uploaded
@@ -129,6 +132,7 @@ struct State
     Vector<GroundMesh> meshes{tag};
     Vector<Ground*> grounds{tag};
     uint64_t loads = 0;
+    uint64_t placings = 0;
     uint64_t gathers = 0;
     FoliageStats stats{};
 };
@@ -311,6 +315,10 @@ uint64_t tileKey(int32_t x, int32_t z)
 
 void dropTile(Tile* tile)
 {
+    if (tile->next != nullptr)
+    {
+        dropTile(tile->next);
+    }
     if (tile->block.generation != 0)
     {
         render::destroyInstanceBlock(tile->block);
@@ -375,6 +383,23 @@ void upload(Ground& ground, Tile& tile)
     --ground.unready;
 }
 
+// What was placed again since it was painted, in place of what's drawn.
+void takeNext(Ground& ground, Tile& tile)
+{
+    Tile* next = tile.next;
+    upload(ground, *next);
+    if (tile.block.generation != 0)
+    {
+        render::destroyInstanceBlock(tile.block);
+    }
+    tile.block = next->block;
+    tile.plants = next->plants;
+    tile.order = next->order;
+    tile.runs = static_cast<Vector<LayerRun>&&>(next->runs);
+    tile.next = nullptr;
+    destroy(tag, next);
+}
+
 // How far a point is from a tile, on the ground's plan.
 float distanceTo(int32_t x, int32_t z, float cameraX, float cameraZ)
 {
@@ -410,6 +435,7 @@ void updateTiles(Ground& ground, Vector3 camera)
         float distance;
         int32_t x;
         int32_t z;
+        Tile* instead; // of this one, painted since
     };
     Vector<Wanted> wanted(tag);
     for (int32_t j = z0; j <= z1; ++j)
@@ -423,11 +449,16 @@ void updateTiles(Ground& ground, Vector3 camera)
             }
             if (Tile** found = ground.tiles.find(tileKey(i, j)))
             {
-                (*found)->lastNear = state.gathers;
+                Tile& tile = **found;
+                tile.lastNear = state.gathers;
+                if (tile.stale && tile.ready && tile.next == nullptr)
+                {
+                    wanted.pushBack({distance, i, j, &tile});
+                }
             }
             else
             {
-                wanted.pushBack({distance, i, j});
+                wanted.pushBack({distance, i, j, nullptr});
             }
         }
     }
@@ -436,7 +467,16 @@ void updateTiles(Ground& ground, Vector3 camera)
         tile->x = one.x;
         tile->z = one.z;
         tile->lastNear = state.gathers;
-        ground.tiles.insertOrAssign(tileKey(one.x, one.z), tile);
+        tile->order = ++state.placings;
+        if (one.instead != nullptr)
+        {
+            one.instead->stale = false;
+            one.instead->next = tile;
+        }
+        else
+        {
+            ground.tiles.insertOrAssign(tileKey(one.x, one.z), tile);
+        }
         ++ground.unready;
         return tile;
     };
@@ -467,8 +507,17 @@ void updateTiles(Ground& ground, Vector3 camera)
     if (ground.unready < mostBuilding && !wanted.empty())
     {
         const size_t room = std::min<size_t>(mostBuilding - ground.unready, wanted.size());
+        // Painted ones first, the longest unchanged of them first: a stroke
+        // painting many every frame would otherwise only show the nearest.
         std::partial_sort(wanted.data(), wanted.data() + room, wanted.data() + wanted.size(),
-                          [](const Wanted& a, const Wanted& b) { return a.distance < b.distance; });
+                          [](const Wanted& a, const Wanted& b) {
+                              if (a.instead != nullptr && b.instead != nullptr)
+                              {
+                                  return a.instead->order < b.instead->order;
+                              }
+                              return a.instead == nullptr && b.instead == nullptr ? a.distance < b.distance
+                                                                                  : a.instead != nullptr;
+                          });
         for (size_t i = 0; i < room; ++i)
         {
             auto* job = create<TileJob>(tag);
@@ -488,19 +537,33 @@ void updateTiles(Ground& ground, Vector3 camera)
 // is near any more go.
 void settleTiles(Ground& ground, uint32_t& uploads)
 {
-    if (ground.unready > 0)
+    if (ground.unready > 0 && uploads > 0)
     {
+        // In the order they were asked for.
+        Vector<Tile*> placed(tag);
         for (auto& entry : ground.tiles)
         {
-            if (uploads == 0)
+            Tile* tile = entry.value;
+            const Tile* fresh = tile->ready ? tile->next : tile;
+            if (fresh != nullptr && fresh->placed.load(std::memory_order_acquire))
             {
-                break;
+                placed.pushBack(tile);
             }
-            Tile& tile = *entry.value;
-            if (!tile.ready && tile.placed.load(std::memory_order_acquire))
+        }
+        auto orderOf = [](const Tile* tile) {
+            return tile->ready ? tile->next->order : tile->order;
+        };
+        std::sort(placed.data(), placed.data() + placed.size(),
+                  [&](const Tile* a, const Tile* b) { return orderOf(a) < orderOf(b); });
+        for (size_t i = 0; i < placed.size() && uploads > 0; ++i, --uploads)
+        {
+            if (placed[i]->ready)
             {
-                upload(ground, tile);
-                --uploads;
+                takeNext(ground, *placed[i]);
+            }
+            else
+            {
+                upload(ground, *placed[i]);
             }
         }
     }
@@ -511,7 +574,7 @@ void settleTiles(Ground& ground, uint32_t& uploads)
     Vector<uint64_t> left(tag);
     for (auto& entry : ground.tiles)
     {
-        if (entry.value->ready && entry.value->lastNear + gathersKept < state.gathers)
+        if (entry.value->ready && entry.value->next == nullptr && entry.value->lastNear + gathersKept < state.gathers)
         {
             left.pushBack(entry.key);
         }
@@ -714,7 +777,7 @@ void gatherFoliage(render::MeshBatchGather& gather, void*)
         for (const auto& entry : ground.tiles)
         {
             state.stats.tiles += entry.value->ready ? 1 : 0;
-            state.stats.building += entry.value->ready ? 0 : 1;
+            state.stats.building += entry.value->ready && entry.value->next == nullptr && !entry.value->stale ? 0 : 1;
             state.stats.plants += entry.value->plants;
         }
     }
@@ -886,6 +949,83 @@ bool reloadFoliage(assets::AssetId asset)
 FoliageStats foliageStats()
 {
     return state.stats;
+}
+
+GroundSurface groundSurface(assets::AssetId model, uint32_t mesh)
+{
+    if (isZero(model))
+    {
+        return {};
+    }
+    const Loaded<MeshGround>& surface = loadedOf<MeshGround>(model, mesh, "the ground's model");
+    return surface.good ? GroundSurface{1, surface.value.min, surface.value.max} : GroundSurface{};
+}
+
+GroundHit groundUnder(assets::AssetId model, uint32_t mesh, Vector3 origin, Vector3 direction)
+{
+    float distance = 0;
+    if (groundSurface(model, mesh).ready == 0 ||
+        !loadedOf<MeshGround>(model, mesh, "").value.raycast(origin, direction, distance))
+    {
+        return {};
+    }
+    return {1, distance, origin + direction * distance};
+}
+
+GroundHit groundAt(assets::AssetId model, uint32_t mesh, float x, float z)
+{
+    SurfacePoint point{};
+    if (groundSurface(model, mesh).ready == 0 ||
+        !loadedOf<MeshGround>(model, mesh, "").value.surfaceAt(x, z, point))
+    {
+        return {};
+    }
+    return {1, 0, {x, point.height, z}};
+}
+
+bool paintDensity(assets::AssetId map, std::string_view layer, DensityRect rect, std::span<const uint8_t> texels)
+{
+    Loaded<DensityMap>** found = state.density.find(map);
+    if (found == nullptr || !(*found)->good)
+    {
+        return false;
+    }
+    DensityMap& density = (*found)->value;
+    for (Ground* ground : state.grounds)
+    {
+        if (ground->density == &density)
+        {
+            jobs::wait(ground->building); // they read it
+        }
+    }
+    if (!density.write(layerKey(layer), rect.x, rect.z, rect.width, rect.height, texels))
+    {
+        return false;
+    }
+    // A texel reaches half of one past its edges, being blended.
+    const DensityInfo& info = density.info;
+    auto along = [&](float origin, float texel) {
+        return origin + texel * info.texelSize;
+    };
+    const float left = along(info.originX, static_cast<float>(rect.x) - 1),
+                right = along(info.originX, static_cast<float>(rect.x + rect.width) + 1),
+                low = along(info.originZ, static_cast<float>(rect.z) - 1),
+                high = along(info.originZ, static_cast<float>(rect.z + rect.height) + 1);
+    for (Ground* ground : state.grounds)
+    {
+        if (ground->density != &density)
+        {
+            continue;
+        }
+        for (auto& entry : ground->tiles)
+        {
+            Tile& tile = *entry.value;
+            const float x = static_cast<float>(tile.x) * tileSize, z = static_cast<float>(tile.z) * tileSize;
+            tile.stale |= x < right * ground->frame.scaleX && x + tileSize > left * ground->frame.scaleX &&
+                          z < high * ground->frame.scaleZ && z + tileSize > low * ground->frame.scaleZ;
+        }
+    }
+    return true;
 }
 
 } // namespace crucible::foliage

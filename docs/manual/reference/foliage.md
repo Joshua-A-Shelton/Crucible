@@ -41,8 +41,8 @@ have random numbers of their own, so they don't sway in step.
 
 ## What grows: `.crfoliage`
 
-A JSON file of layers, written by hand for now. Only `Model` is needed;
-the rest are shown at their defaults, and a mistake is an import error
+A JSON file of layers, edited in the Foliage panel (below) or by hand. Only
+`Model` is needed; the rest are shown at their defaults, and a mistake is an import error
 naming the layer.
 
 ```json
@@ -100,8 +100,56 @@ A binary file holding a map for each layer, matched by name, seen from
 above in the ground's own space. From 0 (none) to full (`Density`), blended
 between its texels. A layer the map doesn't have grows nowhere, and so does
 everything outside it. Without a density map, every layer grows everywhere.
-There's no brush to paint one yet; editor code can write one with the
-plugin's `DensityData`.
+The Foliage panel makes one and the brush paints it. A texel is half a
+meter, or more where a ground is over 2 km across.
+
+## Painting
+
+**Paint Foliage** (B, or the sprout in the viewport's bar) paints with the
+left button on the ground under the pointer, and opens the **Foliage**
+panel. The panel follows the selected ground; selecting something that
+isn't one keeps the last. Clicking another ground with the brush selects it,
+and if it grows a different file, the first click only does that, so you see
+its layers before you paint them.
+
+A ground with no density map grows everywhere, so there's nothing to paint.
+The panel offers two ways to start: **Start Full** keeps it as it is, to
+erase from; **Start Empty** clears it, to paint on. Either saves a
+`.crdensity` beside the scene, named after the ground.
+
+| Mode | Dragging |
+|---|---|
+| Paint | Grows the ticked layers |
+| Erase | Removes them. **Shift** erases in any mode but Fill |
+| Smooth | Evens them out with what's around. **Ctrl** smooths in any mode |
+| Fill | A click grows them over the whole ground; **Shift** and a click clears them |
+
+A stroke changes **every layer whose box is ticked**, and no other.
+
+- **Size** is the brush's width in meters, the outer circle. **[** and
+  **]** change it.
+- **Strength** is how far one stroke goes toward full, or toward none. How
+  slowly you drag, and whether you cross your own path, makes no
+  difference: let go and drag again to go further.
+- **Hardness** is how much of the brush, the inner circle, is at full
+  strength before it fades to nothing at the edge.
+
+You see plants change as you paint; the file is written when you let go, and
+each stroke is one undo step. Plants are only as fine as the map: a path
+narrower than a texel can't be painted.
+
+**Layers.** Click a layer's name to edit its values below the list; each
+edit is saved, and one undo step. They change every ground that uses the
+file, in every scene. **Add Layer…** asks for the plant's model. A ground
+with nothing growing on it has a **New Foliage** button; Create > Foliage in
+the Assets panel makes a file too.
+
+- **Renaming** a layer renames it in the density maps of this scene's grounds
+  as well, so the painting stays. Another scene's maps still have the old
+  name, and the layer grows nowhere there until it's painted again (or
+  renamed in that `.crdensity` by code, with the plugin's `DensityData`).
+- **Deleting** a layer leaves its painting in the maps, so a layer added with
+  the same name gets it back.
 
 ## GroundCover
 

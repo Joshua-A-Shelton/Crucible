@@ -51,6 +51,21 @@ public sealed class DensityData
         return map;
     }
 
+    /// <summary>A layer's texels; null if it has none of that name.</summary>
+    public byte[]? Layer(string name) => Layers.Find(layer => layer.Name == name).Texels;
+
+    /// <summary>A layer's texels, the layer added with nothing growing if it had none.</summary>
+    internal byte[] LayerAdded(string name)
+    {
+        if (Layer(name) is { } texels)
+        {
+            return texels;
+        }
+        byte[] added = new byte[Width * Height];
+        Layers.Add((name, added));
+        return added;
+    }
+
     /// <summary>Its sections, into an authored or an imported file: they're the same.</summary>
     public void Write(ImportedFileWriter output)
     {
@@ -77,6 +92,24 @@ public sealed class DensityData
         output.Add(Tag.Of("LAYR"), 1, MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(layers)));
         output.Add(Tag.Of("NAME"), 1, CollectionsMarshal.AsSpan(names));
         output.Add(Tag.Of("TEXL"), 1, texels);
+    }
+
+    /// <summary>It as a <c>.crdensity</c>'s bytes, by way of a file in <paramref name="folder"/>.</summary>
+    internal byte[] ToFile(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        string path = Path.Combine(folder, $"density-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using ImportedFileWriter writer = new(DensityImporter.Kind, DensityImporter.KindVersion);
+            Write(writer);
+            writer.Write(path, Compression.Fast);
+            return File.ReadAllBytes(path);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     /// <summary>A map from its file, authored or imported; throws if it's wrong.</summary>

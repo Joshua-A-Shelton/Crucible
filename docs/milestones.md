@@ -1861,6 +1861,7 @@ Step 1, the forest benchmark (`samples/ForestBench`) with grass as
 entities, built and measured (2026-12-23). Step 2, mesh batches in the core
 (`crucible/MeshBatches.h`), built (2026-12-23). Step 3, materials that move
 their vertices (`IVertexMaterial`) and `Wind`, built (2026-12-23). Step 4, the
-plugin itself (`GroundCover`, `.crfoliage`, `.crdensity`; no brush yet),
+plugin itself (`GroundCover`, `.crfoliage`, `.crdensity`),
 built (2026-12-23): the forest at 8 tufts per square meter went from 18.9 to
-2.4 ms a frame on the RTX 2070 Super.
+2.4 ms a frame on the RTX 2070 Super. Step 5, the Paint Foliage brush and the
+Foliage panel, built (2026-12-23).

@@ -40,6 +40,9 @@ public:
 
     // The topmost surface at a point; false where there's none.
     bool surfaceAt(float x, float z, SurfacePoint& point) const;
+    // The nearest surface along a ray, from either side, in the model's
+    // space: how many of `direction` away; false where there's none.
+    bool raycast(Vector3 origin, Vector3 direction, float& distance) const;
 
     Vector3 min{};
     Vector3 max{};

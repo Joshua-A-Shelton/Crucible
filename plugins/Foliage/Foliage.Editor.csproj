@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- The official plugin Foliage's editor assembly (ADR 0183): its
-       importers, on the editor's public API alone. Its runtime is Runtime/
+       importers, the brush, and the Foliage panel, on the editor's public API
+       alone (no InternalsVisibleTo from the editor). Its runtime is Runtime/
        (Foliage.dll) and Native/ (Foliage.Native). Built into the editor's
        Plugins folder, where every project finds it. -->
 
@@ -15,6 +16,7 @@
   <ItemGroup>
     <Compile Include="*.cs" />
     <InternalsVisibleTo Include="Foliage.Tests" />
+    <InternalsVisibleTo Include="Foliage.Editor.Checks" />
   </ItemGroup>
 
   <ItemGroup>

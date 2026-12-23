@@ -20,8 +20,9 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
   `IVertexMaterial` has an `offset`, and its `.crmaterial` says how far it
   moves them, `MaxOffset` (ADR 0183).
 - An official plugin, `Foliage`: a `GroundCover` component grows the layers
-  of a `.crfoliage` over a mesh, everywhere or by a `.crdensity` map
-  (ADR 0183).
+  of a `.crfoliage` over a mesh, everywhere or by a `.crdensity` map. In the
+  editor, the Paint Foliage tool (B) paints the map, and the Foliage panel
+  edits the layers (ADR 0183).
 - Models have an import setting `LodMethod`: `Simplify`, as before, or
   `Thin`, for tufts of grass (ADR 0183).
 - A `MeshBatch` can shrink its last copies away as fewer are drawn: `drawn`

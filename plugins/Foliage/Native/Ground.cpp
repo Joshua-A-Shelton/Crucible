@@ -196,4 +196,76 @@ bool MeshGround::surfaceAt(float x, float z, SurfacePoint& point) const
     return found;
 }
 
+bool MeshGround::raycast(Vector3 origin, Vector3 direction, float& distance) const
+{
+    if (columns == 0)
+    {
+        return false;
+    }
+    // The part of the ray inside the bounds, a little over for level ground.
+    float enter = 0, leave = INFINITY;
+    const float over = std::max({max.x - min.x, max.y - min.y, max.z - min.z, 1e-3f}) * 1e-4f;
+    auto clip = [&](float from, float way, float low, float high) {
+        low -= over;
+        high += over;
+        if (std::fabs(way) < 1e-20f)
+        {
+            return from >= low && from <= high;
+        }
+        const float a = (low - from) / way, b = (high - from) / way;
+        enter = std::max(enter, std::min(a, b));
+        leave = std::min(leave, std::max(a, b));
+        return enter <= leave;
+    };
+    if (!clip(origin.x, direction.x, min.x, max.x) || !clip(origin.y, direction.y, min.y, max.y) ||
+        !clip(origin.z, direction.z, min.z, max.z) || !std::isfinite(leave))
+    {
+        return false;
+    }
+    // Cell by cell along it, seen from above, until the nearest hit is
+    // before the next cell.
+    const Vector3 start = origin + direction * enter;
+    auto cellOf = [&](float at, float low, uint32_t count) {
+        return std::clamp(static_cast<int32_t>(std::floor((at - low) / cellSize)), 0, static_cast<int32_t>(count) - 1);
+    };
+    int32_t column = cellOf(start.x, min.x, columns), row = cellOf(start.z, min.z, rows);
+    const int32_t stepX = direction.x < 0 ? -1 : 1, stepZ = direction.z < 0 ? -1 : 1;
+    auto edge = [&](int32_t cell, int32_t step, float low, float from, float way) {
+        const float at = low + static_cast<float>(cell + (step > 0 ? 1 : 0)) * cellSize;
+        return std::fabs(way) < 1e-20f ? INFINITY : (at - from) / way;
+    };
+    float nearest = INFINITY;
+    while (column >= 0 && row >= 0 && column < static_cast<int32_t>(columns) && row < static_cast<int32_t>(rows))
+    {
+        const uint32_t cell = static_cast<uint32_t>(row) * columns + static_cast<uint32_t>(column);
+        for (uint32_t i = starts[cell]; i < starts[cell + 1]; ++i)
+        {
+            const Vector3 a = positions[indices[binned[i]]], b = positions[indices[binned[i] + 1]],
+                          c = positions[indices[binned[i] + 2]];
+            const Vector3 u = b - a, v = c - a, p = cross(direction, v);
+            const float facing = dot(u, p);
+            if (std::fabs(facing) < 1e-20f)
+            {
+                continue; // along it
+            }
+            const Vector3 from = origin - a, q = cross(from, u);
+            const float s = dot(from, p) / facing, t = dot(direction, q) / facing, at = dot(v, q) / facing;
+            constexpr float edgeOver = 1e-5f;
+            if (s >= -edgeOver && t >= -edgeOver && s + t <= 1 + edgeOver && at >= 0 && at < nearest)
+            {
+                nearest = at;
+            }
+        }
+        const float nextX = edge(column, stepX, min.x, origin.x, direction.x);
+        const float nextZ = edge(row, stepZ, min.z, origin.z, direction.z);
+        if (nearest <= std::min(nextX, nextZ) || std::min(nextX, nextZ) > leave)
+        {
+            break;
+        }
+        (nextX < nextZ ? column : row) += nextX < nextZ ? stepX : stepZ;
+    }
+    distance = nearest;
+    return std::isfinite(nearest);
+}
+
 } // namespace crucible::foliage

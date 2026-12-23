@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace crucible::foliage {
 
@@ -206,6 +207,33 @@ float DensityMap::at(int32_t layer, float x, float z) const
     const float across = s - static_cast<float>(x0), down = t - static_cast<float>(z0);
     return between(between(texel(x0, z0), texel(x1, z0), across), between(texel(x0, z1), texel(x1, z1), across), down) /
            255.0f;
+}
+
+bool DensityMap::write(uint64_t key, uint32_t left, uint32_t top, uint32_t across, uint32_t down,
+                       std::span<const uint8_t> from)
+{
+    if (uint64_t{left} + across > info.width || uint64_t{top} + down > info.height ||
+        from.size() != uint64_t{across} * down)
+    {
+        return false;
+    }
+    const size_t size = size_t{info.width} * info.height;
+    int32_t layer = layerOf(key);
+    if (layer < 0)
+    {
+        layer = static_cast<int32_t>(keys.size());
+        keys.pushBack(key);
+        const size_t before = texels.size();
+        texels.resize(before + size);
+        std::memset(texels.data() + before, 0, size);
+        ++info.layerCount;
+    }
+    uint8_t* into = texels.data() + size * static_cast<uint32_t>(layer);
+    for (uint32_t row = 0; across > 0 && row < down; ++row)
+    {
+        std::memcpy(into + size_t{top + row} * info.width + left, from.data() + size_t{row} * across, across);
+    }
+    return true;
 }
 
 GroundFrame groundFrame(const Matrix4x4& world)

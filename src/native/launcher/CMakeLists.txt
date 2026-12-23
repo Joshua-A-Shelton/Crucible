@@ -1034,6 +1034,20 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "Lights2DChecks: all [0-9]+ checks passed")
 
+    # The official Foliage plugin's brush and panel checking themselves (ADR
+    # 0183): on a copy of the Walker's project using only that plugin, layers
+    # added and edited, a density map started, and strokes painted, erased,
+    # smoothed, and filled through the viewport, all undone and redone (the
+    # window saved as foliage.png).
+    add_test(NAME launcher.jit.foliage
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${walkerWarm}/Walker.crproject"
+            --game-arg "check-foliage=${CMAKE_CURRENT_BINARY_DIR}"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/foliage-settings.json")
+    set_tests_properties(launcher.jit.foliage PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "FoliageChecks: all [0-9]+ checks passed")
+
     # Editor assemblies checking themselves (ADR 0116): on a copy of the
     # Walker's project, Code/Editor built into Walker.Editor.dll and loaded
     # in the game's context, reloaded with it, game code needing
@@ -1386,6 +1400,7 @@ if(CRUCIBLE_BUILD_TESTS)
         launcher.jit.animation-preview
         launcher.jit.animation-state-machine
         launcher.jit.lights-2d-gizmos
+        launcher.jit.foliage
         launcher.jit.releases
         launcher.jit.mods
         launcher.jit.store
