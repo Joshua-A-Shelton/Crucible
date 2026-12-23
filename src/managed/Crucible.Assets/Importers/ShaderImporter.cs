@@ -64,8 +64,7 @@ public sealed class ShaderImporter : Importer<ShaderImportSettings>
             // Modules it imported from an Assets folder (not the library, not itself).
             for (uint i = 0; i < ImportersApi.CompiledDependencyCount(shader); ++i)
             {
-                string path = Path.GetFullPath(ImportersApi.CompiledDependency(shader, i));
-                if (path != Path.GetFullPath(context.SourcePath) && context.AssetPathOf(path) is { } dependency)
+                if (context.AssetPathOf(ImportersApi.CompiledDependency(shader, i)) is { } dependency && dependency != context.AssetPath)
                 {
                     context.ReadDependency(dependency);
                 }

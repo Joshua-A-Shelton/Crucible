@@ -93,6 +93,40 @@ public class ShaderImporterTests
             .IsEqualTo(ImportOutcome.Imported);
     }
 
+    // Slang reports files with links followed. macOS's temporary folder is
+    // always under one, so the test above covers it there.
+    [Test]
+    public async Task AnImportedModuleIsADependencyInAProjectUnderALinkedFolder()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return; // making a link needs Developer Mode or an administrator
+        }
+        string root = Path.Combine(Path.GetTempPath(), "crucible-linked-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "real"));
+            string link = Path.Combine(root, "link");
+            Directory.CreateSymbolicLink(link, Path.Combine(root, "real"));
+            Project project = Project.Create(Path.Combine(link, "Game"), "Game");
+            string materials = Path.Combine(project.AssetsFolder, "Materials");
+            Directory.CreateDirectory(materials);
+            File.WriteAllText(Path.Combine(materials, "common.slang"), Common);
+            File.WriteAllText(Path.Combine(materials, "Bricks.slang"), Bricks);
+            AssetDatabase database = AssetDatabase.Open(project, [new ShaderImporter()]);
+            _ = database.ImportAll();
+
+            File.WriteAllText(Path.Combine(materials, "common.slang"), Common + "\n// changed\n");
+            database.Refresh();
+            await Assert.That(database.ImportAll().Single(r => r.Path == "Materials/Bricks.slang").Outcome)
+                .IsEqualTo(ImportOutcome.Imported);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Test]
     public async Task AShaderThatDoesntCompileFailsWithSlangsMessage()
     {

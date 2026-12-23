@@ -360,13 +360,19 @@ public sealed class Project
     }
 
     /// <summary>The asset path of a file under <c>Assets/</c> or a plugin's, or null for one in neither.</summary>
-    public string? AssetPathOf(string fullPath)
+    /// <remarks>
+    /// Also when the project is under a linked folder and the path has the
+    /// links followed, as the ones Slang reports do.
+    /// </remarks>
+    public string? AssetPathOf(string fullPath) =>
+        AssetPathOf(Path.GetFullPath(fullPath), Path.GetFullPath) ?? AssetPathOf(RealPath(fullPath), RealPath);
+
+    private string? AssetPathOf(string file, Func<string, string> resolve)
     {
-        string file = Path.GetFullPath(fullPath);
         StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         foreach ((string root, string prefix) in IsMod ? [.. AssetRoots(), (Path.Combine(GameAssetsFolder, "Assets"), GameRoot)] : AssetRoots())
         {
-            string folder = Path.GetFullPath(root);
+            string folder = resolve(root);
             if (file.Equals(folder, comparison))
             {
                 return prefix;
@@ -377,6 +383,28 @@ public sealed class Project
             }
         }
         return null;
+    }
+
+    // The path with every link in it followed (.NET resolves only the last part).
+    private static string RealPath(string path)
+    {
+        string full = Path.GetFullPath(path);
+        string real = Path.GetPathRoot(full)!;
+        foreach (string part in full[real.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string next = Path.Combine(real, part);
+            string? target = null;
+            try
+            {
+                target = File.ResolveLinkTarget(next, returnFinalTarget: true)?.FullName;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Not there, or not readable: kept as it's written.
+            }
+            real = target is null ? next : RealPath(target);
+        }
+        return real;
     }
 
     /// <summary>The folders assets are in, with their paths' roots: Assets (""), each plugin's ("Dialogue:"), and the editor's ("Editor:").</summary>
