@@ -25,8 +25,10 @@ internal static unsafe class SteamApi
     private const string UtilsAccessor = "SteamAPI_SteamUtils_v011";
     private const string InputAccessor = "SteamAPI_SteamInput_v007";
 
-    /// <summary>The library's file: steam_api64.dll on Windows, libsteam_api.so on Linux.</summary>
-    public static string LibraryFile => OperatingSystem.IsWindows() ? "steam_api64.dll" : "libsteam_api.so";
+    /// <summary>The library's file: steam_api64.dll on Windows, libsteam_api.so on Linux, libsteam_api.dylib on macOS.</summary>
+    public static string LibraryFile => OperatingSystem.IsWindows() ? "steam_api64.dll"
+        : OperatingSystem.IsMacOS() ? "libsteam_api.dylib"
+        : "libsteam_api.so";
 
     public const int CallbackOverlayActivated = 300 + 31; // GameOverlayActivated_t
     public const int MaxControllers = 16; // STEAM_INPUT_MAX_COUNT
@@ -116,7 +118,10 @@ internal static unsafe class SteamApi
         {
             return null;
         }
-        string?[] folders = folder is not null ? [folder] : [Path.GetDirectoryName(Environment.ProcessPath), AppContext.BaseDirectory];
+        string? own = Path.GetDirectoryName(Environment.ProcessPath);
+        // A macOS app bundle's libraries are in Contents/Resources (ADR 0181).
+        string? resources = OperatingSystem.IsMacOS() && own is not null ? Path.Combine(Path.GetDirectoryName(own) ?? "", "Resources") : null;
+        string?[] folders = folder is not null ? [folder] : [own, resources, AppContext.BaseDirectory];
         string? found = folders.OfType<string>().Select(place => Path.Combine(place, LibraryFile)).FirstOrDefault(File.Exists);
         if (found is null)
         {

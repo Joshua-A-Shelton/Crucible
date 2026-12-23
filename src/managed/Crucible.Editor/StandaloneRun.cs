@@ -38,7 +38,7 @@ public sealed class StandaloneRun : IDisposable
     public static string LauncherPath(string editorExecutable)
     {
         string name = OperatingSystem.IsWindows() ? "CrucibleLauncher.exe" : "CrucibleLauncher";
-        return Path.Combine(Path.GetDirectoryName(editorExecutable) ?? "", name);
+        return Path.Combine(Hosting.ApplicationFolder.Of(editorExecutable), name);
     }
 
     /// <summary>Starts the game; stops one still running first.</summary>

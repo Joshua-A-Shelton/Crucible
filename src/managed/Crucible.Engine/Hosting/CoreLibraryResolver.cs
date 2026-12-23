@@ -30,7 +30,7 @@ internal static class CoreLibraryResolver
 
     private static nint Resolve(string libraryName, Assembly assembly, DllImportSearchPath? searchPath)
     {
-        if (libraryName != Native.CoreLibrary || Environment.ProcessPath is not { } processPath)
+        if (libraryName != Native.CoreLibrary || Environment.ProcessPath is null)
         {
             return 0; // .NET's normal search
         }
@@ -38,7 +38,7 @@ internal static class CoreLibraryResolver
         string fileName = OperatingSystem.IsWindows() ? $"{libraryName}.dll"
             : OperatingSystem.IsMacOS() ? $"{libraryName}.dylib"
             : $"{libraryName}.so";
-        string candidate = Path.Combine(Path.GetDirectoryName(processPath)!, fileName);
+        string candidate = Path.Combine(ApplicationFolder.Current, fileName);
         return NativeLibrary.TryLoad(candidate, out nint handle) ? handle : 0;
     }
 }

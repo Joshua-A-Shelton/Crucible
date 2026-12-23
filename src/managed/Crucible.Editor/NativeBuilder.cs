@@ -115,7 +115,7 @@ public sealed partial class NativeBuilder
 
     /// <summary>The toolkit file beside an executable (the editor's).</summary>
     public static string ToolkitBeside(string executable) =>
-        Path.Combine(Path.GetDirectoryName(executable) ?? "", "CrucibleModule.json");
+        Path.Combine(Hosting.ApplicationFolder.Of(executable), "CrucibleModule.json");
 
     /// <summary>Whether the project has native code (a Native folder with .cpp files in it).</summary>
     public bool HasCode => Module.HasCode;

@@ -278,11 +278,11 @@ public sealed class Project
     }
 
     /// <summary>
-    /// Where a package in <paramref name="folder"/> keeps its executable and
-    /// Data (ADR 0181): the folder itself, or on macOS its app bundle's
-    /// <c>Contents/MacOS</c>, where the rest sit beside the executable as on
-    /// the other platforms. The bundle is <paramref name="appBundle"/>, else
-    /// the one in the folder.
+    /// Where a package in <paramref name="folder"/> keeps its files, Data
+    /// among them (ADR 0181): the folder itself, or on macOS its app
+    /// bundle's <c>Contents/Resources</c>, laid out as on the other
+    /// platforms but for the executable (<see cref="PackageExecutable"/>).
+    /// The bundle is <paramref name="appBundle"/>, else the one in the folder.
     /// </summary>
     public static string PackageRoot(string folder, PackagePlatform platform, string? appBundle = null)
     {
@@ -291,8 +291,23 @@ public sealed class Project
             return folder;
         }
         appBundle ??= Directory.Exists(folder) ? Directory.EnumerateDirectories(folder, "*.app").Select(Path.GetFileName).FirstOrDefault() : null;
-        return Path.Combine(folder, appBundle ?? "Game.app", "Contents", "MacOS");
+        return Path.Combine(folder, appBundle ?? "Game.app", "Contents", "Resources");
     }
+
+    /// <summary>
+    /// The executable called <paramref name="name"/> of a package in
+    /// <paramref name="folder"/>: beside its files, or alone in its app
+    /// bundle's <c>Contents/MacOS</c>, where macOS takes every file for code
+    /// that's signed (ADR 0181).
+    /// </summary>
+    public static string PackageExecutable(string folder, PackagePlatform platform, string name, string? appBundle = null)
+    {
+        string root = PackageRoot(folder, platform, appBundle);
+        return platform == PackagePlatform.MacOS
+            ? Path.Combine(Path.GetDirectoryName(root)!, "MacOS", name)
+            : Path.Combine(root, platform == PackagePlatform.Windows ? name + ".exe" : name);
+    }
+
     public string ProjectFilePath { get; }
     public string Root { get; }
     public string AssetsFolder => Path.Combine(Root, "Assets");

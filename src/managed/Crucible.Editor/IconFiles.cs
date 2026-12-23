@@ -201,7 +201,7 @@ internal static class IconFiles
     /// </summary>
     public static Crucible.Render.TextureHandle TitleBarTexture()
     {
-        string ico = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath ?? "") ?? "", "Crucible.ico");
+        string ico = Path.Combine(Hosting.ApplicationFolder.Current, "Crucible.ico");
         try
         {
             byte[] file = File.ReadAllBytes(ico);

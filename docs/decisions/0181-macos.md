@@ -310,6 +310,23 @@ Windows and Linux as it lands, and on a Mac when one is at hand:
     - NativeAOT code targeted macOS 12, .NET's default, with a linker
       warning for each of the core's objects: `AppleMinOSVersion` is 26.0.
     - A shader test expected SPIR-V outside Windows.
+  - Found by the third run (debug passed; in release all 496 tests passed,
+    and signing the installed editor failed): `codesign` takes every file in
+    `Contents/MacOS` for code and refuses the bundle while one, like
+    `Crucible.Engine.runtimeconfig.json`, isn't signed. Step 5's layout
+    can't work without signing data files, whose signatures are extended
+    attributes that a remote build's `tar`, and many zip tools, drop.
+    - The owner's choice: only the executable in `Contents/MacOS`, the rest
+      still flat, in `Contents/Resources`. Over Apple's full layout
+      (libraries in `Frameworks`), which spreads the files over three
+      places, and over signing every file. The launcher and the engine look
+      in one place still (`filesDirectory`, `ApplicationFolder`): beside
+      the executable, or in a bundle `Contents/Resources`.
+    - Apple prefers libraries in `Frameworks`. Ones in `Resources` are
+      signed before the bundle; whether `codesign --verify --deep --strict`
+      accepts them is for the next run, and notarization for Developer ID.
+    - Found while changing it: the Steam plugin looked for `libsteam_api.so`
+      on macOS, not the `libsteam_api.dylib` that Build copies.
 
 ## Consequences
 

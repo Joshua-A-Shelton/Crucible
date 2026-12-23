@@ -115,7 +115,7 @@ jobs:
             plutil -lint "$package/Walker.app/Contents/Info.plist"
             codesign --verify --deep --strict --verbose=2 "$package/Walker.app"
             test -x "$package/Walker.app/Contents/MacOS/Walker"
-            test -s "$package/Walker.app/Contents/MacOS/Data/Game.crpak"
+            test -s "$package/Walker.app/Contents/Resources/Data/Game.crpak"
             du -sh "$package/Walker.app"
           } 2>&1 | tee "logs/package-$RUNTIME.log"
 

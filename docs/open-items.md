@@ -427,6 +427,12 @@ Revisit or address at some point:
 - Changing a component's storage (archetype, sparse, managed) across a hot
   reload: it throws and needs a restart today; migrate it instead if the
   editor makes it common. → 0035
+- An intermittent failure of `EventClockMovesForward` in
+  `Crucible.Engine.Tests` (2026-12-22, once, NativeAOT, Windows release;
+  8 of 8 repeats passed): the clock went back about a millisecond. SDL
+  starts its clock on first use without a lock, so two tests asking first at
+  once can start it twice. Only the tests can: the launcher starts SDL before
+  any thread asks. Starting the clock before the suite's tests would fix it.
 - An intermittent allocation-test failure ("Expected to be 0"): first seen
   once under NativeAOT (2026-10-28, M4 step 2), name lost. Caught again on
   2026-10-28 (M5 step 1) under the JIT, release:

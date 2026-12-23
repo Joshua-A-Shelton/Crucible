@@ -11,7 +11,7 @@ namespace Crucible.Editor.Tests;
 public class AppBundleTests
 {
     [Test]
-    public async Task TheBundleIsTheProjectsNameAndHoldsThePackageInContentsMacOS()
+    public async Task TheBundleIsTheProjectsNameAndHoldsThePackageInContentsResources()
     {
         string folder = Path.Combine(Path.GetTempPath(), "crucible-app-bundle-" + Guid.NewGuid().ToString("N"));
         try
@@ -24,11 +24,16 @@ public class AppBundleTests
             await Assert.That(Project.PackageRoot(package, PackagePlatform.Linux)).IsEqualTo(package);
             await Assert.That(Project.PackageRoot(package, PackagePlatform.Windows)).IsEqualTo(package);
             await Assert.That(Project.PackageRoot(package, PackagePlatform.MacOS, "Walker.app"))
-                .IsEqualTo(Path.Combine(package, "Walker.app", "Contents", "MacOS"));
+                .IsEqualTo(Path.Combine(package, "Walker.app", "Contents", "Resources"));
+            // The executable is apart from them there: macOS takes every file in Contents/MacOS for code.
+            await Assert.That(Project.PackageExecutable(package, PackagePlatform.MacOS, "Walker", "Walker.app"))
+                .IsEqualTo(Path.Combine(package, "Walker.app", "Contents", "MacOS", "Walker"));
+            await Assert.That(Project.PackageExecutable(package, PackagePlatform.Linux, "Walker")).IsEqualTo(Path.Combine(package, "Walker"));
+            await Assert.That(Project.PackageExecutable(package, PackagePlatform.Windows, "Walker")).IsEqualTo(Path.Combine(package, "Walker.exe"));
             // A package already made is found by its bundle, whatever it's called.
             Directory.CreateDirectory(Path.Combine(package, "Old Name.app", "Contents", "MacOS"));
             await Assert.That(Project.PackageRoot(package, PackagePlatform.MacOS))
-                .IsEqualTo(Path.Combine(package, "Old Name.app", "Contents", "MacOS"));
+                .IsEqualTo(Path.Combine(package, "Old Name.app", "Contents", "Resources"));
         }
         finally
         {

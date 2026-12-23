@@ -96,7 +96,7 @@ internal sealed partial class Shell
         }
         // On macOS, the executable in the package's app bundle (ADR 0181).
         string root = Project.PackageRoot(folder, Project.ThisPlatform);
-        string executable = Path.Combine(root, game + (OperatingSystem.IsWindows() ? ".exe" : ""));
+        string executable = Project.PackageExecutable(folder, Project.ThisPlatform, game);
         try
         {
             _standalone.Start(executable, extra, root);

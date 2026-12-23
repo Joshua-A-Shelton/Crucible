@@ -46,17 +46,21 @@ it.
 
 **On macOS a package is an app bundle**, `Walker.app`, named after the
 project as it's typed (`My Game!.app`; only `/` and `:` are replaced),
-which is what Finder, Launchpad and the Dock show. Inside, everything
-listed above sits in `Contents/MacOS`, the executable keeping the name it
-has on the other platforms; `Contents/Info.plist` gives the bundle its
-identifier, name, version and icon (`Contents/Resources/AppIcon.icns`).
+which is what Finder, Launchpad and the Dock show. Inside, the executable
+is in `Contents/MacOS`, with the name it has on the other platforms, and
+everything else listed above is in `Contents/Resources`, `Data/` among it.
+They're apart because macOS takes every file in `Contents/MacOS` for code
+that must be signed, which an archive or a settings file can't be in a way
+that survives copying; the executable looks in `Contents/Resources` when
+it's in a bundle. `Contents/Info.plist` gives the bundle its identifier,
+name, version and icon (`Contents/Resources/AppIcon.icns`).
 NativeAOT's debug information is `<Game>.dSYM`, in the Cache like the
 others. Steam Input's upload folder (§12.7) sits beside the bundle, not
 in it.
 
 The bundle is **signed ad hoc** as Build's last step (Xcode's command
-line tools provide `codesign`): each library and executable in it, then
-the bundle, which seals the rest. Apple silicon runs nothing unsigned.
+line tools provide `codesign`): each library in it, then the bundle,
+which signs its executable and seals the rest. Apple silicon runs nothing unsigned.
 An ad-hoc signature is enough on the Mac that built it. Another Mac
 refuses a bundle downloaded from the internet until its player allows
 it (System Settings > Privacy & Security > Open Anyway). Signing with a

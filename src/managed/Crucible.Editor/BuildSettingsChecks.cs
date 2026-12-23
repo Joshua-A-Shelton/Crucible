@@ -246,7 +246,7 @@ internal sealed class BuildSettingsChecks : GameSystem
             panel.LastBuildLine.Text);
         // Its icon in the package: the image's, not Crucible's.
         string package = Project.Open(projectFile).PackageFolder;
-        string crucible = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath ?? "") ?? "", "Crucible.png");
+        string crucible = Path.Combine(Hosting.ApplicationFolder.Current, "Crucible.png");
         string packaged = Path.Combine(package, "Data", Packager.IconFile);
         Check(File.Exists(packaged) && File.Exists(crucible) && !File.ReadAllBytes(packaged).SequenceEqual(File.ReadAllBytes(crucible)),
             "the package's icon is the image picked", packaged);

@@ -11,9 +11,10 @@ add_executable(crucible_launcher
 
 crucible_set_compile_options(crucible_launcher)
 # A package's copy, renamed after its game, finds the core beside it (ADR 0100).
-# macOS's name for that folder is @loader_path (ADR 0181).
+# macOS's name for that folder is @loader_path, and in an app bundle the core
+# is in Contents/Resources (ADR 0181).
 if(APPLE)
-    set(crucibleOwnFolder "@loader_path")
+    set(crucibleOwnFolder "@loader_path;@loader_path/../Resources")
 else()
     set(crucibleOwnFolder "\$ORIGIN")
 endif()

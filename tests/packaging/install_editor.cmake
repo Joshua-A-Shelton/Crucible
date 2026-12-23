@@ -4,7 +4,8 @@
 # --managed-dir, runs the start screen's checks (StartScreenChecks). Skipped
 # (exit code 77) when the shipping preset's build, which the install needs,
 # isn't built from the same sources. On macOS (ADR 0181) the install is an
-# app bundle, Crucible.app, the editor in its Contents/MacOS, ad-hoc signed.
+# app bundle, Crucible.app, the editor in its Contents/MacOS and the rest in
+# Contents/Resources, ad-hoc signed.
 #
 #   cmake -DBUILD=<build folder> -DOUT=<folder> -DPROJECT=<warm .crproject>
 #         -DEDITOR_NAME=<CrucibleEditor or CrucibleEditor.exe> -P install_editor.cmake

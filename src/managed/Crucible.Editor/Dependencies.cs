@@ -53,18 +53,18 @@ internal static class Dependencies
         };
     }
 
-    // The asset pipeline's native library, beside the editor's executable
+    // The asset pipeline's native library, with the editor's executable
     // (the build copies it there, ADR 0067); else .NET's own search.
     private static nint FindImporters(string libraryName, Assembly assembly, DllImportSearchPath? searchPath)
     {
-        if (libraryName != "Crucible.Importers" || Environment.ProcessPath is not { } processPath)
+        if (libraryName != "Crucible.Importers" || Environment.ProcessPath is null)
         {
             return 0;
         }
         string fileName = OperatingSystem.IsWindows() ? $"{libraryName}.dll"
             : OperatingSystem.IsMacOS() ? $"{libraryName}.dylib"
             : $"{libraryName}.so";
-        return NativeLibrary.TryLoad(Path.Combine(Path.GetDirectoryName(processPath)!, fileName), out nint handle)
+        return NativeLibrary.TryLoad(Path.Combine(Hosting.ApplicationFolder.Current, fileName), out nint handle)
             ? handle
             : 0;
     }

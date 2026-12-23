@@ -18,8 +18,8 @@ namespace Crucible.Editor;
 /// package (ADR 0103) is made from the shipping preset's build, its game
 /// compiled with information messages out; a Development one from the
 /// editor's own build. On macOS (ADR 0181) all of that is in an app bundle's
-/// Contents/MacOS, the package folder holding the bundle, which is ad-hoc
-/// signed.
+/// Contents/Resources, but for the executable in its Contents/MacOS; the
+/// package folder holds the bundle, which is ad-hoc signed.
 /// </summary>
 /// <remarks>
 /// The package is made in a folder beside the target and moved into place
@@ -108,7 +108,7 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
 
         string staging = folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + ".building";
         DeleteFolder(staging);
-        // Where the executable and Data go: the package's folder, or its app bundle's Contents/MacOS.
+        // Where the files go, Data among them: the package's folder, or its app bundle's Contents/Resources.
         string root = Project.PackageRoot(staging, Project.ThisPlatform, project.AppBundleName);
         string data = Path.Combine(root, "Data");
         Directory.CreateDirectory(data);
@@ -131,10 +131,12 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
                 return Failed([.. cooked?.Errors ?? ["the cook failed"]]);
             }
 
-            string executable = _builder.AssemblyName + (OperatingSystem.IsWindows() ? ".exe" : "");
+            string executablePath = Project.PackageExecutable(staging, Project.ThisPlatform, _builder.AssemblyName, project.AppBundleName);
+            string executable = Path.GetFileName(executablePath);
+            Directory.CreateDirectory(Path.GetDirectoryName(executablePath)!);
             if (aot)
             {
-                if (LinkAot(Path.Combine(root, executable)) is { } problems)
+                if (LinkAot(executablePath) is { } problems)
                 {
                     return Failed(problems);
                 }
@@ -160,7 +162,7 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
             }
             if (!aot)
             {
-                File.Copy(launcher, Path.Combine(root, executable));
+                File.Copy(launcher, executablePath);
                 File.Copy(core, Path.Combine(root, Path.GetFileName(core)));
             }
             if (OnSteam && WriteSteam(staging, root) is { } steamProblem)
@@ -174,7 +176,7 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
             }
             if (OperatingSystem.IsWindows())
             {
-                UseWindowsSubsystem(Path.Combine(staging, executable));
+                UseWindowsSubsystem(executablePath);
             }
             if (OperatingSystem.IsWindows())
             {
@@ -273,7 +275,7 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
         file.Write(header[..2]);
     }
 
-    // Steam (ADR 0145): its library beside the executable (in `root`); in a
+    // Steam (ADR 0145): its library with the package's files (in `root`); in a
     // Development package, steam_appid.txt, so it runs under Steam without
     // starting through it; and Steam Input's in-game actions, from the
     // input asset, in SteamInput/ to upload, in the package's folder
@@ -321,11 +323,11 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
     // The game's icon (Build Settings' image, else Crucible's beside the
     // editor) as the windows' (Data/Icon.png), the executable's on Windows,
     // on Linux a PNG and a desktop entry beside the executable, and on macOS
-    // the app bundle's (Contents/Resources). `root` holds the executable. A
+    // the app bundle's. `root` holds the package's files. A
     // problem, said but not failing the package: it runs without an icon.
     private string? WriteIcons(string root, string executable)
     {
-        string beside = Path.GetDirectoryName(Environment.ProcessPath ?? "") ?? "";
+        string beside = Hosting.ApplicationFolder.Current;
         byte[]? png = null, ico = null, icns = null;
         string? problem = null;
         if (!project.Build.Icon.IsNone)
@@ -373,9 +375,7 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
             }
             else
             {
-                string resources = Path.Combine(Path.GetDirectoryName(root)!, "Resources");
-                Directory.CreateDirectory(resources);
-                File.WriteAllBytes(Path.Combine(resources, AppIconFile), icns);
+                File.WriteAllBytes(Path.Combine(root, AppIconFile), icns); // Contents/Resources, where macOS looks
             }
         }
         return problem;
@@ -454,16 +454,16 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
     }
 
     /// <summary>
-    /// Signs a macOS app bundle ad hoc (ADR 0181): each executable and
-    /// library in it, then the bundle, which seals the rest (the assemblies,
-    /// Data) as its resources. Ad hoc, a bundle runs where it was made and,
+    /// Signs a macOS app bundle ad hoc (ADR 0181): each library in its
+    /// Contents/Resources, then the bundle, which signs its executable and
+    /// seals the rest (the assemblies, Data) as its resources. Ad hoc, a bundle runs where it was made and,
     /// once allowed, on test Macs; Developer ID comes when a game ships. The
     /// problem, if codesign failed.
     /// </summary>
     internal static string? SignAdHoc(string app)
     {
-        string main = Path.Combine(app, "Contents", "MacOS");
-        string[] code = [.. Directory.EnumerateFiles(main, "*", SearchOption.AllDirectories).Where(IsMachOCode).Order(StringComparer.Ordinal)];
+        string resources = Path.Combine(app, "Contents", "Resources");
+        string[] code = [.. Directory.EnumerateFiles(resources, "*", SearchOption.AllDirectories).Where(IsMachOCode).Order(StringComparer.Ordinal)];
         foreach (string[] paths in (string[][])[code, [app]])
         {
             if (paths.Length == 0)

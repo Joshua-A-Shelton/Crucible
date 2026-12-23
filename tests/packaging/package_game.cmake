@@ -3,8 +3,8 @@
 # --build, then copied somewhere else and run as a player would, with no
 # options and with no .NET to find but its own (JIT) or none at all
 # (NativeAOT). On macOS (ADR 0181) the package is an app bundle, ad-hoc
-# signed, holding the same files in Contents/MacOS. A Development package
-# logs everything, to its log file too;
+# signed, holding the same files in Contents/Resources and the executable in
+# Contents/MacOS. A Development package logs everything, to its log file too;
 # a Shipping one, made from the shipping preset's build, nothing but
 # warnings and errors. Without that build, a Shipping test is skipped
 # (exit code 77).
@@ -57,15 +57,15 @@ if(NOT result EQUAL 0 OR NOT built MATCHES "Built ${GAME}: ${ASSETS} assets")
 endif()
 
 # The files are checked relative to the package's root: its folder, or on
-# macOS its app bundle's Contents/MacOS.
+# macOS its app bundle's Contents/Resources.
 if(WIN32)
     set(executable "${GAME}.exe")
     set(library ".dll")
     set(bundle "")
 elseif(APPLE)
-    set(executable "${GAME}")
+    set(executable "../MacOS/${GAME}")
     set(library ".dylib")
-    set(bundle "${GAME}.app/Contents/MacOS/")
+    set(bundle "${GAME}.app/Contents/Resources/")
 else()
     set(executable "${GAME}")
     set(library ".so")
@@ -77,7 +77,7 @@ set(present "${executable}" "Data/Game.crpak")
 # in the bundle's Resources).
 list(APPEND present "Data/Icon.png")
 if(APPLE)
-    list(APPEND present "../Info.plist" "../Resources/AppIcon.icns" "../_CodeSignature/CodeResources")
+    list(APPEND present "../Info.plist" "AppIcon.icns" "../_CodeSignature/CodeResources")
 elseif(NOT WIN32)
     list(APPEND present "${GAME}.png" "${GAME}.desktop")
 endif()

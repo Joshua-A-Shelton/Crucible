@@ -245,7 +245,7 @@ internal sealed class RemoteChecks : GameSystem
                 $"{_otherHost} is reached and has this same build", status);
             PackageResult? real = shell.BuildRemote(target);
             string root = Project.PackageRoot(project.PackageFolderFor(target), target);
-            string executable = Path.Combine(root, "Walker" + (target == PackagePlatform.Windows ? ".exe" : ""));
+            string executable = Project.PackageExecutable(project.PackageFolderFor(target), target, "Walker");
             Check(real is { Succeeded: true } && File.Exists(executable) &&
                   File.Exists(Path.Combine(root, "Data", Cooker.ArchiveName)),
                 $"the {target} package is built on {_otherHost} and brought back", string.Join("; ", real?.Errors ?? []));

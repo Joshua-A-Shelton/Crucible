@@ -13,9 +13,9 @@
 #                        laid out the same way
 #
 # On macOS (ADR 0181) the prefix is an app bundle, Crucible.app, and that
-# layout is its Contents/MacOS (as a game's package is, the files beside
-# the executable as on the other platforms), with the bundle's Info.plist
-# and icon around it; the bundle is signed ad hoc once it's whole.
+# layout is its Contents/Resources, but for the editor's executable, alone in
+# Contents/MacOS (as in a game's package): codesign takes every file there
+# for code. The bundle is signed ad hoc once it's whole.
 
 set(prefix "${CRUCIBLE_INSTALL_PREFIX}")
 get_filename_component(prefix "${prefix}" ABSOLUTE)
@@ -23,12 +23,14 @@ if(DEFINED ENV{DESTDIR})
     set(prefix "$ENV{DESTDIR}${prefix}")
 endif()
 set(root "${prefix}")
+set(editorFolder "${root}")
 if(CRUCIBLE_INSTALL_APPLE)
     if(NOT prefix MATCHES "\\.app$")
         message(FATAL_ERROR "Crucible: on macOS the editor is installed as an app bundle, so --prefix names it "
             "(ending in .app, like ~/Applications/Crucible.app), not ${prefix}")
     endif()
-    set(root "${prefix}/Contents/MacOS")
+    set(root "${prefix}/Contents/Resources")
+    set(editorFolder "${prefix}/Contents/MacOS")
 endif()
 
 # The shipping build must be there and built from the same engine sources:
@@ -152,7 +154,12 @@ function(install_toolkit source root shippingRelative)
     endforeach()
     relocate("${root}/${name}" "\$ORIGIN")
     string(JSON launcher GET "${json}" Launcher)
-    relocate("${root}/${launcher}" "\$ORIGIN")
+    if(CRUCIBLE_INSTALL_APPLE)
+        # Here the core is beside it, in a game's bundle in Contents/Resources.
+        relocate("${root}/${launcher}" "\$ORIGIN:\$ORIGIN/../Resources")
+    else()
+        relocate("${root}/${launcher}" "\$ORIGIN")
+    endif()
     string(JSON core GET "${json}" CoreRuntime)
     string(JSON link GET "${json}" CoreLibrary)
     get_filename_component(linkName "${link}" NAME)
@@ -224,15 +231,20 @@ endfunction()
 # The editor: its executable and the asset pipeline beside it, the editor's
 # assemblies and data (EditorAssets, Fonts, shaders, the official plugins),
 # and the engine's source generators beside the engine.
-copy_into("${CRUCIBLE_INSTALL_EDITOR}" "${root}")
+copy_into("${CRUCIBLE_INSTALL_EDITOR}" "${editorFolder}")
 get_filename_component(editorName "${CRUCIBLE_INSTALL_EDITOR}" NAME)
-relocate("${root}/${editorName}" "\$ORIGIN")
+if(CRUCIBLE_INSTALL_APPLE)
+    relocate("${editorFolder}/${editorName}" "\$ORIGIN/../Resources")
+else()
+    relocate("${editorFolder}/${editorName}" "\$ORIGIN")
+endif()
 copy_into("${CRUCIBLE_INSTALL_IMPORTERS}" "${root}")
 get_filename_component(importersName "${CRUCIBLE_INSTALL_IMPORTERS}" NAME)
 relocate("${root}/${importersName}" "\$ORIGIN")
 file(COPY "${CRUCIBLE_INSTALL_EDITOR_DIR}/" DESTINATION "${root}")
 copy_into("${CRUCIBLE_INSTALL_GENERATORS}" "${root}")
-# Crucible.icns too on macOS: the packager gives it to a game without its own icon.
+# Crucible.icns too on macOS: the bundle's own icon, and what the packager
+# gives a game without one.
 foreach(icon Crucible.png Crucible.ico Crucible.icns)
     if(EXISTS "${CRUCIBLE_INSTALL_LAUNCHER_DIR}/${icon}")
         copy_into("${CRUCIBLE_INSTALL_LAUNCHER_DIR}/${icon}" "${root}")
@@ -273,13 +285,11 @@ if(CRUCIBLE_INSTALL_WINDOWS)
     endforeach()
 endif()
 
-# macOS (ADR 0181): the bundle around the editor, Info.plist and icon, then
-# its ad-hoc signature: each executable and library in it (not object files,
-# which NativeAOT packages link), then the bundle, which seals the rest.
+# macOS (ADR 0181): the bundle's Info.plist, then its ad-hoc signature: each
+# executable and library in Contents/Resources (not object files, which
+# NativeAOT packages link), then the bundle, which signs the editor's
+# executable and seals the rest.
 if(CRUCIBLE_INSTALL_APPLE)
-    file(MAKE_DIRECTORY "${prefix}/Contents/Resources")
-    # Copied, not moved: the packager gives the one beside the editor to games without their own.
-    file(COPY_FILE "${root}/Crucible.icns" "${prefix}/Contents/Resources/Crucible.icns")
     file(WRITE "${prefix}/Contents/Info.plist" "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
 <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">
 <plist version=\"1.0\">

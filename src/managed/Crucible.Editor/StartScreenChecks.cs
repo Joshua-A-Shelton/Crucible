@@ -166,7 +166,7 @@ internal sealed class StartScreenChecks : GameSystem
         // With an icon of its own: an image in its Assets, named in its Build settings.
         const string iconId = "5b0c3a3e-8c51-4a8e-9a43-1d2f6f0e7c11";
         Directory.CreateDirectory(Path.Combine(doomed, "Assets"));
-        File.Copy(Path.Combine(Path.GetDirectoryName(Environment.ProcessPath ?? "") ?? "", "Crucible.png"), Path.Combine(doomed, "Assets", "Icon.png"));
+        File.Copy(Path.Combine(Hosting.ApplicationFolder.Current, "Crucible.png"), Path.Combine(doomed, "Assets", "Icon.png"));
         File.WriteAllText(Path.Combine(doomed, "Assets", "Icon.png.crmeta"), $"{{ \"Guid\": \"{iconId}\", \"Importer\": \"Texture\" }}");
         File.WriteAllText(doomedProject, $"{{ \"Name\": \"Doomed\", \"Build\": {{ \"Icon\": \"{iconId}\" }} }}");
         string trash = Path.Combine(_folder, "trash-home");

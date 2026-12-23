@@ -114,9 +114,20 @@ std::filesystem::path executablePath()
 #endif
 }
 
-std::filesystem::path executableDirectory()
+// Where what comes with the executable is: beside it, except in a macOS app
+// bundle (ADR 0181), whose Contents/MacOS can only hold code (codesign takes
+// every file there for it), so the rest are in Contents/Resources.
+// ApplicationFolder.cs does the same.
+std::filesystem::path filesDirectory()
 {
-    return executablePath().parent_path();
+    const std::filesystem::path folder = executablePath().parent_path();
+#if defined(__APPLE__)
+    if (folder.filename() == "MacOS" && folder.parent_path().filename() == "Contents")
+    {
+        return folder.parent_path() / "Resources";
+    }
+#endif
+    return folder;
 }
 
 // Where a game keeps its player's files (ADR 0103): %LOCALAPPDATA% on
@@ -310,7 +321,7 @@ int run(int argc, ArgumentChar** argv)
     // whatever runs; without it a package writes them to its player data
     // folder's Crashes, the editor to its preferences folder's, and a run
     // from the build tree only to stderr.
-    std::filesystem::path managedDirectory = executableDirectory();
+    std::filesystem::path managedDirectory = filesDirectory();
     std::filesystem::path crashFolder;
     std::string crashWhat = "Crucible";
     std::filesystem::path application; // a package's game: its own runtime starts
@@ -505,7 +516,7 @@ int run(int argc, ArgumentChar** argv)
     // archive, Data/Game.crpak, and for a JIT game the engine's assemblies,
     // its own .NET runtime, and the game named after the executable: Walker
     // runs Data/Walker.dll and its C++ module Data/Walker.Core if it has one.
-    const std::filesystem::path data = executableDirectory() / "Data";
+    const std::filesystem::path data = filesDirectory() / "Data";
     if (!managedGiven && std::filesystem::is_directory(data, error))
     {
         const std::filesystem::path name = executablePath().stem();
