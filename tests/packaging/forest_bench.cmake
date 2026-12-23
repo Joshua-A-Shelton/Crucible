@@ -10,7 +10,7 @@
 #         [-DARGS=<key=value,...>] [-DBACKENDS=<vulkan,d3d12>] -DOUT=<folder> -P forest_bench.cmake
 #
 # ARGS are the benchmark's (Project/Code/BenchSettings.cs): densities=0/1/2,
-# grass=entities, frames, warmup, seed, capture. With two BACKENDS, each runs in turn, its
+# grass=entities, wanderers=0, frames, warmup, seed, capture. With two BACKENDS, each runs in turn, its
 # files named after it: forest-bench-d3d12.txt.
 
 # Lists are comma-separated: a semicolon doesn't survive a test's command line.

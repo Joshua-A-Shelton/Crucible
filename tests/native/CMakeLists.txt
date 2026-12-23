@@ -24,6 +24,7 @@ add_executable(crucible_native_tests
     Chain2DTests.cpp
     FoliageMaterialTests.cpp
     FoliageTests.cpp
+    TramplingTests.cpp
     Tilemap2DTests.cpp
     InputActionTests.cpp
     CharacterController2DTests.cpp

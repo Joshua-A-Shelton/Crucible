@@ -97,7 +97,7 @@ internal sealed class FoliageChecks : OfficialPluginChecks
             {
                 public float widen = 0.02;
                 public typealias Shading = FoliageToonShading;
-                public float3 offset(VertexInput input) { return foliageSway(input, 0.05, 0.0) + foliageWiden(input, widen); }
+                public float3 offset(VertexInput input) { return foliageSway(input, 0.05, 0.0) + foliageTrample(input, 0.5) + foliageWiden(input, widen); }
                 public SurfaceData surface(SurfaceInput input)
                 {
                     SurfaceData s = SurfaceData.defaults(input);
@@ -175,6 +175,15 @@ internal sealed class FoliageChecks : OfficialPluginChecks
         material.SelectedIndex = ready;
         yield return Settle;
         Check(!editing.Layers[0].Material.IsNone && Plants() == thin, "and one chosen draws the same plants", $"{Plants()}");
+        Check(Crucible.Foliage.Api.FoliageStats().Trampled == 0, "nothing's pressed down");
+        Entity walker = shell.World.CreateEntity(Components.Of<Scenes.LocalTransform>(), Components.Of<Trampler>());
+        shell.World.Set(walker, new Scenes.LocalTransform { Position = viewport.View.Camera.Pivot, Rotation = Quaternion.Identity, Scale = Vector3.One });
+        shell.World.Set(walker, new Trampler());
+        yield return 3;
+        Check(shell.World.Read<Trampler>(walker) is { Radius: 0.5f, Recovery: 1.5f } && Crucible.Foliage.Api.FoliageStats().Trampled > 0,
+            "a Trampler presses plants in the editor too");
+        shell.World.Destroy(walker);
+        yield return 2;
         Edit(ui, panel.Fields["Density"], "2");
         Check(editing.Layers[0].Density == 2, "typing a density saves it", $"{editing.Layers[0].Density}");
         Edit(ui, panel.Fields["MinScale"], "1.5");

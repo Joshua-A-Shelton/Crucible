@@ -44,7 +44,7 @@ public sealed class Flight : GameSystem
     public override void Stop(FrameContext context) => _cameras?.Dispose();
 
     // As make_forest.py's path(), which keeps trees off it.
-    private static Vector2 Path(float t) => new(-20 + 40 * t, 8 * MathF.Sin(MathF.PI * 1.5f * t));
+    internal static Vector2 Path(float t) => new(-20 + 40 * t, 8 * MathF.Sin(MathF.PI * 1.5f * t));
 
     private struct Place : IChunkJob
     {

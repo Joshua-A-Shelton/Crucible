@@ -3,6 +3,7 @@
 // settled with distance.
 
 #include "TestModels.h"
+#include "Trampling.h"
 
 #include <crucible/Camera.h>
 #include <crucible/Ecs.h>
@@ -43,6 +44,8 @@ struct Leaf
     Vector3 towardSun{0, 1, 0};
     float distance = 4; // the camera's, level with the leaf
     bool windy = false;
+    float trample = 0;
+    const foliage::Trampling* trampling = nullptr; // what's pressed around it
 };
 
 struct Seen
@@ -52,6 +55,7 @@ struct Seen
     float left = 0, right = 0; // each half's, by where the leaf is
     float redness = 0;         // red less green, their mean
     float middle = 0;          // its pixels' mean x
+    float top = height;        // its highest pixel's y
 };
 
 // A leaf a meter high, its foot at the origin, facing -Z, its normals up as
@@ -77,6 +81,7 @@ Seen see(render::SurfaceHandle surface, const char* type, const Leaf& leaf)
     set("translucency", leaf.translucency);
     set("bend", leaf.bend);
     set("flutter", 0.0f);
+    set("trample", leaf.trample);
     set("color", Vector4{0.4f, 0.4f, 0.4f, 1});
     set("farColor", leaf.farColor);
     set("farDistance", leaf.farDistance);
@@ -94,11 +99,30 @@ Seen see(render::SurfaceHandle surface, const char* type, const Leaf& leaf)
     REQUIRE(block);
     render::MeshBatch batch{
         .model = model.value(), .block = block.value(), .count = 1, .boundsMin = {-1, 0, -1}, .boundsMax = {1, 1, 1}};
-    const render::MeshBatchSource source{
-        .gather = [](render::MeshBatchGather& gather,
-                     void* user) { render::addMeshBatch(gather, *static_cast<render::MeshBatch*>(user)); },
-        .release = nullptr,
-        .user = &batch};
+    struct Added
+    {
+        render::MeshBatch& batch;
+        const foliage::Trampling* trampling;
+    } added{batch, leaf.trampling};
+    const render::MeshBatchSource source{.gather =
+                                             [](render::MeshBatchGather& gather, void* user) {
+                                                 Added& it = *static_cast<Added*>(user);
+                                                 if (it.trampling != nullptr)
+                                                 {
+                                                     // Another source's come first: ours don't start at 0.
+                                                     const uint32_t others[5] = {1, 2, 3, 4, 5};
+                                                     CHECK(render::addBatchData(gather, others) == 0);
+                                                     Vector<uint32_t> words{MemoryTag::General};
+                                                     Vector<foliage::TrampledArea> areas{MemoryTag::General};
+                                                     it.trampling->write(gather.camera, words, areas);
+                                                     const uint32_t at = render::addBatchData(gather, words.span());
+                                                     CHECK(at == 5);
+                                                     it.batch.data.x = static_cast<float>(at + 1);
+                                                 }
+                                                 render::addMeshBatch(gather, it.batch);
+                                             },
+                                         .release = nullptr,
+                                         .user = &added};
     render::addMeshBatchSource(source);
     Seen seen;
     {
@@ -129,6 +153,7 @@ Seen see(render::SurfaceHandle surface, const char* type, const Leaf& leaf)
             {
                 xs.push_back(static_cast<int>(i % width));
                 seen.middle += static_cast<float>(i % width);
+                seen.top = std::min(seen.top, static_cast<float>(i / width));
             }
         }
         seen.pixels = static_cast<int>(xs.size());
@@ -243,6 +268,27 @@ TEST_SUITE("gpu")
                 const Seen still = see(surface, type, {.across = 0.1f, .bend = 0.1f});
                 const Seen blown = see(surface, type, {.across = 0.1f, .bend = 0.1f, .windy = true});
                 CHECK(blown.middle > still.middle + 5);
+
+                // Something walked by on its left: it lies to the right, as
+                // far as its material lets it, its foot where it was.
+                foliage::Trampling pressed{MemoryTag::General};
+                pressed.press({-0.3f, 0, 0}, 1, 1);
+                const Seen down = see(surface, type, {.across = 0.1f, .trample = 1, .trampling = &pressed});
+                const Seen yielding = see(surface, type, {.across = 0.1f, .trample = 0.4f, .trampling = &pressed});
+                const Seen stiff = see(surface, type, {.across = 0.1f, .trample = 0, .trampling = &pressed});
+                CHECK(down.middle > still.middle + 10);
+                CHECK(down.top > still.top + 20);
+                CHECK(yielding.top > still.top + 1);
+                CHECK(yielding.top < down.top - 5);
+                CHECK(std::fabs(stiff.middle - still.middle) < 0.5f);
+                CHECK(stiff.top == still.top);
+                // Over a bridge, or in a cellar below, it's left alone.
+                for (const float y : {3.0f, -3.0f})
+                {
+                    foliage::Trampling elsewhere{MemoryTag::General};
+                    elsewhere.press({-0.3f, y, 0}, 1, 1);
+                    CHECK(see(surface, type, {.across = 0.1f, .trample = 1, .trampling = &elsewhere}).top == still.top);
+                }
             }
             render::destroySurface(surface);
             render::shutdown();

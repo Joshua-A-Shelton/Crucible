@@ -587,3 +587,45 @@ meter, runs alternated, the median of three. The GPU's time a frame:
 The CPU's didn't change beyond the noise. It isn't the shader's cost alone:
 the blades were remodelled with one side for it, so half the triangles, and
 before they didn't sway.
+
+## Pushing it aside, as built
+
+Step 7. The owner settled the names, a `Recovery` for each `Trampler`, and an
+addition to the core (2026-12-23).
+
+- **The map isn't a grid around the camera** but patches of 4 m (16 × 16
+  cells of 25 cm) kept only where something walked, for each world
+  (`Trampling.cpp`). The editor's two viewports share it, a walker out of
+  sight still leaves its trail, and an untouched world costs nothing. Each
+  frame the patches near the camera are written for the shader behind a table
+  of 16 × 16: 2 KB each, at most 64, rather than the design's 32 KB grid.
+- **A cell holds** how far it's pressed, which way its plants lie, and the
+  bottom and top of what pressed it, so a walker on a bridge doesn't press
+  the meadow below. How fast it recovers stays on the CPU.
+- **Direction changes only as a cell is pressed further.** Always pointing
+  away from the walker would turn plants round as it passed over them, and
+  leave a trail lying backward.
+- **The core's part** is `addBatchData`: numbers a source adds in its gather,
+  copied into a buffer a frame in flight, whose slot is in `ViewConstants`.
+  Nothing in it is about grass.
+- **Only batches near a pressed patch read it:** the rest have a zero in
+  their `data`, and their vertices stop there.
+- **By the clock,** as the wind is. A system of the plugin's would have used
+  the game's time, but the editor runs a plugin's systems only while playing,
+  and there'd be no seeing a Trampler's reach while placing it.
+- **A fast walker leaves gaps:** each frame presses where it is, not the way
+  it came. Sweeping needs each one's last place. Left until a game wants it.
+
+**Measured** as step 6 was, at 8 tufts per square meter, medians of three or
+four runs, in milliseconds a frame:
+
+| | GPU, nobody walking | GPU, six walkers | Plugin's CPU, nobody | Plugin's CPU, six |
+|---|---|---|---|---|
+| RTX 2070 Super, D3D12 | 1.72 | 1.75 | 0.06 | 0.14 |
+| RTX 2070 Super, Vulkan | 1.47 | 1.51 | 0.06 | 0.14 |
+| RX 7900 XT, Vulkan | 1.17 | 1.25 | 0.03 | 0.07 |
+
+With nobody walking, it's step 6's within the noise. The six are dearer here
+than in a game: they move by the frame and the plants recover by the clock,
+so at several hundred frames a second each leaves a trail many times longer
+than a walk would.

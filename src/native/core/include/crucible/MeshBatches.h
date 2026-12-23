@@ -33,7 +33,7 @@ namespace crucible::render {
 struct MeshPlacing
 {
     Vector3 position;
-    uint32_t up; // the mesh's +Y in world space, octahedral, two int16s
+    uint32_t up;         // the mesh's +Y in world space, octahedral, two int16s
     uint32_t turnGround; // turned about it, as a unorm16 of a circle; above that, `ground`'s low 16 bits
     float scale;
     uint32_t random; // two numbers of its own from 0 to 1, as unorm16s, for materials
@@ -103,6 +103,14 @@ struct MeshBatchGather
 
 // Adds a batch to the frame being gathered, from a source's gather.
 CRUCIBLE_EXPORT void addMeshBatch(MeshBatchGather& gather, const MeshBatch& batch);
+
+// Adds numbers for the batches' materials to read this frame, for what
+// doesn't fit a batch's `data`: a table, a map of what's near. Returns the
+// first one's index; tell the material through `data` (as a float: they're
+// exact this far) and read them there with batchData(index). Copied into
+// memory the GPU reads each vertex from, so keep it small; add nothing in a
+// frame that needs nothing. From a source's gather.
+CRUCIBLE_EXPORT uint32_t addBatchData(MeshBatchGather& gather, std::span<const uint32_t> data);
 
 // A plugin's batches. `gather` is called once per surface each frame, on the
 // main thread; `release` when the renderer stops, its blocks and models

@@ -6,7 +6,8 @@ the Foliage plugin. With `grass=entities` every tuft is an ordinary entity
 instead: the baseline the plugin is measured against.
 
 The trees and bushes sway (`Assets/Materials/Sway.slang`, and the scene's
-`Wind`), and the grass by the Foliage plugin's `FoliageToon`.
+`Wind`), and the grass by the Foliage plugin's `FoliageToon`. Six figures
+pace beside the camera's path and part it (`Trampler`).
 
 `make_forest.py` makes the models, textures, materials, foliage, and scene. Run it again after
 changing it, and commit the output.
@@ -49,7 +50,8 @@ starts when the last is done.
 
 `-DARGS=` takes the game's arguments, separated by commas:
 `densities=0/2/8` (0, 1, 2, 4, or 8; anything with `grass=entities`),
-`grass=entities`, `frames`, `warmup`, `seed`, and `capture=<folder>`,
+`grass=entities`, `wanderers=0` (nobody walking through it, as before they
+were added), `frames`, `warmup`, `seed`, and `capture=<folder>`,
 which saves pictures of each density (and slows the frames it saves).
 
 CTest's `samples.forest-bench` runs a tiny one, to know it still works.

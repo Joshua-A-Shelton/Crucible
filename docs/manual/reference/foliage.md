@@ -1,6 +1,6 @@
-# Foliage component
+# Foliage components
 
-The **Foliage** official plugin's component: grass, flowers, and other
+The **Foliage** official plugin's components: grass, flowers, and other
 small plants over the ground. A project turns the plugin on in Project
 Settings, or with `"Official": ["Foliage"]` in its `.crproject`.
 
@@ -99,7 +99,7 @@ widens those to cover what the others did.
 The plugin has two material types, **FoliageToon** and **FoliagePbr**, and a
 ready `.crmaterial` of each: choose one as a layer's Material. For a color or
 texture of your own, make a material with `Foliage.slang` as its shader.
-Both sway in the `Wind`, and do four things a plain material doesn't, each
+Both sway in the `Wind`, give way to a `Trampler` (below), and do four things a plain material doesn't, each
 answering something that goes wrong with grass:
 
 - **A blade seen edge-on is thinner than a pixel** and flickers or vanishes.
@@ -122,6 +122,7 @@ answering something that goes wrong with grass:
 | `roughness` | 0.7 | FoliagePbr only |
 | `bend` | 0.08 | Meters it leans, at 1 m up, per meter per second of wind. It grows with the height squared, and stops short of lying flat |
 | `flutter` | 0.004 | Meters its leaves shake |
+| `trample` | 1 | How far it gives way to a Trampler: 0 for a stiff shrub that stands, 1 to lie almost flat |
 | `widen` | 0.01 | Meters added across a blade seen edge-on |
 | `rounding` | 0.4 | 0 flat, 1 round |
 | `translucency` | 0.4 | How much light shines through from behind: the glow of grass toward a low sun |
@@ -142,12 +143,42 @@ material has if it doesn't say: three quarters of their height is enough.
 | Function | Use it in | Returns |
 |---|---|---|
 | `foliageSway(input, bend, flutter)` | `offset` | How far the wind moves the vertex |
-| `foliageWiden(input, width)` | `offset` | How far to move it to widen the blade; add the two |
+| `foliageTrample(input, amount)` | `offset` | How far what walks through it pushes it aside |
+| `foliageWiden(input, width)` | `offset` | How far to move it to widen the blade; add the three |
 | `foliageRounding(input, amount)` | `surface` | The pixel's normal |
 | `foliageSettle(position, distance)` | either | 0 near to 1 settled |
 
 `FoliageToonShading` and `FoliagePbrShading` are the shading models, with the
 light shining through.
+
+## Walking through it: Trampler
+
+Put a **Trampler** on whatever walks through plants: a character, an animal,
+a cart. Those within `Radius` meters bend outward and down, flat close in and
+less toward the edge, and stand again over `Recovery` seconds once it has
+gone, so it leaves a trail that closes behind it. Plants that are already
+down stay as they lie, so a trail points the way it was walked.
+
+- **Put it at the feet.** The radius reaches as far up and down as it does
+  to the sides, so what passes overhead, or walks over a bridge or in a
+  cellar below, leaves the plants alone. A `CharacterController`'s entity is
+  at its feet already. For a cart, put one at each wheel, on a child entity.
+- **It bends only plants grown by a `GroundCover`,** and only those whose
+  material does it: FoliageToon, FoliagePbr, or a shader of your own that
+  calls `foliageTrample`.
+- **It's only seen.** Nothing slows the walker down and no sound plays: a
+  game does those itself.
+- **It follows the clock, not the game's time,** as the wind does. Plants
+  stand up while a game is paused, and don't slow down with it. They bend in
+  the editor too, without playing.
+- **Each costs very little.** What's pressed is drawn once into a map of
+  quarter-meter cells, and a plant reads its place there however many
+  walkers there are. The map reaches about 30 m from the camera. With a
+  whole crowd in the grass, only the 64 squares of 4 m nearest the camera
+  are used.
+
+Something faster than its own width a frame leaves gaps in its trail. Give it
+a larger `Radius`.
 
 ## Where it grows: `.crdensity`
 
@@ -221,4 +252,17 @@ Requires: `MeshInstance` (added with it, kept while it's there).
 |---|---|---|---|---|
 | `Foliage` | Foliage | asset (.crfol) | — | What grows |
 | `Density` | Density | asset (.crden) | — | Where; zero for everywhere |
+<!-- /reference -->
+
+## Trampler
+
+<!-- reference: Crucible.Foliage.Trampler -->
+**`Crucible.Foliage.Trampler`** · Rendering · from `Foliage`
+
+> Pushes grass and small plants aside as it moves through them.
+
+| Property | Inspector | Type | Default | Notes |
+|---|---|---|---|---|
+| `Radius` | Radius | float | `0.5` | In meters |
+| `Recovery` | Recovery | float | `1.5` | How long they take to stand again, in seconds |
 <!-- /reference -->

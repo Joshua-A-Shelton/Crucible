@@ -51,6 +51,105 @@ public float3 foliageWiden(VertexInput input, float width)
     return right * (side * width * edge * edge);
 }
 
+// The map of pressed plants the plugin adds to the frame (Trampling.cpp's
+// write()): cells of a quarter meter in patches of 16 by 16, and a table of
+// the 16 by 16 patches around the camera; 0 for one nobody walked through.
+static const float trampledCellSize = 0.25;
+static const int trampledPatchCells = 16;
+static const int trampledWindow = 16;
+static const uint trampledHeader = 3;
+
+float signed8(uint bits)
+{
+    return float(int(bits << 24) >> 24) / 127.0;
+}
+
+float signed16(uint bits)
+{
+    return float(int(bits << 16) >> 16) / 32767.0;
+}
+
+// How far down a plant is pressed at a cell of the window (z), and which way
+// (xy, as long as z): nothing if what pressed it passed above or below it.
+float3 trampledCell(uint map, int2 cell, float base, float height)
+{
+    if (any(cell < 0) || any(cell >= trampledWindow * trampledPatchCells))
+    {
+        return float3(0.0, 0.0, 0.0);
+    }
+    const int2 patch = cell / trampledPatchCells;
+    const uint start = batchData(map + trampledHeader + patch.y * trampledWindow + patch.x);
+    if (start == 0)
+    {
+        return float3(0.0, 0.0, 0.0);
+    }
+    const int2 inside = cell - patch * trampledPatchCells;
+    const uint at = map + start + (inside.y * trampledPatchCells + inside.x) * 2;
+    const uint first = batchData(at);
+    float pressed = float(first & 0xffff) / 65535.0;
+    if (pressed <= 0.0)
+    {
+        return float3(0.0, 0.0, 0.0);
+    }
+    // A tall plant is brushed by what's too high for a short one.
+    const uint span = batchData(at + 1);
+    const float bottom = signed16(span) * 64.0 - base, top = signed16(span >> 16) * 64.0 - base;
+    pressed *= saturate(1.0 - bottom / max(height, 0.3)) * saturate(1.0 + top * 5.0);
+    return float3(signed8(first >> 16), signed8(first >> 24), 1.0) * pressed;
+}
+
+// trampledCell() smoothly between cells, for a plant that gives way as far
+// as `amount`.
+float3 trampledAt(VertexInput input, float amount)
+{
+    if (input.data.x <= 0.0 || amount <= 0.0)
+    {
+        return float3(0.0, 0.0, 0.0); // nobody near
+    }
+    const uint map = uint(input.data.x) - 1;
+    const float2 origin = float2(asfloat(batchData(map)), asfloat(batchData(map + 1)));
+    const float base = input.origin.y - asfloat(batchData(map + 2));
+    // By where the plant stands, so it bends as a whole.
+    const float2 at = (input.origin.xz - origin) / trampledCellSize - 0.5;
+    const int2 cell = int2(floor(at));
+    const float2 f = at - floor(at);
+    float3 pressed = trampledCell(map, cell, base, input.height) * ((1.0 - f.x) * (1.0 - f.y));
+    pressed += trampledCell(map, cell + int2(1, 0), base, input.height) * (f.x * (1.0 - f.y));
+    pressed += trampledCell(map, cell + int2(0, 1), base, input.height) * ((1.0 - f.x) * f.y);
+    pressed += trampledCell(map, cell + int2(1, 1), base, input.height) * (f.x * f.y);
+    // It starts to stand gently, and comes gently to rest.
+    const float eased = pressed.z * pressed.z * (3.0 - 2.0 * pressed.z);
+    // Those at the window's edge go in and out of it smoothly.
+    const float2 fromEdge = min(at, float(trampledWindow * trampledPatchCells) - at) * trampledCellSize;
+    const float down = eased * saturate(amount) * saturate(min(fromEdge.x, fromEdge.y) * 0.5);
+    return float3(pressed.xy / max(pressed.z, 1e-5) * down, down);
+}
+
+// How far a plant bends outward and down from under what walks through it
+// (Trampler), for offset(); add it to foliageSway's. `amount`: how far it
+// gives way, 0 for not at all, 1 for almost flat.
+public float3 foliageTrample(VertexInput input, float amount)
+{
+    const float3 pressed = trampledAt(input, amount);
+    const float height = max(input.height, 0.0);
+    if (pressed.z <= 0.0 || height <= 0.0)
+    {
+        return float3(0.0, 0.0, 0.0);
+    }
+    // Leaning over from its foot, along the ground, some further than others.
+    const float angle = pressed.z * lerp(1.15, 1.4, input.random.x);
+    const float3 away = float3(pressed.x, 0.0, pressed.y) / pressed.z;
+    const float3 along = away - input.ground * dot(away, input.ground);
+    return (along * sin(angle) - float3(0.0, 1.0 - cos(angle), 0.0)) * height;
+}
+
+// Both materials' movement. What's pressed down hardly sways.
+float3 foliageOffset(VertexInput input, float bend, float flutter, float widen, float trample)
+{
+    const float swaying = 1.0 - 0.85 * trampledAt(input, trample).z;
+    return foliageSway(input, bend, flutter) * swaying + foliageWiden(input, widen) + foliageTrample(input, trample);
+}
+
 // The pixel's normal, tilted outward toward either side of the blade as if
 // it were round: `amount` 0 for flat, 1 for 45 degrees at its edges. It
 // always faces up, whichever side of the blade is seen.
@@ -203,6 +302,8 @@ public struct FoliageToon : IMaterial, IVertexMaterial
     public float flutter = 0.004;
     [Tooltip("Meters added across a blade seen edge-on, so it doesn't vanish; its UVs must run across it")]
     public float widen = 0.01;
+    [Limits(0, 1)] [Tooltip("How far it gives way to a Trampler: 0 stands, 1 lies almost flat")]
+    public float trample = 1;
     [Limits(0, 1)] [Tooltip("How round a flat blade looks; its UVs must run across it")]
     public float rounding = 0.4;
     [Limits(0, 1)] [Tooltip("How much light comes through from behind")]
@@ -215,7 +316,7 @@ public struct FoliageToon : IMaterial, IVertexMaterial
 
     public float3 offset(VertexInput input)
     {
-        return foliageSway(input, bend, flutter) + foliageWiden(input, widen);
+        return foliageOffset(input, bend, flutter, widen, trample);
     }
 
     public override float3 normal(VertexInput input)
@@ -253,6 +354,8 @@ public struct FoliagePbr : IMaterial, IVertexMaterial
     public float flutter = 0.004;
     [Tooltip("Meters added across a blade seen edge-on, so it doesn't vanish; its UVs must run across it")]
     public float widen = 0.01;
+    [Limits(0, 1)] [Tooltip("How far it gives way to a Trampler: 0 stands, 1 lies almost flat")]
+    public float trample = 1;
     [Limits(0, 1)] [Tooltip("How round a flat blade looks; its UVs must run across it")]
     public float rounding = 0.4;
     [Limits(0, 1)] [Tooltip("How much light comes through from behind")]
@@ -265,7 +368,7 @@ public struct FoliagePbr : IMaterial, IVertexMaterial
 
     public float3 offset(VertexInput input)
     {
-        return foliageSway(input, bend, flutter) + foliageWiden(input, widen);
+        return foliageOffset(input, bend, flutter, widen, trample);
     }
 
     public override float3 normal(VertexInput input)

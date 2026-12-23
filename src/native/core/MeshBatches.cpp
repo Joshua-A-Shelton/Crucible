@@ -17,6 +17,7 @@ struct BatchState
 {
     Vector<MeshBatchSource> sources{MemoryTag::Render};
     Vector<MeshBatch> batches{MemoryTag::Render};
+    Vector<uint32_t> data{MemoryTag::Render};
     bool warnedRange = false;
 };
 
@@ -100,6 +101,19 @@ void addMeshBatch(MeshBatchGather&, const MeshBatch& batch)
     state.batches.pushBack(batch);
 }
 
+uint32_t addBatchData(MeshBatchGather&, std::span<const uint32_t> data)
+{
+    const size_t first = state.data.size();
+    state.data.resize(first + data.size());
+    std::copy(data.begin(), data.end(), state.data.data() + first);
+    return static_cast<uint32_t>(first);
+}
+
+std::span<const uint32_t> gatheredBatchData()
+{
+    return state.data.span();
+}
+
 void addMeshBatchSource(const MeshBatchSource& source)
 {
     removeMeshBatchSource(source);
@@ -122,6 +136,7 @@ void removeMeshBatchSource(const MeshBatchSource& source)
 std::span<const MeshBatch> gatherMeshBatches(MeshBatchGather& gather)
 {
     state.batches.clear();
+    state.data.clear();
     for (const MeshBatchSource& source : state.sources)
     {
         source.gather(gather, source.user);
@@ -139,6 +154,7 @@ void stopMeshBatches()
         }
     }
     state.batches.clear();
+    state.data.clear();
     state.warnedRange = false;
 }
 

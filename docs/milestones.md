@@ -1865,4 +1865,5 @@ plugin itself (`GroundCover`, `.crfoliage`, `.crdensity`),
 built (2026-12-23): the forest at 8 tufts per square meter went from 18.9 to
 2.4 ms a frame on the RTX 2070 Super. Step 5, the Paint Foliage brush and the
 Foliage panel, built (2026-12-23). Step 6, the materials `FoliageToon` and
-`FoliagePbr`, built (2026-12-23).
+`FoliagePbr`, built (2026-12-23). Step 7, plants pushed aside (`Trampler`),
+built (2026-12-23).

@@ -17,9 +17,11 @@
 #include <slag/Slag.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <set>
 #include <string>
+#include <thread>
 #include <tuple>
 
 using namespace crucible;
@@ -511,6 +513,24 @@ TEST_SUITE("gpu")
                     changed += std::abs(grass[i] - bare[i]) > 24 ? 1 : 0;
                 }
                 CHECK(changed > 300);
+
+                // Walked through, they're pressed near it, and stand again
+                // once it's gone.
+                CHECK(foliageStats().trampled == 0);
+                const ecs::ComponentId walks[] = {ecs::componentIdOf<Trampler>, ecs::componentIdOf<LocalTransform>,
+                                                  ecs::componentIdOf<WorldTransform>};
+                const ecs::Entity walker = ecs::createEntity(*scene.world, walks);
+                *ecs::get<Trampler>(*scene.world, walker) = {.radius = 1, .recovery = 0.05f};
+                *ecs::get<LocalTransform>(*scene.world, walker) = {.position = {0, 0, 6}};
+                scene.render(surface);
+                CHECK(foliageStats().trampled >= 1);
+                CHECK(foliageStats().trampled <= 4);
+                ecs::get<LocalTransform>(*scene.world, walker)->position = {0, 0, 1000};
+                scene.render(surface);
+                std::this_thread::sleep_for(std::chrono::milliseconds(80));
+                scene.render(surface);
+                CHECK(foliageStats().trampled == 0);
+                ecs::destroyEntity(*scene.world, walker);
 
                 // Standing still, nothing is placed again; walking on, tiles
                 // come, and the ones left behind go.

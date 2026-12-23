@@ -414,6 +414,10 @@ Longer explanations of decisions, written to be reread:
 - [Up-to-date builds](docs/learning/up-to-date-builds.md) (ADR 0110): file
   times versus content hashes, what makes a build stamp trustworthy, and
   why copies need one.
+- [Drawing a field of grass](docs/learning/drawing-grass.md) (ADR 0183):
+  plants that aren't entities, placing them the same way every time,
+  thinning with distance, moving vertices in the shader, and a map of what
+  was walked on.
 - [Profiling a frame](docs/learning/profiling-a-frame.md) (ADR 0180):
   scopes versus samples, recording without locks, jobs named after their
   parent, GPU timestamps and clock calibration.

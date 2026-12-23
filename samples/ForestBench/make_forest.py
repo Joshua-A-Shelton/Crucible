@@ -10,6 +10,7 @@ scene, in samples/ForestBench/Project/Assets.
   Tufts     GrassShort, GrassTall, GrassDry: blades of real geometry; and
             Flower. The Foliage plugin plants them, or, to compare, the
             game code as entities (Project/Code).
+  Wanderer  a figure that walks through them (Project/Code/Wanderers.cs)
   Meadow1 to 8  what the ground grows, at 1, 2, 4, and 8 tufts per m²
   Forest.crscene  sky, sun, camera, the ground, 800 trees, 300 rocks and
             bushes, and ForestModels naming the tufts and meadows.
@@ -37,7 +38,7 @@ ID = "f04e5700-0183-4000-8000-0000000000"  # and two digits
 SCENE = ID + "01"
 NONE = "00000000-0000-0000-0000-000000000000"
 MODELS = {name: ID + f"{i + 16:02x}" for i, name in enumerate(
-    ["Ground", "Oak", "Maple", "Pine", "Bush", "Rock", "GrassShort", "GrassTall", "GrassDry", "Flower"])}
+    ["Ground", "Oak", "Maple", "Pine", "Bush", "Rock", "GrassShort", "GrassTall", "GrassDry", "Flower", "Wanderer"])}
 BUFFERS = {name: ID + f"{i + 48:02x}" for i, name in enumerate(MODELS)}
 TEXTURES = {"Leaves.png": ID + "50", "Blade.png": ID + "51"}
 SWAY = ID + "60"  # Materials/Sway.slang, written by hand
@@ -406,6 +407,17 @@ def models():
     write_model("Flower", [(stem, material("Stem", GRASS["Stem"][:3], "Blade.png")),
                            (petals, {**material("Petals", [0.85, 0.75, 0.95]), "doubleSided": True})], thin("Stem", "Petals"))
 
+    # A figure 1.7 m tall, facing the way it walks. No random numbers from
+    # `rng`: the leaves' come after.
+    coat, skin = Mesh(), Mesh()
+    for x in (-0.11, 0.11):
+        coat.limb([x, 0, 0], [x, 0.85, 0], 0.07, 0.1, 10)
+        coat.limb([x * 2.6, 0.78, 0.06], [x * 1.9, 1.36, 0], 0.045, 0.06, 8)
+    coat.blob([0, 1.1, 0], [0.23, 0.38, 0.16], random.Random(1), 0, 10, 16)
+    skin.blob([0, 1.57, 0], [0.12, 0.14, 0.13], random.Random(1), 0, 10, 14)
+    skin.blob([0, 1.56, 0.13], [0.025, 0.03, 0.035], random.Random(1), 0, 6, 8)
+    write_model("Wanderer", [(coat, material("Coat", [0.55, 0.12, 0.08])), (skin, material("Skin", [0.7, 0.45, 0.32]))])
+
     folder = ASSETS / "Textures"
     folder.mkdir(parents=True, exist_ok=True)
     discs = [(rng.uniform(10, 54), rng.uniform(10, 54), rng.uniform(5, 9)) for _ in range(20)]
@@ -458,7 +470,7 @@ def scene():
     entity("Ground", {**mesh("Ground"), **transform([0, 0, 0]),
                       "Crucible.Foliage.GroundCover": {"Foliage": MEADOWS[2], "Density": NONE}})
     entity("Forest", {"ForestBench.ForestModels": {name: MODELS[name] for name in
-                                                   ("GrassShort", "GrassTall", "GrassDry", "Flower")} |
+                                                   ("GrassShort", "GrassTall", "GrassDry", "Flower", "Wanderer")} |
                       {f"Meadow{total}": guid for total, guid in MEADOWS.items()}})
 
     walk = [path(t / 100) for t in range(-10, 121)]

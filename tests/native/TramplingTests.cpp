@@ -1,0 +1,135 @@
+// The Foliage plugin's map of pressed plants (ADR 0183): pressed outward,
+// springing back, forgotten, and written for the materials.
+
+#include "Trampling.h"
+
+#include <doctest/doctest.h>
+
+#include <bit>
+#include <cmath>
+#include <limits>
+
+using namespace crucible;
+using namespace crucible::foliage;
+
+TEST_CASE("Trampling presses plants outward and lets them stand again")
+{
+    Trampling trampling(MemoryTag::General);
+    CHECK(trampling.empty());
+    trampling.press({10.1f, 2, -3.1f}, 1, 2);
+    const TrampledCell* right = trampling.at(10.6f, -3.1f);
+    REQUIRE(right != nullptr);
+    CHECK(right->pressed == 1);
+    CHECK(right->awayX > 0.9f);
+    CHECK(std::fabs(right->awayZ) < 0.3f);
+    CHECK(right->bottom == 1);
+    CHECK(right->top == 3);
+    const TrampledCell* back = trampling.at(10.1f, -3.9f);
+    REQUIRE(back != nullptr);
+    CHECK(back->awayZ < -0.9f);
+    CHECK(back->pressed < 1); // toward its edge, less
+    CHECK(back->pressed > 0);
+    const TrampledCell* past = trampling.at(11.4f, -3.1f);
+    CHECK((past == nullptr || past->pressed == 0));
+
+    trampling.step(1);
+    CHECK(trampling.at(10.6f, -3.1f)->pressed == doctest::Approx(0.5f));
+    trampling.press({10.1f, 2, -3.1f}, 1, 2); // still there
+    CHECK(trampling.at(10.6f, -3.1f)->pressed == 1);
+    trampling.step(1.9f);
+    CHECK_FALSE(trampling.empty());
+    trampling.step(0.2f);
+    CHECK(trampling.empty());
+}
+
+TEST_CASE("Plants walked over lie the way of the walk at any frame rate")
+{
+    for (const float step : {0.01f, 0.1f})
+    {
+        Trampling trampling(MemoryTag::General);
+        for (float x = -2; x < 2; x += step)
+        {
+            trampling.step(step / 1.4f); // at 1.4 m/s
+            trampling.press({x, 0, 0.05f}, 0.5f, 5);
+        }
+        for (float x = -1; x < 1; x += 0.25f)
+        {
+            CAPTURE(step);
+            CAPTURE(x);
+            const TrampledCell* cell = trampling.at(x, 0.05f);
+            REQUIRE(cell != nullptr);
+            CHECK(cell->pressed > 0.5f);
+            CHECK(cell->awayX > 0.5f);
+        }
+    }
+}
+
+TEST_CASE("Small and odd tramplers are safe")
+{
+    Trampling trampling(MemoryTag::General);
+    const float none = std::numeric_limits<float>::quiet_NaN(), all = std::numeric_limits<float>::infinity();
+    trampling.press({0, 0, 0}, 0, 1);
+    trampling.press({0, 0, 0}, -1, 1);
+    trampling.press({0, 0, 0}, none, 1);
+    trampling.press({none, 0, 0}, 1, 1);
+    trampling.press({0, all, 0}, 1, 1);
+    trampling.press({0, 0, 1e12f}, 1, 1);
+    CHECK(trampling.empty());
+    // A mouse still presses the cell it's in, wherever in it.
+    for (float x = 0; x < 0.25f; x += 0.05f)
+    {
+        Trampling mouse(MemoryTag::General);
+        mouse.press({x, 0, x}, 0.01f, 1);
+        const TrampledCell* cell = mouse.at(x, x);
+        REQUIRE(cell != nullptr);
+        CHECK(cell->pressed > 0);
+    }
+    // No recovery: gone with the next step.
+    trampling.press({0, 0, 0}, 1, 0);
+    CHECK_FALSE(trampling.empty());
+    trampling.step(0.01f);
+    CHECK(trampling.empty());
+}
+
+TEST_CASE("Trampling is written around the camera")
+{
+    Trampling trampling(MemoryTag::General);
+    Vector<uint32_t> words(MemoryTag::General);
+    Vector<TrampledArea> areas(MemoryTag::General);
+    trampling.write({0, 0, 0}, words, areas);
+    CHECK(words.empty());
+
+    trampling.press({-5, 1, 6}, 0.5f, 1);
+    trampling.press({200, 1, 0}, 0.5f, 1); // too far to see
+    trampling.write({1, 10, -1}, words, areas);
+    REQUIRE(areas.size() == 1);
+    CHECK(areas[0].minX < -5);
+    CHECK(areas[0].maxX > -5);
+    CHECK(areas[0].minZ < 6);
+    CHECK(areas[0].maxZ > 6);
+    REQUIRE(words.size() == trampledHeader + 256 + 512);
+    // Found as the shader finds it: the window's corner, then the table.
+    const float originX = std::bit_cast<float>(words[0]), originZ = std::bit_cast<float>(words[1]);
+    CHECK(std::bit_cast<float>(words[2]) == 10);
+    const int cellX = static_cast<int>((-5 - originX) / trampledCellSize);
+    const int cellZ = static_cast<int>((6 - originZ) / trampledCellSize);
+    const uint32_t start = words[trampledHeader + cellZ / 16 * 16 + cellX / 16];
+    REQUIRE(start != 0);
+    const uint32_t at = start + (cellZ % 16 * 16 + cellX % 16) * 2;
+    CHECK((words[at] & 0xffff) == 65535);
+    const float bottom = static_cast<float>(static_cast<int16_t>(words[at + 1] & 0xffff)) / 32767 * 64 + 10;
+    CHECK(bottom == doctest::Approx(0.5f).epsilon(0.01));
+
+    // A crowd: only the nearest patches.
+    for (int x = -30; x < 30; x += 2)
+    {
+        for (int z = -30; z < 30; z += 2)
+        {
+            trampling.press({static_cast<float>(x), 0, static_cast<float>(z)}, 1, 1);
+        }
+    }
+    trampling.write({0, 0, 0}, words, areas);
+    CHECK(areas.size() == mostTrampledPatches);
+    CHECK(words.size() == trampledHeader + 256 + 512 * mostTrampledPatches);
+    CHECK(std::fabs(areas[0].minX + areas[0].maxX) < 8.1f);
+}

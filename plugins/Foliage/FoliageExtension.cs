@@ -1,3 +1,5 @@
+using System.Numerics;
+using Crucible.Ecs;
 using Crucible.Editor;
 using Crucible.Platform;
 using Crucible.UI;
@@ -30,6 +32,13 @@ public sealed class FoliageExtension : EditorExtension
             editing.Choose(ground);
             Show();
         });
+        editor.Scene.AddGizmo<Trampler>((entity, view, canvas) =>
+        {
+            if (editor.Scene.World is { } world)
+            {
+                DrawReach(world, entity, view, canvas);
+            }
+        });
         editor.Assets.AddOpener(PanelId, "Foliage", [FoliageImporter.FileExtension], asset =>
         {
             editing.Open(asset.Id);
@@ -50,6 +59,26 @@ public sealed class FoliageExtension : EditorExtension
                 space.Dock(opened, inspector, DockTarget.Center);
                 editor.Panels.Open("Viewport"); // in front again
             }
+        }
+    }
+
+    // The selected trampler's radius, as a ring around its feet.
+    private static void DrawReach(World world, Entity entity, ToolView view, ToolCanvas canvas)
+    {
+        float radius = world.Read<Trampler>(entity).Radius;
+        if (radius <= 0)
+        {
+            return;
+        }
+        Vector3 center = world.ComputeWorldTransform(entity).Translation;
+        const int segments = 48;
+        Vector2[] ring = [.. Enumerable.Range(0, segments + 1)
+            .Select(i => view.Project(center + new Vector3(MathF.Cos(MathF.Tau * i / segments), 0, MathF.Sin(MathF.Tau * i / segments)) * radius))
+            .OfType<Vector2>()];
+        if (ring.Length > 1)
+        {
+            canvas.Canvas.DrawPolyline(ring, 3.5f, new Vector4(0.08f, 0.08f, 0.1f, 0.8f));
+            canvas.Canvas.DrawPolyline(ring, 1.5f, new Vector4(0.55f, 0.9f, 0.4f, 0.9f));
         }
     }
 

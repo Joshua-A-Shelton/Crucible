@@ -194,6 +194,15 @@ public float3 windAt(float3 position)
     return view.wind * (1.0 + view.windGusts * (gust * 2.0 - 1.0));
 }
 
+// One of the numbers a mesh batch's source added to the frame
+// (addBatchData, ADR 0183), by its index. The source tells the material which
+// are its own through VertexInput's data; anything it didn't add isn't there
+// to read. asfloat() for those that are floats.
+public uint batchData(uint index)
+{
+    return heapResource<StructuredBuffer<uint>>(view.batchData)[index];
+}
+
 // ---------------------------------------------------------------------------
 // Vertices: pulled from the model's buffer (ADR 0051)
 // ---------------------------------------------------------------------------

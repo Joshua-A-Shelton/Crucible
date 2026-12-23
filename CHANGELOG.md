@@ -24,6 +24,10 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
   editor, the Paint Foliage tool (B) paints the map, and the Foliage panel
   edits the layers (ADR 0183). Its materials `FoliageToon` and `FoliagePbr`
   sway, catch light from behind, and settle with distance.
+- A `Trampler` pushes the Foliage plugin's plants aside as it walks through
+  them, and they stand up again behind it (ADR 0183).
+- A mesh batch source can add numbers to the frame for its materials to
+  read: `addBatchData`, and `batchData()` in shaders (ADR 0183).
 - A material that moves its vertices can give their `normal` too, and knows
   its `tangent` and `ground` (ADR 0183).
 - Shaders can import the modules of plugins the project uses

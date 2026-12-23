@@ -23,6 +23,13 @@ struct CRUCIBLE_EXPOSE CRUCIBLE_HINT_REQUIRES(MeshInstance) alignas(4) GroundCov
     CRUCIBLE_HINT_ASSET(".crden") assets::AssetId density; // where; zero for everywhere
 };
 
+// Pushes plants outward and down as its entity moves through them.
+struct CRUCIBLE_EXPOSE Trampler
+{
+    float radius;   // in meters
+    float recovery; // how long they take to stand again, in seconds
+};
+
 // Reads an asset again (what grows, a density map, or a ground's model): the
 // editor's, once it's reimported. True if anything here used it.
 CRUCIBLE_EXPOSE bool reloadFoliage(assets::AssetId asset);
@@ -34,6 +41,7 @@ struct CRUCIBLE_EXPOSE FoliageStats
     uint32_t building; // being placed
     uint32_t plants;   // placed, in every tile kept
     uint32_t batches;  // added in the last gather, before culling
+    uint32_t trampled; // patches of pressed plants near the camera
     uint64_t gatherNs; // the last gather's time
 };
 CRUCIBLE_EXPOSE FoliageStats foliageStats();

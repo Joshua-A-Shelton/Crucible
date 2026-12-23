@@ -295,7 +295,7 @@ What it gets, in `VertexInput`:
 | `ground` | The way the ground faces under a mesh batch's instance (a plant's); an entity's own up |
 | `uv0`, `uv1`, `color` | The vertex's UVs and colour. Painting how much a vertex may move into its colour is a common trick |
 | `random` | Two numbers from 0 to 1, each instance's own and the same every frame, so neighbours don't move in step |
-| `data` | Four numbers from the plugin drawing the instance, if it's drawn by a mesh batch; zero for entities |
+| `data` | Four numbers from the plugin drawing the instance, if it's drawn by a mesh batch; zero for entities. A plugin with more to say adds them to the frame, and its shader reads them with `batchData(index)` |
 | `time` | Seconds since the renderer started |
 | `wind` | The wind at the origin, gusts included, in meters per second (the `Wind` component; zero without one) |
 

@@ -79,7 +79,9 @@ inline constexpr uint32_t lightBufferDescriptor = lights2DDescriptor + framesInF
 // The editor's SelectionOutline (ADR 0149): the outlined entities, a bit
 // each by index plus one (StructuredBuffer<uint>).
 inline constexpr uint32_t outlineBitsDescriptor = lightBufferDescriptor + framesInFlight; // + frame slot
-inline constexpr uint32_t stepDescriptors = outlineBitsDescriptor + framesInFlight;       // + frame slot * per frame
+// What mesh batches' sources add for their materials (ADR 0183), a StructuredBuffer<uint>.
+inline constexpr uint32_t batchDataDescriptor = outlineBitsDescriptor + framesInFlight; // + frame slot
+inline constexpr uint32_t stepDescriptors = batchDataDescriptor + framesInFlight;       // + frame slot * per frame
 static_assert(stepDescriptors + stepDescriptorsPerFrame * framesInFlight <= descriptorsPerSurface);
 // 8 surfaces from slot 8, below the loaded assets'.
 static_assert(8 + 8 * descriptorsPerSurface <= firstAssetDescriptor);
@@ -244,6 +246,8 @@ void stopDrawing();
 // the next call. stopMeshBatches tells the sources the renderer is going;
 // before stopAssets, which frees their blocks.
 std::span<const MeshBatch> gatherMeshBatches(MeshBatchGather& gather);
+// What they added with addBatchData in the last gather.
+std::span<const uint32_t> gatheredBatchData();
 void stopMeshBatches();
 // A block's placings (RenderAssets.cpp), and its slot
 // (StructuredBuffer<MeshPlacing>); 0 for one that's gone.

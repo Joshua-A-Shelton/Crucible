@@ -2991,7 +2991,7 @@ ADR 0183. Settled by the owner (2026-12-23), before building.
 |---|---|---|
 | `Foliage` | Official plugin | Grass and small ground cover |
 | `GroundCover` | Component (plugin) | Marks a mesh as ground, and names what grows on it and where |
-| `Trampler` | Component (plugin) | Pushes plants aside within its radius |
+| `Trampler`: `Radius`, `Recovery` | Component (plugin) | Pushes plants aside within its radius, to stand again after that many seconds (fields settled 2026-12-23) |
 | `.crfoliage` | Asset file | The layers of plants a ground grows |
 | `.crdensity` | Asset file | How dense each layer is, seen from above |
 | `.crfoliage` keys: `Layers`; `Name`, `Model`, `Material`, `Density`, `MinScale`, `MaxScale`, `MaxSlope`, `FollowSlope`, `ColorA`, `ColorB`, `ViewDistance`, `CastShadows`; `Clumps` with `Size`, `Height`, `Color`, `Turn`, `Lean` | File format (plugin) | One kind of plant, and how it clumps (settled 2026-12-23) |
@@ -3013,6 +3013,8 @@ ADR 0183. Settled by the owner (2026-12-23), before building.
 | Start Full, Start Empty | Foliage panel buttons | Make a ground's density map (settled 2026-12-23) |
 | `FoliageToon`, `FoliagePbr` | Material types, and a `.crmaterial` each (plugin) | Ready materials for plants (settled 2026-12-23) |
 | `color`, `baseColor`, `roughness`, `bend`, `flutter`, `widen`, `rounding`, `translucency`, `farColor`, `farDistance` | Their parameters | As in `docs/manual/reference/foliage.md` (settled 2026-12-23) |
+| `trample`; `foliageTrample` | Material parameter; shader function (plugin) | How far a plant gives way to a Trampler (settled 2026-12-23) |
+| Added while building (placeholders): `addBatchData` and the shader's `batchData()`; `FoliageStats.trampled`; ForestBench's `Wanderer`, `Wanderers`, and `wanderers` argument | Core C++ and shader API; plugin; sample | Numbers a mesh batch source adds to the frame for its materials; patches of pressed plants near the camera; the figures that walk through the grass |
 | `Foliage` (`import Foliage;`); `foliageSway`, `foliageWiden`, `foliageRounding`, `foliageSettle` | Shader module and functions (plugin) | What they're made of (settled 2026-12-23) |
 | `VertexInput`'s `tangent` and `ground`; `IVertexMaterial`'s `normal` | Shader API (core) | The vertex's tangent, the way its ground faces, and an optional normal (settled 2026-12-23) |
 | Added while building (placeholders): `FoliageToonShading`, `FoliagePbrShading`, their `translucency`; `hasTangents()`; `MeshPlacingDesc`'s `ground`, `MeshPlacing`'s `turnGround`; ForestBench's `ShortGrass`, `TallGrass`, `DryGrass`, `Stem`, `Petals` | Shader and C++ API; sample | The shading models; whether a mesh has tangents; a placing's ground |

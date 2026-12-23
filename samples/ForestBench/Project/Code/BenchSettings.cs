@@ -21,6 +21,7 @@ public partial struct ForestModels
     [AssetKind(".crmesh")] public AssetId GrassTall;
     [AssetKind(".crmesh")] public AssetId GrassDry;
     [AssetKind(".crmesh")] public AssetId Flower;
+    [AssetKind(".crmesh")] public AssetId Wanderer; // what walks through them
 
     // What the ground grows at 1, 2, 4, and 8 tufts per square meter.
     [AssetKind(".crfol")] public AssetId Meadow1;
@@ -37,6 +38,9 @@ internal static class BenchSettings
 
     /// <summary>Every tuft an entity (<c>grass=entities</c>), rather than the Foliage plugin's.</summary>
     public static bool Entities { get; private set; }
+
+    /// <summary>Figures walking through the grass, trampling it; none with <c>wanderers=0</c>.</summary>
+    public static bool Wanderers { get; private set; }
 
     /// <summary>Frames measured in each run: 5/9 walking, 1/9 still, 3/9 rising.</summary>
     public static int Frames { get; private set; }
@@ -62,6 +66,7 @@ internal static class BenchSettings
         Densities = [.. arguments.GetValueOrDefault("densities", Report is null ? "2" : "0/1/2/4/8")
             .Split('/').Select(text => float.Parse(text, CultureInfo.InvariantCulture)).Order()];
         Entities = arguments.GetValueOrDefault("grass") == "entities";
+        Wanderers = arguments.GetValueOrDefault("wanderers") != "0";
         Frames = Math.Max(9, Int("frames", 540));
         Warmup = Int("warmup", 60);
         Seed = (uint)Int("seed", 183);

@@ -80,7 +80,9 @@ public struct ViewConstants
     public float windGusts;
     public float2 windTravel;
     public float windGustLength;
-    public float windUnused;
+    // What mesh batches' sources added to the frame (ADR 0183), read through
+    // batchData() (crucible.material): a StructuredBuffer<uint>'s slot.
+    public uint batchData;
 };
 
 // A world matrix as shaders read it (ADR 0051): its first three columns, so

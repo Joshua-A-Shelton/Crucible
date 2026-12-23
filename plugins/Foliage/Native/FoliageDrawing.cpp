@@ -6,6 +6,7 @@
 
 #include "Foliage.h"
 #include "Plants.h"
+#include "Trampling.h"
 
 #include <crucible/AssetLoads.h>
 #include <crucible/Ecs.h>
@@ -125,12 +126,29 @@ struct Ground
     uint64_t lastGathered = 0;
 };
 
+// What's pressed down in a world, and when it last sprang back.
+struct WorldTrampling
+{
+    const ecs::World* world;
+    std::chrono::steady_clock::time_point stepped;
+    Trampling trampling{tag};
+};
+
+// What the materials read this gather: the index of its numbers and one, 0
+// for none.
+struct TrampledView
+{
+    float data = 0;
+    Vector<TrampledArea> areas{tag};
+};
+
 struct State
 {
     Cache<FoliageAsset> foliage{tag};
     Cache<DensityMap> density{tag};
     Vector<GroundMesh> meshes{tag};
     Vector<Ground*> grounds{tag};
+    Vector<WorldTrampling*> trampled{tag};
     uint64_t loads = 0;
     uint64_t placings = 0;
     uint64_t gathers = 0;
@@ -509,15 +527,14 @@ void updateTiles(Ground& ground, Vector3 camera)
         const size_t room = std::min<size_t>(mostBuilding - ground.unready, wanted.size());
         // Painted ones first, the longest unchanged of them first: a stroke
         // painting many every frame would otherwise only show the nearest.
-        std::partial_sort(wanted.data(), wanted.data() + room, wanted.data() + wanted.size(),
-                          [](const Wanted& a, const Wanted& b) {
-                              if (a.instead != nullptr && b.instead != nullptr)
-                              {
-                                  return a.instead->order < b.instead->order;
-                              }
-                              return a.instead == nullptr && b.instead == nullptr ? a.distance < b.distance
-                                                                                  : a.instead != nullptr;
-                          });
+        std::partial_sort(
+            wanted.data(), wanted.data() + room, wanted.data() + wanted.size(), [](const Wanted& a, const Wanted& b) {
+                if (a.instead != nullptr && b.instead != nullptr)
+                {
+                    return a.instead->order < b.instead->order;
+                }
+                return a.instead == nullptr && b.instead == nullptr ? a.distance < b.distance : a.instead != nullptr;
+            });
         for (size_t i = 0; i < room; ++i)
         {
             auto* job = create<TileJob>(tag);
@@ -586,7 +603,21 @@ void settleTiles(Ground& ground, uint32_t& uploads)
     }
 }
 
-void drawTiles(render::MeshBatchGather& gather, const Ground& ground, const FoliageAsset& asset)
+// Whether any plant between these corners may be pressed.
+bool isTrampled(const TrampledView& view, Vector3 low, Vector3 high)
+{
+    for (const TrampledArea& area : view.areas)
+    {
+        if (low.x <= area.maxX && high.x >= area.minX && low.z <= area.maxZ && high.z >= area.minZ)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void drawTiles(render::MeshBatchGather& gather, const Ground& ground, const FoliageAsset& asset,
+               const TrampledView& trampled)
 {
     // How far each layer's plants reach from where they stand, at scale 1.
     Vector<float> reaches(tag);
@@ -633,18 +664,20 @@ void drawTiles(render::MeshBatchGather& gather, const Ground& ground, const Foli
             const float over = kept < 1 ? std::max(count / 8, 1.0f) : 0;
             const float drawn = kept * (count + over);
             const float r = reaches[l] * run.largestScale;
-            render::addMeshBatch(gather, {.model = asset.models[l],
-                                          .material = asset.materials[l],
-                                          .block = tile.block,
-                                          .first = run.first,
-                                          .count = std::min(run.count, static_cast<uint32_t>(std::ceil(drawn))),
-                                          .boundsMin = run.boundsMin - Vector3{r, r, r},
-                                          .boundsMax = run.boundsMax + Vector3{r, r, r},
-                                          .largestScale = run.largestScale,
-                                          .castsShadows = layer.castShadows != 0,
-                                          .entity = ecs::indexOf(ground.entity),
-                                          .drawn = drawn,
-                                          .shrinkOver = over});
+            render::addMeshBatch(
+                gather, {.model = asset.models[l],
+                         .material = asset.materials[l],
+                         .block = tile.block,
+                         .first = run.first,
+                         .count = std::min(run.count, static_cast<uint32_t>(std::ceil(drawn))),
+                         .boundsMin = run.boundsMin - Vector3{r, r, r},
+                         .boundsMax = run.boundsMax + Vector3{r, r, r},
+                         .largestScale = run.largestScale,
+                         .castsShadows = layer.castShadows != 0,
+                         .entity = ecs::indexOf(ground.entity),
+                         .data = {isTrampled(trampled, run.boundsMin, run.boundsMax) ? trampled.data : 0.0f, 0, 0, 0},
+                         .drawn = drawn,
+                         .shrinkOver = over});
             ++state.stats.batches;
         }
     }
@@ -753,6 +786,96 @@ Ground& groundOf(ecs::World* world, const Found& found, const Sources& sources)
     return *ground;
 }
 
+// ---------------------------------------------------------------------------
+// Tramplers
+// ---------------------------------------------------------------------------
+
+struct Pressing
+{
+    Vector3 at;
+    Trampler trampler;
+};
+
+void findTramplers(ecs::World& world, Vector<Pressing>& found)
+{
+    if (ecs::componentIdOf<Trampler> == ecs::invalidComponent)
+    {
+        return;
+    }
+    const ecs::ComponentId required[] = {ecs::componentIdOf<Trampler>, ecs::componentIdOf<scenes::WorldTransform>};
+    ecs::Query* query = ecs::createQuery(world, {.required = required});
+    ecs::forEachChunk(
+        *query,
+        [](const ecs::ChunkView& view, void* data) {
+            const std::span<const Trampler> tramplers = ecs::readColumn<Trampler>(view);
+            const std::span<const scenes::WorldTransform> transforms = ecs::readColumn<scenes::WorldTransform>(view);
+            for (size_t i = 0; i < tramplers.size(); ++i)
+            {
+                static_cast<Vector<Pressing>*>(data)->pushBack(
+                    {transformPoint({0, 0, 0}, transforms[i].matrix), tramplers[i]});
+            }
+        },
+        &found);
+    ecs::destroyQuery(query);
+}
+
+// Presses this world's plants, and adds what's near the camera for the
+// materials. By the clock, as the wind is: the editor's plants bend too, and
+// a paused game's stand up again. Several views of a world share it.
+void trample(render::MeshBatchGather& gather, TrampledView& view)
+{
+    Vector<Pressing> found(tag);
+    findTramplers(*gather.world, found);
+    WorldTrampling* here = nullptr;
+    for (WorldTrampling* one : state.trampled)
+    {
+        here = one->world == gather.world ? one : here;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (here == nullptr)
+    {
+        if (found.empty())
+        {
+            return;
+        }
+        here = create<WorldTrampling>(tag);
+        here->world = gather.world;
+        here->stepped = now;
+        state.trampled.pushBack(here);
+    }
+    here->trampling.step(std::chrono::duration<float>(now - here->stepped).count());
+    here->stepped = now;
+    for (const Pressing& one : found)
+    {
+        here->trampling.press(one.at, one.trampler.radius, one.trampler.recovery);
+    }
+    Vector<uint32_t> words(tag);
+    here->trampling.write(gather.camera, words, view.areas);
+    if (!words.empty())
+    {
+        view.data = static_cast<float>(render::addBatchData(gather, words.span()) + 1);
+        state.stats.trampled = static_cast<uint32_t>(view.areas.size());
+    }
+}
+
+template <class Condition>
+void forgetTrampled(Condition&& condition)
+{
+    size_t kept = 0;
+    for (WorldTrampling* one : state.trampled)
+    {
+        if (condition(*one))
+        {
+            destroy(tag, one);
+        }
+        else
+        {
+            state.trampled[kept++] = one;
+        }
+    }
+    state.trampled.resize(kept);
+}
+
 void gatherFoliage(render::MeshBatchGather& gather, void*)
 {
     const auto started = std::chrono::steady_clock::now();
@@ -760,6 +883,11 @@ void gatherFoliage(render::MeshBatchGather& gather, void*)
     state.stats = {};
     Vector<Found> found(tag);
     findGrounds(*gather.world, found);
+    TrampledView trampled;
+    if (!found.empty())
+    {
+        trample(gather, trampled);
+    }
     uint32_t uploads = uploadsPerGather;
     for (const Found& one : found)
     {
@@ -773,7 +901,7 @@ void gatherFoliage(render::MeshBatchGather& gather, void*)
         ground.lastGathered = state.gathers;
         updateTiles(ground, gather.camera);
         settleTiles(ground, uploads);
-        drawTiles(gather, ground, sources.foliage->value);
+        drawTiles(gather, ground, sources.foliage->value, trampled);
         for (const auto& entry : ground.tiles)
         {
             state.stats.tiles += entry.value->ready ? 1 : 0;
@@ -805,6 +933,7 @@ void forgetAll(bool renderer)
         }
     }
     dropGrounds([](const Ground&) { return true; });
+    forgetTrampled([](const WorldTrampling&) { return true; });
     for (auto& entry : state.foliage)
     {
         if (renderer)
@@ -834,6 +963,7 @@ void releaseAll(void*)
 void worldReleased(const ecs::World& world)
 {
     dropGrounds([&](const Ground& ground) { return ground.world == &world; });
+    forgetTrampled([&](const WorldTrampling& one) { return one.world == &world; });
 }
 
 // The load starter (ADR 0099): every ground's assets, then its layers'
@@ -871,6 +1001,7 @@ constexpr render::MeshBatchSource source{.gather = gatherFoliage, .release = rel
 void startFoliage()
 {
     ecs::registerComponent<GroundCover>("Crucible.Foliage.GroundCover");
+    ecs::registerComponent<Trampler>("Crucible.Foliage.Trampler");
     render::addMeshBatchSource(source);
     assets::registerLoadStarter(startFoliageLoads);
     ecs::addWorldReleased(worldReleased);
@@ -975,8 +1106,7 @@ GroundHit groundUnder(assets::AssetId model, uint32_t mesh, Vector3 origin, Vect
 GroundHit groundAt(assets::AssetId model, uint32_t mesh, float x, float z)
 {
     SurfacePoint point{};
-    if (groundSurface(model, mesh).ready == 0 ||
-        !loadedOf<MeshGround>(model, mesh, "").value.surfaceAt(x, z, point))
+    if (groundSurface(model, mesh).ready == 0 || !loadedOf<MeshGround>(model, mesh, "").value.surfaceAt(x, z, point))
     {
         return {};
     }

@@ -1,0 +1,71 @@
+#pragma once
+
+// Where plants are pressed down (ADR 0183): cells of a quarter meter, seen
+// from above, kept only around what has walked there lately. Tramplers press
+// them and they spring back; the materials read those near the camera.
+
+#include <crucible/HashMap.h>
+#include <crucible/Math.h>
+#include <crucible/Vector.h>
+
+#include <cstdint>
+
+namespace crucible::foliage {
+
+struct TrampledCell
+{
+    float pressed; // 0 standing to 1 flat
+    float awayX;   // the way plants there lie, up to 1 long
+    float awayZ;
+    float bottom; // of what pressed it, in world space
+    float top;
+    float rate; // springs back by this a second
+};
+
+// Foliage.slang's trampledCell() reads what write() makes: keep these alike.
+inline constexpr float trampledCellSize = 0.25f;
+inline constexpr int32_t trampledPatchCells = 16; // a patch is 4 m a side
+inline constexpr int32_t trampledWindow = 16;     // patches a side around the camera
+inline constexpr uint32_t mostTrampledPatches = 64;
+inline constexpr uint32_t trampledHeader = 3; // words before the window's table
+
+struct TrampledPatch
+{
+    TrampledCell cells[trampledPatchCells * trampledPatchCells];
+};
+
+// The patches a frame's materials can read, for telling which plants need to.
+struct TrampledArea
+{
+    float minX, minZ, maxX, maxZ;
+};
+
+class Trampling
+{
+public:
+    explicit Trampling(MemoryTag memory);
+    ~Trampling();
+    Trampling(const Trampling&) = delete;
+    Trampling& operator=(const Trampling&) = delete;
+
+    // Springs back for that long, and forgets what stands again.
+    void step(float seconds);
+    // Presses plants down and outward within `radius` of `center`, to stand
+    // again `recovery` seconds after it has gone.
+    void press(Vector3 center, float radius, float recovery);
+    // What's pressed at a point: its cell, null for untouched ground.
+    const TrampledCell* at(float x, float z) const;
+    bool empty() const
+    {
+        return patches.size() == 0;
+    }
+    // The nearest patches around the camera as Foliage.slang reads them, and
+    // where each is; both empty if none is near.
+    void write(Vector3 camera, Vector<uint32_t>& words, Vector<TrampledArea>& areas) const;
+
+private:
+    HashMap<uint64_t, TrampledPatch*> patches;
+    MemoryTag memoryTag;
+};
+
+} // namespace crucible::foliage

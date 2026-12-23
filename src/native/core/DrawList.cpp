@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -344,8 +345,10 @@ struct FrameBuffers
     uint32_t transformCapacity = 0;
     slag::Buffer* instances = nullptr;
     uint32_t instanceCapacity = 0;
-    slag::Buffer* palettes = nullptr; // skinning's (ADR 0080), three rows per bone
-    uint32_t paletteCapacity = 0;     // in bones
+    slag::Buffer* palettes = nullptr;  // skinning's (ADR 0080), three rows per bone
+    uint32_t paletteCapacity = 0;      // in bones
+    slag::Buffer* batchData = nullptr; // mesh batches' (ADR 0183)
+    uint32_t batchDataCapacity = 0;
 };
 
 // What one worker (or the calling thread) found; reused frame to frame.
@@ -1227,10 +1230,42 @@ void warnBlended(const MeshData& model, const assets::MeshEntry& mesh, const Dra
     }
 }
 
+// What the sources added for their materials, where the frame reads it.
+Result<void> uploadBatchData(DrawState& state, uint32_t frameSlot, std::span<const uint32_t> data)
+{
+    if (data.empty())
+    {
+        return {};
+    }
+    FrameBuffers& frame = state.frames[frameSlot];
+    if (frame.batchData == nullptr || frame.batchDataCapacity < data.size())
+    {
+        destroyBuffer(frame.batchData);
+        frame.batchDataCapacity = 0;
+        slag::GraphicsDevice& device = *renderDevice();
+        const slag::MemoryKind kind =
+            device.capabilities().gpuUploadMemory ? slag::MemoryKind::GpuUpload : slag::MemoryKind::Upload;
+        const uint32_t capacity = std::bit_ceil(std::max(static_cast<uint32_t>(data.size()), 1024u));
+        slag::Result<slag::Buffer*> buffer = device.createBuffer({.size = uint64_t{capacity} * sizeof(uint32_t),
+                                                                  .placement = slag::Placement::automatic(kind),
+                                                                  .debugName = "crucible batch data"});
+        if (!buffer)
+        {
+            return Status::OutOfDeviceMemory;
+        }
+        frame.batchData = buffer.value();
+        frame.batchDataCapacity = capacity;
+        device.writeStructuredBuffer(state.descriptorBase + batchDataDescriptor + frameSlot,
+                                     {.buffer = frame.batchData, .count = capacity, .stride = sizeof(uint32_t)});
+    }
+    std::memcpy(frame.batchData->mappedData(), data.data(), data.size_bytes());
+    return {};
+}
+
 // The sources' mesh batches (ADR 0183), each culled whole against every
 // view, added after that view's instances.
-void addPlaced(DrawState& state, ecs::World& world, const ViewConstants& view, uint32_t height,
-               std::span<const ShadowCullView> shadows)
+Result<void> addPlaced(DrawState& state, ecs::World& world, const ViewConstants& view, uint32_t height,
+                       uint32_t frameSlot, std::span<const ShadowCullView> shadows)
 {
     const Vector3 forward{view.inverseView.rows[2].x, view.inverseView.rows[2].y, view.inverseView.rows[2].z};
     MeshBatchGather gather{.world = &world,
@@ -1241,7 +1276,11 @@ void addPlaced(DrawState& state, ecs::World& world, const ViewConstants& view, u
     const std::span<const MeshBatch> placed = gatherMeshBatches(gather);
     if (placed.empty())
     {
-        return;
+        return {};
+    }
+    if (Result<void> uploaded = uploadBatchData(state, frameSlot, gatheredBatchData()); !uploaded)
+    {
+        return uploaded;
     }
     const std::array<Plane, 6> planes = frustumPlanes(view.viewProjection);
     state.merged.clear();
@@ -1310,6 +1349,7 @@ void addPlaced(DrawState& state, ecs::World& world, const ViewConstants& view, u
         state.viewStarts[v + 1] = static_cast<uint32_t>(state.merged.size());
     }
     std::swap(state.batches, state.merged);
+    return {};
 }
 
 } // namespace
@@ -1355,6 +1395,7 @@ void destroyDrawState(DrawState* state)
         destroyBuffer(frame.transforms);
         destroyBuffer(frame.instances);
         destroyBuffer(frame.palettes);
+        destroyBuffer(frame.batchData);
     }
     clearRemaps(*state);
     for (WorkerOutput* out : state->workers)
@@ -1415,7 +1456,10 @@ Result<DrawList> buildDrawList(DrawState& state, ecs::World* world, const ViewCo
     {
         return batched.status();
     }
-    addPlaced(state, *world, view, height, shadowViews);
+    if (Result<void> placed = addPlaced(state, *world, view, height, frameSlot, shadowViews); !placed)
+    {
+        return placed.status();
+    }
     for (WorkerOutput* out : state.workers)
     {
         stats.instances += out->instances;
