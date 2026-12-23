@@ -226,21 +226,21 @@ if(CRUCIBLE_BUILD_TESTS)
     set(engineDirectory "${CRUCIBLE_DOTNET_ARTIFACTS_DIR}/bin/Crucible.Engine/${CRUCIBLE_DOTNET_CONFIGURATION_DIR}")
     add_test(NAME launcher.jit.start
         COMMAND crucible_launcher --managed-dir "${engineDirectory}" --headless --frames 60)
-    set_tests_properties(launcher.jit.start PROPERTIES LABELS integration ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+    set_tests_properties(launcher.jit.start PROPERTIES LABELS "integration;gpu" ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "ran 60 frames")
 
     # Windowed under the offscreen driver: creating the surface fails, which
     # throws in C# (ADR 0030) and must come back as a failed run, not a crash.
     add_test(NAME launcher.jit.windowed-without-display
         COMMAND crucible_launcher --managed-dir "${engineDirectory}" --frames 1)
-    set_tests_properties(launcher.jit.windowed-without-display PROPERTIES LABELS integration WILL_FAIL TRUE
+    set_tests_properties(launcher.jit.windowed-without-display PROPERTIES LABELS "integration;gpu" WILL_FAIL TRUE
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen")
 
     # The latency harness, headless: writes its CSVs and prints a summary.
     add_test(NAME launcher.jit.latency
         COMMAND crucible_launcher --managed-dir "${engineDirectory}" --headless --frames 1000
             --latency "${CMAKE_CURRENT_BINARY_DIR}/latency-test.csv")
-    set_tests_properties(launcher.jit.latency PROPERTIES LABELS integration ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+    set_tests_properties(launcher.jit.latency PROPERTIES LABELS "integration;gpu" ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "Crucible.Latency: 1000 frames")
 
     # Choosing the GPU (ADR 0172): one not listed falls back to Slag's first;
@@ -248,7 +248,7 @@ if(CRUCIBLE_BUILD_TESTS)
     # software GPU meeting Slag's baseline, refuses.
     add_test(NAME launcher.jit.gpu-not-listed
         COMMAND crucible_launcher --managed-dir "${engineDirectory}" --headless --frames 1 --gpu ffff:ffff)
-    set_tests_properties(launcher.jit.gpu-not-listed PROPERTIES LABELS integration
+    set_tests_properties(launcher.jit.gpu-not-listed PROPERTIES LABELS "integration;gpu"
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" PASS_REGULAR_EXPRESSION "no GPU named ffff:ffff.*rendering with")
     add_test(NAME launcher.jit.no-hardware-gpu
         COMMAND crucible_launcher --managed-dir "${engineDirectory}" --headless --frames 1)
@@ -277,7 +277,7 @@ if(CRUCIBLE_BUILD_TESTS)
     add_test(NAME launcher.jit.particles
         COMMAND crucible_launcher --managed-dir "${engineDirectory}" --headless --game "${particlesGame}"
             --game-arg particles=5000 --game-arg steps=60)
-    set_tests_properties(launcher.jit.particles PROPERTIES LABELS integration ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+    set_tests_properties(launcher.jit.particles PROPERTIES LABELS "integration;gpu" ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "Crucible.Particles: 5000 particles, 60 fixed steps")
 
     # Crucible's mixer (ADR 0082): the Metronome sample headless, mixing
@@ -287,7 +287,7 @@ if(CRUCIBLE_BUILD_TESTS)
     add_test(NAME samples.metronome
         COMMAND crucible_launcher --managed-dir "${engineDirectory}" --headless --game "${metronomeGame}"
             --game-arg check=1 --game-arg seconds=3)
-    set_tests_properties(samples.metronome PROPERTIES LABELS integration ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+    set_tests_properties(samples.metronome PROPERTIES LABELS "integration;gpu" ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "Crucible.Metronome: [56] clicks, at most 0 frames from their times, 0 late")
 
     # The M5 demonstration (ADR 0056): the Diorama imported and rendered on
@@ -1447,7 +1447,7 @@ if(CRUCIBLE_BUILD_TESTS)
     add_test(NAME launcher.jit.unicode-path
         COMMAND crucible_launcher --managed-dir "${unicodeDirectory}" --headless --frames 1)
     set_tests_properties(launcher.jit.unicode-path PROPERTIES
-        LABELS integration
+        LABELS "integration;gpu"
         FIXTURES_REQUIRED unicode-managed-dir
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen")
 
@@ -1465,12 +1465,12 @@ if(CRUCIBLE_BUILD_TESTS)
                 "${launcher};--headless;--frames;60;--crash-reports;${folder};--game-arg;check-crash=${kind}")
             add_test(NAME launcher.${runtime}.crash-${kind}
                 COMMAND "${CMAKE_COMMAND}" "-DCOMMAND=${command}" -P "${PROJECT_SOURCE_DIR}/cmake/RunExpectingCrash.cmake")
-            set_tests_properties(launcher.${runtime}.crash-${kind} PROPERTIES LABELS "integration;${runtime}"
+            set_tests_properties(launcher.${runtime}.crash-${kind} PROPERTIES LABELS "integration;gpu;${runtime}"
                 ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
                 FIXTURES_REQUIRED "${fixture}-clean" FIXTURES_SETUP "${fixture}")
             add_test(NAME launcher.${runtime}.crash-${kind}-report
                 COMMAND ${launcher} --headless --frames 60 --crash-reports "${folder}" --game-arg check-crash=after-${kind})
-            set_tests_properties(launcher.${runtime}.crash-${kind}-report PROPERTIES LABELS "integration;${runtime}"
+            set_tests_properties(launcher.${runtime}.crash-${kind}-report PROPERTIES LABELS "integration;gpu;${runtime}"
                 ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" FIXTURES_REQUIRED "${fixture}"
                 PASS_REGULAR_EXPRESSION "CrashChecks: all [0-9]+ checks passed")
         endforeach()
@@ -1479,13 +1479,13 @@ if(CRUCIBLE_BUILD_TESTS)
 
     if(CRUCIBLE_BUILD_AOT)
         add_test(NAME launcher.aot.start COMMAND crucible_launcher_aot --headless --frames 60)
-        set_tests_properties(launcher.aot.start PROPERTIES LABELS "integration;aot" ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        set_tests_properties(launcher.aot.start PROPERTIES LABELS "integration;gpu;aot" ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
             PASS_REGULAR_EXPRESSION "ran 60 frames")
 
         # A NativeAOT engine compiles its game in, so it refuses --game.
         add_test(NAME launcher.aot.game-refused
             COMMAND crucible_launcher_aot --headless --frames 1 --game "${particlesGame}")
-        set_tests_properties(launcher.aot.game-refused PROPERTIES LABELS "integration;aot"
+        set_tests_properties(launcher.aot.game-refused PROPERTIES LABELS "integration;gpu;aot"
             ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" PASS_REGULAR_EXPRESSION "--game needs the JIT engine")
         crucible_add_crash_tests(aot "$<TARGET_FILE:crucible_launcher_aot>")
     endif()

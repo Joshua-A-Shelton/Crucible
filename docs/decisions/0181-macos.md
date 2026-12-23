@@ -294,6 +294,22 @@ Windows and Linux as it lands, and on a Mac when one is at hand:
     short of Macs, and the others waited 15 minutes and gave up): Slang's
     Metal output for `Texture2DMS.Load`, in three engine shaders
     (docs/open-items.md).
+  - Found by the second run (release; the build and the shipping build
+    passed, 490 of 517 tests did, and the install stopped):
+    - 21 tests that create a device weren't labelled `gpu`, so
+      `ctest -LE gpu` ran them. They are now.
+    - Windows were always created with `SDL_WINDOW_METAL`, which SDL's
+      offscreen driver refuses: only Cocoa's are now.
+    - A shader's imported modules weren't its dependencies when the project
+      was under a linked folder (as macOS's temporary folder is), because
+      Slang reports files with links followed: changing one didn't
+      reimport the shader. True on Linux too. `Project.AssetPathOf` now
+      follows links as well.
+    - `install_name_tool` refuses to delete and add the same run path: the
+      install keeps one that's already there.
+    - NativeAOT code targeted macOS 12, .NET's default, with a linker
+      warning for each of the core's objects: `AppleMinOSVersion` is 26.0.
+    - A shader test expected SPIR-V outside Windows.
 
 ## Consequences
 

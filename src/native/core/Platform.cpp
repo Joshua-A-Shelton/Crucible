@@ -543,7 +543,12 @@ Result<WindowHandle> createWindow(uint32_t width, uint32_t height, std::string_v
     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #if defined(__APPLE__)
     // Slag presents through a CAMetalLayer, from SDL's Metal view (nativeWindow).
-    flags |= SDL_WINDOW_METAL;
+    // Only Cocoa has one: SDL's offscreen driver refuses windows that ask for it.
+    const char* driver = SDL_GetCurrentVideoDriver();
+    if (driver != nullptr && std::strcmp(driver, "cocoa") == 0)
+    {
+        flags |= SDL_WINDOW_METAL;
+    }
 #endif
     SDL_Window* window = SDL_CreateWindow(terminated.data(), static_cast<int>(width), static_cast<int>(height), flags);
     if (window == nullptr)

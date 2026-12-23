@@ -62,10 +62,13 @@ TEST_CASE("A compiled shader lists its entry points")
     CHECK(entry.threadGroupSize[1] == 1);
     // The build's formats (CRUCIBLE_SHADER_FORMATS), in order of preference.
     const std::span<const uint8_t> formats = render::shaderFormats(*file.value());
-#ifdef _WIN32
+#if defined(_WIN32)
     REQUIRE(formats.size() == 2);
     CHECK(formats[0] == static_cast<uint8_t>(slag::ShaderFormat::Dxil));
     CHECK(formats[1] == static_cast<uint8_t>(slag::ShaderFormat::Spirv));
+#elif defined(__APPLE__)
+    REQUIRE(formats.size() == 1); // macOS ships Metal only (ADR 0181)
+    CHECK(formats[0] == static_cast<uint8_t>(slag::ShaderFormat::Metallib));
 #else
     REQUIRE(formats.size() == 1); // Linux ships SPIR-V only
     CHECK(formats[0] == static_cast<uint8_t>(slag::ShaderFormat::Spirv));
@@ -74,7 +77,7 @@ TEST_CASE("A compiled shader lists its entry points")
     render::shaderStage(*file.value(), 0, stage);
     CHECK(std::string(stage.entryPoint) == "fill");
     REQUIRE(stage.binaries.size() == formats.size());
-    CHECK(stage.binaries.back().format == slag::ShaderFormat::Spirv);
+    CHECK(static_cast<uint8_t>(stage.binaries.back().format) == formats.back());
     CHECK(stage.binaries.back().size > 0);
     render::destroyShaderFile(file.value());
 

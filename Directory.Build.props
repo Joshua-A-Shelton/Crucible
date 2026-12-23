@@ -49,6 +49,9 @@
          applies it): the lock files stay the same whichever SDK restores.
          Moving to a new .NET patch changes this and regenerates them. -->
     <CrucibleAotPackVersion>10.0.14</CrucibleAotPackVersion>
+    <!-- NativeAOT code for macOS targets 26, as the C++ it links does
+         (ADR 0181); .NET's default is 12. Other platforms don't read it. -->
+    <AppleMinOSVersion>26.0</AppleMinOSVersion>
 
     <!-- Hosted (the editor, JIT games, tools, tests): .NET 10's runtime when
          it's installed, else a newer major's, rather than refusing to start
