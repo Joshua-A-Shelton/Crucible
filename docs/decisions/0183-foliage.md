@@ -3,8 +3,7 @@
 **Status:** Accepted (2026-12-23), not built yet. The owner chose the split
 (an official plugin over general hooks in the core), the ground (any mesh
 marked as ground, behind an interface a terrain could implement later), and
-D1 to D6 below as recommended. **Names are placeholders** until D7 is
-settled.
+D1 to D6 below as recommended, and the names (`docs/naming.md`).
 
 ## Context
 
@@ -31,7 +30,7 @@ the wind.
 
 ## The core's part
 
-### 1. Instance batches
+### 1. Mesh batches (`MeshBatch`, `MeshBatchSource`)
 
 A source, registered as a `SpriteRunSource` is, is asked once per surface
 each frame, on the main thread, and adds batches. A batch is:
@@ -51,7 +50,7 @@ batch's nearest point), and adds a `DrawBatch`. From there the depth
 prepass, shadows, light clusters, MSAA, alpha-to-coverage, toon shading,
 and picking are the ones every mesh gets.
 
-**Instances are uploaded once,** in blocks the core owns, into GPU memory,
+**Instances are uploaded once,** in blocks the core owns (`InstanceBlock`), into GPU memory,
 and freed once no frame in flight reads them. The plugin never sees Slag.
 An instance is 32 bytes against a transform's 48: position (12), up vector
 and turn (8), scale and two random numbers (8), color (4).
@@ -70,7 +69,8 @@ Limits, on purpose:
 
 ### 2. Materials that move vertices
 
-A material type may move its vertices in world space, given the position at
+A material type that implements `IVertexMaterial` moves its vertices
+(`offset`) in world space, given the position at
 rest, the height above the instance's origin, UVs, vertex color, the
 instance's random numbers, the time, the wind, and the batch's data.
 
@@ -84,7 +84,7 @@ instance's random numbers, the time, the wind, and the batch's data.
 
 ### 3. Wind
 
-Direction, strength, and gusts, in `ViewConstants`, from a component on one
+`Wind`: direction, strength, and gusts, in `ViewConstants`, from a component on one
 entity as `Sky` is. It's in the core so trees, flags, and grass sway
 together, with or without the plugin.
 
@@ -99,7 +99,7 @@ meshes' levels of detail, on its own merits.
 
 ### The ground
 
-A component marks a mesh instance as ground and names two assets: **what
+`GroundCover`, a component, marks a mesh instance as ground and names two assets: **what
 grows** and **where**. Inside the plugin, everything else asks the ground
 four things about a square of it:
 
@@ -117,7 +117,7 @@ Where a mesh has surfaces above one another, the topmost takes the plants.
 Separate objects each have their own map, so a bridge over a meadow is fine
 as two objects.
 
-### What grows: a set of layers
+### What grows: a set of layers (`.crfoliage`)
 
 An authored JSON asset shared by any number of grounds, as a tileset is by
 tilemaps. A layer has a mesh, an optional material, the most plants per
@@ -128,7 +128,7 @@ it's drawn, and whether it casts shadows.
 The mesh is one the game brings, normally a **tuft of several blades** rather than one
 blade: a tenth of the instances for the same look.
 
-### Where it grows: a density map
+### Where it grows: a density map (`.crdensity`)
 
 One byte per layer per texel, seen from above, in the ground's own space, at
 two texels per meter by default. A 200 m square is 160 KB a layer before
@@ -157,7 +157,7 @@ benchmark decides the tile size.
 
 ### Pushing it aside
 
-A component with a radius, on whatever walks through. The plugin keeps a
+`Trampler`, a component with a radius, on whatever walks through. The plugin keeps a
 small grid around the camera (128 × 128, 32 KB), pressed down by each one
 and springing back over a second or two, uploaded each frame as the batches'
 data. A vertex reads one place in it, however many characters there are.
@@ -197,17 +197,7 @@ texture (the ground's vertex colors only), and GPU-driven culling.
 | D4 | What a layer offers | The list under "What grows" | As listed. Height ranges and following paths can come when a level wants them |
 | D5 | Pushing it aside | **a.** in the first version; **b.** later | **a.**, as the last step: it's separate, and the RPG's characters walk in grass |
 | D6 | Saving the density map | **a.** its own file beside the scene, shareable; **b.** inside the scene | **a.** Scenes are JSON, and this is binary |
-| D7 | Names | Below | Partly settled |
-
-**Names settled** (owner, 2026-12-23): the layers asset is `.crfoliage`, the
-density map `.crdensity`, and the benchmark sample `ForestBench`.
-
-**Still open:** the ground component and the pushing component (the owner
-turned down `FoliageGround` and `FoliagePusher`), the plugin's own name
-(`Foliage` was offered with them), and the core's: `Wind`, the
-moving-material interface (`IMovingMaterial`) and its method (`offset`, as
-sprites'), and the batch, source, and block (`InstanceBatch`,
-`InstanceBatchSource`, `InstanceBlock`).
+| D7 | Names | `docs/naming.md`, "Foliage" | Settled |
 
 ## Steps
 
@@ -218,7 +208,7 @@ the next.
    entities, at several densities, over a fixed camera path: where that
    breaks down, on both machines. It's the forest benchmark, and every later
    step is measured on it.
-2. **Instance batches** in the core, tested by a source in the native tests:
+2. **Mesh batches** in the core, tested by a source in the native tests:
    the image matches the same meshes drawn as entities.
 3. **Moving vertices, and wind.** The forest's trees sway; a scene without a
    moving material costs what it did.

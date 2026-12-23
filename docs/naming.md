@@ -2982,3 +2982,20 @@ while building.
 | `AssetDatabase.BoundsOf(asset)` | Editor C# API | A model's smallest and largest corners |
 | `AssetDatabase.PixelSizeOf(asset)` | Editor C# API | A texture's width and height in pixels |
 | Added while building: `ImportedFacts` (internal), `TextureImporter.FileExtension` | Asset pipeline | What an imported file says; ".crtexture" |
+
+## Foliage (2026-12-23)
+
+ADR 0183. Settled by the owner (2026-12-23), before building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `Foliage` | Official plugin | Grass and small ground cover |
+| `GroundCover` | Component (plugin) | Marks a mesh as ground, and names what grows on it and where |
+| `Trampler` | Component (plugin) | Pushes plants aside within its radius |
+| `.crfoliage` | Asset file | The layers of plants a ground grows |
+| `.crdensity` | Asset file | How dense each layer is, seen from above |
+| `Wind` | Component (core) | The scene's wind: direction, strength, gusts |
+| `IVertexMaterial`, its `offset` | Shader interface (core) | A mesh material that moves its vertices |
+| `MeshBatch`, `MeshBatchSource` | Core C++ API | Many copies of a mesh drawn together, and the callback a plugin adds them from |
+| `InstanceBlock` | Core C++ API | Uploaded placings that batches draw from |
+| `ForestBench` | Sample | The forest benchmark |
