@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json.Nodes;
 using Crucible.Assets;
+using Crucible.Assets.Importers;
 using Crucible.Ecs;
 using Crucible.Editor;
 using Crucible.Loop;
@@ -87,6 +88,31 @@ internal sealed class FoliageChecks : OfficialPluginChecks
             [new(-0.2f, 0, 0), new(0.2f, 0, 0), new(0.2f, 0.6f, 0), new(-0.2f, 0.6f, 0)], Vector3.UnitZ, new Vector3(0.1f, 0.6f, 0.1f)));
         File.WriteAllText(Path.Combine(field, "Flower.gltf"), Model(
             [new(-0.2f, 0, 0), new(0.2f, 0, 0), new(0.2f, 0.4f, 0), new(-0.2f, 0.4f, 0)], Vector3.UnitZ, new Vector3(0.8f, 0.1f, 0.3f)));
+        // A game's own material, made of the plugin's parts.
+        File.WriteAllText(Path.Combine(field, "Reed.slang"), """
+            import crucible.material;
+            import Foliage;
+
+            public struct Reed : IMaterial, IVertexMaterial
+            {
+                public float widen = 0.02;
+                public typealias Shading = FoliageToonShading;
+                public float3 offset(VertexInput input) { return foliageSway(input, 0.05, 0.0) + foliageWiden(input, widen); }
+                public SurfaceData surface(SurfaceInput input)
+                {
+                    SurfaceData s = SurfaceData.defaults(input);
+                    s.normal = foliageRounding(input, 1.0 - foliageSettle(input.position, 30.0));
+                    return s;
+                }
+                public FoliageToonShading.Data shading(SurfaceInput input)
+                {
+                    FoliageToonShading.Data d;
+                    d.toon = ToonData.defaults();
+                    d.translucency = 0.5;
+                    return d;
+                }
+            }
+            """);
         shell.OpenProject(Path.Combine(copy, Path.GetFileName(AssetChecks.SourceProjectFile(shell))));
         shell.RestoreLayout(null);
         yield return 3;
@@ -139,6 +165,16 @@ internal sealed class FoliageChecks : OfficialPluginChecks
         yield return 2;
         uint thin = Plants();
         Check(thin > 5000, "a ground without a map grows everywhere", $"{thin} plants");
+        AssetDatabase assets = shell.Database!;
+        Check(assets.KindOf(Find(shell, "Field/Reed.slang")) == ShaderImporter.FileExtension && assets.ImportedFile(Find(shell, "Field/Reed.slang")) is not null,
+            "a game's shader imports the plugin's functions");
+        ComboBox material = (ComboBox)panel.Fields["Material"];
+        int ready = material.Options.ToList().FindIndex(option => option.EndsWith("FoliagePbr.crmaterial", StringComparison.Ordinal));
+        Check(ready > 0 && material.Options.Any(option => option.EndsWith("FoliageToon.crmaterial", StringComparison.Ordinal)), "the plugin's materials are there to choose",
+            string.Join(", ", material.Options));
+        material.SelectedIndex = ready;
+        yield return Settle;
+        Check(!editing.Layers[0].Material.IsNone && Plants() == thin, "and one chosen draws the same plants", $"{Plants()}");
         Edit(ui, panel.Fields["Density"], "2");
         Check(editing.Layers[0].Density == 2, "typing a density saves it", $"{editing.Layers[0].Density}");
         Edit(ui, panel.Fields["MinScale"], "1.5");

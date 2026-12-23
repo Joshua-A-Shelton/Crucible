@@ -165,8 +165,10 @@ TEST_CASE("A placing packs its up vector and random numbers and color")
 {
     const MeshPlacing up = render::placing({.position = {1, 2, 3}, .turn = 0.5f, .scale = 2});
     CHECK(up.position.y == 2);
-    CHECK(up.up == 0x7fff0000u); // (0, 1)
-    CHECK(up.turn == 0.5f);
+    CHECK(up.up == 0x7fff0000u);             // (0, 1)
+    CHECK((up.turnGround & 0xffff) == 5215); // of 65536 a circle
+    CHECK((up.turnGround >> 16) == 0xe7ff);  // the ground faces its up: 2047, 4094, 12 bits each
+    CHECK((up.color >> 24) == 0xff);
     CHECK(up.scale == 2);
     CHECK(up.random == 0);
     CHECK((up.color & 0xffffff) == 0xffffff);

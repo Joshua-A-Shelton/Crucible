@@ -51,6 +51,12 @@ SWAYING = {
 # What the ground grows at each density, in tufts per square meter.
 MEADOWS = {total: ID + f"{total + 112:02x}" for total in (1, 2, 4, 8)}
 MATERIALS = {name: ID + f"{i + 97:02x}" for i, name in enumerate(SWAYING)}
+SOIL = [0.16, 0.26, 0.07]
+FOLIAGE = "f0119e00-0183-4000-8000-000000000001"  # the Foliage plugin's Foliage.slang
+# The grass's, by it: each one's color. Far off they settle toward the soil's.
+GRASS = {"ShortGrass": [0.3, 0.5, 0.13, 1], "TallGrass": [0.24, 0.44, 0.1, 1], "DryGrass": [0.55, 0.5, 0.2, 1],
+         "Stem": [0.24, 0.44, 0.1, 1], "Petals": [0.85, 0.75, 0.95, 1]}
+MATERIALS |= {name: ID + f"{i + 0x80:02x}" for i, name in enumerate(GRASS)}
 
 HALF = 100.0  # the ground's half side, in meters
 CELLS = 80    # and its squares along a side
@@ -177,23 +183,20 @@ class Mesh:
             self.triangle(middle, ring[s], ring[(s + 1) % segments], [0, -1, 0])
 
     def blade(self, root, yaw, tall, width, bend):
-        """A blade of grass: three triangles a side, both sides drawn. Normals point mostly up, so a field shades as its ground does."""
+        """A blade of grass: three triangles, its material drawn from both sides. Its UVs run across it, and its normals point mostly up, as the Foliage plugin's materials want."""
         across = [math.cos(yaw), 0, math.sin(yaw)]
         lean = [-math.sin(yaw), 0, math.cos(yaw)]
         n = normalize([lean[0] * 0.35, 1, lean[2] * 0.35])
-        # The front and back share their points, so they're one piece: thinned
-        # for distance (LodMethod Thin), a blade keeps both sides or neither.
-        for back in (False, True):
-            ids = []
-            for up, wide, out in ((0, 1, 0), (0.55, 0.75, 0.3)):
-                for side in (-0.5, 0.5):
-                    ids.append(self.vertex([root[i] + across[i] * width * wide * side + lean[i] * bend * out
-                                            + (tall * up if i == 1 else 0) for i in range(3)], n, [0.5, 1 - up]))
-            ids.append(self.vertex([root[0] + lean[0] * bend, root[1] + tall * 0.95, root[2] + lean[2] * bend], n,
-                                   [0.5, 0]))
-            a, b, c, d, tip = ids
-            for i, j, k in ((a, b, d), (a, d, c), (c, d, tip)):
-                self.triangle(i, j, k, [-v if back else v for v in lean])
+        ids = []
+        for up, wide, out in ((0, 1, 0), (0.55, 0.75, 0.3)):
+            for side in (-0.5, 0.5):
+                ids.append(self.vertex([root[i] + across[i] * width * wide * side + lean[i] * bend * out
+                                        + (tall * up if i == 1 else 0) for i in range(3)], n, [0.5 + side, 1 - up]))
+        ids.append(self.vertex([root[0] + lean[0] * bend, root[1] + tall * 0.95, root[2] + lean[2] * bend], n,
+                               [0.5, 0]))
+        a, b, c, d, tip = ids
+        for i, j, k in ((a, b, d), (a, d, c), (c, d, tip)):
+            self.triangle(i, j, k, lean)
 
 
 def png(width, tall, pixel, alpha=False):
@@ -322,8 +325,18 @@ def swaying_materials():
                                               "MaxOffset": 1, **masked, "Values": values})
 
 
-# Distant tufts have fewer, wider blades.
-THIN = {"LodMethod": "Thin"}
+def grass_materials():
+    for name, color in GRASS.items():
+        petals = name == "Petals"
+        write(ASSETS / "Materials" / f"{name}.crmaterial", {
+            "$guid": MATERIALS[name], "Shader": FOLIAGE, "Type": "FoliageToon", "DoubleSided": True,
+            **({} if petals else {"Textures": {"baseColor": TEXTURES["Blade.png"]}}),
+            "Values": {"color": color, "farColor": [*SOIL, 0 if petals else 0.5], "farDistance": 60}})
+
+
+def thin(*materials):
+    """A tuft's import: distant ones have fewer, wider blades, and its slots are these of GRASS."""
+    return {"LodMethod": "Thin", "Materials": [MATERIALS[name] for name in materials]}
 
 
 def meadows():
@@ -339,7 +352,7 @@ def meadows():
 def models():
     rng = random.Random(183)
     bark = material("Bark", [0.2, 0.13, 0.08])
-    write_model("Ground", [(ground(), material("Soil", [0.16, 0.26, 0.07]))], {"GenerateLods": False})
+    write_model("Ground", [(ground(), material("Soil", SOIL))], {"GenerateLods": False})
 
     trunk, leaves = Mesh(), Mesh()
     trunk.limb([0, -0.3, 0], [0.1, 2.6, 0], 0.32, 0.2, 10)
@@ -380,9 +393,9 @@ def models():
     write_model("Rock", [(rock, material("Stone", [0.32, 0.31, 0.29]))])
 
     # The texture darkens each blade toward its root.
-    write_model("GrassShort", [(tuft(rng, 12, 0.26, 0.03, 0.22), material("ShortGrass", [0.3, 0.5, 0.13], "Blade.png"))], THIN)
-    write_model("GrassTall", [(tuft(rng, 10, 0.5, 0.032, 0.2), material("TallGrass", [0.24, 0.44, 0.1], "Blade.png"))], THIN)
-    write_model("GrassDry", [(tuft(rng, 10, 0.42, 0.026, 0.18), material("DryGrass", [0.55, 0.5, 0.2], "Blade.png"))], THIN)
+    write_model("GrassShort", [(tuft(rng, 12, 0.26, 0.03, 0.22), material("ShortGrass", GRASS["ShortGrass"][:3], "Blade.png"))], thin("ShortGrass"))
+    write_model("GrassTall", [(tuft(rng, 10, 0.5, 0.032, 0.2), material("TallGrass", GRASS["TallGrass"][:3], "Blade.png"))], thin("TallGrass"))
+    write_model("GrassDry", [(tuft(rng, 10, 0.42, 0.026, 0.18), material("DryGrass", GRASS["DryGrass"][:3], "Blade.png"))], thin("DryGrass"))
     stem, petals = tuft(rng, 5, 0.3, 0.02, 0.06), Mesh()
     for k in range(6):
         a = 2 * math.pi * k / 6
@@ -390,8 +403,8 @@ def models():
                for o, r, y in ((0, 0, 0), (-0.4, 0.05, 0.02), (0, 0.075, 0.015), (0.4, 0.05, 0.02))]
         for i, j, k2 in ((0, 1, 2), (0, 2, 3)):
             petals.triangle(ids[i], ids[j], ids[k2], [0, 1, 0])
-    write_model("Flower", [(stem, material("Stem", [0.24, 0.44, 0.1], "Blade.png")),
-                           (petals, {**material("Petals", [0.85, 0.75, 0.95]), "doubleSided": True})], THIN)
+    write_model("Flower", [(stem, material("Stem", GRASS["Stem"][:3], "Blade.png")),
+                           (petals, {**material("Petals", [0.85, 0.75, 0.95]), "doubleSided": True})], thin("Stem", "Petals"))
 
     folder = ASSETS / "Textures"
     folder.mkdir(parents=True, exist_ok=True)
@@ -482,6 +495,7 @@ def scene():
 
 if __name__ == "__main__":
     swaying_materials()
+    grass_materials()
     models()
     meadows()
     scene()

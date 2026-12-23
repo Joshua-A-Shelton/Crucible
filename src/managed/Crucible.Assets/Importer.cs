@@ -307,6 +307,9 @@ public sealed class ImportContext : IDisposable
     /// </summary>
     public string AssetsFolder => _project.FileOf(AssetPaths.RootOf(AssetPath));
 
+    /// <summary>The <c>Assets/</c> folders of the plugins the project uses, whose shader modules any shader can import (ADR 0183).</summary>
+    internal IEnumerable<string> PluginAssetsFolders => _project.Plugins.Select(plugin => plugin.AssetsFolder);
+
     /// <summary>The asset path of a file the import found (a module a shader imported), or null outside every Assets folder.</summary>
     public string? AssetPathOf(string fullPath) => _project.AssetPathOf(fullPath);
 

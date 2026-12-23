@@ -94,6 +94,61 @@ surfaces, and wear blades away until the field looks bald. `Thin` looks at
 the separate pieces a mesh is made of, keeps half of them each level, and
 widens those to cover what the others did.
 
+## Materials for plants
+
+The plugin has two material types, **FoliageToon** and **FoliagePbr**, and a
+ready `.crmaterial` of each: choose one as a layer's Material. For a color or
+texture of your own, make a material with `Foliage.slang` as its shader.
+Both sway in the `Wind`, and do four things a plain material doesn't, each
+answering something that goes wrong with grass:
+
+- **A blade seen edge-on is thinner than a pixel** and flickers or vanishes.
+  They widen it across the view by up to `widen` meters, the more the nearer
+  it is to edge-on.
+- **A flat blade looks like paper.** `rounding` tilts its normal outward to
+  either side, at no cost in triangles.
+- **Upright blades don't show the shape of the land.** Their normals are
+  drawn toward the ground's, so a hillside facing the sun is brighter than
+  the one behind it.
+- **Far off, each blade is smaller than a pixel,** and its detail sparkles as
+  the camera moves. From a third of `farDistance` to all of it, plants
+  *settle*: the rounding and gloss go, the normal becomes the ground's, and
+  the color goes to `farColor` as far as its alpha says. Choose a color like
+  the ground's, so the field runs into the bare ground beyond it.
+
+| Setting | Default | What it is |
+|---|---|---|
+| `color`, `baseColor` | white, none | Times each other, the vertex colors, and the layer's Color A to B |
+| `roughness` | 0.7 | FoliagePbr only |
+| `bend` | 0.08 | Meters it leans, at 1 m up, per meter per second of wind. It grows with the height squared, and stops short of lying flat |
+| `flutter` | 0.004 | Meters its leaves shake |
+| `widen` | 0.01 | Meters added across a blade seen edge-on |
+| `rounding` | 0.4 | 0 flat, 1 round |
+| `translucency` | 0.4 | How much light shines through from behind: the glow of grass toward a low sun |
+| `farColor` | alpha 0 | What color it settles to; its alpha is how much |
+| `farDistance` | 40 | Meters by which it has settled |
+
+**What the model needs.** Each blade's or leaf's UVs run **across** it, 0 at
+one side and 1 at the other; its middle, and a tip, are 0.5. Along the blade
+is up to you: a texture that darkens toward the root looks good. The importer
+makes tangents from the UVs (`GenerateTangents`, on by default), and those
+tell the shader which way is across: without them, `widen` and `rounding` do
+nothing. Model one side only: the ready materials are `DoubleSided`, and light
+both alike. Plants over about 60 cm need more than the `MaxOffset` of 0.5 a
+material has if it doesn't say: three quarters of their height is enough.
+
+**In your own shader,** `import Foliage;` gives the parts:
+
+| Function | Use it in | Returns |
+|---|---|---|
+| `foliageSway(input, bend, flutter)` | `offset` | How far the wind moves the vertex |
+| `foliageWiden(input, width)` | `offset` | How far to move it to widen the blade; add the two |
+| `foliageRounding(input, amount)` | `surface` | The pixel's normal |
+| `foliageSettle(position, distance)` | either | 0 near to 1 settled |
+
+`FoliageToonShading` and `FoliagePbrShading` are the shading models, with the
+light shining through.
+
 ## Where it grows: `.crdensity`
 
 A binary file holding a map for each layer, matched by name, seen from

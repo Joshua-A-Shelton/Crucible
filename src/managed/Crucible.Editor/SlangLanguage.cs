@@ -15,9 +15,9 @@ namespace Crucible.Editor;
 /// of the type the name before it was declared as.
 /// </summary>
 /// <param name="libraryFolder">Crucible's shader library (<c>crucible.*</c>); null for none.</param>
-/// <param name="assetsFolder">The project's Assets folder, where imports are found too; null for none.</param>
+/// <param name="assetsFolders">The Assets folders where imports are found too: the project's, and its plugins'.</param>
 /// <param name="sourcePath">The file's full path: modules beside it are found by their bare name; null for none.</param>
-internal sealed class SlangLanguage(string? libraryFolder, string? assetsFolder, string? sourcePath) : ICodeLanguage
+internal sealed class SlangLanguage(string? libraryFolder, IReadOnlyList<string> assetsFolders, string? sourcePath) : ICodeLanguage
 {
     private static readonly HashSet<string> Keywords =
     [
@@ -621,7 +621,10 @@ internal sealed class SlangLanguage(string? libraryFolder, string? assetsFolder,
             }
         }
         From(libraryFolder, "Crucible's library", recursive: true);
-        From(assetsFolder, "Assets", recursive: true);
+        foreach (string folder in assetsFolders)
+        {
+            From(folder, "Assets", recursive: true);
+        }
         From(sourcePath is null ? null : Path.GetDirectoryName(sourcePath), "beside it", recursive: false);
         return [.. names.DistinctBy(name => name.Name).OrderBy(name => name.Name, StringComparer.Ordinal)];
     }
@@ -653,7 +656,7 @@ internal sealed class SlangLanguage(string? libraryFolder, string? assetsFolder,
     private string? ModuleFile(string name)
     {
         string relative = name.Replace('.', Path.DirectorySeparatorChar) + ".slang";
-        foreach (string? folder in new[] { sourcePath is null ? null : Path.GetDirectoryName(sourcePath), assetsFolder, libraryFolder })
+        foreach (string? folder in (string?[])[sourcePath is null ? null : Path.GetDirectoryName(sourcePath), .. assetsFolders, libraryFolder])
         {
             if (folder is not null && File.Exists(Path.Combine(folder, relative)))
             {

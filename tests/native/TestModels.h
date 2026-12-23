@@ -78,6 +78,7 @@ struct QuadOptions
     // Arm's node rests at armRest, so posing the rest pose moves them by it.
     bool skinned = false;
     Vector3 armRest{0, 0, 0};
+    bool tangents = false; // along +X, every vertex
 };
 
 // A model of one mesh from its streams (normals and half-float UVs), with
@@ -89,11 +90,13 @@ inline std::vector<uint8_t> meshModel(const std::vector<float>& positions, const
 {
     const auto vertexCount = static_cast<uint32_t>(positions.size() / 3);
     binary::Writer* writer = binary::createWriter(assets::meshFileKind, assets::meshFileVersion);
-    addSection(writer, binary::tag("INFO"), std::vector<assets::MeshFileInfo>{{1, 1, 1, vertexCount, 1 | 4, 0}});
+    addSection(writer, binary::tag("INFO"),
+               std::vector<assets::MeshFileInfo>{{1, 1, 1, vertexCount, 1 | 4 | (options.tangents ? 2u : 0u), 0}});
     assets::MeshEntry entry{};
     entry.vertexCount = vertexCount;
     entry.indexSize = 2;
-    entry.attributes = 1 | 4 | (options.skinned ? 64 : 0); // normals, UV0, skinned
+    entry.attributes =
+        1 | 4 | (options.tangents ? 2 : 0) | (options.skinned ? 64 : 0); // normals, UV0, tangents, skinned
     entry.lodCount = 1;
     entry.submeshCount = 1;
     std::memcpy(entry.boundsMin, boundsMin, sizeof(boundsMin));
@@ -104,6 +107,15 @@ inline std::vector<uint8_t> meshModel(const std::vector<float>& positions, const
                std::vector<assets::MeshRange>{{0, static_cast<uint32_t>(indices.size()), 0}});
     addSection(writer, binary::tag("POSN"), positions);
     addSection(writer, binary::tag("NRML"), normals);
+    if (options.tangents)
+    {
+        std::vector<int16_t> tangents;
+        for (uint32_t i = 0; i < vertexCount; ++i)
+        {
+            tangents.insert(tangents.end(), {32767, 0, 32767, 0}); // octahedral, the sign, padding
+        }
+        addSection(writer, binary::tag("TNGT"), tangents);
+    }
     addSection(writer, binary::tag("UV0_"), uvs);
     addSection(writer, binary::tag("INDX"), indices);
     assets::MeshNode node{};

@@ -29,7 +29,7 @@ public class SlangLanguageTests
         }
         """;
 
-    private static readonly SlangLanguage Language = new(Path.Combine(AppContext.BaseDirectory, "shaders"), null, null);
+    private static readonly SlangLanguage Language = new(Path.Combine(AppContext.BaseDirectory, "shaders"), [], null);
 
     [Test]
     public async Task EachPartIsColoredByWhatItIs()

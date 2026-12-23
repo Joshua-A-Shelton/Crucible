@@ -336,6 +336,7 @@ void placeTile(const LayerSet& set, const DensityMap* density, const MeshGround&
                 const Vector2 own{random.unit(), random.unit()};
                 found.pushBack(render::placing({.position = position,
                                                 .up = normalize(up + lean),
+                                                .ground = normal,
                                                 .turn = turn,
                                                 .scale = scale,
                                                 .random = own,

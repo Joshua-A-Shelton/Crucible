@@ -701,6 +701,9 @@ const ShadowFrame& finishShadows(ShadowState& state, const DrawState& draws, con
             // whatever sway it caught.
             shadow.time = 0;
             shadow.wind = {0, 0, 0};
+            // And what faces the camera (a blade widened edge-on) faces the
+            // light: the tile outlives where the camera stood.
+            shadow.cameraPosition = state.lights[info.light].position;
         }
         std::memcpy(constants + written * viewConstantsStride(), &shadow, sizeof(shadow));
         const ShadowPass pass{.cullView = static_cast<uint32_t>(v),

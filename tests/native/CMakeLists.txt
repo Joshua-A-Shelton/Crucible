@@ -22,6 +22,7 @@ add_executable(crucible_native_tests
     ConvexColliderTests.cpp
     MeshColliderTests.cpp
     Chain2DTests.cpp
+    FoliageMaterialTests.cpp
     FoliageTests.cpp
     Tilemap2DTests.cpp
     InputActionTests.cpp
@@ -123,6 +124,8 @@ crucible_add_shader(crucible_native_tests SOURCE shaders/TestMaterials.slang MAT
 crucible_add_shader(crucible_native_tests SOURCE shaders/TestMovingMaterials.slang MATERIALS)
 # A game's sprite material shader (ADR 0171).
 crucible_add_shader(crucible_native_tests SOURCE shaders/TestSpriteMaterials.slang MATERIALS)
+# The Foliage plugin's shader, the same way (ADR 0183).
+crucible_add_shader(crucible_native_tests SOURCE "${PROJECT_SOURCE_DIR}/plugins/Foliage/Assets/Foliage.slang" MATERIALS)
 # The SpriteEffects plugin's shader, as projects import it (ADR 0171).
 crucible_add_shader(crucible_native_tests SOURCE "${PROJECT_SOURCE_DIR}/plugins/SpriteEffects/Assets/SpriteEffects.slang"
     MATERIALS)

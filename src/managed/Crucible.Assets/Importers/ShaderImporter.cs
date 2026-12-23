@@ -18,7 +18,7 @@ public partial class ShaderImportSettings;
 /// <c>IMaterial</c> and their parameter layouts (the .crshader's MTYP
 /// section). Each material type also gets a C# struct in the game's code,
 /// <c>Code/Generated/Materials/&lt;Type&gt;.g.cs</c>. Modules it imports from
-/// <c>Assets/</c> are dependencies: changing one reimports it.
+/// <c>Assets/</c>, or a plugin's, are dependencies: changing one reimports it.
 /// </summary>
 public sealed class ShaderImporter : Importer<ShaderImportSettings>
 {
@@ -28,7 +28,7 @@ public sealed class ShaderImporter : Importer<ShaderImportSettings>
 
     public override string Name => "Shader";
 
-    public override int Version => 5; // 5: batches shrink their last copies
+    public override int Version => 6; // 6: moving materials' normals, and plugins' modules
 
     public override IReadOnlyList<string> Extensions => [".slang"];
 
@@ -47,8 +47,7 @@ public sealed class ShaderImporter : Importer<ShaderImportSettings>
 
     public override void Import(ImportContext context, ShaderImportSettings settings)
     {
-        string sourceFolder = Path.GetDirectoryName(context.SourcePath)!;
-        string searchPaths = string.Join('\n', sourceFolder, Path.GetFullPath(context.AssetsFolder), LibraryFolder);
+        string searchPaths = SearchPaths(context.SourcePath, [context.AssetsFolder, .. context.PluginAssetsFolders]);
         string source = Encoding.UTF8.GetString(context.ReadSource());
         CompiledShaderHandle shader;
         try
@@ -103,6 +102,11 @@ public sealed class ShaderImporter : Importer<ShaderImportSettings>
         }
     }
 
+    // Where a shader's imports are looked for, in order: beside it, then in
+    // the Assets folder it's in, the plugins' (import Foliage;), and the library.
+    private static string SearchPaths(string sourcePath, IEnumerable<string> assetsFolders) =>
+        string.Join('\n', [Path.GetDirectoryName(sourcePath)!, .. assetsFolders.Select(Path.GetFullPath).Distinct(), LibraryFolder]);
+
     /// <summary>
     /// Compiles a shader's text as importing it would, only for what Slang
     /// says (ADR 0177): its errors (empty if it compiles) and warnings. The
@@ -111,10 +115,10 @@ public sealed class ShaderImporter : Importer<ShaderImportSettings>
     /// </summary>
     /// <param name="sourcePath">The file's full path: imports beside it are found, and diagnostics name it.</param>
     /// <param name="source">The text, as edited.</param>
-    /// <param name="assetsFolder">The project's Assets folder, where imports are also found.</param>
-    internal static (string Errors, string Warnings) Check(string sourcePath, string source, string assetsFolder)
+    /// <param name="assetsFolders">The Assets folders where imports are also found: the shader's own, then the plugins'.</param>
+    internal static (string Errors, string Warnings) Check(string sourcePath, string source, IReadOnlyList<string> assetsFolders)
     {
-        string searchPaths = string.Join('\n', Path.GetDirectoryName(sourcePath)!, Path.GetFullPath(assetsFolder), LibraryFolder);
+        string searchPaths = SearchPaths(sourcePath, assetsFolders);
         CompiledShaderHandle shader;
         try
         {

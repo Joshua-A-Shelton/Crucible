@@ -136,6 +136,8 @@ public struct VertexInput
     public float3 origin;   // its instance's
     public float height;    // above the origin, along the instance's up, in meters
     public float3 normal;   // normalized
+    public float4 tangent;  // along uv0's x, and the bitangent's sign in w; zero without tangents
+    public float3 ground;   // the way the ground under a mesh batch's instance faces; an entity's own up
     public float2 uv0;
     public float2 uv1;
     public float4 color;  // the vertex color, linear
@@ -148,12 +150,19 @@ public struct VertexInput
 // A material that moves its vertices, implemented beside IMaterial (ADR
 // 0183): swaying grass, flags, water. Every pass that draws the surface
 // moves it alike. Its .crmaterial says the furthest it moves one (MaxOffset),
-// which widens the bounds instances are culled by. Normals stay as they were.
+// which widens the bounds instances are culled by.
 public interface IVertexMaterial
 {
     // How far this vertex moves from where it rests, in world space, in
     // meters. Texture samples need an explicit level (SampleLevel) here.
     float3 offset(VertexInput input);
+
+    // The vertex's normal in world space, normalized: the mesh's own unless
+    // the type says otherwise (`override`).
+    float3 normal(VertexInput input)
+    {
+        return input.normal;
+    }
 }
 
 // A lattice point's value from 0 to 1, repeating every 256.
@@ -196,10 +205,21 @@ static const uint uv1Attribute = 8;
 static const uint colorsAttribute = 16;
 static const uint outlineNormalsAttribute = 32;
 
+// Whether the mesh has tangents (its import's GenerateTangents, and UVs);
+// without them a SurfaceInput's is only (1, 0, 0).
+public bool hasTangents()
+{
+    return (draw.attributes & tangentsAttribute) != 0;
+}
+
 // The importer's octahedral encoding (ADR 0043), two 16-bit numbers.
 float3 octahedral(uint packed)
 {
-    float2 e = float2(int(packed << 16) >> 16, int(packed) >> 16) / 32767.0;
+    return unfolded(float2(int(packed << 16) >> 16, int(packed) >> 16) / 32767.0);
+}
+
+float3 unfolded(float2 e)
+{
     float3 v = float3(e, 1.0 - abs(e.x) - abs(e.y));
     if (v.z < 0.0)
     {
@@ -248,10 +268,17 @@ struct MeshPlacing
 {
     float3 position;
     uint up; // the mesh's +Y in world space, octahedral
-    float turn;
+    uint turnGround; // a unorm16 of a circle; above it, `ground`'s low bits
     float scale;
     uint random; // two unorm16s
-    uint color;  // sRGB
+    uint color;  // sRGB; the top byte is `ground`'s high bits
+
+    // The way the ground under it faces: octahedral, 12 bits each.
+    float3 ground()
+    {
+        const uint packed = (turnGround >> 16) | (color >> 24) << 16;
+        return unfolded((float2(packed & 0xfff, packed >> 12) - 2047.0) / 2047.0);
+    }
 }
 
 // Where a placing stands, as a world matrix: turned about +Y, +Y tilted the
@@ -260,7 +287,7 @@ InstanceTransform placedTransform(MeshPlacing placing)
 {
     const float3 up = octahedral(placing.up);
     float s, c;
-    sincos(placing.turn, s, c);
+    sincos(float(placing.turnGround & 0xffff) * (6.28318531 / 65536.0), s, c);
     // The tilt of a vector a: a * up.y + cross(v, a) + v * dot(v, a) / (1 + up.y).
     const float3 v = float3(up.z, 0.0, -up.x);
     const float k = 1.0 / max(1.0 + up.y, 1e-4);
@@ -437,6 +464,8 @@ public MaterialVertex movedVertexMain<M : IMaterial & IVertexMaterial>(uint vert
     input.origin = float3(transform.x.w, transform.y.w, transform.z.w);
     input.height = dot(output.world - input.origin, up / max(length(up), 1e-6));
     input.normal = output.normal;
+    input.tangent = hasTangents() ? output.tangent : float4(0.0, 0.0, 0.0, 0.0);
+    input.ground = isPlaced() ? loadPlacing(instance).ground() : up / max(length(up), 1e-6);
     input.uv0 = output.uv0;
     input.uv1 = output.uv1;
     input.color = output.color;
@@ -446,6 +475,7 @@ public MaterialVertex movedVertexMain<M : IMaterial & IVertexMaterial>(uint vert
     input.wind = windAt(input.origin);
     const M material = loadMaterial<M>();
     output.world += material.offset(input);
+    output.normal = material.normal(input);
     output.position = mul(float4(output.world, 1.0), view.viewProjection);
     return output;
 }

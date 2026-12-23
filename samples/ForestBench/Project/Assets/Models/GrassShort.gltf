@@ -54,32 +54,32 @@
   "buffers": [
     {
       "uri": "GrassShort.bin",
-      "byteLength": 4272
+      "byteLength": 2136
     }
   ],
   "bufferViews": [
     {
       "buffer": 0,
       "byteOffset": 0,
-      "byteLength": 1440,
+      "byteLength": 720,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 720,
+      "byteLength": 720,
       "target": 34962
     },
     {
       "buffer": 0,
       "byteOffset": 1440,
-      "byteLength": 1440,
+      "byteLength": 480,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 2880,
-      "byteLength": 960,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 3840,
-      "byteLength": 432,
+      "byteOffset": 1920,
+      "byteLength": 216,
       "target": 34963
     }
   ],
@@ -87,7 +87,7 @@
     {
       "bufferView": 0,
       "componentType": 5126,
-      "count": 120,
+      "count": 60,
       "type": "VEC3",
       "min": [
         -0.1472655087709427,
@@ -103,19 +103,19 @@
     {
       "bufferView": 1,
       "componentType": 5126,
-      "count": 120,
+      "count": 60,
       "type": "VEC3"
     },
     {
       "bufferView": 2,
       "componentType": 5126,
-      "count": 120,
+      "count": 60,
       "type": "VEC2"
     },
     {
       "bufferView": 3,
       "componentType": 5123,
-      "count": 216,
+      "count": 108,
       "type": "SCALAR"
     }
   ],

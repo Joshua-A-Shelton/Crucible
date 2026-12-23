@@ -77,55 +77,55 @@
   "buffers": [
     {
       "uri": "Flower.bin",
-      "byteLength": 2620
+      "byteLength": 1732
     }
   ],
   "bufferViews": [
     {
       "buffer": 0,
       "byteOffset": 0,
-      "byteLength": 600,
+      "byteLength": 300,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 300,
+      "byteLength": 300,
       "target": 34962
     },
     {
       "buffer": 0,
       "byteOffset": 600,
-      "byteLength": 600,
+      "byteLength": 200,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 1200,
-      "byteLength": 400,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 1600,
-      "byteLength": 180,
+      "byteOffset": 800,
+      "byteLength": 90,
       "target": 34963
     },
     {
       "buffer": 0,
-      "byteOffset": 1780,
+      "byteOffset": 892,
       "byteLength": 288,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 2068,
+      "byteOffset": 1180,
       "byteLength": 288,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 2356,
+      "byteOffset": 1468,
       "byteLength": 192,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 2548,
+      "byteOffset": 1660,
       "byteLength": 72,
       "target": 34963
     }
@@ -134,7 +134,7 @@
     {
       "bufferView": 0,
       "componentType": 5126,
-      "count": 50,
+      "count": 25,
       "type": "VEC3",
       "min": [
         -0.12572084367275238,
@@ -150,19 +150,19 @@
     {
       "bufferView": 1,
       "componentType": 5126,
-      "count": 50,
+      "count": 25,
       "type": "VEC3"
     },
     {
       "bufferView": 2,
       "componentType": 5126,
-      "count": 50,
+      "count": 25,
       "type": "VEC2"
     },
     {
       "bufferView": 3,
       "componentType": 5123,
-      "count": 90,
+      "count": 45,
       "type": "SCALAR"
     },
     {

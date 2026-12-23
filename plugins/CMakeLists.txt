@@ -100,12 +100,18 @@ crucible_add_official_module(Foliage)
 
 # Official plugins of assets alone (ADR 0171): their manifest and Assets/
 # copied into the editor's Plugins/<Name>, where every project finds them.
+# WITH_CODE: one with an editor assembly too, whose project copies the manifest.
 function(crucible_add_official_assets name)
+    cmake_parse_arguments(ARG "WITH_CODE" "" "" ${ARGN})
     set(source "${CMAKE_CURRENT_SOURCE_DIR}/${name}")
     set(target "${CRUCIBLE_OFFICIAL_PLUGINS_DIR}/${name}")
     file(GLOB_RECURSE assets CONFIGURE_DEPENDS RELATIVE "${source}" "${source}/Assets/*")
-    set(outputs "${target}/${name}.crplugin")
-    set(commands COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${source}/${name}.crplugin" "${target}/${name}.crplugin")
+    set(outputs "")
+    set(commands "")
+    if(NOT ARG_WITH_CODE)
+        set(outputs "${target}/${name}.crplugin")
+        set(commands COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${source}/${name}.crplugin" "${target}/${name}.crplugin")
+    endif()
     foreach(asset IN LISTS assets)
         list(APPEND outputs "${target}/${asset}")
         list(APPEND commands COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${source}/${asset}" "${target}/${asset}")
@@ -121,3 +127,5 @@ endfunction()
 
 # Ready sprite materials (ADR 0171): a flash, an outline, a dissolve.
 crucible_add_official_assets(SpriteEffects)
+# Ready materials for plants (ADR 0183).
+crucible_add_official_assets(Foliage WITH_CODE)

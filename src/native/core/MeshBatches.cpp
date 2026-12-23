@@ -32,8 +32,14 @@ uint32_t snorm16(float value)
     return static_cast<uint16_t>(static_cast<int16_t>(std::lround(std::clamp(value, -1.0f, 1.0f) * 32767.0f)));
 }
 
-// As material.slang's octahedral() reads it.
-uint32_t octahedral(Vector3 v)
+// -1 to 1 as 0 to 4094, 0 exactly 2047.
+uint32_t unorm12(float value)
+{
+    return static_cast<uint32_t>(std::lround(std::clamp(value, -1.0f, 1.0f) * 2047.0f) + 2047);
+}
+
+// The two numbers material.slang's octahedral() reads.
+Vector2 octahedral(Vector3 v)
 {
     const float sum = std::fabs(v.x) + std::fabs(v.y) + std::fabs(v.z);
     if (sum <= 0)
@@ -49,20 +55,25 @@ uint32_t octahedral(Vector3 v)
         v = {(1.0f - std::fabs(v.y)) * (v.x >= 0 ? 1.0f : -1.0f), (1.0f - std::fabs(v.x)) * (v.y >= 0 ? 1.0f : -1.0f),
              v.z};
     }
-    return snorm16(v.x) | snorm16(v.y) << 16;
+    return {v.x, v.y};
 }
 
 } // namespace
 
 MeshPlacing placing(const MeshPlacingDesc& desc)
 {
+    const bool level = desc.ground.x == 0 && desc.ground.y == 0 && desc.ground.z == 0;
+    const Vector2 up = octahedral(desc.up), facing = octahedral(level ? desc.up : desc.ground);
+    const uint32_t ground = unorm12(facing.x) | unorm12(facing.y) << 12;
+    const float circles = desc.turn / 6.28318531f;
+    const auto turn = static_cast<uint32_t>(std::lround((circles - std::floor(circles)) * 65536.0f)) & 0xffffu;
     return {.position = desc.position,
-            .up = octahedral(desc.up),
-            .turn = desc.turn,
+            .up = snorm16(up.x) | snorm16(up.y) << 16,
+            .turnGround = turn | ground << 16,
             .scale = desc.scale,
             .random = unorm(desc.random.x, 65535.0f) | unorm(desc.random.y, 65535.0f) << 16,
             .color = unorm(desc.color.x, 255.0f) | unorm(desc.color.y, 255.0f) << 8 |
-                     unorm(desc.color.z, 255.0f) << 16 | 0xff000000u};
+                     unorm(desc.color.z, 255.0f) << 16 | (ground >> 16) << 24};
 }
 
 void addMeshBatch(MeshBatchGather&, const MeshBatch& batch)

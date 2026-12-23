@@ -34,10 +34,10 @@ struct MeshPlacing
 {
     Vector3 position;
     uint32_t up; // the mesh's +Y in world space, octahedral, two int16s
-    float turn;  // about it, in radians
+    uint32_t turnGround; // turned about it, as a unorm16 of a circle; above that, `ground`'s low 16 bits
     float scale;
     uint32_t random; // two numbers of its own from 0 to 1, as unorm16s, for materials
-    uint32_t color;  // sRGB, 8 bits each, red lowest, times the surface's color; the top byte is unused
+    uint32_t color;  // sRGB, 8 bits each, red lowest, times the surface's color; the top byte is `ground`'s high 8 bits
 };
 static_assert(sizeof(MeshPlacing) == 32);
 
@@ -45,7 +45,8 @@ struct MeshPlacingDesc
 {
     Vector3 position{};
     Vector3 up{0, 1, 0}; // normalized
-    float turn = 0;
+    Vector3 ground{};    // the way the ground under it faces, normalized, for materials; zero for `up`'s
+    float turn = 0;      // in radians
     float scale = 1;
     Vector2 random{};       // 0 to 1
     Vector3 color{1, 1, 1}; // sRGB, 0 to 1

@@ -242,7 +242,10 @@ texture, or returns the fallback for an unset slot (0).
 materials need, and each material type gets a generated C# struct of its
 parameters, in `Code/Generated/Materials/<Type>.g.cs` (namespace
 `Crucible.Materials`, laid out at the shader's offsets, with the shader's
-defaults as `Defaults`), so code can set them (§11.5). Modules it imports from `Assets/` are dependencies. A compile
+defaults as `Defaults`), so code can set them (§11.5). Modules it imports from `Assets/` are dependencies. An
+`import` is looked for beside the shader, then in its `Assets/`, then in
+the `Assets/` of each plugin the project uses (`import Foliage;` finds that
+plugin's `Foliage.slang`), then in Crucible's library. A compile
 error fails the import, with Slang's message on the asset. **Saving the
 shader** in the editor recompiles it and swaps the pipelines in place:
 materials and models using it update without reloading.
@@ -288,6 +291,8 @@ What it gets, in `VertexInput`:
 | `origin` | Its instance's world position |
 | `height` | How far the vertex is above the origin, along the instance's up, in meters |
 | `normal` | The vertex normal, in world space |
+| `tangent` | Along `uv0`'s x, and the bitangent's sign in `w`; zero if the mesh has none |
+| `ground` | The way the ground faces under a mesh batch's instance (a plant's); an entity's own up |
 | `uv0`, `uv1`, `color` | The vertex's UVs and colour. Painting how much a vertex may move into its colour is a common trick |
 | `random` | Two numbers from 0 to 1, each instance's own and the same every frame, so neighbours don't move in step |
 | `data` | Four numbers from the plugin drawing the instance, if it's drawn by a mesh batch; zero for entities |
@@ -318,8 +323,11 @@ Worth knowing:
   the shared part.
 - **Lamps' shadows stay still.** Point and spot lights' shadow maps are
   kept until something in them moves, so they're drawn with the time and
-  the wind at zero. The sun's shadows move.
-- **Normals aren't changed.** For small sways it doesn't show.
+  the wind at zero, and with `view.cameraPosition` at the light. The sun's shadows move.
+- **Normals stay the mesh's own,** and for small sways it doesn't show. A
+  type can add `public override float3 normal(VertexInput input)`, returning
+  the vertex's normal in world space, normalized: a wave's slope, a flag's
+  fold. It's given the vertex at rest, as `offset` is.
 - **Textures** can be sampled in `offset`, but only at a level you give
   (`SampleLevel`): a vertex has no neighbouring pixels to choose one by.
 - **Physics doesn't see it.** Colliders stay where they are.

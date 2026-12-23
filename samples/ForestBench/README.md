@@ -6,7 +6,7 @@ the Foliage plugin. With `grass=entities` every tuft is an ordinary entity
 instead: the baseline the plugin is measured against.
 
 The trees and bushes sway (`Assets/Materials/Sway.slang`, and the scene's
-`Wind`); rocks, ground, and grass don't yet.
+`Wind`), and the grass by the Foliage plugin's `FoliageToon`.
 
 `make_forest.py` makes the models, textures, materials, foliage, and scene. Run it again after
 changing it, and commit the output.

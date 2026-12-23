@@ -477,6 +477,10 @@ work through together (owner, 2026-12-22). Add new ones here, with the log.
   39.9 ms from the 144 fps run's; it passed alone after (three times in
   release, once in debug). Investigate under load.
   → 0037
+- `launcher.jit.editor-code` failed once on Windows (release, full parallel
+  run, 2026-12-23): its script couldn't rewrite `WalkerTools.cs`, "being
+  used by another process", just after a build had read it. Eight passes
+  alone after. What held the file wasn't found.
 - Flaky Crucible.Engine.Tests (Linux debug, 2026-11-25): in full parallel
   runs, `SettingsComeFromAProjectFileAndTellTheRendererWhichLayersYSort`
   and `ADefaultIsInstalledWhenNothingElseIs` each failed once and passed

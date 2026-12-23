@@ -419,7 +419,8 @@ way between runs.
 - **A batch's `data`** made `DrawConstants` 112 bytes of the 128 there are.
 - **Lamps' shadows are drawn at rest,** as decided above. Swaying ones, and
   batches in them, are in `docs/open-items.md`, marked by the owner.
-- **Normals don't follow the movement,** and physics doesn't see it.
+- **Normals don't follow the movement** (step 6 lets a type say otherwise),
+  and physics doesn't see it.
 - Imported shaders, materials, and models gained fields, so a project's are
   imported again once.
 
@@ -542,3 +543,47 @@ the `.crfoliage`** too, which this step hadn't included.
 - **Renaming a layer renames it in the maps** of this scene's grounds that
   grow it, in the same undo step. Other scenes' maps keep the old name.
   Deleting a layer leaves its painting in the maps.
+
+## The materials, as built
+
+Step 6: `plugins/Foliage/Assets/Foliage.slang`. The owner chose
+(2026-12-23) the names, that plants are **shaded like their ground**, and to
+add **light through the blades**, which the design hadn't.
+
+- **The core gained what they need,** nothing specific to grass:
+  `VertexInput`'s `tangent` and `ground`, and an optional `normal` on
+  `IVertexMaterial` with the mesh's own as its default. A placing's ground
+  normal is 24 bits that were spare (a turn is 16 bits now, and the color's
+  top byte was unused), so placings are still 32 bytes.
+- **A shader can import a plugin's modules.** The design took this for
+  granted and it wasn't so: imports were looked for only in the shader's own
+  `Assets/` and the library. Now in the used plugins' too.
+- **The normal is blended in the vertex shader:** 60% the ground's near, all
+  of it once settled. Rounding is per pixel, as it varies across a blade.
+- **Widening is by the tangent,** which UVs running across the blade give, so
+  the model says nothing extra. The sign flips where a blade passes edge-on;
+  the two sides mirror each other there, so nothing jumps.
+- **Lamps' shadow tiles are drawn with the camera at the light.** They're
+  kept, so a blade widened toward the camera would be frozen as it was.
+- **A leaf always shades as facing up,** whichever side is seen, so plants are
+  modelled with one side and drawn double-sided.
+- **FoliagePbr's gloss is worked out as if seen from higher up.** With normals
+  up, a field seen level is all glancing angles, where Fresnel makes anything
+  a mirror: toward a low sun it came out nearly white.
+- **Light through** is the sun behind the leaf seen from in front, by the
+  view and light directions alone. It ignores thickness.
+- **`farColor` is set by hand,** not read from the ground.
+
+**Measured** in ForestBench, as step 5 left it against the new materials, the
+same engine, packaged (NativeAOT, Shipping), walking at 8 tufts per square
+meter, runs alternated, the median of three. The GPU's time a frame:
+
+| | Before | With the materials |
+|---|---|---|
+| RTX 2070 Super, D3D12 | 1.68 ms | 1.75 ms |
+| RTX 2070 Super, Vulkan | 1.45 ms | 1.49 ms |
+| RX 7900 XT, Vulkan | 1.10 ms | 1.13 ms |
+
+The CPU's didn't change beyond the noise. It isn't the shader's cost alone:
+the blades were remodelled with one side for it, so half the triangles, and
+before they didn't sway.

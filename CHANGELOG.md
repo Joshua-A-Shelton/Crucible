@@ -22,7 +22,12 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 - An official plugin, `Foliage`: a `GroundCover` component grows the layers
   of a `.crfoliage` over a mesh, everywhere or by a `.crdensity` map. In the
   editor, the Paint Foliage tool (B) paints the map, and the Foliage panel
-  edits the layers (ADR 0183).
+  edits the layers (ADR 0183). Its materials `FoliageToon` and `FoliagePbr`
+  sway, catch light from behind, and settle with distance.
+- A material that moves its vertices can give their `normal` too, and knows
+  its `tangent` and `ground` (ADR 0183).
+- Shaders can import the modules of plugins the project uses
+  (`import Foliage;`) (ADR 0183).
 - Models have an import setting `LodMethod`: `Simplify`, as before, or
   `Thin`, for tufts of grass (ADR 0183).
 - A `MeshBatch` can shrink its last copies away as fewer are drawn: `drawn`

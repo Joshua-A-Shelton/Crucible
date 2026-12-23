@@ -25,7 +25,7 @@ internal sealed class ShaderWorkspace : Workspace
     private readonly Shell _shell;
     private readonly Label _problem = new() { VerticalAlignment = VerticalAlignment.Center, Trimming = TextTrimming.End };
     private readonly string _file = "";
-    private readonly string _assets = "";
+    private readonly string[] _assets = [];
     private readonly Stopwatch _sinceChange = Stopwatch.StartNew();
     private Task<(string Errors, string Warnings)>? _compiling;
     private string _compilingText = "";
@@ -38,9 +38,9 @@ internal sealed class ShaderWorkspace : Workspace
         if (shell.Project is { } project && Path.Length > 0)
         {
             _file = System.IO.Path.GetFullPath(project.FileOf(Path));
-            _assets = project.AssetsFolder;
+            _assets = [project.FileOf(AssetPaths.RootOf(Path)), .. project.Plugins.Select(plugin => plugin.AssetsFolder)];
         }
-        Editor.Language = new SlangLanguage(ShaderImporter.LibraryFolder, _assets.Length > 0 ? _assets : null, _file.Length > 0 ? _file : null);
+        Editor.Language = new SlangLanguage(ShaderImporter.LibraryFolder, _assets, _file.Length > 0 ? _file : null);
         _problem.Classes.Add("warning");
         Toolbar.Add(_problem);
         Commands.Add(new Command("Shader.Undo", "Undo", () => Editor.Undo()) { Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.Z) });
@@ -155,7 +155,8 @@ internal sealed class ShaderWorkspace : Workspace
             return;
         }
         _compilingText = text;
-        string file = _file, assets = _assets;
+        string file = _file;
+        string[] assets = _assets;
         _compiling = Task.Run(() => ShaderImporter.Check(file, text, assets));
     }
 

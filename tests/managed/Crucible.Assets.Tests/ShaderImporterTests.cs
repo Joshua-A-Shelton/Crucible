@@ -53,6 +53,34 @@ public class ShaderImporterTests
     }
 
     [Test]
+    public async Task AShaderImportsAPluginsModule()
+    {
+        using Scratch scratch = new();
+        string plugin = Path.Combine(scratch.Project.PluginsFolder, "Tints");
+        Directory.CreateDirectory(Path.Combine(plugin, "Assets", "Shaders"));
+        File.WriteAllText(Path.Combine(plugin, "Tints.crplugin"), """{ "Name": "Tints", "Version": "1.0.0", "Uses": [] }""");
+        string module = Path.Combine(plugin, "Assets", "common.slang");
+        File.WriteAllText(module, Common);
+        scratch.Project.RefreshPlugins();
+        File.WriteAllText(scratch.PathOf("Bricks.slang"), Bricks);
+        AssetDatabase database = scratch.Open();
+        ImportResult result = database.ImportAll().Single(r => r.Path == "Bricks.slang");
+        await Assert.That(result.Error).IsNull();
+
+        // It's a dependency like any other.
+        File.WriteAllText(module, Common.Replace("amount;", "amount * 2.0;"));
+        database.Refresh();
+        await Assert.That(database.ImportAll().Single(r => r.Path == "Bricks.slang").Outcome).IsEqualTo(ImportOutcome.Imported);
+
+        // What the shader tab says as you type agrees.
+        (string errors, _) = ShaderImporter.Check(scratch.PathOf("Bricks.slang"), Bricks,
+            [scratch.Project.AssetsFolder, Path.Combine(plugin, "Assets")]);
+        await Assert.That(errors).IsEqualTo("");
+        (errors, _) = ShaderImporter.Check(scratch.PathOf("Bricks.slang"), Bricks, [scratch.Project.AssetsFolder]);
+        await Assert.That(errors).Contains("common");
+    }
+
+    [Test]
     public async Task AMaterialShaderImportsWithItsTypesAndGeneratedCode()
     {
         using Scratch scratch = new();

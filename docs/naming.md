@@ -3011,6 +3011,11 @@ ADR 0183. Settled by the owner (2026-12-23), before building.
 | Foliage | Panel (plugin) | The brush's settings, the map, and the layers (settled 2026-12-23) |
 | Paint, Erase, Smooth, Fill; Size, Strength, Hardness; Shift erases, Ctrl smooths, **[** and **]** resize | Foliage panel and tool | What the brush does (settled 2026-12-23) |
 | Start Full, Start Empty | Foliage panel buttons | Make a ground's density map (settled 2026-12-23) |
+| `FoliageToon`, `FoliagePbr` | Material types, and a `.crmaterial` each (plugin) | Ready materials for plants (settled 2026-12-23) |
+| `color`, `baseColor`, `roughness`, `bend`, `flutter`, `widen`, `rounding`, `translucency`, `farColor`, `farDistance` | Their parameters | As in `docs/manual/reference/foliage.md` (settled 2026-12-23) |
+| `Foliage` (`import Foliage;`); `foliageSway`, `foliageWiden`, `foliageRounding`, `foliageSettle` | Shader module and functions (plugin) | What they're made of (settled 2026-12-23) |
+| `VertexInput`'s `tangent` and `ground`; `IVertexMaterial`'s `normal` | Shader API (core) | The vertex's tangent, the way its ground faces, and an optional normal (settled 2026-12-23) |
+| Added while building (placeholders): `FoliageToonShading`, `FoliagePbrShading`, their `translucency`; `hasTangents()`; `MeshPlacingDesc`'s `ground`, `MeshPlacing`'s `turnGround`; ForestBench's `ShortGrass`, `TallGrass`, `DryGrass`, `Stem`, `Petals` | Shader and C++ API; sample | The shading models; whether a mesh has tangents; a placing's ground |
 | Added while building (placeholders): New Foliage, Add Layer…, Delete Layer; Create > Foliage; the undo steps' names ("Paint Foliage", "Clear Foliage", "New Density Map", "Rename Layer") | Foliage panel and Assets panel | Make a `.crfoliage`; its layers |
 | Added while building (placeholders): `groundSurface`, `groundUnder`, `groundAt`, `paintDensity`; `GroundSurface`, `GroundHit`, `DensityRect`; the ids `Foliage` (panel) and `Foliage.Paint` (tool); the test `launcher.jit.foliage` and its game argument `check-foliage` | Plugin internals | What the brush asks of the runtime; its check |
 | Added while building (placeholders): `MeshBatch`'s `drawn`, `shrinkOver` | Core C++ API | How many copies to draw, and over how many the last shrink away |
