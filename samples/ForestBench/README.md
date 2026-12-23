@@ -15,7 +15,9 @@ changing it, and commit the output.
 ## Looking at it
 
 Open `Project/ForestBench.crproject` in the editor and press Play: the
-camera flies its path over and over, with 2 tufts per square meter.
+camera strolls along its path at a walking pace, stops for a while behind
+two of the figures, climbs over the trees, and starts again, with 8 tufts per
+square meter.
 
 ## Measuring
 

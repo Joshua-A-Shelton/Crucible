@@ -42,26 +42,62 @@ TEST_CASE("Trampling presses plants outward and lets them stand again")
     CHECK(trampling.empty());
 }
 
-TEST_CASE("Plants walked over lie the way of the walk at any frame rate")
+TEST_CASE("Plants lie away from what walks among them on every side at any frame rate")
 {
-    for (const float step : {0.01f, 0.1f})
+    for (const float step : {0.002f, 0.02f, 0.1f})
     {
+        CAPTURE(step);
         Trampling trampling(MemoryTag::General);
-        for (float x = -2; x < 2; x += step)
+        for (int left = static_cast<int>(std::lround(2 / step)); left >= 0; --left) // to 0
         {
             trampling.step(step / 1.4f); // at 1.4 m/s
-            trampling.press({x, 0, 0.05f}, 0.5f, 5);
+            trampling.press({static_cast<float>(-left) * step, 0, 0}, 0.5f, 5);
         }
-        for (float x = -1; x < 1; x += 0.25f)
-        {
-            CAPTURE(step);
-            CAPTURE(x);
-            const TrampledCell* cell = trampling.at(x, 0.05f);
+        const auto way = [&](float atX, float atZ) {
+            const TrampledCell* cell = trampling.at(atX, atZ);
             REQUIRE(cell != nullptr);
-            CHECK(cell->pressed > 0.5f);
-            CHECK(cell->awayX > 0.5f);
+            CHECK(cell->pressed > 0.2f);
+            CHECK(cell->awayX * cell->awayX + cell->awayZ * cell->awayZ == doctest::Approx(1));
+            return *cell;
+        };
+        // Around it: ahead, behind, and to either side.
+        CHECK(way(0.35f, 0.1f).awayX > 0.7f);
+        CHECK(way(-0.35f, 0.1f).awayX < -0.7f);
+        CHECK(way(0.1f, 0.35f).awayZ > 0.7f);
+        CHECK(way(0.1f, -0.35f).awayZ < -0.7f);
+        // Its trail: parted, and leaning back.
+        for (float behind = -1.4f; behind < -0.7f; behind += 0.25f)
+        {
+            CAPTURE(behind);
+            CHECK(way(behind, 0.1f).awayX < -0.5f);
+            CHECK(way(behind, 0.35f).awayZ > 0.4f);
+            CHECK(way(behind, -0.35f).awayZ < -0.4f);
         }
     }
+}
+
+TEST_CASE("Plants turn around underfoot rather than snap over")
+{
+    Trampling trampling(MemoryTag::General);
+    trampling.press({0, 0, 0.125f}, 0.5f, 5);
+    REQUIRE(trampling.at(0.1f, 0.1f)->awayX > 0.9f);
+    float last = trampling.at(0.1f, 0.1f)->awayX;
+    for (int frame = 0; frame < 60; ++frame) // now from its other side
+    {
+        trampling.step(1.0f / 60);
+        trampling.press({0.25f, 0, 0.125f}, 0.5f, 5);
+        const TrampledCell* cell = trampling.at(0.1f, 0.1f);
+        CHECK(cell->awayX <= last + 1.0e-4f);
+        CHECK(last - cell->awayX < 0.5f);
+        CHECK(cell->awayX * cell->awayX + cell->awayZ * cell->awayZ == doctest::Approx(1));
+        last = cell->awayX;
+    }
+    CHECK(last < -0.95f);
+
+    // The edge of what's on a bridge above turns nothing.
+    trampling.step(0.05f);
+    trampling.press({-0.3f, 5, 0.125f}, 0.5f, 5);
+    CHECK(trampling.at(0.1f, 0.1f)->awayX < -0.95f);
 }
 
 TEST_CASE("Small and odd tramplers are safe")

@@ -85,7 +85,7 @@ public sealed class BenchReport : GameSystem
         }
         if (_writer is null)
         {
-            BenchRun.Frame = (BenchRun.Frame + 1) % BenchSettings.Frames; // only looking: round and round
+            BenchRun.Looked += context.DeltaSeconds; // only looking
             return;
         }
         int frame = BenchRun.Frame++;

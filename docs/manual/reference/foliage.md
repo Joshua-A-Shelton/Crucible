@@ -155,9 +155,9 @@ light shining through.
 
 Put a **Trampler** on whatever walks through plants: a character, an animal,
 a cart. Those within `Radius` meters bend outward and down, flat close in and
-less toward the edge, and stand again over `Recovery` seconds once it has
-gone, so it leaves a trail that closes behind it. Plants that are already
-down stay as they lie, so a trail points the way it was walked.
+less toward the edge. They lie away from it on every side, and keep turning
+to as it moves. Once it has gone they stand again over `Recovery` seconds, so
+it leaves a trail that closes behind it, parted to the left and right.
 
 - **Put it at the feet.** The radius reaches as far up and down as it does
   to the sides, so what passes overhead, or walks over a bridge or in a

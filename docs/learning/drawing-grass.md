@@ -84,10 +84,12 @@ Two details matter more than they look:
 - **Blend between cells.** Cells are 25 cm wide. Reading only the nearest
   would bend plants in squares. Reading four and mixing them by distance
   (bilinear filtering, as textures use) hides the grid.
-- **Which way they lie.** Pushing plants straight away from the walker seems
-  right, but once it has passed over them, "away" is behind it, and they'd
-  all flip over. So a cell changes direction only while it's being pressed
-  further down, and the trail points forward.
+- **Which way they lie.** Away from the walker, on every side. But "away"
+  changes as it passes: grass that was ahead of it is soon behind. Setting
+  the new direction at once would snap blades over, and blending the two
+  directions as vectors would pass through zero, standing them up halfway. So
+  each cell stores a direction and *turns* it, most of the way in a tenth of
+  a second, and the blades sweep around the feet.
 
 ## Try it
 

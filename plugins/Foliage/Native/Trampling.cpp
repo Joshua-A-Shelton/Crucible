@@ -15,6 +15,9 @@ constexpr float patchSize = trampledCellSize * trampledPatchCells;
 constexpr float largestRadius = 16;
 // Heights are kept in 16 bits this far above and below the camera.
 constexpr float heightRange = 64;
+// Plants turn most of the way round in this many seconds: quick enough to
+// keep up with a walk, slow enough not to snap over underfoot.
+constexpr float turningTime = 0.08f;
 
 uint64_t keyOf(int32_t x, int32_t z)
 {
@@ -29,6 +32,25 @@ int32_t patchOf(int32_t cell)
 int32_t floorInt(float value)
 {
     return static_cast<int32_t>(std::floor(value));
+}
+
+// Turns the way a cell's plants lie toward (x, z), 1 long, by `amount` of
+// what's left. They sweep around rather than pass through upright.
+void turn(TrampledCell& cell, float x, float z, float amount)
+{
+    if (cell.awayX == 0 && cell.awayZ == 0)
+    {
+        cell.awayX = x;
+        cell.awayZ = z;
+        return;
+    }
+    const float angle = std::atan2(cell.awayX * z - cell.awayZ * x, cell.awayX * x + cell.awayZ * z) * amount;
+    const float cosine = std::cos(angle), sine = std::sin(angle);
+    const float turnedX = cell.awayX * cosine - cell.awayZ * sine;
+    const float turnedZ = cell.awayX * sine + cell.awayZ * cosine;
+    const float unit = 1 / std::sqrt(turnedX * turnedX + turnedZ * turnedZ); // so it never drifts
+    cell.awayX = turnedX * unit;
+    cell.awayZ = turnedZ * unit;
 }
 
 uint32_t snorm(float value, float scale, uint32_t mask)
@@ -53,6 +75,7 @@ Trampling::~Trampling()
 
 void Trampling::step(float seconds)
 {
+    stepped = std::max(seconds, 0.0f);
     Vector<uint64_t> gone(memoryTag);
     for (auto& entry : patches)
     {
@@ -86,6 +109,7 @@ void Trampling::press(Vector3 center, float radius, float recovery)
     // However small, it presses the cell it's in.
     const float reach = std::clamp(radius, trampledCellSize * 0.75f, largestRadius);
     const float rate = 1.0f / std::max(recovery, 1.0e-3f);
+    const float turning = 1 - std::exp(-stepped / turningTime);
     const int32_t lowX = floorInt((center.x - reach) / trampledCellSize);
     const int32_t highX = floorInt((center.x + reach) / trampledCellSize);
     const int32_t lowZ = floorInt((center.z - reach) / trampledCellSize);
@@ -116,19 +140,28 @@ void Trampling::press(Vector3 center, float radius, float recovery)
             }
             TrampledCell& cell =
                 patch->cells[(z - patchZ * trampledPatchCells) * trampledPatchCells + x - patchX * trampledPatchCells];
-            if (pressed < cell.pressed)
+            const float bottom = center.y - radius, top = center.y + radius;
+            const bool harder = pressed >= cell.pressed;
+            if (!harder && (bottom > cell.top || top < cell.bottom))
+            {
+                continue; // on a bridge over what's pressed
+            }
+            // Plants stay turned away from what's among them, as it passes
+            // over them too: at once as they go down, then in time. Its edge
+            // has less hold on those another presses harder.
+            if (distance > 1.0e-4f)
+            {
+                const float down = harder ? (pressed - cell.pressed) / pressed : 0;
+                const float hold = harder ? 1 : pressed / cell.pressed;
+                turn(cell, awayX / distance, awayZ / distance, std::max(down, turning * hold));
+            }
+            if (!harder)
             {
                 continue;
             }
-            // Plants already down stay as they lie: they were pushed ahead of
-            // what walks, and passing over them doesn't turn them back.
-            const float turned = (pressed - cell.pressed) / pressed;
-            const float unit = distance > 1.0e-4f ? 1 / distance : 0;
-            cell.awayX += (awayX * unit - cell.awayX) * turned;
-            cell.awayZ += (awayZ * unit - cell.awayZ) * turned;
             cell.pressed = pressed;
-            cell.bottom = center.y - radius;
-            cell.top = center.y + radius;
+            cell.bottom = bottom;
+            cell.top = top;
             cell.rate = rate;
         }
     }

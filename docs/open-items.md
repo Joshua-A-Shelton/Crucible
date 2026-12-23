@@ -353,6 +353,19 @@ Revisit or address at some point:
   was cut. To settle first: names; whether it grows back; whether saved
   games remember it; which layers can be cut. → 0183
 
+- **Pathfinding** (the owner, 2026-12-23): there's none, and it had never
+  been written down. A game has ray and shape casts, overlaps, and the
+  character controllers to move with; choosing a route is its own work. Two
+  separate features, each an official plugin if built:
+  - **grids**, for tiles and tactics (with movement costs and what's in
+    reach, over `Tilemaps` or a game's own grid): small;
+  - **a navigation mesh**, for free movement in 3D: baked from colliders,
+    then paths, moving obstacles, and agents avoiding each other. The usual
+    library is Recast/Detour (zlib), a new dependency for the owner to
+    approve.
+  When: after particles (ADR 0185), with the turn-based RPG's plan saying
+  which it needs first.
+
 - Lighting after step 7 (ADR 0053): lights past a cluster's 64 are dropped
   silently (count them in debug, or raise the cap if scenes need it);
   spot lights are culled and clustered by their range sphere, not their

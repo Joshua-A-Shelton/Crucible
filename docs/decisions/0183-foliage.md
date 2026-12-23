@@ -602,9 +602,13 @@ addition to the core (2026-12-23).
 - **A cell holds** how far it's pressed, which way its plants lie, and the
   bottom and top of what pressed it, so a walker on a bridge doesn't press
   the meadow below. How fast it recovers stays on the CPU.
-- **Direction changes only as a cell is pressed further.** Always pointing
-  away from the walker would turn plants round as it passed over them, and
-  leave a trail lying backward.
+- **Plants keep turning to lie away from the walker** while it's among them,
+  so they spread on every side of it, and its trail is parted and leans back.
+  They turn by the angle, most of the way in 0.08 s, rather than snap over
+  underfoot. First built the other way, a cell keeping its direction once
+  down, which laid nearly everything forward along a walk; the owner chose
+  the spread on trying it (2026-12-23). Laying plants flat along a path, as a
+  roller would, could come back as an option if a game wants it.
 - **The core's part** is `addBatchData`: numbers a source adds in its gather,
   copied into a buffer a frame in flight, whose slot is in `ViewConstants`.
   Nothing in it is about grass.
@@ -621,11 +625,9 @@ four runs, in milliseconds a frame:
 
 | | GPU, nobody walking | GPU, six walkers | Plugin's CPU, nobody | Plugin's CPU, six |
 |---|---|---|---|---|
-| RTX 2070 Super, D3D12 | 1.72 | 1.75 | 0.06 | 0.14 |
-| RTX 2070 Super, Vulkan | 1.47 | 1.51 | 0.06 | 0.14 |
-| RX 7900 XT, Vulkan | 1.17 | 1.25 | 0.03 | 0.07 |
+| RTX 2070 Super, D3D12 | 1.74 | 1.76 | 0.06 | 0.11 |
+| RTX 2070 Super, Vulkan | 1.49 | 1.50 | 0.06 | 0.11 |
+| RX 7900 XT, Vulkan | 1.16 | 1.25 | 0.03 | 0.05 |
 
-With nobody walking, it's step 6's within the noise. The six are dearer here
-than in a game: they move by the frame and the plants recover by the clock,
-so at several hundred frames a second each leaves a trail many times longer
-than a walk would.
+With nobody walking, it's step 6's within the noise. The six's own models
+are in the GPU time too.

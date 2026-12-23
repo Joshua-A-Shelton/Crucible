@@ -3033,3 +3033,23 @@ ADR 0184. Placeholders until the owner settles them.
 | "Search" (the field's hint), "Clear the search", "No matches", "Nothing in this scene is named ... or has a component that is." | UI text | The Hierarchy's search |
 | `HierarchyPanel.Search` | Editor C# API | Its text field |
 | `search`, `search-hint`, `search-clear`, `holds-match` | Style classes | The field, its hint and clear button, and a parent shown only for what it holds |
+
+## Particles (2026-12-23)
+
+ADR 0185. Settled by the owner (2026-12-23), before building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `Particles` | Official plugin | Fire, smoke, sparks, weather, and trails |
+| `.crparticles` | Asset file | An effect: one or more emitters that play together |
+| `ParticleEffect`: `Effect`, `PlayOnStart` | Component (plugin) | Plays an effect where its entity is |
+| `Effects.Play(effect, position, rotation)` | C# API (plugin) | Plays an effect once, without an entity |
+| `Ribbon` | Component (plugin) | A trail through where its entity has been |
+| `ParticleUnlit`, `ParticleToon` | Material types (plugin) | Fire and magic; smoke and dust |
+| `softEdge` | Shader function (core) | Fades a blended surface where it meets something solid |
+| `IParticleMaterial` | Shader interface (core) | A blended material particles can be drawn with |
+| `Curve`, `ColorRamp` | Value types | A number, and a color, that change over a life |
+| `ParticleBatch`, `ParticleBatchSource` | Core C++ API | Quads drawn together, and the callback a plugin adds them from |
+| `EffectsBench` | Sample | The particle benchmark |
+
+The settings of an emitter are named in step 3.

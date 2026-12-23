@@ -1867,3 +1867,7 @@ built (2026-12-23): the forest at 8 tufts per square meter went from 18.9 to
 Foliage panel, built (2026-12-23). Step 6, the materials `FoliageToon` and
 `FoliagePbr`, built (2026-12-23). Step 7, plants pushed aside (`Trampler`),
 built (2026-12-23).
+
+**After foliage: particles** (ADR 0185, the owner, 2026-12-23): an official
+plugin over a hook in the renderer, simulated on the CPU, in seven steps.
+Designed and named; not started. Pathfinding follows (`docs/open-items.md`).

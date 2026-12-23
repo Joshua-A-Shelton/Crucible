@@ -11,7 +11,7 @@ namespace ForestBench;
 // as the plugin was measured against); Flight moves the camera by the frame's number; and
 // BenchReport times the frames, then writes the report and quits. Without a
 // `report` argument (Play in the editor), there's grass at one density, and
-// the camera flies its path over and over.
+// the camera strolls along its path, by the clock, over and over.
 
 /// <summary>The models the meadow is planted with, named by its scene.</summary>
 [Component, Serialized]
@@ -63,9 +63,10 @@ internal static class BenchSettings
                 : fallback;
         Report = arguments.GetValueOrDefault("report");
         Capture = arguments.GetValueOrDefault("capture");
-        Densities = [.. arguments.GetValueOrDefault("densities", Report is null ? "2" : "0/1/2/4/8")
-            .Split('/').Select(text => float.Parse(text, CultureInfo.InvariantCulture)).Order()];
         Entities = arguments.GetValueOrDefault("grass") == "entities";
+        // Thick grass to look at, unless each tuft is an entity.
+        Densities = [.. arguments.GetValueOrDefault("densities", Report is not null ? "0/1/2/4/8" : Entities ? "2" : "8")
+            .Split('/').Select(text => float.Parse(text, CultureInfo.InvariantCulture)).Order()];
         Wanderers = arguments.GetValueOrDefault("wanderers") != "0";
         Frames = Math.Max(9, Int("frames", 540));
         Warmup = Int("warmup", 60);
@@ -82,9 +83,13 @@ internal static class BenchRun
     /// <summary>The frame within the run, below zero while warming up.</summary>
     public static int Frame;
 
+    /// <summary>Seconds since the grass was ready, when only looking.</summary>
+    public static double Looked;
+
     public static void Reset()
     {
         Index = 0;
         Frame = -BenchSettings.Warmup;
+        Looked = 0;
     }
 }

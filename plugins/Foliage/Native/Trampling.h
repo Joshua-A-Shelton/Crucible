@@ -15,7 +15,7 @@ namespace crucible::foliage {
 struct TrampledCell
 {
     float pressed; // 0 standing to 1 flat
-    float awayX;   // the way plants there lie, up to 1 long
+    float awayX;   // the way plants there lie: 1 long, once there's a way
     float awayZ;
     float bottom; // of what pressed it, in world space
     float top;
@@ -50,8 +50,9 @@ public:
 
     // Springs back for that long, and forgets what stands again.
     void step(float seconds);
-    // Presses plants down and outward within `radius` of `center`, to stand
-    // again `recovery` seconds after it has gone.
+    // Presses plants down within `radius` of `center`, to stand again
+    // `recovery` seconds after it has gone. While it's there they turn to lie
+    // away from it, as far as the last step() gives them time to.
     void press(Vector3 center, float radius, float recovery);
     // What's pressed at a point: its cell, null for untouched ground.
     const TrampledCell* at(float x, float z) const;
@@ -65,6 +66,7 @@ public:
 
 private:
     HashMap<uint64_t, TrampledPatch*> patches;
+    float stepped = 0; // the last step's seconds
     MemoryTag memoryTag;
 };
 
