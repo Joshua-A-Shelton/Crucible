@@ -16,6 +16,7 @@ public sealed partial class UIRoot
     private UIElement? _toolTipTarget;
     private double _toolTipSince;
     private bool _toolTipSuppressed;
+    private string _toolTipDismissed = ""; // the target's text when it was suppressed
     private ToolTipView? _toolTip;
 
     /// <summary>How long the pointer rests on an element before its tooltip shows, in seconds.</summary>
@@ -32,7 +33,9 @@ public sealed partial class UIRoot
         {
             target = target.Parent;
         }
-        if (target == _toolTipTarget)
+        // A list's row showing another item since is as good as another element.
+        bool reused = _toolTipSuppressed && target is not null && target.ToolTipText != _toolTipDismissed;
+        if (target == _toolTipTarget && !reused)
         {
             return;
         }
@@ -47,6 +50,7 @@ public sealed partial class UIRoot
     {
         HideToolTip();
         _toolTipSuppressed = true;
+        _toolTipDismissed = _toolTipTarget?.ToolTipText ?? "";
     }
 
     private void HideToolTip()

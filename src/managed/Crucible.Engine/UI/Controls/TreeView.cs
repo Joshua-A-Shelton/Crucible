@@ -329,6 +329,9 @@ public class TreeView : UIElement
     /// <summary>A right-click: the node under it (selected first), or null below the rows, and where, in the root's units.</summary>
     public event Action<TreeView, ulong?, Vector2>? ContextRequested;
 
+    // A drag shows where it would drop, for tests.
+    internal bool ShowsDrop => _drop is not null;
+
     public bool IsExpanded(ulong node) => _expanded.Contains(node);
 
     public void SetExpanded(ulong node, bool expanded)
@@ -352,7 +355,20 @@ public class TreeView : UIElement
         _list.ItemCount = _rows.Count;
         _syncing = false;
         SyncList();
+        if (_pressed is { } pressed && !_indexOf.ContainsKey(pressed))
+        {
+            EndDrag();
+        }
         _drop = null;
+        _indicator.Show(null);
+    }
+
+    private void EndDrag()
+    {
+        _pressed = null;
+        _dragging = false;
+        _drop = null;
+        _collapseTo = null;
         _indicator.Show(null);
     }
 
@@ -555,8 +571,13 @@ public class TreeView : UIElement
 
     protected override void OnPointerMove(PointerEvent e)
     {
-        if (_pressed is not { } node || !CanDrag)
+        if (_pressed is not { } node || !CanDrag || Root is not { } held)
         {
+            return;
+        }
+        if (!held.HasCapture(this))
+        {
+            EndDrag(); // the row pressed is gone, and the press with it
             return;
         }
         if (!_dragging && Vector2.Distance(e.Position, _pressedAt) < DragThreshold)
@@ -564,6 +585,7 @@ public class TreeView : UIElement
             return;
         }
         _dragging = true;
+        held.TakeCapture(this); // the row may be scrolled away or removed meanwhile
         e.Handled = true;
         if (!Bounds.Contains(e.Position.X, e.Position.Y) && DragOut?.Invoke(node) is { } outside && Root is { } root)
         {

@@ -43,7 +43,9 @@ public sealed class ListItem : UIElement
 /// estimated (the average measured so far, or
 /// <see cref="EstimatedItemHeight"/>), so the scrollbar settles as more are
 /// seen. Up and down move focus row by row, scrolling as needed; past
-/// either end, focus leaves the list.
+/// either end, focus leaves the list. Given no height of its own in a scroll
+/// view, it's as tall as its rows and that view scrolls it, still making
+/// only the rows in view.
 /// </summary>
 public class ListBox : UIElement
 {
@@ -134,6 +136,13 @@ public class ListBox : UIElement
             return;
         }
         (float top, float height) = _panel.Span(index);
+        if (Unbounded)
+        {
+            RectangleF rows = _panel.Bounds;
+            ScrollView.ShowThrough(this, new RectangleF(rows.X, rows.Y + top, rows.Width, height));
+            _panel.InvalidateMeasure();
+            return;
+        }
         float offset = _scroll.Offset.Y, viewport = _scroll.Viewport.Y;
         if (top < offset)
         {
@@ -153,11 +162,13 @@ public class ListBox : UIElement
         {
             return false;
         }
+        _panel.Needed = index;
         ScrollIntoView(index);
         root.UpdateLayout(root.Size * root.Scale);
         // Scrolled to an estimate: once its row is measured, show it exactly.
         ScrollIntoView(index);
         root.UpdateLayout(root.Size * root.Scale);
+        _panel.Needed = -1;
         return _panel.Realized.TryGetValue(index, out ListItem? row) && row.Focus();
     }
 
@@ -198,10 +209,66 @@ public class ListBox : UIElement
 
     internal float ViewportGuess { get; private set; }
 
+    // Given no limit to its height: the scroll views around it scroll it.
+    internal bool Unbounded { get; private set; }
+
+    private readonly List<ScrollView> _around = [];
+
+    protected override void OnAttached(UIRoot root)
+    {
+        for (UIElement? at = Parent; at is not null; at = at.Parent)
+        {
+            if (at is ScrollView view)
+            {
+                view.ScrollChanged += ScrolledAround;
+                _around.Add(view);
+            }
+        }
+    }
+
+    protected override void OnDetached(UIRoot root)
+    {
+        foreach (ScrollView view in _around)
+        {
+            view.ScrollChanged -= ScrolledAround;
+        }
+        _around.Clear();
+    }
+
+    private void ScrolledAround()
+    {
+        if (Unbounded)
+        {
+            _panel.InvalidateMeasure();
+        }
+    }
+
+    // The part of a list as tall as its rows that the scroll views around it
+    // show, from the rows' top; all of it when there are none.
+    private (float Offset, float Viewport) Window(float rowsTop)
+    {
+        float top = float.NegativeInfinity, bottom = float.PositiveInfinity;
+        foreach (ScrollView view in _around)
+        {
+            if (!view.ScrollsVertically)
+            {
+                continue;
+            }
+            // What's inside this view, moved by what it's been scrolled since.
+            float moved = view.Unarranged.Y;
+            rowsTop += moved;
+            top = MathF.Max(top + moved, view.Bounds.Top);
+            bottom = MathF.Min(bottom + moved, view.Bounds.Bottom);
+        }
+        float offset = MathF.Max(top - rowsTop, 0);
+        return (offset, MathF.Max(bottom - rowsTop - offset, 0));
+    }
+
     protected override Vector2 MeasureCore(Vector2 available)
     {
         // Before the scroll view is arranged, rows are realized for this.
         ViewportGuess = float.IsFinite(available.Y) ? available.Y : 0;
+        Unbounded = !float.IsFinite(available.Y);
         return base.MeasureCore(available);
     }
 
@@ -228,6 +295,11 @@ public class ListBox : UIElement
         private readonly Stack<ListItem> _free = new();
         private int _anchor; // the first item in view last time
         private float _width;
+        private (float Offset, float Viewport) _shown; // measured for, when the list is unbounded
+        private bool _lostFocus; // the focused row's item is gone
+
+        // An item to make a row for wherever it is, about to be focused; or -1.
+        public int Needed { get; set; } = -1;
 
         public readonly Dictionary<int, ListItem> Realized = [];
 
@@ -242,6 +314,7 @@ public class ListBox : UIElement
                 if (index >= list._itemCount)
                 {
                     // Past the new end, focused or not: its item is gone.
+                    _lostFocus |= HasFocus(row);
                     Realized.Remove(index);
                     RemoveChild(row);
                     _free.Push(row);
@@ -249,6 +322,19 @@ public class ListBox : UIElement
                 row.Index = -1; // bound again when next shown
             }
             InvalidateMeasure();
+        }
+
+        // Focused, or something in it is (a field renaming it).
+        private static bool HasFocus(ListItem row)
+        {
+            for (UIElement? at = row.Root?.FocusedElement; at is not null; at = at.Parent)
+            {
+                if (at == row)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public void MarkSelection()
@@ -285,6 +371,11 @@ public class ListBox : UIElement
             ScrollView scroll = list._scroll;
             float offset = scroll.Offset.Y;
             float viewport = MathF.Max(scroll.Viewport.Y, list.ViewportGuess);
+            if (list.Unbounded)
+            {
+                _shown = list.Window(Bounds.Top);
+                (offset, viewport) = _shown;
+            }
             // The items in view, with one more each side.
             int first = 0;
             float top = 0;
@@ -306,11 +397,15 @@ public class ListBox : UIElement
                 wanted.Add(wanted.Max() + 1);
                 MeasureRow(wanted.Max(), offset);
             }
+            if (Needed >= 0 && Needed < count && wanted.Add(Needed))
+            {
+                MeasureRow(Needed, offset);
+            }
             _anchor = first;
-            // Rows out of view go back to the pool, but not the focused one.
+            // Rows out of view go back to the pool, but not the one with the focus.
             foreach ((int index, ListItem row) in Realized.ToArray())
             {
-                if (!wanted.Contains(index) && !row.IsFocused)
+                if (!wanted.Contains(index) && !HasFocus(row))
                 {
                     Realized.Remove(index);
                     RemoveChildDuringLayout(row);
@@ -350,7 +445,7 @@ public class ListBox : UIElement
                 _measuredSum += height - _heights[index];
             }
             _heights[index] = height;
-            if (index < _anchor && height != before && offset > 0)
+            if (index < _anchor && height != before && offset > 0 && !list.Unbounded)
             {
                 list._scroll.ShiftOffset(height - before);
             }
@@ -396,6 +491,21 @@ public class ListBox : UIElement
                 }
                 (float top, float height) = Span(index);
                 row.Arrange(new RectangleF(content.X, content.Y + top, content.Width, height));
+            }
+            if (list.Unbounded && list.Window(content.Y) != _shown)
+            {
+                InvalidateMeasure(); // somewhere else than when measured: another pass makes the rows there
+            }
+            if (_lostFocus)
+            {
+                _lostFocus = false;
+                // On to the last row, so keys and gamepads carry on from there.
+                // A tree's focus selects, so there it's left to the tree's owner.
+                if (list.ItemFocused is null && Root is { FocusedElement: null } &&
+                    Realized.TryGetValue(list._itemCount - 1, out ListItem? last))
+                {
+                    last.Focus();
+                }
             }
         }
     }

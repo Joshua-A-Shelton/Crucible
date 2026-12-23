@@ -244,14 +244,10 @@ noted to come back to, copied here so they're tracked with the rest
 gives it. Findings already listed
 elsewhere in this file aren't repeated.
 
-Before the turn-based RPG (the owner's order, 2026-12-22):
-
-- **UI composition bugs found late:** the tests cover controls one at a
-  time, not combined (a menu in a scroll view, a list in a dialog).
-
-Decide in the RPG's plan, as its look says which matter: rendering to a
-texture and sorting layers in the editor (both below), auto-tiling and
-importing levels made elsewhere (above).
+Decide in the turn-based RPG's plan (the owner's order, 2026-12-22),
+as its look says which matter: rendering to a texture and sorting layers
+in the editor (both below), auto-tiling and importing levels made
+elsewhere (above).
 
 Before v1:
 

@@ -123,6 +123,7 @@ public class ScrollView : UIElement
     private readonly ScrollBar _horizontal = new(Orientation.Horizontal) { Visibility = Visibility.Collapsed };
     private UIElement? _content;
     private Vector2 _offset;
+    private Vector2 _arranged; // the offset its content was last arranged with
     private bool _scrollsHorizontally;
     private bool _scrollsVertically = true;
 
@@ -196,6 +197,13 @@ public class ScrollView : UIElement
     // The offset or the viewport changed: a virtualizing list realizes again.
     internal event Action? ScrollChanged;
 
+    // The most height it asks for, set by what holds it while measuring (a
+    // dialog too tall for the window).
+    internal float HeightLimit { get; set; } = float.PositiveInfinity;
+
+    // Before it shows, the bar has no size to ask: the default theme's, and a gap.
+    private const float BarRoom = 12;
+
     // Moves the offset without arranging again: a list keeping its rows
     // still while rows above it change size, mid-measure.
     internal void ShiftOffset(float dy) => _offset.Y = MathF.Max(_offset.Y + dy, 0);
@@ -225,6 +233,8 @@ public class ScrollView : UIElement
     public void ScrollIntoView(RectangleF target)
     {
         RectangleF view = Bounds;
+        // Where it is once what's been scrolled since shows.
+        target.Offset(Unarranged.X, Unarranged.Y);
         Vector2 offset = _offset;
         if (_scrollsVertically)
         {
@@ -235,6 +245,23 @@ public class ScrollView : UIElement
             offset.X += Shift(target.Left, target.Right, view.Left, view.Right);
         }
         Offset = offset;
+    }
+
+    // How far content laid out before will have moved at the next arrange.
+    internal Vector2 Unarranged => _arranged - _offset;
+
+    /// <summary>Scrolls every scroll view around an element so a rectangle in it (as laid out) shows, the innermost first.</summary>
+    internal static void ShowThrough(UIElement element, RectangleF target)
+    {
+        for (UIElement? at = element.Parent; at is not null; at = at.Parent)
+        {
+            if (at is ScrollView view)
+            {
+                view.ScrollIntoView(target);
+                // The views around it see it where this one now puts it.
+                target.Offset(view.Unarranged.X, view.Unarranged.Y);
+            }
+        }
     }
 
     // How far to scroll along one axis to show [start, end] in [viewStart, viewEnd].
@@ -255,11 +282,13 @@ public class ScrollView : UIElement
         {
             return Vector2.Zero;
         }
+        // A view given less than its content clears its bar, so wrapped text isn't under it.
+        float bar = float.IsFinite(HeightLimit) ? BarRoom : 0;
         // Unbounded along the axes it scrolls.
-        _content.Measure(new Vector2(_scrollsHorizontally ? float.PositiveInfinity : available.X,
+        _content.Measure(new Vector2(_scrollsHorizontally ? float.PositiveInfinity : MathF.Max(available.X - bar, 0),
             _scrollsVertically ? float.PositiveInfinity : available.Y));
         Extent = _content.DesiredSize;
-        return Vector2.Min(Extent, available);
+        return Vector2.Min(Extent + new Vector2(bar, 0), available with { Y = MathF.Min(available.Y, HeightLimit) });
     }
 
     protected override void ArrangeCore(RectangleF content)
@@ -272,6 +301,7 @@ public class ScrollView : UIElement
         }
         Vector2 extent = Vector2.Max(Extent, Viewport);
         _offset = Vector2.Clamp(_offset, Vector2.Zero, extent - Viewport);
+        _arranged = _offset;
         _content?.Arrange(new RectangleF(content.X - _offset.X, content.Y - _offset.Y,
             _scrollsHorizontally ? extent.X : content.Width, _scrollsVertically ? extent.Y : content.Height));
 

@@ -360,13 +360,7 @@ public class TextField : UIElement
             return;
         }
         RectangleF target = new(content.X + caret.X, content.Y + caret.Top, CaretWidth, caret.Height);
-        for (UIElement? at = Parent; at is not null; at = at.Parent)
-        {
-            if (at is ScrollView view)
-            {
-                view.ScrollIntoView(target);
-            }
-        }
+        ScrollView.ShowThrough(this, target);
     }
 
     private void ClampScroll(float width)

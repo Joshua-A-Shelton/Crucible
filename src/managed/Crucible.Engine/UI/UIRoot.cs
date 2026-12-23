@@ -151,6 +151,7 @@ public sealed partial class UIRoot : IRenderStep
             LayoutDragPreview();
             LayoutToolTip();
         }
+        CloseOutOfView();
         _drawingDirty = true;
     }
 

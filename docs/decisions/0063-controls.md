@@ -184,3 +184,38 @@ themes.
 - Found by the capture: a list measured as wide as its space, so a
   dropdown's popup filled the window; it now measures as wide as its
   widest row in view.
+
+## Amendment (2026-12-23): controls together
+
+Each control had tests of its own; `UICombinationTests.cs` covers them put
+together: dialogs over scrolling pages, lists and dropdowns in scroll views
+and dialogs, popups whose control goes away. Ten of its first twenty tests
+failed. The rules they settled:
+
+- **A modal popup keeps everything from what's behind it,** not presses
+  alone: hover, tooltips, and the wheel too, which the root marks used, so
+  a game doesn't zoom its camera behind a dialog. With nothing in it
+  focused (a press on its message), Escape, Tab, and the gamepad still act
+  on it, not on the page.
+- **A press outside every menu is used up** over a dialog as it is over a
+  page.
+- **A popup closes with the element it's anchored to,** and focus doesn't
+  go back into what's leaving.
+- **It closes too once that element is hidden or scrolled wholly out of
+  view** (owner, 2026-12-23), rather than float over the rest of the page;
+  while any of it shows, the popup follows. Focus goes back to it without
+  scrolling the page back. Opening one beside something scrolled away
+  scrolls it into view first. Closing on any scroll was too easy to do by
+  accident.
+- **A dialog fits the window:** a message too long for it scrolls above the
+  buttons, by the wheel or up and down.
+- **A list given no height** in a scroll view is as tall as its rows and
+  that view scrolls it. It makes only the rows in view (it made them all).
+- **Focus shows through nested scroll views,** each one placing the target
+  where the ones inside it have scrolled it to.
+- **A list that loses its focused row** at its end focuses its new last
+  row. A tree doesn't: its focus selects, which is left to its owner.
+- **A row being renamed is kept** while it's scrolled away, as a focused one
+  is. A rename used to end there, applied in the middle of a layout.
+- **A row being dragged** out of view or out of the list doesn't end a
+  tree's drag; its node going does.

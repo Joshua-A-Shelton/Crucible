@@ -67,6 +67,18 @@ The controls:
 | Pictures | `Image` (a texture, with nine-slice), `Icon` (Lucide icons) |
 | Windows | `TitleBar` (a custom title bar with window buttons) |
 
+A `ListBox` or `TreeView` makes rows only for the items in view and reuses
+them as it scrolls, so thousands of items cost no more than a screenful.
+That holds whether it has a height of its own and scrolls itself, or has
+none and sits in a `ScrollView`, as tall as all its rows, scrolling with the
+rest of the page. When a `ListBox` gets shorter and the focused item was
+past its new end, focus goes to the new last item, so a gamepad carries on
+from there.
+
+A `Popup` with an `Anchor` opens beside it, and closes if the anchor leaves
+the tree, is hidden, or is scrolled wholly out of view. A `Dialog` whose message is too long for the window scrolls it
+above the buttons, by the wheel or by up and down.
+
 ## 10.3 Layout
 
 Layout is **measure, then arrange**: each element is asked how big it
@@ -169,6 +181,9 @@ also fire a shot (chapter 9, §9.4).
   element and up through its parents (a menu screen goes back on it).
 - **Focus scopes** keep focus inside a popup, dialog, or menu while it's
   open, so navigation can't wander behind it.
+- **A modal popup** (`IsModal`, as every `Dialog` is) also keeps the pointer
+  from what's behind it: no presses, hover, tooltips, or wheel. The UI counts
+  a press or the wheel as used then, so the game's own actions don't see it.
 
 ```csharp
 Options.Canceled += (_, e) => { ShowMain(); e.Handled = true; };   // B / Escape goes back

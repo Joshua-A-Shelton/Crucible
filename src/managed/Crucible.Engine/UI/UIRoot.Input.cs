@@ -19,6 +19,7 @@ public sealed partial class UIRoot
     private readonly List<UIElement> _hovered = []; // the element under the pointer and its ancestors
     private UIElement? _capture;
     private PointerButton _captureButton;
+    private bool _captureClicks;
     private UIElement? _focused;
     private UIElement? _pressedByAction; // pressed with Enter, Space, or the gamepad
     private Vector2 _pointer = new(float.NaN);
@@ -275,7 +276,7 @@ public sealed partial class UIRoot
             _capture = null;
             captured.State &= ~UIState.Pressed;
             // A click: released over what was pressed.
-            if (button == PointerButton.Left && captured.Root == this && captured.IsEnabled && IsUnder(captured, position))
+            if (button == PointerButton.Left && _captureClicks && captured.Root == this && captured.IsEnabled && IsUnder(captured, position))
             {
                 HandledPointer |= Bubble(captured, UIElement.EventKind.Activate, Plain(captured));
             }
@@ -291,6 +292,23 @@ public sealed partial class UIRoot
     /// its own handler (ADR 0149).
     /// </summary>
     internal bool IsPressing { get; private set; }
+
+    // Whether a press held down is routed to the element or something in it.
+    internal bool HasCapture(UIElement element) => _capture is not null && IsWithin(_capture, element);
+
+    // Takes a press held in something inside the element for itself, so it
+    // goes on when that leaves the tree (a list's rows come and go). The
+    // release then clicks nothing.
+    internal void TakeCapture(UIElement element)
+    {
+        if (_capture is null || _capture == element)
+        {
+            return;
+        }
+        _capture.State &= ~UIState.Pressed;
+        _capture = element;
+        _captureClicks = false;
+    }
 
     private void PressFocusAndDispatch(UIElement? target, Vector2 position, PointerButton button, KeyModifiers modifiers)
     {
@@ -316,6 +334,7 @@ public sealed partial class UIRoot
         {
             _capture = target;
             _captureButton = button;
+            _captureClicks = true;
             target.State |= UIState.Pressed;
         }
         HandledPointer |= Bubble(target, UIElement.EventKind.PointerDown, Pointer(target, position, button, default, modifiers));
@@ -341,6 +360,7 @@ public sealed partial class UIRoot
         {
             HandledPointer |= Bubble(target, UIElement.EventKind.PointerWheel, Pointer(target, position, PointerButton.None, wheel, modifiers));
         }
+        HandledPointer |= HasModal; // used up, as a press is
     }
 
     // Hover is the element under the pointer and its ancestors, as CSS's :hover.
@@ -372,6 +392,19 @@ public sealed partial class UIRoot
         _hovered.Clear();
         _hovered.AddRange(now);
         TrackToolTip(hit);
+    }
+
+    // The pointer is over nothing until it next moves.
+    private void LeaveHover()
+    {
+        UIElement[] left = [.. _hovered];
+        _hovered.Clear();
+        foreach (UIElement element in left)
+        {
+            element.State &= ~UIState.Hover;
+            element.Raise(UIElement.EventKind.PointerLeave, Pointer(element, _pointer, PointerButton.None, default, Modifiers));
+        }
+        TrackToolTip(null);
     }
 
     // The topmost enabled element: a disabled one (or one inside one) passes hits to its parent.
@@ -543,7 +576,7 @@ public sealed partial class UIRoot
         }
         if (action == UIAction.Cancel && down)
         {
-            UIElement? target = KeyTarget();
+            UIElement? target = _focused ?? (_popups.Count > 0 ? _popups[^1] : _content);
             return target is not null && Bubble(target, UIElement.EventKind.Cancel, Plain(target));
         }
         return Direction(action) is { } direction && down && MoveOrNavigate(direction);
@@ -560,13 +593,14 @@ public sealed partial class UIRoot
         _ => null,
     };
 
-    private UIElement? KeyTarget() => _focused ?? _content;
+    // With nothing focused, keys go to the page, but not past a modal popup.
+    private UIElement? KeyTarget() => _focused ?? (HasModal ? _popups[^1] : _content);
 
     // -----------------------------------------------------------------------
     // Focus and navigation
     // -----------------------------------------------------------------------
 
-    internal bool SetFocus(UIElement element)
+    internal bool SetFocus(UIElement element, bool scroll = true)
     {
         if (element.Root != this || !element.IsFocusable || !element.IsEnabled || !element.IsShown)
         {
@@ -581,13 +615,9 @@ public sealed partial class UIRoot
         element.State |= UIState.Focus;
         UpdateTextInput();
         element.Raise(UIElement.EventKind.GotFocus, Plain(element));
-        // Scroll views around it show it.
-        for (UIElement? at = element.Parent; at is not null; at = at.Parent)
+        if (scroll)
         {
-            if (at is ScrollView view)
-            {
-                view.ScrollIntoView(element.Bounds);
-            }
+            ScrollView.ShowThrough(element, element.Bounds); // scroll views around it show it
         }
         return true;
     }
@@ -653,13 +683,15 @@ public sealed partial class UIRoot
     /// <summary>Moves focus without asking the focused element: in tab order, or spatially.</summary>
     public bool MoveFocus(NavigationDirection direction)
     {
-        UIElement? scope = Scope(_focused);
-        if (scope is null)
-        {
-            return false;
-        }
         List<UIElement> candidates = [];
-        Collect(scope, candidates);
+        if (_focused is null)
+        {
+            CollectNewest(candidates);
+        }
+        else if (Scope(_focused) is { } scope)
+        {
+            Collect(scope, candidates);
+        }
         if (candidates.Count == 0)
         {
             return false;
@@ -681,6 +713,24 @@ public sealed partial class UIRoot
             next = Explicit(_focused, direction) ?? Nearest(_focused, direction, candidates);
         }
         return next is not null && next != _focused && SetFocus(next);
+    }
+
+    // Nothing focused: the newest popup with anything to focus, not past a
+    // modal one, then the page.
+    private void CollectNewest(List<UIElement> into)
+    {
+        for (int i = _popups.Count - 1; i >= 0; --i)
+        {
+            Collect(_popups[i], into);
+            if (into.Count > 0 || _popups[i].IsModal)
+            {
+                return;
+            }
+        }
+        if (_content is not null)
+        {
+            Collect(_content, into);
+        }
     }
 
     // The innermost focus scope around the element, or the whole tree.
@@ -826,6 +876,7 @@ public sealed partial class UIRoot
     // An element leaving the tree loses hover, capture, and focus, and no event keeps it.
     internal void Detached(UIElement element)
     {
+        CloseAnchoredTo(element);
         if (_toolTipTarget is not null && IsWithin(_toolTipTarget, element))
         {
             _toolTipTarget = null; // let go at once, as hover is (ADR 0072)

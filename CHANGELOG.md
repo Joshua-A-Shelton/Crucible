@@ -15,8 +15,33 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
   (animation clips, sprite clips, sounds), `BoundsOf` (models), and
   `PixelSizeOf` (textures) (ADR 0182).
 
+### Changed
+
+UI (ADR 0063, controls together):
+
+- A modal popup or dialog keeps hover, tooltips, and the wheel from what's
+  behind it, not presses alone, and `UIRoot.HitTest` finds nothing there.
+  The wheel counts as used while one is open.
+- A `ListBox` whose focused item goes from its end focuses its new last item.
+- A `Popup` (a `ComboBox`'s list among them) closes when its `Anchor`
+  leaves the tree, is hidden, or is scrolled wholly out of view.
+- A `Dialog`'s message scrolls when it's too long for the window; its label
+  is now inside a `ScrollView`, for themes that name it by its parent.
+- A row being renamed in a `TreeView` stays open when it's scrolled away,
+  rather than keeping the text typed so far.
+
 ### Fixed
 
+- With nothing in a dialog focused (after a press on its message), Escape,
+  Tab, and the gamepad act on the dialog, not on the page behind it.
+- A `ListBox` with no height of its own in a `ScrollView` makes only the
+  rows in view; it made every row.
+- Focus moving to something inside nested scroll views always scrolls it
+  into view.
+- A press that closes the menus open over a dialog no longer also clicks in
+  the dialog.
+- A `TreeView` drag goes on when the pressed row is scrolled away or its
+  place in the list is, and ends when its node goes.
 - Builds without a GPU (`--no-gpu`, remote builds) find the engine's
   shader library, so plugins' shaders import on a fresh project (ADRs 0146,
   0181).
