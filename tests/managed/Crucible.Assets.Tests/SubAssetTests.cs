@@ -196,6 +196,11 @@ public class SubAssetTests
             await Assert.That(string.Join(" ", database.SubAssetsOf(model.Id).Select(clip => clip.Id)))
                 .IsEqualTo(string.Join(" ", clips.Select(clip => clip.Id)));
             await Assert.That(clips.Length).IsEqualTo(4);
+            // A clip's length, and a skinned model's bounds in its bind pose: feet on the ground, a person's height.
+            await Assert.That(clips.All(clip => database.LengthOf(clip.Id) is > 0.1f and < 20)).IsTrue();
+            (System.Numerics.Vector3 min, System.Numerics.Vector3 max) = database.BoundsOf(model.Id)!.Value;
+            await Assert.That(min.Y).IsEqualTo(0f).Within(0.1f);
+            await Assert.That(max.Y).IsGreaterThan(1f).And.IsLessThan(2.5f);
             await Assert.That(File.ReadAllText(sidecar)).IsEqualTo(before);
 
             // Walk's footsteps (each foot's) and its Kick window (ADR 0096), from the sidecar, hashed as the runtime knows them.

@@ -60,6 +60,24 @@ public class SoundImporterTests
         SoundInfo wav = InfoOf(results[2].OutputPath!, out _);
         await Assert.That(wav.SampleRate).IsEqualTo(48000u);
         await Assert.That(wav.FrameCount).IsEqualTo(48000u);
+
+        AssetId tone = results[2].Id;
+        await Assert.That(database.LengthOf(tone)).IsEqualTo(1f);
+        await Assert.That(database.BoundsOf(tone)).IsNull();
+        await Assert.That(database.PixelSizeOf(tone)).IsNull();
+    }
+
+    [Test]
+    public async Task ASoundsLengthIsKnownOnlyOnceImported()
+    {
+        using Scratch scratch = new();
+        scratch.Add("tone.wav");
+        AssetDatabase database = scratch.Open();
+        AssetId tone = database.Assets.Single().Id;
+        await Assert.That(database.LengthOf(tone)).IsNull();
+        database.ImportAll();
+        await Assert.That(database.LengthOf(tone)).IsEqualTo(1f);
+        await Assert.That(database.LengthOf(AssetId.None)).IsNull();
     }
 
     [Test]

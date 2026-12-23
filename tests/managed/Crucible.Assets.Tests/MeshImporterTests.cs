@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -161,6 +162,35 @@ public class MeshImporterTests
         await Assert.That(with.Outcome).IsEqualTo(ImportOutcome.Imported);
         using ImportedFile file = ImportedFile.Open(with.OutputPath!, MeshImporter.Kind, MeshImporter.KindVersion);
         await Assert.That(file.Find(CountingExtension.Section)).IsGreaterThanOrEqualTo(0);
+    }
+
+    [Test]
+    public async Task AModelsBoundsAreItsMeshesWhereItsNodesPlaceThem()
+    {
+        using Scratch scratch = new();
+        WriteTriangle(scratch, TriangleSidecar);
+        AssetDatabase database = scratch.Open();
+        AssetId model = Result(database, "Models/tri.gltf").Id;
+        // X is mirrored by the import: the triangle spans -1 to 0.
+        await Assert.That(database.BoundsOf(model)).IsEqualTo((new Vector3(-1, 0, 0), new Vector3(0, 1, 0)));
+        await Assert.That(database.LengthOf(model)).IsNull();
+
+        // Twice: at the root, and doubled under a moved, turned parent (a
+        // quarter turn about Z takes glTF's +X to +Y and +Y to -X).
+        string json = TriangleJson("tri.bin", "../Textures/none.png").Replace("""
+            "nodes": [ { "name": "root", "mesh": 0 } ]
+            """.Trim(), """
+            "nodes": [ { "name": "root", "mesh": 0 },
+              { "name": "moved", "translation": [10, 0, 5], "rotation": [0, 0, 0.70710678, 0.70710678], "children": [2] },
+              { "name": "doubled", "mesh": 0, "scale": [2, 2, 2] } ]
+            """, StringComparison.Ordinal);
+        File.WriteAllText(scratch.PathOf("Models/tri.gltf"), json);
+        database.Refresh();
+        await Assert.That(Result(database, "Models/tri.gltf").Outcome).IsEqualTo(ImportOutcome.Imported);
+        (Vector3 min, Vector3 max) = database.BoundsOf(model)!.Value;
+        // In glTF's space the second spans X 8 to 10, Y 0 to 2, Z 5.
+        await Assert.That(Vector3.Distance(min, new Vector3(-10, 0, 0))).IsLessThan(1e-4f);
+        await Assert.That(Vector3.Distance(max, new Vector3(0, 2, 5))).IsLessThan(1e-4f);
     }
 
     [Test]

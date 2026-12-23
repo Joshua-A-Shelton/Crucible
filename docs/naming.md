@@ -2970,3 +2970,15 @@ while building.
 | `PackagePlatform.MacOS`, shown as "MacOS" (owner-settled 2026-12-18) | Package platform: project files' `Platforms`, `Build/MacOS/…`, the Platforms row's toggle | macOS packages |
 | One machine per other platform (owner's choice 2026-12-18); `EditorSettings.RemoteMachines` (the settings file's `RemoteMachines`, by platform), and the cards "Linux Machine", "Windows Machine", "MacOS Machine" (owner-settled 2026-12-18) | Setting, Build Settings cards | Replaces `RemoteMachine` and "Other Machine" (ADR 0146); an old setting is read as the other of Linux and Windows's |
 | Added while building: `BuildSettingsPanel.RemoteCard` (`Section`, `Host`, `Editor`, `CheckConnectionButton`, `Status`), `RemoteFor`, `RemoteCardTitle`, `ToggleFor`, `PlatformToggles`, `MacOSToggle`; `SetRemoteMachine` and `CheckRemoteMachine` taking a platform; `ProjectTrash.MoveToMacTrash`; the test "Each platform keeps its own machine and the old one is the other platform's" | Editor, tests | The pieces around them |
+
+## Asset info (2026-12-22)
+
+ADR 0182. Settled by the owner (2026-12-22), but those marked as added
+while building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `AssetDatabase.LengthOf(asset)` | Editor C# API (namespace `Crucible.Assets`) | A clip's or sound's length in seconds |
+| `AssetDatabase.BoundsOf(asset)` | Editor C# API | A model's smallest and largest corners |
+| `AssetDatabase.PixelSizeOf(asset)` | Editor C# API | A texture's width and height in pixels |
+| Added while building: `ImportedFacts` (internal), `TextureImporter.FileExtension` | Asset pipeline | What an imported file says; ".crtexture" |

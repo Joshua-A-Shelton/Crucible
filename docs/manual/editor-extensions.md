@@ -640,9 +640,31 @@ a plugin's, `Name:path`) and refuse paths that leave it. `ApplySettings`
 saves an asset's import settings and reimports it (a texture made a
 sprite); `Reimport(asset)` reimports after you wrote a file some other
 way. `Database` is the asset database (finding assets, their kinds,
-sub-assets); `Project` the open project. `Texture(asset)` gives a
+sub-assets, and what they are: below); `Project` the open project. `Texture(asset)` gives a
 texture's GPU handle to draw in a panel or overlay, loaded on first
 asking and released when the extension stops.
+
+### What an asset is like
+
+The database answers from the imported file, at once, with nothing loaded
+on the GPU:
+
+```csharp
+AssetDatabase assets = editor.Assets.Database!;
+float? seconds = assets.LengthOf(clip);          // an animation clip, a sprite clip, or a sound
+(Vector3 Min, Vector3 Max)? box = assets.BoundsOf(model);
+(int Width, int Height)? size = assets.PixelSizeOf(texture);
+```
+
+Each gives null for an asset of another kind, or one not imported yet or
+whose import failed; after a reimport it gives the new answer. A length is
+at the clip's own speed. Bounds are in meters in the model's own space, all
+its meshes where the model places them, and a skinned model's in its bind
+pose: an animation can reach outside them. They are a box around each
+mesh's own box, so a turned part can make them a little larger than the
+shape. A pixel size is the imported texture's. The database also gives a
+model's `MeshNamesOf`, `BoneNamesOf`, and `HasSkeleton`. A game can't ask
+these while it runs: the database is the editor's.
 
 ### The Assets panel's menus
 

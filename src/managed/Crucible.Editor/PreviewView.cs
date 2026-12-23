@@ -489,21 +489,12 @@ public sealed class PreviewView : UIElement, IDisposable
 
     private Vector2? SpriteSize(AssetId texture)
     {
-        if (_shell.Database?.ImportedFile(texture) is not { } path)
+        if (_shell.Database?.PixelSizeOf(texture) is not { } size)
         {
             return null;
         }
-        try
-        {
-            using ImportedFile file = ImportedFile.Open(path, TextureImporter.Kind, TextureImporter.KindVersion);
-            TextureInfo info = MemoryMarshal.Read<TextureInfo>(file.Read(file.Find(TextureImporter.InfoSection)));
-            float perUnit = _shell.Database.SettingsOf(texture)?["PixelsPerUnit"]?.GetValue<float>() ?? 16;
-            return new Vector2(info.Width, info.Height) / (perUnit > 0 ? perUnit : 16);
-        }
-        catch (Exception exception) when (exception is CrucibleException or InvalidOperationException)
-        {
-            return null;
-        }
+        float perUnit = _shell.Database.SettingsOf(texture)?["PixelsPerUnit"]?.GetValue<float>() ?? 16;
+        return new Vector2(size.Width, size.Height) / (perUnit > 0 ? perUnit : 16);
     }
 
     private static IEnumerable<Vector3> Corners(Vector3 min, Vector3 max)

@@ -208,6 +208,15 @@ public class TextureImporterTests
         SpriteClipInfo info = MemoryMarshal.Read<SpriteClipInfo>(file.Read(file.Find(TextureImporter.ClipInfoSection)));
         await Assert.That((info.Texture, info.FrameCount, info.Loop)).IsEqualTo((sheet.Id, 2u, 1u));
         await Assert.That(info.Duration).IsEqualTo(0.35f).Within(1e-6f);
+        await Assert.That(database.LengthOf(walk.Id)).IsEqualTo(info.Duration);
+        await Assert.That(database.PixelSizeOf(walk.Id)).IsNull();
+        await Assert.That(database.PixelSizeOf(sheet.Id)).IsEqualTo((32, 16));
+        await Assert.That(database.LengthOf(sheet.Id)).IsNull();
+        // Another image under the same ID: its new size once it's imported.
+        File.WriteAllBytes(scratch.PathOf("hero.tga"), Tga(64, 32, (x, y) => ((byte)x, (byte)y, 0, 255)));
+        database.Refresh();
+        database.ImportAll();
+        await Assert.That(database.PixelSizeOf(sheet.Id)).IsEqualTo((64, 32));
         SpriteClipFrame[] frames = MemoryMarshal.Cast<byte, SpriteClipFrame>(file.Read(file.Find(TextureImporter.ClipFrameSection))).ToArray();
         // Frame 6 of a 4x2 grid of 8x8 cells: the second row's third.
         await Assert.That((frames[1].X, frames[1].Y, frames[1].Width, frames[1].Start)).IsEqualTo((16u, 8u, 8u, 0.1f));

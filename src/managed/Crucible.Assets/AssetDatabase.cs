@@ -223,6 +223,44 @@ public sealed class AssetDatabase
     /// <summary>A model's skeleton's bones' names, parents first (empty without one), for picking an attachment's bone (ADR 0096).</summary>
     public IReadOnlyList<string> BoneNamesOf(AssetId id) => ModelOf(id).Bones;
 
+    // What an imported file says of its asset (ADR 0182), by the file's path.
+    private readonly Dictionary<string, ImportedFacts> _facts = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// How long an animation clip, sprite clip, or sound plays, in seconds at
+    /// its own speed (ADR 0182); null for another kind of asset, or one that
+    /// isn't imported.
+    /// </summary>
+    public float? LengthOf(AssetId id) => FactsOf(id).Length;
+
+    /// <summary>
+    /// The smallest and largest corners of a model, all its meshes where it
+    /// places them, in its own space, in meters (ADR 0182): a skinned one in
+    /// its bind pose. Null for another kind of asset, a model without meshes,
+    /// or one that isn't imported.
+    /// </summary>
+    public (System.Numerics.Vector3 Min, System.Numerics.Vector3 Max)? BoundsOf(AssetId id) => FactsOf(id).Bounds;
+
+    /// <summary>
+    /// A texture's width and height in pixels, as imported (ADR 0182); null
+    /// for another kind of asset, or one that isn't imported.
+    /// </summary>
+    public (int Width, int Height)? PixelSizeOf(AssetId id) => FactsOf(id).PixelSize;
+
+    private ImportedFacts FactsOf(AssetId id)
+    {
+        string kind = KindOf(id);
+        if (!ImportedFacts.Has(kind) || ImportedFile(id) is not { } path)
+        {
+            return ImportedFacts.None;
+        }
+        if (!_facts.TryGetValue(path, out ImportedFacts? known))
+        {
+            _facts[path] = known = ImportedFacts.Read(path, kind);
+        }
+        return known;
+    }
+
     /// <summary>
     /// The windows named on the project's clips (ADR 0081), each once, in order of name:
     /// what a hitbox's Window picks from (ADR 0096).

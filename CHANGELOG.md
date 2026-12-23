@@ -9,6 +9,12 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 
 ## Unreleased
 
+### Added
+
+- Editor code can ask an asset about itself: `AssetDatabase.LengthOf`
+  (animation clips, sprite clips, sounds), `BoundsOf` (models), and
+  `PixelSizeOf` (textures) (ADR 0182).
+
 ### Fixed
 
 - Builds without a GPU (`--no-gpu`, remote builds) find the engine's

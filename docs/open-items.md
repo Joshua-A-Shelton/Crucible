@@ -245,8 +245,6 @@ elsewhere in this file aren't repeated.
 
 Before the turn-based RPG (the owner's order, 2026-12-22):
 
-- **Editor code can't ask an asset about itself** (a clip's length, a
-  mesh's bounds, a texture's size): an asset info API.
 - **UI composition bugs found late:** the tests cover controls one at a
   time, not combined (a menu in a scroll view, a list in a dialog).
 
