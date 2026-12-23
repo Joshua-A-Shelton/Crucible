@@ -716,6 +716,21 @@ if(CRUCIBLE_BUILD_TESTS)
         endforeach()
     endif()
 
+    # The forest benchmark (ADR 0183): samples/ForestBench packaged and run
+    # small, to know it still works; never judged on time. Its real sizes
+    # are run by hand (samples/ForestBench/README.md).
+    set(forestWarm "${CMAKE_CURRENT_BINARY_DIR}/warm/ForestBench")
+    crucible_add_warm_test(samples.forest-bench-warm "${PROJECT_SOURCE_DIR}/samples/ForestBench/Project/ForestBench.crproject"
+        ForestBench "${forestWarm}" forest-bench-warm)
+    add_test(NAME samples.forest-bench
+        COMMAND "${CMAKE_COMMAND}" "-DEDITOR=$<TARGET_FILE:crucible_editor>" "-DENGINE=${engineDirectory}"
+            "-DPROJECT=${forestWarm}/ForestBench.crproject" -DRUNTIME=Jit -DCONFIGURATION=Development
+            "-DARGS=densities=0/0.05,frames=18,warmup=5" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/samples.forest-bench"
+            -P "${PROJECT_SOURCE_DIR}/tests/packaging/forest_bench.cmake")
+    set_tests_properties(samples.forest-bench PROPERTIES LABELS "integration;gpu" TIMEOUT 600
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" FIXTURES_REQUIRED forest-bench-warm
+        PASS_REGULAR_EXPRESSION "forest_bench: ForestBench \\(Jit, Development\\) ran 2 densities, up to 2000 tufts")
+
     # The Build Settings window checking itself (ADR 0098, 0100): on a copy
     # of the Walker's project (in the test's folder), scenes added from the
     # drop-down, reordered, and removed; a folder dragged in from the Assets

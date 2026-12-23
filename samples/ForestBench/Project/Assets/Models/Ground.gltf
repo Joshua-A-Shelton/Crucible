@@ -1,0 +1,119 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "Crucible make_forest.py (ADR 0183)"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Ground",
+      "mesh": 0
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Ground",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 0
+        }
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "Soil",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.16,
+          0.26,
+          0.07,
+          1
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.85
+      }
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "Ground.bin",
+      "byteLength": 286752
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 78732,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 78732,
+      "byteLength": 78732,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 157464,
+      "byteLength": 52488,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 209952,
+      "byteLength": 76800,
+      "target": 34963
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 6561,
+      "type": "VEC3",
+      "min": [
+        -100.0,
+        -3.7906904220581055,
+        -100.0
+      ],
+      "max": [
+        100.0,
+        3.7019271850585938,
+        100.0
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 6561,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 6561,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5123,
+      "count": 38400,
+      "type": "SCALAR"
+    }
+  ]
+}

@@ -95,3 +95,27 @@ benchmark (its test's folder is `samples.physics-bench-2d-jit`).
 
 A Shipping game prints nothing of its own, so the times are in
 `bench.json`, in whole microseconds.
+
+## Measuring drawing
+
+`samples/ForestBench` (ADR 0183) measures whole frames instead of systems,
+since drawing is shared between the CPU and the GPU. What it does
+differently:
+
+- **The camera follows the frame's number, not the clock.** A slow machine
+  then draws exactly the frames a fast one does, only later.
+- **The frame, CPU, and GPU are separate rows.** A frame that takes 19 ms
+  says nothing about what to fix. The CPU's row leaves out waiting for the
+  GPU; the GPU's runs from when it could have started (the frame submitted,
+  and the last one finished) to when it was done.
+- **The same view at rising densities.** One slow measurement is a number;
+  five show what the cost grows with. Here the CPU's grew with every tuft
+  planted, not those in view, which is what the Foliage plugin is for.
+- **Moving and standing still apart.** Work done again when nothing changed
+  only shows when nothing changes.
+
+**Look at the picture before believing the numbers.** The forest's first
+grass measured well because it was mostly missing: each blade's two sides
+shared their points, which mesh simplification takes for a closed shell with
+nothing inside and flattens away, reporting an error of 0.04 mm. Two sides a
+millimeter apart have edges of their own, and keep their shape.

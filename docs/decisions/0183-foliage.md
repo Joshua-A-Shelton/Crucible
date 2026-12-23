@@ -1,6 +1,7 @@
 # 0183 — Foliage
 
-**Status:** Accepted (2026-12-23), not built yet. The owner chose the split
+**Status:** Accepted (2026-12-23). Step 1, the baseline, is built and
+measured ("The baseline", at the end); the rest isn't. The owner chose the split
 (an official plugin over general hooks in the core), the ground (any mesh
 marked as ground, behind an interface a terrain could implement later), and
 D1 to D6 below as recommended, and the names (`docs/naming.md`).
@@ -222,3 +223,47 @@ the next.
 entities miss 60 frames a second on the RTX 2070, the plugin holds it, with
 less than 0.2 ms a frame of CPU work while the camera stands still, and no
 frame over budget while it moves.
+
+## The baseline
+
+`samples/ForestBench` (its README says how to run it), 2026-12-23: Shipping
+packages, NativeAOT, 1920 × 1080, 540 frames a density, every tuft an
+entity that casts no shadow. Medians while the camera moves, in ms, with the
+95th percentile of the frame in brackets.
+
+**RTX 2070 Super, 7 workers, D3D12** (Vulkan's frame beside it):
+
+| Tufts per m² | Tufts | Frame | Vulkan's frame | CPU | of it, transforms | of it, render | GPU |
+|---|---|---|---|---|---|---|---|
+| 0 | 0 | 1.62 (1.85) | 1.37 (1.64) | 0.42 | 0.04 | 0.36 | 1.21 |
+| 1 | 40,000 | 3.21 (3.47) | 2.74 (3.23) | 1.80 | 0.35 | 1.43 | 1.41 |
+| 2 | 80,000 | 5.05 (5.40) | 4.94 (5.37) | 3.30 | 0.77 | 2.50 | 1.75 |
+| 4 | 160,000 | 9.62 (10.15) | 10.18 (11.84) | 6.47 | 1.82 | 4.62 | 3.11 |
+| 8 | 320,000 | **18.91 (22.94)** | **20.80 (23.61)** | 12.82 | 3.86 | 8.86 | 6.36 |
+
+**RX 7900 XT, 23 workers, Vulkan** (Linux):
+
+| Tufts per m² | Frame | CPU | of it, transforms | of it, render | GPU |
+|---|---|---|---|---|---|
+| 0 | 1.00 (1.08) | 0.20 | 0.03 | 0.16 | 0.79 |
+| 1 | 2.09 (2.26) | 1.12 | 0.22 | 0.89 | 0.97 |
+| 2 | 3.07 (3.33) | 2.01 | 0.39 | 1.60 | 1.04 |
+| 4 | 5.35 (5.91) | 4.14 | 0.72 | 3.38 | 1.21 |
+| 8 | 10.34 (11.29) | 8.75 | 1.41 | 7.27 | 1.55 |
+
+What it says:
+
+- **Entities hold 60 frames a second to 4 tufts per square meter on the RTX
+  2070 Super, and miss it at 8.** The Linux machine holds it throughout.
+- **The CPU is most of it,** and grows with the tufts planted, not those in
+  view, since every entity is culled and uploaded every frame.
+- **Standing still costs the same as moving** (within 5% on Linux; within
+  8% on Windows), though nothing has changed.
+- **Planting stalls a frame:** adding the last 160,000 tufts made one of
+  about 155 ms on the RTX 2070 Super's machine, besides the 50 ms of
+  creating them. Streaming grass in as entities would stutter.
+- On the RTX 2070 Super the GPU's time doubles from 4 to 8 per square meter
+  and hardly rises on the RX 7900 XT. Why isn't pinned down; a guess is
+  reading 15 MB of transforms a frame across the bus, which uploading each
+  tile once would end. Step 4's run will tell.
+- Under the JIT (Linux) the median frames are within 3% of NativeAOT's.
