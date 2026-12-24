@@ -372,7 +372,8 @@ glow where it cuts the ground: `1 - softEdge(input, 0.3)` is that line.
 
 Particles are quads drawn by a plugin through the renderer's particle
 batches (`crucible/ParticleBatches.h`): thousands of them in one draw, with
-no entity for each. A blended material type can be drawn with them if it
+no entity for each. The official Particles plugin is one that does (its
+effects are in *Particles components*). A blended material type can be drawn with them if it
 says so, by naming `IParticleMaterial` beside `IMaterial`. There's nothing
 in it to implement:
 

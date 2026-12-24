@@ -418,6 +418,9 @@ Longer explanations of decisions, written to be reread:
   plants that aren't entities, placing them the same way every time,
   thinning with distance, moving vertices in the shader, and a map of what
   was walked on.
+- [Simulating particles](docs/learning/simulating-particles.md) (ADR 0185):
+  births at any frame rate, random numbers that repeat, curves as tables,
+  swirling air, and what a job costs.
 - [Profiling a frame](docs/learning/profiling-a-frame.md) (ADR 0180):
   scopes versus samples, recording without locks, jobs named after their
   parent, GPU timestamps and clock calibration.

@@ -215,6 +215,12 @@ public sealed class ScheduleBuilder
         // where both are (ADR 0079).
         HashSet<string> leftOut = new(NativeSystem.Registered().Select(entry => entry.System.Name), StringComparer.Ordinal);
         leftOut.UnionWith(_removed);
+        if (IgnoresMissingSystems)
+        {
+            // In the editor's Play, the engine's own are the editor's: what's
+            // ordered against one in the game still builds here.
+            leftOut.UnionWith(CreateDefault()._systems.Select(entry => entry.System.Name));
+        }
         leftOut.ExceptWith(systems.Select(entry => entry.System.Name));
 
         // Which phase each system is in; names must be unique.

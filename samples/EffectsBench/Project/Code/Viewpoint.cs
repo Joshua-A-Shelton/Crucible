@@ -18,13 +18,18 @@ public sealed class Viewpoint : GameSystem
     /// <summary>The first frame close up.</summary>
     internal static int Near => BenchSettings.Frames / 2;
 
-    /// <summary>Which way the camera faces, for the particles to face it.</summary>
+    /// <summary>Which way the camera faces, for the entities to face it.</summary>
     internal static Quaternion Rotation { get; private set; } = Quaternion.Identity;
 
     private Query? _cameras;
 
-    public override void Start(FrameContext context) =>
+    public override void Start(FrameContext context)
+    {
+        // The first of the benchmark's systems.
+        BenchSettings.Read(context.GameArguments);
+        BenchRun.Reset();
         _cameras = context.World.CreateQuery([Components.Of<Camera>(), Components.Of<LocalTransform>()]);
+    }
 
     public override void Run(FrameContext context)
     {

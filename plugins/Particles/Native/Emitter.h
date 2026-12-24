@@ -1,0 +1,121 @@
+#pragma once
+
+// One emitter's particles (ADR 0185): made, moved, and turned into quads,
+// with nothing of the renderer's or the ECS's, so a job can run it and a test
+// can too.
+
+#include "ParticlesFile.h"
+
+#include <crucible/Math.h>
+#include <crucible/ParticleBatches.h>
+#include <crucible/Vector.h>
+
+#include <cstdint>
+#include <span>
+
+namespace crucible::particles {
+
+inline constexpr MemoryTag memoryTag = MemoryTag::Render;
+
+// An imported effect's emitters.
+struct EffectData
+{
+    Vector<EmitterInfo> emitters{memoryTag};
+    Vector<EmitterBurst> bursts{memoryTag};
+    Vector<LifeRow> life{memoryTag};
+
+    // False if the file isn't a sound one of this version.
+    bool read(std::span<const uint8_t> bytes);
+    std::span<const EmitterBurst> burstsOf(size_t emitter) const
+    {
+        return bursts.span().subspan(emitters[emitter].firstBurst, emitters[emitter].burstCount);
+    }
+    std::span<const LifeRow> lifeOf(size_t emitter) const
+    {
+        return life.span().subspan(emitter * lifeRows, lifeRows);
+    }
+};
+
+// The scene's Wind, as particles feel it. Gusts roll along with it.
+struct ParticleWind
+{
+    Vector3 velocity{};  // steady, in meters per second
+    Vector3 direction{}; // 1 long, or 0
+    float gusts = 0;
+    float gustLength = 1;
+    float travel = 0; // how far the gusts have rolled, in gust lengths
+};
+
+struct Particle
+{
+    Vector3 position; // in the world, or the effect's space (EmitterSpace)
+    float age;        // 0 to 1
+    Vector3 velocity;
+    float aging; // of its life, a second
+    float size;
+    float turn;
+    float spin;
+    float random;
+    Vector3 color;
+    float unused;
+};
+static_assert(sizeof(Particle) == 64);
+
+struct EmitterStep
+{
+    const EmitterInfo* info;
+    std::span<const EmitterBurst> bursts;
+    std::span<const LifeRow> life;
+    Matrix4x4 from; // where the effect was at the last step
+    Matrix4x4 to;   // and is
+    double time;    // since the effect began, at the last step
+    float seconds;
+    uint64_t seed; // the effect's and the emitter's
+    bool emitting; // until it's stopped
+    ParticleWind wind;
+    Vector3 forward; // the last view's, to sort for
+};
+
+class Emitter
+{
+public:
+    // Moves its particles on, makes new ones, and makes their quads.
+    void step(const EmitterStep& step);
+    // Farthest along `forward` first. Does nothing if they are already.
+    void sort(Vector3 forward);
+    void clear();
+
+    std::span<const render::ParticleQuad> quads() const
+    {
+        return made.span();
+    }
+    size_t count() const
+    {
+        return particles.size();
+    }
+    // Whether it has nothing more to make, whatever is still alive.
+    static bool ended(const EmitterInfo& info, double time)
+    {
+        return info.looping == 0 && time > static_cast<double>(info.delay) + static_cast<double>(info.duration);
+    }
+
+    Vector3 boundsMin{};
+    Vector3 boundsMax{};
+
+private:
+    void emit(const EmitterStep& step);
+    void add(const EmitterStep& step, double born);
+
+    Vector<Particle> particles{memoryTag};
+    Vector<render::ParticleQuad> made{memoryTag};
+    Vector<render::ParticleQuad> sorted{memoryTag}; // swapped with `made`
+    Vector<uint32_t> keys{memoryTag};
+    Vector<uint32_t> order{memoryTag};
+    Vector<uint32_t> spare{memoryTag};
+    uint64_t number = 0;   // of particles ever made
+    uint64_t steadily = 0; // of those, by the rate
+    size_t old = 0;        // how many weren't made in this step
+    Vector3 sortedFor{};
+};
+
+} // namespace crucible::particles

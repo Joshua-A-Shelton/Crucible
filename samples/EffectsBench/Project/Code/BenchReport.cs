@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Crucible;
 using Crucible.Loop;
+using Crucible.Particles;
 using Crucible.Render;
 
 namespace EffectsBench;
@@ -30,10 +31,11 @@ public sealed class BenchReport : GameSystem
         public ulong Index;     // Render.Api.FramesSubmitted after it
         public ulong GpuDone;   // 0 until known
         public long Paced, Simulate, Transforms, Render; // ticks
+        public ParticleStats Particles; // the plugin's
     }
 
     private Sample[] _samples = [];
-    private double _longestWarmup;
+    private double _longestWarmup, _settled;
     private ulong _lastStart;
     private GameSystem? _pacing, _simulate, _transforms, _render;
     private readonly StringBuilder _table = new();
@@ -59,10 +61,12 @@ public sealed class BenchReport : GameSystem
         IReadOnlyList<GameSystem> systems = context.Schedule!.Systems;
         GameSystem Find(string name) => systems.First(system => system.Name == name);
         _pacing = Find(typeof(PacingSystem).FullName!);
-        _simulate = Find(typeof(Effects).FullName!);
+        // The plugin's step only starts its jobs: the frame waits for them in Render.
+        _simulate = Find(BenchSettings.AsEntities ? typeof(EntityParticles).FullName! : "Particles.Step");
         _transforms = Find("crucible.TransformPropagation");
         _render = Find(typeof(RenderSystem).FullName!);
         _samples = new Sample[BenchSettings.Frames + Tail];
+        _settled = BenchSettings.Settle;
 
         _writer = new Utf8JsonWriter(_json, new JsonWriterOptions { Indented = true });
         _writer.WriteStartObject();
@@ -79,7 +83,7 @@ public sealed class BenchReport : GameSystem
     {
         ulong submitted = Crucible.Platform.Api.TimestampNow();
         // Loading finishes, and the particles are placed, before a run begins.
-        if (!Effects.Ready || Crucible.Assets.Api.PendingLoads() > 0)
+        if (BenchRun.Placed != BenchRun.Index || Crucible.Assets.Api.PendingLoads() > 0)
         {
             return;
         }
@@ -88,7 +92,11 @@ public sealed class BenchReport : GameSystem
             BenchRun.Seconds += context.DeltaSeconds; // only looking
             return;
         }
-        BenchRun.Seconds += 1.0 / 60;
+        BenchRun.Seconds += BenchSettings.AsEntities ? 1.0 / 60 : context.DeltaSeconds;
+        if (BenchRun.Seconds < _settled)
+        {
+            return;
+        }
         int frame = BenchRun.Frame++;
         if (frame < 0)
         {
@@ -108,6 +116,7 @@ public sealed class BenchReport : GameSystem
             Simulate = _simulate!.LastRunTicks,
             Transforms = _transforms!.LastRunTicks,
             Render = _render!.LastRunTicks,
+            Particles = Crucible.Particles.Api.ParticleStats(),
         };
         for (int i = Math.Max(0, frame - Tail); i < frame; ++i)
         {
@@ -129,6 +138,7 @@ public sealed class BenchReport : GameSystem
         if (++BenchRun.Index < BenchSettings.Particles.Length)
         {
             BenchRun.Frame = -BenchSettings.Warmup;
+            _settled = BenchRun.Seconds + BenchSettings.Settle;
             _longestWarmup = 0;
             _lastStart = 0;
             return;
@@ -149,15 +159,18 @@ public sealed class BenchReport : GameSystem
 
     private void Finish(FrameContext context)
     {
+        int count = BenchSettings.Particles[BenchRun.Index];
         long memory = Environment.WorkingSet / (1024 * 1024);
         _writer!.WriteStartObject();
-        _writer.WriteNumber("Count", Effects.Count);
+        int alive = BenchSettings.AsEntities ? count : (int)_samples.Take(BenchSettings.Frames).Average(sample => sample.Particles.Particles);
+        _writer.WriteNumber("Count", count);
+        _writer.WriteNumber("Alive", alive);
         _writer.WriteBoolean("GpuTimed", _samples.Take(BenchSettings.Frames).Any(sample => sample.GpuDone != 0));
         _writer.WriteNumber("Entities", context.World.EntityCount);
         _writer.WriteNumber("LongestWarmupFrame", (long)(_longestWarmup * 1000));
         _writer.WriteNumber("MemoryMegabytes", memory);
         _table.AppendLine().AppendLine(string.Create(CultureInfo.InvariantCulture,
-            $"{Effects.Count} particles: {context.World.EntityCount} entities, {memory} MB; longest frame while settling {_longestWarmup:F1} ms"));
+            $"{count} particles ({alive} alive on average): {context.World.EntityCount} entities, {memory} MB; longest frame while settling {_longestWarmup:F1} ms"));
         Rows("Far", i => i < Viewpoint.Near);
         Rows("Near", i => i >= Viewpoint.Near);
         _writer.WriteEndObject();
@@ -171,7 +184,12 @@ public sealed class BenchReport : GameSystem
         Row("Frame", Whole);
         // Everything but the wait for the GPU to free a frame.
         Row("CPU", i => Whole(i) - Ms(_samples[i].Paced));
-        Row("Simulate", i => Ms(_samples[i].Simulate)); // moving the particles
+        Row("Simulate", i => Ms(_samples[i].Simulate)); // moving the entities, or starting the jobs that do
+        if (!BenchSettings.AsEntities)
+        {
+            Row("Wait", i => _samples[i].Particles.WaitNs / 1e6); // for those jobs, in Render
+            Row("Jobs", i => _samples[i].Particles.JobNs / 1e6); // how long those took, one after another
+        }
         Row("Transforms", i => Ms(_samples[i].Transforms));
         Row("Render", i => Ms(_samples[i].Render));
         // From when it could start: submitted, and the last frame done.
@@ -221,6 +239,6 @@ public sealed class BenchReport : GameSystem
         file[26] = 1;
         file[28] = 32;
         Directory.CreateDirectory(folder);
-        File.WriteAllBytes(Path.Combine(folder, $"{Effects.Count}-{name}.bmp"), file);
+        File.WriteAllBytes(Path.Combine(folder, $"{BenchSettings.Particles[BenchRun.Index]}-{name}.bmp"), file);
     }
 }

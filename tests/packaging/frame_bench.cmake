@@ -11,8 +11,9 @@
 #         [-DARGS=<key=value,...>] [-DBACKENDS=<vulkan,d3d12>] -DOUT=<folder> -P frame_bench.cmake
 #
 # ARGS are the benchmark's own (its Project/Code/BenchSettings.cs):
-# densities=0/1/2 or particles=0/1000, frames, warmup, capture. With two
-# BACKENDS, each runs in turn, its files named after it: forest-bench-d3d12.txt.
+# densities=0/1/2 or particles=0/1000, frames, warmup, capture; EffectsBench's
+# also settle and as=entities. With two BACKENDS, each runs in turn, its files
+# named after it: forest-bench-d3d12.txt.
 
 # Lists are comma-separated: a semicolon doesn't survive a test's command line.
 string(REPLACE "," ";" ARGS "${ARGS}")

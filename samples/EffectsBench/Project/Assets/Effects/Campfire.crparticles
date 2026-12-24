@@ -1,0 +1,176 @@
+{
+  "$guid": "effec750-0185-4000-8000-000000000090",
+  "Emitters": [
+    {
+      "Name": "Fire",
+      "MaxParticles": 100,
+      "Emission": {
+        "Rate": 63
+      },
+      "Shape": {
+        "Kind": "Cone",
+        "Radius": 0.35,
+        "Angle": -10
+      },
+      "Start": {
+        "Lifetime": [
+          0.7,
+          1.2
+        ],
+        "Speed": [
+          0.9,
+          1.7
+        ],
+        "Size": [
+          0.5,
+          0.7
+        ],
+        "Turn": [
+          0,
+          360
+        ]
+      },
+      "OverLife": {
+        "Size": [
+          [
+            0,
+            0.3
+          ],
+          [
+            0.15,
+            1
+          ],
+          [
+            1,
+            0.2
+          ]
+        ],
+        "Opacity": [
+          [
+            0,
+            0
+          ],
+          [
+            0.1,
+            1
+          ],
+          [
+            0.6,
+            0.8
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "Color": [
+          [
+            0,
+            [
+              1,
+              1,
+              0.9
+            ]
+          ],
+          [
+            0.5,
+            [
+              1,
+              0.6,
+              0.4
+            ]
+          ],
+          [
+            1,
+            [
+              0.8,
+              0.2,
+              0.1
+            ]
+          ]
+        ]
+      },
+      "Forces": {
+        "Turbulence": 0.25,
+        "TurbulenceSize": 0.8,
+        "Wind": 0.05
+      },
+      "Look": {
+        "Material": "effec750-0185-4000-8000-000000000080",
+        "Sorted": false
+      }
+    },
+    {
+      "Name": "Smoke",
+      "MaxParticles": 80,
+      "Emission": {
+        "Rate": 8
+      },
+      "Shape": {
+        "Kind": "Cone",
+        "Radius": 0.2,
+        "Angle": 8
+      },
+      "Start": {
+        "Lifetime": [
+          4,
+          6
+        ],
+        "Speed": [
+          1,
+          1.4
+        ],
+        "Size": [
+          2,
+          2.4
+        ],
+        "Turn": [
+          0,
+          360
+        ],
+        "Spin": [
+          -25,
+          25
+        ]
+      },
+      "OverLife": {
+        "Size": [
+          [
+            0,
+            0.2
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "Opacity": [
+          [
+            0,
+            0
+          ],
+          [
+            0.2,
+            1
+          ],
+          [
+            0.6,
+            0.7
+          ],
+          [
+            1,
+            0
+          ]
+        ]
+      },
+      "Forces": {
+        "Turbulence": 0.3,
+        "TurbulenceSize": 3,
+        "Wind": 0.25
+      },
+      "Look": {
+        "Material": "effec750-0185-4000-8000-000000000081"
+      }
+    }
+  ]
+}

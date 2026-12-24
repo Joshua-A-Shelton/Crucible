@@ -23,6 +23,9 @@
     <Project Path="plugins/Foliage/Runtime/Foliage.csproj" />
     <Project Path="plugins/Foliage/Foliage.Editor.csproj" />
     <Project Path="plugins/Foliage/Checks/Foliage.Editor.Checks.csproj" />
+    <Project Path="plugins/Particles/Runtime/Particles.csproj" />
+    <Project Path="plugins/Particles/Particles.Editor.csproj" />
+    <Project Path="plugins/Particles/Checks/Particles.Editor.Checks.csproj" />
     <Project Path="plugins/SpriteSheets/SpriteSheets.Editor.csproj" />
     <Project Path="plugins/SpriteSheets/Checks/SpriteSheets.Editor.Checks.csproj" />
     <Project Path="plugins/Lights2D/Lights2D.Editor.csproj" />
@@ -44,6 +47,7 @@
     <Project Path="tests/managed/Crucible.Generators.Tests/Crucible.Generators.Tests.csproj" />
     <Project Path="tests/managed/Tilemaps.Tests/Tilemaps.Tests.csproj" />
     <Project Path="tests/managed/Foliage.Tests/Foliage.Tests.csproj" />
+    <Project Path="tests/managed/Particles.Tests/Particles.Tests.csproj" />
     <Project Path="tests/managed/Physics.Tests/Physics.Tests.csproj" />
     <Project Path="tests/managed/Physics2D.Tests/Physics2D.Tests.csproj" />
     <Project Path="tests/managed/Steam.Tests/Steam.Tests.csproj" />

@@ -44,6 +44,13 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 - A blended material can add light to what's behind it instead of covering
   it, `SurfaceData`'s `additive`, and fade out where it meets something
   solid, `softEdge(input, distance)` (ADR 0185).
+- An official plugin, `Particles`: a `ParticleEffect` component plays a
+  `.crparticles`, an effect of one or more emitters, where its entity is, and
+  `Effects.Play` plays one from code without an entity (ADR 0185).
+- A C++ system can be told when its schedule stops, `SystemDesc`'s `stop`,
+  as a C# system's `Stop` is (ADR 0185).
+- `Curve` and `ColorRamp` (`Crucible.Animation`): a number, and a color, that
+  change over time (ADR 0185).
 - The Hierarchy has a search field, over names and components (ADR 0184).
 - A `Wind` component: the direction, speed, and gusts those materials sway
   by (ADR 0183).
@@ -68,6 +75,9 @@ UI (ADR 0063, controls together):
 
 ### Fixed
 
+- Play in the editor works with a game or plugin system ordered against one
+  of the engine's own, `crucible.TransformPropagation` for one. It refused to
+  start, though the built game ran.
 - With nothing in a dialog focused (after a press on its message), Escape,
   Tab, and the gamepad act on the dialog, not on the page behind it.
 - A `ListBox` with no height of its own in a `ScrollView` makes only the

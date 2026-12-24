@@ -738,7 +738,7 @@ if(CRUCIBLE_BUILD_TESTS)
     add_test(NAME samples.effects-bench
         COMMAND "${CMAKE_COMMAND}" "-DEDITOR=$<TARGET_FILE:crucible_editor>" "-DENGINE=${engineDirectory}"
             "-DPROJECT=${effectsWarm}/EffectsBench.crproject" -DRUNTIME=Jit -DCONFIGURATION=Development
-            "-DARGS=particles=0/200,frames=16,warmup=5" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/samples.effects-bench"
+            "-DARGS=particles=0/200,frames=16,warmup=5,settle=1" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/samples.effects-bench"
             -P "${PROJECT_SOURCE_DIR}/tests/packaging/frame_bench.cmake")
     set_tests_properties(samples.effects-bench PROPERTIES LABELS "integration;gpu" TIMEOUT 600
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" FIXTURES_REQUIRED effects-bench-warm
@@ -1060,6 +1060,19 @@ if(CRUCIBLE_BUILD_TESTS)
     set_tests_properties(launcher.jit.foliage PROPERTIES LABELS "integration;gpu" TIMEOUT 300
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "FoliageChecks: all [0-9]+ checks passed")
+
+    # The official Particles plugin in the editor (ADR 0185): on a copy of
+    # EffectsBench, Play makes and draws particles, Pause holds them, an
+    # effect changed on disk starts over, and Stop leaves none (the window
+    # saved as particle-effects.png).
+    add_test(NAME launcher.jit.particle-effects
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${effectsWarm}/EffectsBench.crproject"
+            --game-arg "check-particle-effects=${CMAKE_CURRENT_BINARY_DIR}"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/particle-effects-settings.json")
+    set_tests_properties(launcher.jit.particle-effects PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" FIXTURES_REQUIRED effects-bench-warm
+        PASS_REGULAR_EXPRESSION "ParticlesChecks: all [0-9]+ checks passed")
 
     # Editor assemblies checking themselves (ADR 0116): on a copy of the
     # Walker's project, Code/Editor built into Walker.Editor.dll and loaded

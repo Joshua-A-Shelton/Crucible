@@ -323,7 +323,8 @@ each through an unmanaged function pointer: there's no wrapper object
 and no marshalling per call. `registerDefaultSystem` registers one only
 if nothing of that name is registered yet, which is how a replacement
 registered first keeps an engine default out. `unregisterSystem(name)`
-removes one.
+removes one. A system's `stop` function, if it has one, runs once as the
+game ends or the editor's Play stops, as a C# system's `Stop` does.
 
 C++ systems see the same `SystemContext` numbers as C#'s `FrameContext`.
 

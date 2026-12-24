@@ -1,0 +1,34 @@
+{
+  "$guid": "effec750-0185-4000-8000-000000000091",
+  "Emitters": [
+    {
+      "Name": "Drops",
+      "MaxParticles": 500,
+      "Emission": {
+        "Rate": 444
+      },
+      "Shape": {
+        "Kind": "Box",
+        "Size": [
+          36,
+          0,
+          36
+        ]
+      },
+      "Start": {
+        "Lifetime": 0.9,
+        "Speed": -10,
+        "Size": 0.025
+      },
+      "Forces": {
+        "Wind": 0.5
+      },
+      "Look": {
+        "Material": "effec750-0185-4000-8000-000000000072",
+        "Facing": "Along",
+        "Stretch": 0.047,
+        "Sorted": false
+      }
+    }
+  ]
+}

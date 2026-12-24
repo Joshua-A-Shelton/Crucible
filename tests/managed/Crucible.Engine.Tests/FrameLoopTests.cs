@@ -156,6 +156,20 @@ public class FrameLoopTests
     }
 
     [Test]
+    public async Task OrderingAgainstTheEditorsSystemsIsIgnoredInPlay()
+    {
+        // The editor's Play leaves the engine's own systems out of the game's
+        // schedule; a system ordered against one works there too.
+        List<string> log = [];
+        ScheduleBuilder Play(string after) => new ScheduleBuilder { IgnoresMissingSystems = true }
+            .AddPhase(Phases.RenderPrepare)
+            .AddSystem(Phases.RenderPrepare, new RecordingSystem("late", log), after: [after]);
+        await Assert.That(Play("crucible.TransformPropagation").Build().Systems.Single().Name).IsEqualTo("late");
+        await Assert.That(Assert.Throws<InvalidOperationException>(() => Play("crucible.Typo").Build())!.Message)
+            .Contains("late: after crucible.Typo, which isn't a system");
+    }
+
+    [Test]
     public async Task BuildReportsEveryProblemAtOnce()
     {
         List<string> log = [];
@@ -393,6 +407,7 @@ public class FrameLoopTests
             await Assert.That(last.FrameNumber).IsEqualTo(1ul);
             await Assert.That(last.World.Address).IsEqualTo(world.Handle.Address);
             await Assert.That(last.FixedStepSeconds).IsEqualTo(16_666_667 / 1e9);
+            await Assert.That(LoopApi.ProbeSystemStops()).IsEqualTo(1ul); // as the loop ended
         }
         finally
         {

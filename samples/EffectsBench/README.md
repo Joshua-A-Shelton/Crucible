@@ -1,16 +1,20 @@
 # EffectsBench
 
 Particles to measure (ADR 0185): campfires, their smoke, rain, and bursts of
-sparks, among pillars at dusk. Every particle is an entity with a blended
-square, moved by the game's code: the baseline the Particles plugin is
-measured against.
+sparks, among pillars at dusk. The Particles plugin plays them: campfires and
+rain are entities with a `ParticleEffect`, and the sparks are played by call
+(`EffectParticles.cs`).
+
+It can also make every particle an entity with a blended square, moved by
+the game's code (`EntityParticles.cs`): what a game without the plugin would
+do, and the baseline it's measured against. An entity can't have a color of
+its own, so those particles shrink away rather than fade, and the fire can't
+add light.
 
 More particles are more campfires, bursts, and rain, not thicker ones: a
-campfire is always 60 squares of fire and 40 of smoke. An entity can't have
-a color of its own, so these particles shrink away rather than fade, and the
-fire can't add light.
+campfire is always about 60 squares of fire and 40 of smoke.
 
-`make_effects.py` makes the models, textures, materials, and scene. Run it
+`make_effects.py` makes the models, textures, materials, effects, and scene. Run it
 again after changing it, and commit the output.
 `Assets/Materials/Particle.slang` is written by hand.
 
@@ -31,19 +35,29 @@ cmake -DEDITOR=$PWD/build/release/src/native/launcher/CrucibleEditor -DENGINE=$P
 
 On Windows, `CrucibleEditor.exe`, and `-DBACKENDS=d3d12,vulkan` to run both.
 
-Each number of particles (0, 1,000, 4,000, and 10,000) gets the same 480
-frames after 60 to settle. In the first half (**Far**) everything is in
-view, and most particles cover few pixels: what each one costs. In the
-second (**Near**) the camera is beside a campfire and the smoke fills much of
-the picture: what covering the screen costs. Everything moves a sixtieth of
-a second a frame, whatever the clock says, so every machine draws the same
-frames.
+Each number of particles (0, 1,000, 4,000, and 10,000) runs for 7 seconds,
+until as many particles die as are born, then 60 frames, then the 480 that
+are measured. In the first half (**Far**) everything is in view, and most
+particles cover few pixels: what each one costs. In the second (**Near**) the
+camera is beside a campfire and the smoke fills much of the picture: what
+covering the screen costs.
+
+`-DARGS=as=entities` measures the entities instead. They need no time to
+settle, and move a sixtieth of a second a frame whatever the clock says.
 
 The table's rows are ForestBench's (`samples/ForestBench/README.md`), with
-**Simulate**, moving the particles, in place of Foliage.
+these in place of Foliage:
+
+- **Simulate**: moving the entities, or the plugin starting the jobs that
+  move its particles;
+- **Wait**: how long the renderer then waited for those jobs (part of
+  Render);
+- **Jobs**: how long the jobs took, one after another. Most of it is on other
+  threads, beside the frame's work.
 
 `-DARGS=` takes the game's arguments, separated by commas:
-`particles=0/1000`, `frames`, `warmup`, and `capture=<folder>`, which saves
-pictures of each number from both places (and slows the frames it saves).
+`particles=0/1000`, `as=entities`, `frames`, `warmup`, `settle` (seconds),
+and `capture=<folder>`, which saves pictures of each number from both places
+(and slows the frames it saves).
 
 CTest's `samples.effects-bench` runs a tiny one, to know it still works.

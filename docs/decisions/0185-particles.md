@@ -1,9 +1,9 @@
 # 0185 — Particles
 
 **Status:** Accepted (2026-12-23): the owner took D1 to D8 as recommended.
-The names are settled too (`docs/naming.md`), but for an emitter's settings,
-which step 3 names. Steps 1 and 2 are built ("The baseline" and "Particle
-batches, as built", below); the rest isn't.
+The names are settled too (`docs/naming.md`), an emitter's settings on
+2026-12-24. Steps 1 to 3 are built ("The baseline", "Particle batches, as
+built", and "The plugin's runtime, as built", below); the rest isn't.
 
 ## Context
 
@@ -55,9 +55,8 @@ the same way again.
 
 ## Simulating
 
-On the CPU, in C++, on the job system: each emitter's particles in arrays by
-field, a job an emitter, large ones split. It happens in a system of the
-plugin's, after gameplay moved things.
+On the CPU, in C++, on the job system: a job an emitter, large ones split. It
+happens in a system of the plugin's, after gameplay moved things.
 
 Curves are sampled into small tables when the effect loads, so an authored
 curve costs a lookup however many keys it has.
@@ -251,3 +250,73 @@ readable by shaders, but its D3D12 layout, `DEPTH_STENCIL_READ`, isn't: the
 frame was dropped whenever something wrote depth just before Transparent, as
 outlines do without a sky. It's now `DIRECT_QUEUE_GENERIC_READ`, which allows
 both, and measured the same in every scene above (Slag 056d0f0, its ADR 0049).
+
+## The plugin's runtime, as built
+
+Step 3 (2026-12-24): `plugins/Particles`, and `Curve` and `ColorRamp` in
+`src/managed/Crucible.Engine/Animation/Curve.cs`. The manual's
+`reference/particles.md` has the format.
+
+- **Settings are grouped** (`Emission`, `Shape`, `Start`, `OverLife`,
+  `Forces`, `Look`), a range is a pair, and curves are points with no
+  handles, joined by monotone cubics so they never overshoot. The owner chose
+  each of these.
+- **Particles are one array of 64-byte structs,** not arrays by field as
+  first designed: a step reads and writes nearly all of each. A single loop
+  moves a particle, reads its row of the sampled curves, and makes its quad.
+- **`Particles.Step` starts the jobs,** a gameplay system in RenderPrepare
+  after the transforms. The renderer's gather waits for them, and so does
+  any call into the plugin.
+- **An effect's place is worked out from its entity's local transforms,** not
+  read from `WorldTransform`. In the editor's Play, a game's RenderPrepare
+  systems run before the editor brings that up to date. Play also failed to
+  build a schedule with a system ordered against one of the engine's own,
+  which the editor keeps for itself; it now ignores that order.
+- **Time is collected in a gameplay phase** (`Particles.Time`, LateUpdate)
+  and spent by the step. While the editor is paused, drawing phases go on
+  with the clock's time, so a step using theirs would play on.
+- **A C++ system can have a `stop`,** called as its schedule stops, as a C#
+  system's `Stop` is. The step has one, which ends the game's effects.
+  Without it, the editor's Stop left the last particles standing in the
+  scene. Reloading the game's code while it plays stops its systems too, so
+  effects start over.
+- **Emitters over 2,048 particles are split** between threads.
+- **Births are exact.** The nth particle is made at n / rate seconds, moved
+  along by what it has already lived, from where the effect was then. A
+  particle's random numbers depend on the seed, its emitter, and its number,
+  so the frame rate changes neither how many there are nor which.
+- **Wind** moves particles with gusts of the plugin's own, along the scene's
+  `Wind`. They aren't the waves that materials sway by, so grass and smoke
+  don't gust as one.
+- **Sorting** is along the last frame's view, in the job, and done again
+  while drawing only if the view has turned since.
+- **An effect played by call has no world of its own** until the game's next
+  step, which takes it in. It goes with that world.
+- **A first `Effects.Play` is late** if no entity named the effect, because
+  loading starts then (`docs/open-items.md`).
+
+Measured with EffectsBench, packaged for shipping (NativeAOT), 1920 × 1080,
+10,000 particles, the plugin and the same number as entities in turn, medians
+of three runs in milliseconds. **CPU** is the frame's, without waiting for the
+GPU. **Main thread** is what the plugin adds to it: starting the jobs and
+waiting for them. **Jobs** is how long those took, one after another.
+
+| Machine, view | CPU, entities → plugin | Main thread | Jobs | GPU, entities → plugin |
+|---|---|---|---|---|
+| RX 7900 XT, Vulkan, far | 2.22 → 0.28 | 0.06 | 0.92 | 3.72 → 1.06 |
+| near | 1.11 → 0.24 | 0.05 | 0.89 | 1.94 → 0.91 |
+| RTX 2070 Super, D3D12, far | 3.53 → 1.10 | 0.29 | 1.92 | 2.50 → 3.27 |
+| near | 1.88 → 1.03 | 0.30 | 1.92 | 2.10 → 2.70 |
+| RTX 2070 Super, Vulkan, far | 4.10 → 0.88 | 0.21 | 1.42 | 2.11 → 2.30 |
+| near | 2.11 → 0.82 | 0.21 | 1.42 | 1.70 → 1.95 |
+
+- **The target is met on the main thread** on both machines: under 0.5 ms.
+  **All threads together it isn't**, in a game. Timed alone on one thread,
+  the same 100 emitters of 100 take 0.19 ms (0.42 with turbulence) on the
+  Ryzen 9 7900X, and 0.45 (0.65) on the Windows machine. In a game they're
+  many short jobs on threads that must wake first. Fewer jobs, or moving four
+  particles at a time, would be the next things to try.
+- **The GPU isn't cheaper on the RTX 2070 Super.** The two aren't the same
+  picture: the plugin's particles are turned, its smoke is sorted and fades
+  where it meets things, and its fire adds light, which step 2 measured as
+  dearer there. Pixels cost it more than draws do.

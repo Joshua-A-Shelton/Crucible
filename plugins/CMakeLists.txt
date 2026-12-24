@@ -97,6 +97,7 @@ crucible_add_official_module(CharacterController2D USES Physics2D)
 crucible_add_official_module(Physics LIBRARIES box3d)
 crucible_add_official_module(CharacterController USES Physics)
 crucible_add_official_module(Foliage)
+crucible_add_official_module(Particles)
 
 # Official plugins of assets alone (ADR 0171): their manifest and Assets/
 # copied into the editor's Plugins/<Name>, where every project finds them.

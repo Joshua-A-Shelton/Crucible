@@ -47,6 +47,8 @@ themselves (see below); the text around them is written by hand.
 - [2D rendering](reference/rendering-2d.md): Sprite, PixelCamera,
   SpriteAnimator, its sources, the 2D lights
 - [Foliage](reference/foliage.md): GroundCover, Trampler
+- [Particles](reference/particles.md): ParticleEffect, effects, and playing
+  them from code
 - [Tilemaps](reference/tilemaps.md): Tilemap, TilemapLayers,
   TilemapCollider2D
 

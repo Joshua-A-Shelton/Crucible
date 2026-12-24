@@ -1,0 +1,78 @@
+{
+  "$guid": "effec750-0185-4000-8000-000000000092",
+  "Emitters": [
+    {
+      "Name": "Sparks",
+      "MaxParticles": 40,
+      "Emission": {
+        "Looping": false,
+        "Duration": 0,
+        "Rate": 0,
+        "Bursts": [
+          {
+            "Count": 40
+          }
+        ]
+      },
+      "Shape": {
+        "Kind": "Cone",
+        "Radius": 0.05,
+        "Angle": 70
+      },
+      "Start": {
+        "Lifetime": [
+          0.7,
+          1.2
+        ],
+        "Speed": [
+          2,
+          6
+        ],
+        "Size": [
+          0.03,
+          0.06
+        ]
+      },
+      "OverLife": {
+        "Size": [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "Color": [
+          [
+            0,
+            [
+              1,
+              1,
+              1
+            ]
+          ],
+          [
+            1,
+            [
+              1,
+              0.4,
+              0.2
+            ]
+          ]
+        ]
+      },
+      "Forces": {
+        "Gravity": 1,
+        "Drag": 0.6
+      },
+      "Look": {
+        "Material": "effec750-0185-4000-8000-000000000082",
+        "Facing": "Along",
+        "Stretch": 0.04,
+        "Sorted": false
+      }
+    }
+  ]
+}

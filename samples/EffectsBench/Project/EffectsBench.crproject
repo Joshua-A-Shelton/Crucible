@@ -1,6 +1,8 @@
 {
   "Name": "EffectsBench",
-  "Official": [],
+  "Official": [
+    "Particles"
+  ],
   "Plugins": 3,
   "Build": {
     "Scenes": [

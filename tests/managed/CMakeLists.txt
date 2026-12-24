@@ -23,6 +23,9 @@ crucible_add_dotnet_test(Tilemaps.Tests)
 # The official Foliage plugin's (ADR 0183), likewise.
 crucible_add_dotnet_test(Foliage.Tests)
 
+# The official Particles plugin's (ADR 0185), likewise.
+crucible_add_dotnet_test(Particles.Tests)
+
 # The official Physics plugin's (ADR 0156): JIT only, on its native module
 # in the editor's Plugins/Physics.
 crucible_add_dotnet_test(Physics.Tests)

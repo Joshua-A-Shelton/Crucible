@@ -15,13 +15,14 @@ public struct Mote
 }
 
 /// <summary>
-/// Places the run's particles and moves them, each an entity with a blended
-/// square: the baseline the Particles plugin is measured against. Where one
-/// is depends only on its number and the time, so nothing is made or
-/// destroyed during a run, and every machine draws the same frames.
+/// The run's particles without the Particles plugin (<c>as=entities</c>):
+/// each an entity with a blended square, placed once and moved every frame,
+/// the baseline the plugin is measured against. Where one is depends only on
+/// its number and the time, so nothing is made or destroyed during a run, and
+/// every machine draws the same frames.
 /// </summary>
 [System(Phases.Update)]
-public sealed class Effects : GameSystem
+public sealed class EntityParticles : GameSystem
 {
     private const int Fire = 0, Smoke = 1, Rain = 2, Spark = 3;
 
@@ -31,22 +32,13 @@ public sealed class Effects : GameSystem
     private static readonly int[] _shares = [6, 4, 8, 2];
     private const uint FirePerCamp = 60, SmokePerCamp = 40, SparksPerBurst = 40;
 
-    /// <summary>The living particles.</summary>
-    internal static int Count { get; private set; }
-
-    /// <summary>Whether the current run's are placed.</summary>
-    internal static bool Ready => _placed == BenchRun.Index;
-
-    private static int _placed;
+    private int _count;
     private readonly uint[] _numbers = new uint[4];
     private Query? _models, _motes;
 
     public override void Start(FrameContext context)
     {
-        BenchSettings.Read(context.GameArguments);
-        BenchRun.Reset();
-        Count = 0;
-        _placed = -1;
+        _count = 0;
         Array.Clear(_numbers);
         _models = context.World.CreateQuery([Components.Of<EffectModels>()]);
         _motes = context.World.CreateQuery([Components.Of<Mote>(), Components.Of<LocalTransform>()]);
@@ -54,7 +46,8 @@ public sealed class Effects : GameSystem
 
     public override void Run(FrameContext context)
     {
-        if (_models is null || _motes is null || !(Ready || Place(context.World)))
+        if (!BenchSettings.AsEntities || _models is null || _motes is null ||
+            !(BenchRun.Placed == BenchRun.Index || Place(context.World)))
         {
             return;
         }
@@ -77,10 +70,10 @@ public sealed class Effects : GameSystem
             return false; // the scene isn't there yet
         }
         EffectModels models = world.Read<EffectModels>(find.Found[0]);
-        for (; Count < BenchSettings.Particles[BenchRun.Index]; ++Count)
+        for (; _count < BenchSettings.Particles[BenchRun.Index]; ++_count)
         {
             int kind = 0;
-            for (int left = Count * 7 % 20; left >= _shares[kind]; ++kind) // mixed evenly
+            for (int left = _count * 7 % 20; left >= _shares[kind]; ++kind) // mixed evenly
             {
                 left -= _shares[kind];
             }
@@ -89,12 +82,12 @@ public sealed class Effects : GameSystem
             AssetId model = kind switch { Fire => models.Fire, Smoke => models.Smoke, Rain => models.Rain, _ => models.Spark };
             world.Set(mote, new MeshInstance { Model = model, Mesh = 0, NoShadows = true });
         }
-        _placed = BenchRun.Index;
+        BenchRun.Placed = BenchRun.Index;
         return true;
     }
 
     /// <summary>Where a campfire is: spiraling out from the middle, 2.6 m or so apart.</summary>
-    private static Vector3 Camp(uint number)
+    internal static Vector3 Camp(uint number)
     {
         (float sin, float cos) = MathF.SinCos(number * 2.39996f);
         return new Vector3(cos, 0, sin) * (2.6f * MathF.Sqrt(number));

@@ -3055,4 +3055,20 @@ ADR 0185. Settled by the owner (2026-12-23), before building.
 | Added while building (placeholders): `crucible/ParticleBatches.h`; `ParticleQuad`, `ParticleQuadDesc`, `particleQuad()`; `ParticleFacing` (`Camera`, `Along`, `Flat`); `ParticleBatchGather`, `viewDepth()`, `addParticleBatch`, `addParticleBatchSource`, `removeParticleBatchSource`; `DrawList`'s `particles` and `particleQuads`, `ParticleDraw`; `MaterialTypes.Type.TakesParticles` | Core C++ and engine C# API | A quad and how it's packed, which way quads face, and a source's callbacks |
 | Added while building (placeholders): `SurfaceData`'s `additive`; `SurfaceInput`'s `particle`, `ParticleInput` (`age`, `random`, `frameBlend`); `ViewConstants`' `sceneDepth`, `sceneDepthSamples` | Shader API (core) | How much of a surface adds light, and what a material learns about its particle |
 
-The settings of an emitter are named in step 3.
+The settings of an emitter, and what `Play` returns, settled by the owner
+(2026-12-24), in step 3:
+
+| Name | What it names | What it is |
+|---|---|---|
+| `Emitters`: `Name`, `Space` (`World`, `Local`), `MaxParticles` | `.crparticles` | The emitters; whether the living are left behind; the most alive |
+| `Emission`: `Delay`, `Duration`, `Looping`, `Rate`, `Bursts` (`Time`, `Count`) | Group | When particles are made |
+| `Shape`: `Kind` (`Point`, `Sphere`, `Cone`, `Box`, `Ring`), `Radius`, `Angle`, `Size`, `SurfaceOnly` | Group | Where, and which way they go |
+| `Start`: `Lifetime`, `Speed`, `Size`, `Turn`, `Spin`, `Color` | Group | What each begins with: a value, or two for a range |
+| `OverLife`: `Size`, `Speed`, `Spin`, `Opacity`, `Color` | Group | Times that, as smooth curves of `[time, value]` and a color ramp |
+| `Forces`: `Gravity`, `Drag`, `Wind`, `Turbulence`, `TurbulenceSize` | Group | What else moves them |
+| `Look`: `Material`, `Facing` (`Camera`, `Along`, `Flat`), `Stretch`, `Sorted`, `Columns`, `Rows`, `FrameRate`, `RandomFrame` | Group | How they're drawn |
+| `PlayingEffect`: `Move`, `Stop`, `IsPlaying` | C# type (plugin) | What `Effects.Play` returns |
+| `Effects.Play(world, entity)`, `Effects.Stop(world, entity)` | C# API (plugin) | An entity's own effect |
+| Added while building (placeholders): `Effects.IsPlaying(world, entity)`; the `Crucible.Animation` namespace; `CurvePoint`, `ColorStop`, `Evaluate`; `.crpar`; `ParticlesImporter`, `ParticlesImportSettings`, `EmitterData`, `EmitterBurstData`, `EmitterFacing`, `ValueRange`; the systems `Particles.Step` and `Particles.Time`; `launcher.jit.particle-effects` and `ParticlesChecks`; the flame icon | Plugin and engine C# API | An entity's own effect asked about; a curve's and a ramp's parts; the importer and its data |
+| Added while building (placeholder): `SystemDesc::stop` | Core C++ API | What a C++ system runs as its schedule stops |
+| Added while building (placeholders): `EffectAssets`; the effects Campfire, Rain, Sparks; the materials FireGlow, SoftSmoke, SparkGlow; the game arguments `settle` and `as=entities` | EffectsBench | Its effects and arguments |

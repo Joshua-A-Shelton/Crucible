@@ -25,6 +25,7 @@ struct SystemRecord
     Vector<char> name{MemoryTag::General};
     Vector<char> phase{MemoryTag::General};
     SystemFunction function = nullptr;
+    SystemFunction stop = nullptr;
     void* userData = nullptr;
     Vector<Vector<char>> before{MemoryTag::General};
     Vector<Vector<char>> after{MemoryTag::General};
@@ -70,6 +71,7 @@ void store(SystemRecord& record, const SystemDesc& desc)
     record.name = copyOf(desc.name);
     record.phase = copyOf(desc.phase);
     record.function = desc.function;
+    record.stop = desc.stop;
     record.userData = desc.userData;
     record.gameplay = desc.gameplay || markingModules.load(std::memory_order_relaxed);
     record.before.clear();
@@ -158,6 +160,11 @@ void* nativeSystemUserData(uint32_t index)
     return at(index).userData;
 }
 
+uint64_t nativeSystemStopFunction(uint32_t index)
+{
+    return reinterpret_cast<uint64_t>(at(index).stop);
+}
+
 bool nativeSystemIsGameplay(uint32_t index)
 {
     return at(index).gameplay;
@@ -175,12 +182,18 @@ void markModuleSystems(bool marking)
 namespace {
 
 std::atomic<uint64_t> probeCalls{0};
+std::atomic<uint64_t> probeStops{0};
 SystemContext lastContext{};
 
 void countSystem(const SystemContext& context, void* userData)
 {
     static_cast<std::atomic<uint64_t>*>(userData)->fetch_add(1);
     lastContext = context;
+}
+
+void stopCounting(const SystemContext&, void*)
+{
+    ++probeStops;
 }
 
 void spawnSystem(const SystemContext& context, void*)
@@ -196,8 +209,13 @@ void spawnSystem(const SystemContext& context, void*)
 void registerProbeSystems(std::string_view phase)
 {
     probeCalls = 0;
+    probeStops = 0;
     lastContext = {};
-    registerSystem({.name = "crucible.probe.Count", .phase = phase, .function = countSystem, .userData = &probeCalls});
+    registerSystem({.name = "crucible.probe.Count",
+                    .phase = phase,
+                    .function = countSystem,
+                    .userData = &probeCalls,
+                    .stop = stopCounting});
     const std::string_view after[] = {"crucible.probe.Count"};
     registerSystem({.name = "crucible.probe.Spawn", .phase = phase, .function = spawnSystem, .after = after});
 }
@@ -211,6 +229,11 @@ void unregisterProbeSystems()
 uint64_t probeSystemCalls()
 {
     return probeCalls.load();
+}
+
+uint64_t probeSystemStops()
+{
+    return probeStops.load();
 }
 
 SystemContext probeLastContext()

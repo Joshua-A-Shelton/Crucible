@@ -105,8 +105,8 @@ editor's own panels do.
 A plugin is a folder of code and assets that adds to the engine, the
 editor, or both. Crucible's own optional features ship as **official
 plugins**: Physics, Physics2D, CharacterController,
-CharacterController2D, Tilemaps, Foliage, Lights2D, SpriteSheets, and
-Steam. A
+CharacterController2D, Tilemaps, Foliage, Particles, Lights2D,
+SpriteSheets, and Steam. A
 project picks which of them it uses, and can have plugins of its own.
 Chapter 7 covers them.
 

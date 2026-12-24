@@ -67,6 +67,7 @@ Crucible's own binary format, ready to load fast. The importers:
 | Style | `.crstyle` | `.crsty` | UI styles |
 | Tilemap, Tileset (Tilemaps plugin) | `.crtilemap`, `.crtileset` | | Tile maps and their tile sets |
 | Foliage, Density (Foliage plugin) | `.crfoliage`, `.crdensity` | `.crfol`, `.crden` | What grows on the ground, and where |
+| Particles (Particles plugin) | `.crparticles` | `.crpar` | A particle effect: its emitters, their curves sampled |
 | Chain (Physics2D plugin) | `.crchain` | `.crchn` | 2D chain collider outlines |
 
 glTF is the recommended model format: it's an open standard, and it's

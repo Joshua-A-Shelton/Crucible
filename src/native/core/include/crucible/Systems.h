@@ -49,6 +49,10 @@ struct SystemDesc
     // module's systems. The editor's own schedule leaves these out; its play
     // mode runs them.
     bool gameplay = false;
+    // Called once as the schedule it's in stops, if given, as a C# system's
+    // Stop is: at the game's end, and when the editor's play mode stops or
+    // reloads the game's code. The world is still there, or null.
+    SystemFunction stop = nullptr;
 };
 
 // Copies the description; registering a name again replaces it. Thread-safe.
@@ -75,18 +79,21 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL std::string_view nativeSystemConstraint
 // The function's address and its user data, which C# calls through a function pointer.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL uint64_t nativeSystemFunction(uint32_t index);
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void* nativeSystemUserData(uint32_t index);
+// Its stop function's address; 0 for none.
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL uint64_t nativeSystemStopFunction(uint32_t index);
 // Whether it's a gameplay system (ADR 0075): marked so, or registered by a
 // native module (ADR 0074). The editor plays those without the engine's
 // own, which its schedule already has.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL bool nativeSystemIsGameplay(uint32_t index);
 
 // Test probe: two C++ systems in `phase`. "crucible.probe.Count" counts its
-// calls and keeps the last context it saw; "crucible.probe.Spawn", ordered
+// calls and its stops, and keeps the last context it saw; "crucible.probe.Spawn", ordered
 // after it by a native constraint, records one entity creation per call into
 // the context's command buffer.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void registerProbeSystems(std::string_view phase);
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void unregisterProbeSystems();
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL uint64_t probeSystemCalls();
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL uint64_t probeSystemStops();
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL SystemContext probeLastContext();
 
 } // namespace crucible::loop
