@@ -1074,6 +1074,19 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" FIXTURES_REQUIRED effects-bench-warm
         PASS_REGULAR_EXPRESSION "ParticlesChecks: all [0-9]+ checks passed")
 
+    # Editing effects (ADR 0185): on a copy of EffectsBench, an effect's tab
+    # edits, undoes, and saves its emitters, shows them as they play, and asks
+    # before closing unsaved; and the selected effect plays in the scene, with
+    # its icon and controls (saved as particle-editor-*.png).
+    add_test(NAME launcher.jit.particle-editor
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "warm-project=${effectsWarm}/EffectsBench.crproject"
+            --game-arg "check-particle-editor=${CMAKE_CURRENT_BINARY_DIR}"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/particle-editor-settings.json")
+    set_tests_properties(launcher.jit.particle-editor PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" FIXTURES_REQUIRED effects-bench-warm
+        PASS_REGULAR_EXPRESSION "ParticleEditorChecks: all [0-9]+ checks passed")
+
     # Editor assemblies checking themselves (ADR 0116): on a copy of the
     # Walker's project, Code/Editor built into Walker.Editor.dll and loaded
     # in the game's context, reloaded with it, game code needing

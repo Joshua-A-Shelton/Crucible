@@ -281,7 +281,12 @@ bool EffectData::read(std::span<const uint8_t> bytes)
     const bool good = readTable(*opened.value(), "EMIT", emitters) && readTable(*opened.value(), "BRST", bursts) &&
                       readTable(*opened.value(), "LIFE", life);
     binary::closeFile(opened.value());
-    if (!good || life.size() != emitters.size() * lifeRows)
+    return good && isSound();
+}
+
+bool EffectData::isSound() const
+{
+    if (life.size() != emitters.size() * lifeRows)
     {
         return false;
     }
@@ -305,6 +310,18 @@ void Emitter::clear()
     number = 0;
     steadily = 0;
     old = 0;
+}
+
+void Emitter::change(const EmitterInfo& before, const EmitterInfo& now, double time)
+{
+    if (before.space != now.space || now.maxParticles == 0)
+    {
+        clear();
+    }
+    // emit() counts from the beginning.
+    const double lived = time - static_cast<double>(now.delay);
+    const double until = now.looping != 0 ? lived : std::min(lived, static_cast<double>(now.duration));
+    steadily = static_cast<uint64_t>(std::max(std::ceil(until * static_cast<double>(now.rate)), 0.0));
 }
 
 void Emitter::add(const EmitterStep& step, double born)

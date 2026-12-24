@@ -125,6 +125,7 @@ internal sealed partial class Shell
         foreach (SceneView view in SceneViews())
         {
             view.PollPick();
+            ShowViewportControls(view);
         }
     }
 

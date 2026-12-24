@@ -131,7 +131,7 @@ public sealed class ToolView
     public void PickEntity(Vector2 at, Action<Entity> then)
     {
         ArgumentNullException.ThrowIfNull(then);
-        View.Pick(at, result => then(result.Hit ? result.Entity : Entity.Null));
+        View.PickEntity(at, then);
     }
 
     /// <summary>
@@ -217,6 +217,24 @@ public sealed class ToolCanvas
         if (shaped.Shape(_view.View, GlyphRendering.Exact, text, 0) is { } layout)
         {
             Canvas.DrawText(layout, position, color);
+        }
+    }
+
+    // One of the editor's icons, centered, on a dark disc.
+    internal void Icon(string name, Vector2 center, Vector4 color)
+    {
+        string key = "icon:" + name;
+        if (!_texts.TryGetValue(key, out ShapedText? shaped))
+        {
+            _texts[key] = shaped = new ShapedText { Loaded = EditorIcons.Font };
+        }
+        _used.Add(key);
+        Circle(center, Shell.SceneIconRadius, new Vector4(0.06f, 0.06f, 0.06f, 0.75f));
+        if (shaped.Shape(_view.View, GlyphRendering.Exact, EditorIcons.Glyph(name), 0) is { } layout)
+        {
+            Crucible.Text.TextInk ink = Crucible.Text.Api.TextInk(layout.Handle);
+            Vector2 at = center - new Vector2(ink.Left + ink.Right, ink.Top + ink.Bottom) * 0.5f;
+            Canvas.DrawText(layout, new Vector2(MathF.Round(at.X), MathF.Round(at.Y)), color);
         }
     }
 

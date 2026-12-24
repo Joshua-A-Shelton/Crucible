@@ -195,7 +195,7 @@ internal sealed partial class Shell
             menu.AddSeparator();
             foreach ((string id, string title) in editors)
             {
-                menu.Add($"Open in {title}", () => OpenEntityIn(entity, id));
+                menu.Add(OpenText(title), () => OpenEntityIn(entity, id));
             }
         }
         return menu;

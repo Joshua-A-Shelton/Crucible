@@ -52,6 +52,7 @@ inline constexpr const char* debugLines = "DebugLines";
 // The editor's own, around them (editor views only).
 inline constexpr const char* grid = "Grid";
 inline constexpr const char* pick = "Pick";
+inline constexpr const char* overdraw = "Overdraw";
 inline constexpr const char* selectionOutline = "SelectionOutline";
 } // namespace steps
 

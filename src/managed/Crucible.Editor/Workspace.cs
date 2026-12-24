@@ -89,10 +89,12 @@ public abstract class Workspace : EditorPanel
     // Its tab's unsaved mark, following its document.
     internal void ShowUnsaved(bool unsaved) => HasUnsavedChanges = unsaved;
 
-    // What it holds unsaved, asked about before its tab closes or the editor
-    // quits: its document's, or (overridden) work that isn't a world's, a
-    // state machine's (ADR 0165). Null when there's nothing.
-    internal virtual UnsavedWork? Unsaved => Document is { IsDirty: true } document ? new(document.Title, document.Save) : null;
+    /// <summary>
+    /// What it holds that isn't saved yet; null when there's nothing. By
+    /// default its document's. A workspace editing something of its own says
+    /// so here: its tab is marked, and closing it or quitting asks first.
+    /// </summary>
+    protected internal virtual UnsavedWork? Unsaved => Document is { IsDirty: true } document ? new(document.Title, document.Save) : null;
 
     /// <summary>Called as its tab closes, by its ×, or <see cref="KeepOpen"/>.</summary>
     public virtual void Closed()
@@ -102,10 +104,12 @@ public abstract class Workspace : EditorPanel
     /// <summary>
     /// Its parts in fixed splits: the left, the center, and the right side
     /// by side, the bottom under them all. Splits are resizable, and their
-    /// sizes are remembered.
+    /// sizes are remembered. The bottom starts with <paramref name="bottomShare"/> of the height.
     /// </summary>
-    protected void Arrange(UIElement? left, UIElement center, UIElement? right = null, UIElement? bottom = null)
+    protected void Arrange(UIElement? left, UIElement center, UIElement? right = null, UIElement? bottom = null, float bottomShare = 0.28f)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(bottomShare, 0);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(bottomShare, 1);
         ArgumentNullException.ThrowIfNull(center);
         if (_body is not null)
         {
@@ -126,8 +130,8 @@ public abstract class Workspace : EditorPanel
         if (bottom is not null)
         {
             Rows = new DockSplit(Orientation.Vertical) { HoldsAnything = true };
-            Rows.Add(Columns, 0.72f);
-            Rows.Add(bottom, 0.28f);
+            Rows.Add(Columns, 1 - bottomShare);
+            Rows.Add(bottom, bottomShare);
             _body = Rows;
         }
         _page.Add(_body);
@@ -210,4 +214,4 @@ public sealed class WorkspaceToolbar : UIElement
 internal sealed record WorkspaceSubject(string WorkspaceId, string TabId, ulong EntityKey, AssetId Scene, AssetId Asset);
 
 /// <summary>A workspace's unsaved work: what to call it, and saving it (false: not saved).</summary>
-internal sealed record UnsavedWork(string Title, Func<bool> Save);
+public sealed record UnsavedWork(string Title, Func<bool> Save);

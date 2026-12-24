@@ -14,7 +14,7 @@ namespace Crucible.Particles;
 /// </summary>
 [System.ComponentModel.Category("Rendering"), System.ComponentModel.Description("Plays a particle effect: fire, smoke, sparks, or weather.")]
 [Component, Serialized]
-[Crucible.Scenes.ComponentIcon("flame")]
+[Crucible.Scenes.ComponentIcon("sparkles")]
 public partial struct ParticleEffect
 {
     public ParticleEffect()

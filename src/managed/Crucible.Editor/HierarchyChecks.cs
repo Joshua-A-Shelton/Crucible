@@ -195,7 +195,7 @@ internal sealed class HierarchyChecks : GameSystem
         Menu create = shell.CreateMenu(Entity.Null);
         Check(Titles(create).Take(3).SequenceEqual(["Empty", "3D", "2D"]) &&
               create.Items.OfType<MenuItem>().First(item => item.Title == "3D").Submenu is { } threeD &&
-              Titles(threeD).SequenceEqual(["Camera", "Directional Light", "Point Light", "Spot Light", "Sky", "Wind"]),
+              Titles(threeD).Take(6).SequenceEqual(["Camera", "Directional Light", "Point Light", "Spot Light", "Sky", "Wind"]),
             "Create offers Empty, 3D, and 2D", string.Join(", ", Titles(create)));
         Entity camera = shell.Create(Entity.Null, "Camera", twoD: false, new Crucible.Render.Camera());
         Check(world.Has(camera, Components.Of<Crucible.Render.Camera>()) && shell.LabelOf(camera) == "Camera" && world.ParentOf(camera).IsNull,

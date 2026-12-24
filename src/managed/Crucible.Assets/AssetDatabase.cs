@@ -945,6 +945,26 @@ public sealed class AssetDatabase
         return key == record.Key && File.Exists(output) ? output : null;
     }
 
+    // A file may have changed since the scan (one just saved, then imported):
+    // imported under its old contents' key, going back to those would find
+    // this output.
+    private AssetEntry Rescanned(AssetEntry entry)
+    {
+        string file = Project.FileOf(entry.Path);
+        if (!File.Exists(file) || ContentHash.OfFile(file) is var hash && hash == entry.Hash)
+        {
+            return entry;
+        }
+        _hashes[entry.Path] = hash;
+        AssetEntry now = entry with { Hash = hash };
+        _byId[entry.Id] = now;
+        if (_byPath.GetValueOrDefault(entry.Path)?.Id == entry.Id)
+        {
+            _byPath[entry.Path] = now;
+        }
+        return now;
+    }
+
     private ImportResult Import(AssetEntry entry, bool force = false)
     {
         if (entry.GameFile is { } extracted)
@@ -968,6 +988,10 @@ public sealed class AssetDatabase
         if (!_importersByName.TryGetValue(entry.Importer, out Importer? importer))
         {
             return new ImportResult(entry.Id, entry.Path, ImportOutcome.NoImporter, null, null);
+        }
+        if (force)
+        {
+            entry = Rescanned(entry);
         }
         string? cached = force ? null : ImportedFile(entry.Id);
         if (cached is not null)

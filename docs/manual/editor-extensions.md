@@ -281,7 +281,8 @@ step. The after-events are `Duplicated` (originals and copies),
 
 `editor.Scene.AddOpener<T>(id, title, open)` adds an "Open" button to
 component `T`'s Inspector card and an "Open in *title*" item in menus,
-calling `open(entity)`. The Tilemaps plugin uses it to enter map mode
+calling `open(entity)`. A title that starts with "Edit " is the menu item
+itself, "Edit Particle Effect". The Tilemaps plugin uses it to enter map mode
 from a tilemap's components. To open a workspace tab, use
 `Workspaces.OpensComponent<T>` instead (§8.9).
 
@@ -552,6 +553,31 @@ editor.Scene.AddOverlay(world =>
 `ColliderColor`, `QueryHitColor`, and `QueryMissedColor` the editor's
 colours for them, so a plugin's debug drawing matches the editor's.
 
+### Icons and controls in the Viewport
+
+Some components have nothing to see or click: a spawn point, an effect that
+isn't playing. `editor.Scene.AddIcon<T>()` draws the component's icon (its
+`[ComponentIcon]`) where each entity with it is, and a click on it selects the
+entity.
+
+`editor.Scene.AddViewportControls<T>(create)` shows controls in the
+Viewport's top right corner while the selected entity has the component. The
+Particles plugin has Restart, Pause, and a speed there:
+
+```csharp
+editor.Scene.AddIcon<SpawnPoint>();
+editor.Scene.AddViewportControls<SpawnPoint>(() =>
+{
+    Button spawn = new("Spawn");
+    spawn.Clicked += _ => Spawn(editor.Selection.Selected);
+    return spawn;
+});
+```
+
+`create` is called as such an entity is selected, once for each view. Presses
+on the controls don't reach the scene. `editor.IsPlaying` says whether the
+game is running in the editor.
+
 ## 8.9 Workspaces
 
 A **workspace** is a tab with a layout of its own, opened for something:
@@ -596,15 +622,20 @@ editor.Workspaces.OpensAssets("Characters.Character", ".crmesh");      // or dou
 - `Entity` and `Asset` are what it was opened for (set before the
   constructor runs, so the constructor can read them).
 - `Arrange(left, center, right, bottom)` lays out the tab: side panels
-  around a centre.
+  around a centre. `bottomShare` is how much of the height the bottom
+  starts with, 0.28 unless you say.
 - `Toolbar` is a row at the top: `Toolbar.Add(command, icon)` adds a
   button for a `Command`, `Toolbar.Add(element)` anything else.
   `Commands` is the tab's own command registry, whose shortcuts work
   while the tab is in front.
-- `AllowsSeveral` (false by default) lets one entity or asset have
-  several tabs; otherwise opening it again shows the existing tab.
-- `KeepOpen()` is asked before the tab closes, to ask about unsaved
-  changes; return true to keep it open.
+- `AllowsSeveral` (false by default) gives each entity or asset a tab of
+  its own; otherwise the one tab moves to what was opened last.
+- `KeepOpen()` is asked each frame; return false once what the tab is for
+  is gone, and it closes.
+- `Unsaved` is what the tab holds that isn't saved, for a workspace that
+  keeps its own changes: override it to return an `UnsavedWork`, its name and
+  how to save it, or null. The tab is marked while there is some, and closing
+  the tab or the editor asks.
 - `Document` set to an `EditorDocument` gives the tab its own selection
   and undo history (as a prefab's tab has).
 - `editor.Workspaces.Open(id, entity | asset)` opens one from code;
@@ -613,8 +644,26 @@ editor.Workspaces.OpensAssets("Characters.Character", ".crmesh");      // or dou
 `PreviewView` is a small scene view with its own world, key and fill
 lights, and camera: `Load(asset)` places a model or prefab, `Frame()`
 fits the camera to it, `Is2D` and `ViewHeight` for 2D, `IsRunning` and
-`Speed` for its clock (animation and systems), `BackgroundColor`.
+`Speed` for its clock (animation and systems), `BackgroundColor`,
+`ShowsGrid` for the floor's grid, and `ShowsOverdraw` for how many particles
+are drawn over each pixel in place of the picture.
 Dispose it when the workspace closes.
+
+### Curves and color ramps
+
+`CurveGraph` edits numbers that change over time, `Curve`s, together on one
+graph, each a `CurveLine` with a name, a color, and the least and most it can
+be. `ColorRampEditor` edits a `ColorRamp`. The Particles plugin has one of each
+for a particle's life:
+
+```csharp
+CurveGraph graph = new();
+graph.Add(new CurveLine("Volume", new Vector4(0.2f, 0.55f, 0.93f, 1), least: 0, most: 1) { Curve = sound.Volume });
+graph.CurveChanged += line => Edit(line.Curve, joins: graph.IsDragging);
+```
+
+After changing a line's `Curve` yourself, call `Refresh()`. While `IsDragging`,
+the changes are one edit: make them one undo step.
 
 ## 8.10 Assets
 

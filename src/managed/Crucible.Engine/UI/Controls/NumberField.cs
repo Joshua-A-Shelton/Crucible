@@ -122,6 +122,8 @@ public class NumberField : TextField
         return value.ToString(format, CultureInfo.InvariantCulture);
     }
 
+    private protected override bool PassesUndoOn => true;
+
     protected override void Commit()
     {
         if (_settingText || !IsEdited)

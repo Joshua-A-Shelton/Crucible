@@ -3069,7 +3069,7 @@ The settings of an emitter, and what `Play` returns, settled by the owner
 | `Look`: `Material`, `Facing` (`Camera`, `Along`, `Flat`), `Stretch`, `Sorted`, `Columns`, `Rows`, `FrameRate`, `RandomFrame` | Group | How they're drawn |
 | `PlayingEffect`: `Move`, `Stop`, `IsPlaying` | C# type (plugin) | What `Effects.Play` returns |
 | `Effects.Play(world, entity)`, `Effects.Stop(world, entity)` | C# API (plugin) | An entity's own effect |
-| Added while building (placeholders): `Effects.IsPlaying(world, entity)`; the `Crucible.Animation` namespace; `CurvePoint`, `ColorStop`, `Evaluate`; `.crpar`; `ParticlesImporter`, `ParticlesImportSettings`, `EmitterData`, `EmitterBurstData`, `EmitterFacing`, `ValueRange`; the systems `Particles.Step` and `Particles.Time`; `launcher.jit.particle-effects` and `ParticlesChecks`; the flame icon | Plugin and engine C# API | An entity's own effect asked about; a curve's and a ramp's parts; the importer and its data |
+| Added while building (placeholders): `Effects.IsPlaying(world, entity)`; the `Crucible.Animation` namespace; `CurvePoint`, `ColorStop`, `Evaluate`; `.crpar`; `ParticlesImporter`, `ParticlesImportSettings`, `EmitterData`, `EmitterBurstData`, `EmitterFacing`, `ValueRange`; the systems `Particles.Step` and `Particles.Time`; `launcher.jit.particle-effects` and `ParticlesChecks` | Plugin and engine C# API | An entity's own effect asked about; a curve's and a ramp's parts; the importer and its data |
 | Added while building (placeholder): `SystemDesc::stop` | Core C++ API | What a C++ system runs as its schedule stops |
 | Added while building (placeholders): `EffectAssets`; the effects Campfire, Rain, Sparks; the materials FireGlow, SoftSmoke, SparkGlow, RainStreak; the game arguments `settle` and `as=entities` | EffectsBench | Its effects and arguments |
 
@@ -3081,3 +3081,16 @@ The particle materials' settings, settled by the owner (2026-12-24), in step 4:
 | `brightness`, `additive` | `ParticleUnlit` | Times the color; how much it adds light |
 | `rounding`, `translucency` | `ParticleToon` | How round it's shaded; light through from behind. As FoliageToon's |
 | Added while building (placeholders): `Particles.slang`'s `particleTexture`, `particleDissolve`, `particleNearFade`, `particleRounding`, `ParticleUnlitShading`, `ParticleToonShading`; the ready materials `ParticleUnlit` and `ParticleToon`; `ParticleInput`'s `across` | Shader API (plugin and core) | The parts for a game's own shaders; where a pixel is on its particle |
+
+The editor for effects, settled by the owner (2026-12-24), in step 5:
+
+| Name | What it names | What it is |
+|---|---|---|
+| `Create > Particle Effect` | Assets and Hierarchy menus | Makes an effect, `New Particle Effect.crparticles`; an entity with one |
+| `Edit Particle Effect` | Asset's and component's menus | Opens an effect's tab |
+| `Play Effects` | View menu | Whether every effect in the scene plays, not only the selected |
+| `sparkles`, `aperture` | Icons | A `ParticleEffect` and a `.crparticles`; a `PostProcess`, which had `sparkles` |
+| `CurveGraph`, `ColorRampEditor` | Editor C# API | Controls for `Curve`s and a `ColorRamp` |
+| Added while building (placeholders): `CurveLine`; `EditorScene.AddIcon`, `AddViewportControls`; `EditorContext.IsPlaying`; `Workspace.Unsaved`, `UnsavedWork`; `Arrange`'s `bottomShare`; `PreviewView.ShowsGrid`, `ShowsOverdraw` | Editor C# API | One curve on the graph; what a plugin puts in the Viewport; a tab's own unsaved work |
+| Added while building (placeholders): the tab's labels: Restart, Pause, Frame, Overdraw, "+ Add", "+ Burst", Duplicate, Delete, Emitters, "142 alive, covers 3.2×", "particles over a pixel"; its settings' names, the file's with spaces (`Shape` for `Kind`, `Box Size` for `Size`, `Eddy Size` for `TurbulenceSize`) | The effect's tab | What it says |
+| Added while building (placeholders): the render step `Overdraw`; `setSurfaceOverdraw`; `stepEditedEffects`, `restartEditedEffects`, `changeParticles`, `effectCost`, `EffectCost`; `launcher.jit.particle-editor`, `ParticleEditorChecks` | Core and plugin C++, tests | The heat view; effects outside a running game; the checks |

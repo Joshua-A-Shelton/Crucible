@@ -100,7 +100,7 @@ internal sealed partial class AnimationStateMachineWorkspace : Workspace
 
     public override bool KeepOpen() => StateMachine is not null && base.KeepOpen();
 
-    internal override UnsavedWork? Unsaved => StateMachine is { IsDirty: true } machine ? new(machine.Title, machine.Save) : null;
+    protected internal override UnsavedWork? Unsaved => StateMachine is { IsDirty: true } machine ? new(machine.Title, machine.Save) : null;
 
     public override void Tick()
     {
@@ -503,34 +503,34 @@ internal sealed partial class AnimationStateMachineWorkspace : Workspace
             UIElement test = new Label("");
             switch (document.Machine.FindParameter(condition.Parameter)?.Type)
             {
-            case ParameterType.Float:
-            {
-                ComboBox op = Op([">", "<"], condition.Op, chosen =>
-                    document.Edit("Change Condition", "", (machine, _) => EditedCondition(machine).Op = chosen));
-                NumberField value = Number(condition.Value, -1e6, 1e6, 0.1, field =>
-                    document.Edit("Change Condition", $"value {index} {at}", (machine, _) => EditedCondition(machine).Value = (float)field.Value));
-                op.Width = 56;
-                test = Line(op, value);
-                break;
-            }
-            case ParameterType.Bool:
-            {
-                ComboBox truth = Op(["is true", "is false"], condition.Op == "==" == (condition.Value != 0) ? "is true" : "is false", chosen =>
-                    document.Edit("Change Condition", "", (machine, _) =>
+                case ParameterType.Float:
                     {
-                        EditedCondition(machine).Op = "==";
-                        EditedCondition(machine).Value = chosen == "is true" ? 1 : 0;
-                    }));
-                truth.Width = 96;
-                truth.HorizontalAlignment = HorizontalAlignment.Start;
-                test = truth;
-                break;
-            }
-            case ParameterType.Trigger:
-            {
-                test = new Label("is set") { VerticalAlignment = VerticalAlignment.Center };
-                break;
-            }
+                        ComboBox op = Op([">", "<"], condition.Op, chosen =>
+                            document.Edit("Change Condition", "", (machine, _) => EditedCondition(machine).Op = chosen));
+                        NumberField value = Number(condition.Value, -1e6, 1e6, 0.1, field =>
+                            document.Edit("Change Condition", $"value {index} {at}", (machine, _) => EditedCondition(machine).Value = (float)field.Value));
+                        op.Width = 56;
+                        test = Line(op, value);
+                        break;
+                    }
+                case ParameterType.Bool:
+                    {
+                        ComboBox truth = Op(["is true", "is false"], condition.Op == "==" == (condition.Value != 0) ? "is true" : "is false", chosen =>
+                            document.Edit("Change Condition", "", (machine, _) =>
+                            {
+                                EditedCondition(machine).Op = "==";
+                                EditedCondition(machine).Value = chosen == "is true" ? 1 : 0;
+                            }));
+                        truth.Width = 96;
+                        truth.HorizontalAlignment = HorizontalAlignment.Start;
+                        test = truth;
+                        break;
+                    }
+                case ParameterType.Trigger:
+                    {
+                        test = new Label("is set") { VerticalAlignment = VerticalAlignment.Center };
+                        break;
+                    }
             }
             StackPanel entry = new() { Spacing = 3, Margin = new Thickness(0, 0, 0, 4) };
             entry.Add(WithRemove(parameter, remove));

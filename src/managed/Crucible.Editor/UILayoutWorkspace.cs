@@ -176,7 +176,7 @@ internal sealed partial class UILayoutWorkspace : Workspace
 
     public override bool KeepOpen() => Layout is not null && base.KeepOpen();
 
-    internal override UnsavedWork? Unsaved => Layout is { IsDirty: true } layout ? new(layout.Title, layout.Save) : null;
+    protected internal override UnsavedWork? Unsaved => Layout is { IsDirty: true } layout ? new(layout.Title, layout.Save) : null;
 
     public override void Tick()
     {

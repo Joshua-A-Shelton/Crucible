@@ -807,7 +807,7 @@ TEST_SUITE("gpu")
                 CHECK(pickAt(35, 31).entity == behind);
             }
             render::destroySurface(surface);
-            for (const char* step : {"Grid", "Pick", "SelectionOutline"})
+            for (const char* step : {"Grid", "Pick", "Overdraw", "SelectionOutline"})
             {
                 REQUIRE(render::removeStep(0, step));
             }

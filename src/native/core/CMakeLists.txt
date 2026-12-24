@@ -201,6 +201,8 @@ crucible_embed_shaders(crucible_render_objects
         "${PROJECT_SOURCE_DIR}/shaders/crucible/ui.slang"
         "${PROJECT_SOURCE_DIR}/shaders/crucible/editor.slang"
         "${PROJECT_SOURCE_DIR}/shaders/crucible/editorOverlay.slang"
+        "${PROJECT_SOURCE_DIR}/shaders/crucible/overdraw.slang"
+        "${PROJECT_SOURCE_DIR}/shaders/crucible/overdrawHeat.slang"
         "${PROJECT_SOURCE_DIR}/shaders/crucible/debugLines.slang"
         "${PROJECT_SOURCE_DIR}/shaders/crucible/skinning.slang"
         "${PROJECT_SOURCE_DIR}/shaders/crucible/sprite.slang"

@@ -79,7 +79,7 @@ public sealed unsafe class RenderSchedule : IDisposable
 
     /// <summary>
     /// Adds the editor's steps (ADR 0067): Grid after Sky, Pick after Opaque,
-    /// SelectionOutline after Tonemap, unless they're there. They draw only on
+    /// Overdraw and SelectionOutline after Tonemap, unless they're there. They draw only on
     /// surfaces that ask (an editor's viewport). The schedule must hold the
     /// scene's steps, as <see cref="Default"/> does.
     /// </summary>
@@ -218,24 +218,24 @@ public sealed unsafe class RenderSchedule : IDisposable
         {
             switch ((StepCall)call)
             {
-            case StepCall.Prepare:
-                entry.Step.Prepare();
-                break;
-            case StepCall.Release:
-                entry.Step.Release();
-                break;
-            case StepCall.AddPasses:
-                _context.Begin(new StepFrameHandle(frame));
-                try
-                {
-                    entry.Step.AddPasses(_context);
-                    _context.Commit();
-                }
-                finally
-                {
-                    _context.End();
-                }
-                break;
+                case StepCall.Prepare:
+                    entry.Step.Prepare();
+                    break;
+                case StepCall.Release:
+                    entry.Step.Release();
+                    break;
+                case StepCall.AddPasses:
+                    _context.Begin(new StepFrameHandle(frame));
+                    try
+                    {
+                        entry.Step.AddPasses(_context);
+                        _context.Commit();
+                    }
+                    finally
+                    {
+                        _context.End();
+                    }
+                    break;
             }
             return 0;
         }

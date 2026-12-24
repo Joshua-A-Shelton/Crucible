@@ -48,7 +48,7 @@ Decided by the owner (2026-11-25):
 
 | Components | Icon |
 |---|---|
-| Camera, MeshInstance, Sky, PostProcess | `video`, `box`, `cloud-sun`, `sparkles` |
+| Camera, MeshInstance, Sky, PostProcess | `video`, `box`, `cloud-sun`, `aperture` (`sparkles` until ADR 0185) |
 | DirectionalLight; PointLight, PointLight2D; SpotLight, SpotLight2D; AmbientLight, AmbientLight2D | `sun`; `lightbulb`; `flashlight`; `sun-dim` |
 | Sprite, SpriteAnimator, PixelCamera, Tilemap, TilemapLayers | `image`, `film`, `scan`, `grid-2x2`, `layers` |
 | RigidBody, Collider, Joint, CharacterController, Hitbox (and their 2D twins) | `weight`, `shapes`, `link-2`, `footprints`, `swords` |

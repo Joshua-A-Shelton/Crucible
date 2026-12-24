@@ -7,6 +7,8 @@
 // everything has moved, and drawn as particle batches. Shared with C# as
 // Crucible.Particles.
 
+#include "ParticlesFile.h"
+
 #include <crucible/AssetSource.h>
 #include <crucible/Ecs.h>
 #include <crucible/Expose.h>
@@ -14,6 +16,7 @@
 #include <crucible/Systems.h>
 
 #include <cstdint>
+#include <span>
 
 namespace crucible::particles {
 
@@ -52,6 +55,33 @@ CRUCIBLE_EXPOSE_INTERNAL bool isEntityEffectPlaying(ecs::World& world, ecs::Enti
 // Reads an effect again, starting those playing it over: the editor's, once
 // it's reimported. True if anything here used it.
 CRUCIBLE_EXPOSE bool reloadParticles(assets::AssetId effect);
+
+// The editor's, for worlds no game runs on (ADR 0185): a scene being edited,
+// or a preview. Only the entities named play, or with `all` every one with a
+// ParticleEffect, whatever its playOnStart; one that ends plays again soon
+// after. The rest stop at once. Does nothing in a playing game's world.
+CRUCIBLE_EXPOSE_INTERNAL void stepEditedEffects(ecs::World& world, std::span<const ecs::Entity> playing, bool all,
+                                                float seconds);
+// Those playing, from their start.
+CRUCIBLE_EXPOSE_INTERNAL void restartEditedEffects(ecs::World& world);
+// An effect as it's being edited: what importing it would make
+// (ParticlesFile.h), but that an emitter with maxParticles 0 is hidden.
+// Whatever plays it goes on with that, without starting over, until
+// reloadParticles reads the imported one. False if it isn't sound.
+CRUCIBLE_EXPOSE_INTERNAL bool changeParticles(assets::AssetId effect, std::span<const EmitterInfo> emitters,
+                                              std::span<const EmitterBurst> bursts, std::span<const LifeRow> life);
+
+struct CRUCIBLE_EXPOSE EffectCost
+{
+    uint32_t particles; // alive
+    float coverage;     // how many times over they'd cover the view, near enough
+    Vector3 boundsMin;  // of them all, in world space; the origin for none
+    Vector3 boundsMax;
+};
+// Of one entity's effect, or every one in the world for none. `slopes`: the
+// tangents of half the view's width and height, in angle.
+CRUCIBLE_EXPOSE_INTERNAL EffectCost effectCost(ecs::World& world, ecs::Entity entity, Vector3 camera,
+                                               Quaternion rotation, Vector2 slopes);
 
 struct CRUCIBLE_EXPOSE ParticleStats
 {

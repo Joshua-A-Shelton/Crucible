@@ -30,7 +30,7 @@ inline constexpr uint32_t firstAssetDescriptor = 2048;
 // Each surface's reserved resource-heap slots, below the loaded assets':
 // `descriptorsPerSurface` from 8 + surface index * descriptorsPerSurface,
 // one per frame slot for each of these.
-inline constexpr uint32_t descriptorsPerSurface = 148;
+inline constexpr uint32_t descriptorsPerSurface = 152;
 // (LightClustering writes the cluster lists through the RW slots, Opaque
 // reads them through the others. The shadow atlas outlives frames, so it
 // has one slot.)
@@ -85,7 +85,9 @@ inline constexpr uint32_t batchDataDescriptor = outlineBitsDescriptor + framesIn
 // and SceneDepth as blended materials read it (softEdge).
 inline constexpr uint32_t particlesDescriptor = batchDataDescriptor + framesInFlight;  // + frame slot
 inline constexpr uint32_t sceneDepthDescriptor = particlesDescriptor + framesInFlight; // + frame slot
-inline constexpr uint32_t stepDescriptors = sceneDepthDescriptor + framesInFlight;     // + frame slot * per frame
+// The editor's Overdraw (ADR 0185): the layers it counted.
+inline constexpr uint32_t overdrawDescriptor = sceneDepthDescriptor + framesInFlight; // + frame slot
+inline constexpr uint32_t stepDescriptors = overdrawDescriptor + framesInFlight;      // + frame slot * per frame
 static_assert(stepDescriptors + stepDescriptorsPerFrame * framesInFlight <= descriptorsPerSurface);
 // 8 surfaces from slot 8, below the loaded assets'.
 static_assert(8 + 8 * descriptorsPerSurface <= firstAssetDescriptor);

@@ -423,7 +423,7 @@ TEST_SUITE("gpu")
                 // The block is left for the renderer to free.
             }
             // The schedule outlives the renderer.
-            for (const char* step : {"Grid", "Pick", "SelectionOutline"})
+            for (const char* step : {"Grid", "Pick", "Overdraw", "SelectionOutline"})
             {
                 REQUIRE(render::removeStep(0, step));
             }

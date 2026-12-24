@@ -17,8 +17,10 @@
 #include <crucible/Wind.h>
 
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace crucible::particles {
@@ -76,7 +78,8 @@ struct EntityEffect
 {
     assets::AssetId effect;
     PlayingEffect playing;
-    uint64_t seen; // the last step it was there
+    uint64_t seen;  // the last step it was there
+    float idle = 0; // edited: how long since it ended
 };
 
 struct WorldEffects
@@ -85,7 +88,8 @@ struct WorldEffects
     HashMap<uint64_t, EntityEffect> entities{memoryTag};
     double windTravel = 0; // the gusts', in gust lengths
     uint64_t steps = 0;
-    Vector3 forward{}; // the last view's
+    Vector3 forward{};   // the last view's
+    bool edited = false; // stepEditedEffects()'s
 };
 
 struct EmitterJob
@@ -104,6 +108,7 @@ struct State
     const ecs::World* game = nullptr; // the last one stepped
     jobs::JobCounter stepping;        // `work`'s
     Vector<EmitterJob> work{memoryTag};
+    bool counted = false; // `work` is a game's, for the stats
     Vector<jobs::Job> jobs{memoryTag};
     uint64_t loads = 0;
     uint64_t seeds = 0;
@@ -117,6 +122,16 @@ uint64_t nanoseconds(std::chrono::steady_clock::time_point since)
 {
     return static_cast<uint64_t>(
         std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - since).count());
+}
+
+uint64_t workNs()
+{
+    uint64_t sum = 0;
+    for (const EmitterJob& one : state.work)
+    {
+        sum += one.ns;
+    }
+    return sum;
 }
 
 // Whatever touches particles, or starts another step, waits for the last.
@@ -303,6 +318,32 @@ WorldEffects& worldOf(const ecs::World& world)
     return *added;
 }
 
+// Every effect of a world's, gone.
+void clearWorld(const ecs::World& world)
+{
+    for (Playing* playing : state.playing)
+    {
+        if (playing->generation != 0 && playing->world == &world)
+        {
+            free(*playing);
+        }
+    }
+    worldOf(world).entities.clear();
+}
+
+// A world as its game sees it: what the editor played in it before is gone.
+WorldEffects& gameWorld(const ecs::World& world)
+{
+    WorldEffects& here = worldOf(world);
+    if (here.edited)
+    {
+        finishStep();
+        clearWorld(world);
+        here.edited = false;
+    }
+    return here;
+}
+
 // ---------------------------------------------------------------------------
 // The step
 // ---------------------------------------------------------------------------
@@ -343,6 +384,24 @@ void findEffects(ecs::World& world, Vector<Seen>& found)
     }
 }
 
+// Entities this step didn't see.
+void forgetUnseen(WorldEffects& here, bool clear)
+{
+    Vector<uint64_t> gone(memoryTag);
+    for (const auto& entry : here.entities)
+    {
+        if (entry.value.seen != here.steps)
+        {
+            stop(entry.value.playing, clear);
+            gone.pushBack(entry.key);
+        }
+    }
+    for (const uint64_t key : gone)
+    {
+        here.entities.erase(key);
+    }
+}
+
 void stepEntities(ecs::World& world, WorldEffects& here)
 {
     Vector<Seen> found(memoryTag);
@@ -373,19 +432,49 @@ void stepEntities(ecs::World& world, WorldEffects& here)
             known->playing = handleOf(playing);
         }
     }
-    Vector<uint64_t> gone(memoryTag);
-    for (const auto& entry : here.entities)
+    forgetUnseen(here, false); // their particles finish without them
+}
+
+// As stepEntities(), for the editor.
+void stepEditedEntities(ecs::World& world, WorldEffects& here, std::span<const ecs::Entity> shown, bool all,
+                        float seconds)
+{
+    constexpr float rest = 0.5f; // before one that ended plays again
+    Vector<Seen> found(memoryTag);
+    findEffects(world, found);
+    for (const Seen& one : found)
     {
-        if (entry.value.seen != here.steps)
+        if (isZero(one.effect.effect) || (!all && std::find(shown.begin(), shown.end(), one.entity) == shown.end()))
         {
-            stop(entry.value.playing, false); // its particles finish without it
-            gone.pushBack(entry.key);
+            continue;
+        }
+        EntityEffect* known = here.entities.find(one.entity.value);
+        if (known == nullptr)
+        {
+            here.entities.insertOrAssign(one.entity.value, {one.effect.effect, {}, 0, rest});
+            known = here.entities.find(one.entity.value);
+        }
+        else if (!(known->effect == one.effect.effect))
+        {
+            stop(known->playing, true);
+            known->effect = one.effect.effect;
+            known->idle = rest;
+        }
+        known->seen = here.steps;
+        if (find(known->playing) != nullptr)
+        {
+            continue;
+        }
+        known->idle += seconds;
+        if (known->idle >= rest)
+        {
+            Playing& playing = start(one.effect.effect, &world, one.matrix, 0);
+            playing.entity = one.entity;
+            known->playing = handleOf(playing);
+            known->idle = 0;
         }
     }
-    for (const uint64_t key : gone)
-    {
-        here.entities.erase(key);
-    }
+    forgetUnseen(here, true);
 }
 
 ParticleWind windOf(ecs::World& world, WorldEffects& here, float seconds)
@@ -456,6 +545,74 @@ void addWork(Playing& playing, const Effect& effect, const EmitterStep& common)
     }
     playing.time += static_cast<double>(common.seconds);
     playing.from = playing.to;
+}
+
+// Whatever plays in the world, its jobs started.
+void stepPlaying(ecs::World& world, WorldEffects& here, float seconds)
+{
+    EmitterStep common{};
+    common.seconds = seconds;
+    common.wind = windOf(world, here, seconds);
+    common.forward = here.forward;
+    state.work.clear();
+    for (Playing* playing : state.playing)
+    {
+        if (playing->generation == 0)
+        {
+            continue;
+        }
+        ++state.stats.effects;
+        if (playing->world == nullptr && !here.edited)
+        {
+            playing->world = &world; // played by call
+        }
+        if (playing->world != &world)
+        {
+            continue;
+        }
+        const Effect& effect = effectOf(playing->effect);
+        const size_t living = alive(*playing); // after the last step
+        state.stats.particles += static_cast<uint32_t>(living);
+        if ((!effect.loading && !effect.good) || ((playing->ended || playing->stopped) && living == 0))
+        {
+            free(*playing);
+            --state.stats.effects;
+            continue;
+        }
+        if (effect.loading)
+        {
+            continue; // it begins once it's here
+        }
+        if (playing->entity.value != 0 && ecs::isAlive(world, playing->entity))
+        {
+            playing->to = scenes::computeWorldTransform(world, playing->entity);
+        }
+        if (!playing->placed)
+        {
+            playing->from = playing->to;
+            playing->placed = true;
+        }
+        addWork(*playing, effect, common);
+    }
+
+    // Large emitters split further, so the first job may as well be the
+    // largest.
+    state.jobs.clear();
+    for (EmitterJob& one : state.work)
+    {
+        state.jobs.pushBack({[](void* data) {
+                                 CRUCIBLE_PROFILE_SCOPE("Particles.Emitter");
+                                 auto& job = *static_cast<EmitterJob*>(data);
+                                 const auto began = std::chrono::steady_clock::now();
+                                 job.emitter->step(job.step);
+                                 job.ns = nanoseconds(began);
+                             },
+                             &one});
+    }
+    if (!state.jobs.empty())
+    {
+        jobs::run(state.jobs.span(), jobs::JobPriority::Frame, state.stepping);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -626,72 +783,13 @@ void stepParticles(const loop::SystemContext& context, void*)
     const auto started = std::chrono::steady_clock::now();
     ecs::World& world = *context.world;
     state.game = &world;
-    WorldEffects& here = worldOf(world);
+    WorldEffects& here = gameWorld(world);
     ++here.steps;
     const auto seconds = static_cast<float>(std::exchange(state.passed, 0.0));
     state.stats = {.batches = state.stats.batches};
     stepEntities(world, here);
-
-    EmitterStep common{};
-    common.seconds = seconds;
-    common.wind = windOf(world, here, seconds);
-    common.forward = here.forward;
-    state.work.clear();
-    for (Playing* playing : state.playing)
-    {
-        if (playing->generation == 0)
-        {
-            continue;
-        }
-        ++state.stats.effects;
-        playing->world = playing->world == nullptr ? &world : playing->world;
-        if (playing->world != &world)
-        {
-            continue;
-        }
-        const Effect& effect = effectOf(playing->effect);
-        const size_t living = alive(*playing); // after the last step
-        state.stats.particles += static_cast<uint32_t>(living);
-        if ((!effect.loading && !effect.good) || ((playing->ended || playing->stopped) && living == 0))
-        {
-            free(*playing);
-            --state.stats.effects;
-            continue;
-        }
-        if (effect.loading)
-        {
-            continue; // it begins once it's here
-        }
-        if (playing->entity.value != 0 && ecs::isAlive(world, playing->entity))
-        {
-            playing->to = scenes::computeWorldTransform(world, playing->entity);
-        }
-        if (!playing->placed)
-        {
-            playing->from = playing->to;
-            playing->placed = true;
-        }
-        addWork(*playing, effect, common);
-    }
-
-    // Large emitters split further, so the first job may as well be the
-    // largest.
-    state.jobs.clear();
-    for (EmitterJob& one : state.work)
-    {
-        state.jobs.pushBack({[](void* data) {
-                                 CRUCIBLE_PROFILE_SCOPE("Particles.Emitter");
-                                 auto& job = *static_cast<EmitterJob*>(data);
-                                 const auto began = std::chrono::steady_clock::now();
-                                 job.emitter->step(job.step);
-                                 job.ns = nanoseconds(began);
-                             },
-                             &one});
-    }
-    if (!state.jobs.empty())
-    {
-        jobs::run(state.jobs.span(), jobs::JobPriority::Frame, state.stepping);
-    }
+    state.counted = true;
+    stepPlaying(world, here, seconds);
     state.stats.stepNs = nanoseconds(started);
 }
 
@@ -738,7 +836,7 @@ void playEntityEffect(ecs::World& world, ecs::Entity entity)
         return;
     }
     finishStep();
-    WorldEffects& here = worldOf(world);
+    WorldEffects& here = gameWorld(world);
     if (const EntityEffect* known = here.entities.find(entity.value))
     {
         stop(known->playing, false);
@@ -756,7 +854,7 @@ void playEntityEffect(ecs::World& world, ecs::Entity entity)
 void stopEntityEffect(ecs::World& world, ecs::Entity entity, bool clear)
 {
     finishStep();
-    WorldEffects& here = worldOf(world);
+    WorldEffects& here = gameWorld(world);
     if (const EntityEffect* known = here.entities.find(entity.value))
     {
         stop(known->playing, clear);
@@ -771,7 +869,7 @@ void stopEntityEffect(ecs::World& world, ecs::Entity entity, bool clear)
 
 bool isEntityEffectPlaying(ecs::World& world, ecs::Entity entity)
 {
-    const EntityEffect* known = worldOf(world).entities.find(entity.value);
+    const EntityEffect* known = gameWorld(world).entities.find(entity.value);
     return known != nullptr && isEffectPlaying(known->playing);
 }
 
@@ -806,11 +904,169 @@ ParticleStats particleStats()
 {
     finishStep();
     ParticleStats stats = state.stats;
-    for (const EmitterJob& one : state.work)
+    if (state.counted)
     {
-        stats.jobNs += one.ns;
+        stats.jobNs += workNs();
     }
     return stats;
+}
+
+void stepEditedEffects(ecs::World& world, std::span<const ecs::Entity> playing, bool all, float seconds)
+{
+    if (state.game == &world)
+    {
+        return;
+    }
+    finishStep();
+    WorldEffects& here = worldOf(world);
+    if (!here.edited)
+    {
+        clearWorld(world);
+        here.edited = true;
+    }
+    ++here.steps;
+    // The stats are the game's.
+    ParticleStats stats = state.stats;
+    stats.jobNs += state.counted ? workNs() : 0;
+    state.counted = false;
+    stepEditedEntities(world, here, playing, all, seconds);
+    stepPlaying(world, here, seconds);
+    state.stats = stats;
+}
+
+void restartEditedEffects(ecs::World& world)
+{
+    if (worldOf(world).edited)
+    {
+        finishStep();
+        clearWorld(world);
+    }
+}
+
+bool changeParticles(assets::AssetId id, std::span<const EmitterInfo> emitters, std::span<const EmitterBurst> bursts,
+                     std::span<const LifeRow> life)
+{
+    EffectData data;
+    auto copy = [](const auto& from, auto& to) {
+        to.reserve(from.size());
+        for (const auto& one : from)
+        {
+            to.pushBack(one);
+        }
+    };
+    copy(emitters, data.emitters);
+    copy(bursts, data.bursts);
+    copy(life, data.life);
+    if (isZero(id) || !data.isSound())
+    {
+        return false;
+    }
+    finishStep();
+    Effect& effect = effectOf(id);
+    effect.load = ++state.loads; // what's still loading is older
+    Vector<render::MaterialHandle> materials(memoryTag);
+    for (const EmitterInfo& emitter : data.emitters)
+    {
+        const Result<render::MaterialHandle> material = render::acquireMaterial(emitter.material);
+        materials.pushBack(material ? material.value() : render::MaterialHandle{});
+    }
+    for (Playing* playing : state.playing)
+    {
+        if (playing->generation == 0 || !(playing->effect == id) || playing->emitters.empty())
+        {
+            continue;
+        }
+        const size_t before = std::min(playing->emitters.size(), effect.data.emitters.size());
+        playing->emitters.resize(data.emitters.size());
+        for (size_t i = 0; i < playing->emitters.size(); ++i)
+        {
+            const EmitterInfo& now = data.emitters[i];
+            playing->emitters[i].change(i < before ? effect.data.emitters[i] : now, now, playing->time);
+        }
+        playing->ended = false;
+    }
+    releaseMaterials(effect);
+    effect.materials = static_cast<Vector<render::MaterialHandle>&&>(materials);
+    effect.data = static_cast<EffectData&&>(data);
+    effect.loading = false;
+    effect.good = true;
+    return true;
+}
+
+EffectCost effectCost(ecs::World& world, ecs::Entity entity, Vector3 camera, Quaternion rotation, Vector2 slopes)
+{
+    finishStep();
+    const Matrix4x4 turned = Matrix4x4::rotation(rotation);
+    const Vector3 right{turned.rows[0].x, turned.rows[0].y, turned.rows[0].z};
+    const Vector3 up{turned.rows[1].x, turned.rows[1].y, turned.rows[1].z};
+    const Vector3 forward{turned.rows[2].x, turned.rows[2].y, turned.rows[2].z};
+    auto half = [](uint32_t bits) {
+        return bits == 0 ? 0.0f : std::bit_cast<float>((bits << 13) + (112u << 23)); // as positiveHalf() makes them
+    };
+    // The part of a span's length, `reach` either side of `at`, within -1 to 1.
+    auto within = [](float at, float reach) {
+        return std::max(std::min(at + reach, 1.0f) - std::max(at - reach, -1.0f), 0.0f);
+    };
+    EffectCost cost{};
+    constexpr float far = std::numeric_limits<float>::max();
+    Vector3 low{far, far, far}, high{-far, -far, -far};
+    double covered = 0; // of the view's 2 by 2
+    for (const Playing* playing : state.playing)
+    {
+        if (playing->generation == 0 || playing->world != &world ||
+            (entity.value != 0 && playing->entity.value != entity.value))
+        {
+            continue;
+        }
+        const Effect** effect = const_cast<const Effect**>(state.effects.find(playing->effect));
+        for (size_t i = 0; i < playing->emitters.size(); ++i)
+        {
+            const Emitter& emitter = playing->emitters[i];
+            if (emitter.count() == 0)
+            {
+                continue;
+            }
+            low = min(low, emitter.boundsMin);
+            high = max(high, emitter.boundsMax);
+            cost.particles += static_cast<uint32_t>(emitter.count());
+            const auto facing = static_cast<render::ParticleFacing>((*effect)->data.emitters[i].facing);
+            for (const render::ParticleQuad& quad : emitter.quads())
+            {
+                const Vector3 from = quad.position - camera;
+                const float depth = dot(from, forward);
+                if (depth < 0.05f)
+                {
+                    continue;
+                }
+                float area = half(quad.size & 0xffff) * half(quad.size >> 16);
+                if (facing != render::ParticleFacing::Camera)
+                {
+                    // Seen at a slant, it covers less.
+                    const float x = static_cast<float>(static_cast<int16_t>(quad.axis & 0xffff)) / 32767.0f;
+                    const float y = static_cast<float>(static_cast<int16_t>(quad.axis >> 16)) / 32767.0f;
+                    Vector3 axis{x, y, 1 - std::fabs(x) - std::fabs(y)};
+                    if (axis.z < 0)
+                    {
+                        axis.x = (1 - std::fabs(y)) * (x >= 0 ? 1.0f : -1.0f);
+                        axis.y = (1 - std::fabs(x)) * (y >= 0 ? 1.0f : -1.0f);
+                    }
+                    const float along = std::fabs(dot(axis, from)) / std::max(length(axis) * length(from), 1.0e-6f);
+                    area *=
+                        facing == render::ParticleFacing::Flat ? along : std::sqrt(std::max(1 - along * along, 0.0f));
+                }
+                const float reach = 0.5f * std::sqrt(area) / depth;
+                covered += static_cast<double>(within(dot(from, right) / (depth * slopes.x), reach / slopes.x) *
+                                               within(dot(from, up) / (depth * slopes.y), reach / slopes.y));
+            }
+        }
+    }
+    cost.coverage = static_cast<float>(covered / 4);
+    if (cost.particles > 0)
+    {
+        cost.boundsMin = low;
+        cost.boundsMax = high;
+    }
+    return cost;
 }
 
 void startParticles()

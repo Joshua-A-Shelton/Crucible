@@ -413,6 +413,10 @@ public class TextField : UIElement
     /// <summary>The text differs from when the edit began.</summary>
     protected bool IsEdited => _text != _revert;
 
+    // With no edit of its own to take back, undo is whoever holds the field's:
+    // of the value it was scrubbed to, say.
+    private protected virtual bool PassesUndoOn => false;
+
     // The edit is done as the text now stands: raises Committed.
     private protected void MarkCommitted()
     {
@@ -533,11 +537,9 @@ public class TextField : UIElement
                 return true;
             case Keycode.Z when shift:
             case Keycode.Y:
-                Redo();
-                return true;
+                return Redo() || !PassesUndoOn;
             case Keycode.Z:
-                Undo();
-                return true;
+                return Undo() || !PassesUndoOn;
             default:
                 return false;
         }

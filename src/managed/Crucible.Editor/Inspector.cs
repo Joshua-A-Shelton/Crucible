@@ -47,7 +47,8 @@ public sealed class InspectorPanel : EditorPanel
         emptyTitle.Classes.Add("placeholder");
         Label emptyHint = new("Select an entity or an asset to see it here.")
         {
-            Wrap = true, HorizontalAlignment = HorizontalAlignment.Center,
+            Wrap = true,
+            HorizontalAlignment = HorizontalAlignment.Center,
         };
         emptyHint.Classes.Add("empty-hint");
         _empty.Add(emptyIcon);
@@ -503,7 +504,7 @@ public sealed class ComponentSection : UIElement, IFieldOwner
             : [];
         IReadOnlyList<(string Id, string Title)> editors = Shell.EditorsFor(Entity, Component);
         _open.Visibility = editors.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _open.ToolTip = editors.Count == 1 ? $"Open in {editors[0].Title}" : "Open…";
+        _open.ToolTip = editors.Count == 1 ? Shell.OpenText(editors[0].Title) : "Open…";
         JsonObject? prefab = PrefabValue as JsonObject;
         bool added = InPrefab && PrefabValue is null;
         _name.Classes.Set("overridden", added);
@@ -727,7 +728,7 @@ public sealed class ComponentSection : UIElement, IFieldOwner
         IReadOnlyList<(string Id, string Title)> editors = Shell.EditorsFor(entity, component);
         foreach ((string id, string title) in editors)
         {
-            menu.Add($"Open in {title}", () => Shell.OpenEntity(entity, component, id));
+            menu.Add(Shell.OpenText(title), () => Shell.OpenEntity(entity, component, id));
         }
         if (editors.Count > 0)
         {
@@ -976,7 +977,7 @@ public sealed class ImportSettingsSection : UIElement, IFieldOwner
         {
             foreach ((string id, string editorTitle) in inspector.Shell.EditorsFor(entry))
             {
-                Button open = new($"Open in {editorTitle}") { HorizontalAlignment = HorizontalAlignment.Start };
+                Button open = new(Shell.OpenText(editorTitle)) { HorizontalAlignment = HorizontalAlignment.Start };
                 open.Clicked += _ => Shell.OpenAsset(entry, id);
                 _openButtons.Add(open);
                 body.Add(open);
@@ -1454,7 +1455,11 @@ public sealed class FieldEditor : UIElement
                         slider = new Slider
                         {
                             // As wide as the room left, not the theme's fixed width.
-                            Minimum = (float)min, Maximum = (float)max, Step = whole ? 1 : 0, MinWidth = 60, Width = float.NaN,
+                            Minimum = (float)min,
+                            Maximum = (float)max,
+                            Step = whole ? 1 : 0,
+                            MinWidth = 60,
+                            Width = float.NaN,
                             VerticalAlignment = VerticalAlignment.Center,
                         };
                         bool showing = false;
@@ -2152,7 +2157,11 @@ public sealed class FieldEditor : UIElement
     {
         NumberField field = new()
         {
-            Step = step, Minimum = min, Maximum = max, MinWidth = 36, VerticalAlignment = VerticalAlignment.Center,
+            Step = step,
+            Minimum = min,
+            Maximum = max,
+            MinWidth = 36,
+            VerticalAlignment = VerticalAlignment.Center,
         };
         bool showing = true;
         field.GotFocus += (_, _) => showing = false;

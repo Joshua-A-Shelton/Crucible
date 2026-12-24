@@ -359,7 +359,7 @@ internal sealed partial class Shell
     // QuitRequested): with unsaved changes, ask first.
     private void KeepUnsaved()
     {
-        if ((IsDirty || Workspaces.Any(workspace => workspace.Unsaved is not null)) && !_quitConfirmed)
+        if ((IsDirty || Workspaces.Any(workspace => UnsavedOf(workspace) is not null)) && !_quitConfirmed)
         {
             _context.QuitRequested = false;
             RequestQuit();

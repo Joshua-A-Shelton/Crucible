@@ -16,6 +16,7 @@
   <ItemGroup>
     <Compile Include="*.cs" />
     <InternalsVisibleTo Include="Particles.Tests" />
+    <InternalsVisibleTo Include="Particles.Editor.Checks" />
   </ItemGroup>
 
   <ItemGroup>

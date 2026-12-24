@@ -186,6 +186,22 @@ public sealed class SceneView : UIElement
         InvalidateVisual();
     }
 
+    // Extensions' controls for what's selected (ADR 0185), in its corner.
+    private ViewportCorner? _corner;
+
+    internal ViewportCorner Corner
+    {
+        get
+        {
+            if (_corner is null)
+            {
+                _corner = new ViewportCorner();
+                AddChild(_corner);
+            }
+            return _corner;
+        }
+    }
+
     protected override void OnDraw(Canvas canvas)
     {
         if (!_drawn)
@@ -197,6 +213,7 @@ public sealed class SceneView : UIElement
         // 0121) over them; text no longer drawn is let go.
         _textsUsed.Clear();
         ToolCanvas overlay = new(canvas, ToolView, _texts, _textsUsed);
+        _shell.DrawSceneIcons(this, ToolView, overlay);
         _shell.DrawGizmos(this, ToolView, overlay);
         if (_tool is { } tool)
         {
@@ -275,11 +292,22 @@ public sealed class SceneView : UIElement
         _shell.GuardTool(tool, "PointerUp", () => tool.PointerUp(ToolView, release));
     }
 
-    /// <summary>Asks what's drawn at a point; the answer comes once the GPU has drawn it (one request at a time: a newer replaces it).</summary>
     // What's drawn at a point, selected as a click selects it (ToolView.SelectAt).
-    internal void SelectAt(Vector2 at) =>
-        Pick(at, result => _shell.Selection.Selected = _shell.Pickable(result.Hit ? result.Entity : Entity.Null));
+    internal void SelectAt(Vector2 at) => PickEntity(at, entity => _shell.Selection.Selected = _shell.Pickable(entity));
 
+    // The entity at a point: one's icon (ADR 0185), at once, or what's drawn.
+    internal void PickEntity(Vector2 at, Action<Entity> then)
+    {
+        if (_shell.SceneIconAt(this, at) is { IsNull: false } iconed)
+        {
+            _pick = null; // an older click's answer would come after this one's
+            then(iconed);
+            return;
+        }
+        Pick(at, result => then(result.Hit ? result.Entity : Entity.Null));
+    }
+
+    /// <summary>Asks what's drawn at a point; the answer comes once the GPU has drawn it (one request at a time: a newer replaces it).</summary>
     internal void Pick(Vector2 at, Action<PickResult> then)
     {
         if (_surface.Value == 0 || Root is not { } root)
@@ -321,9 +349,9 @@ public sealed class SceneView : UIElement
     // click selects it), or empty space's menu where nothing is.
     private void ShowMenuAt(Vector2 at, Vector2 rootAt)
     {
-        Pick(at, result =>
+        PickEntity(at, entity =>
         {
-            Entity picked = _shell.Pickable(result.Hit ? result.Entity : Entity.Null);
+            Entity picked = _shell.Pickable(entity);
             ContextMenu menu = !picked.IsNull && _shell.HasWorld && _shell.World.IsAlive(picked)
                 ? _shell.EntityMenu(picked)
                 : _shell.EmptyMenu(inHierarchy: false);
@@ -532,4 +560,43 @@ public sealed class SceneView : UIElement
         }
         _lastTick = now;
     }
+}
+
+/// <summary>The controls in a view's corner (ADR 0185): what each extension added, while it's shown. Presses on it aren't the view's.</summary>
+internal sealed class ViewportCorner : UIElement
+{
+    private readonly StackPanel _stack = new() { Spacing = 6 };
+
+    public ViewportCorner()
+    {
+        HorizontalAlignment = HorizontalAlignment.End;
+        VerticalAlignment = VerticalAlignment.Start;
+        Margin = new Thickness(8);
+        AddChild(_stack);
+    }
+
+    /// <summary>What's shown, by who added it.</summary>
+    internal Dictionary<object, UIElement> Shown { get; } = [];
+
+    internal void Show(object owner, UIElement element)
+    {
+        Shown[owner] = element;
+        _stack.Add(element);
+    }
+
+    internal void Remove(object owner)
+    {
+        if (Shown.Remove(owner, out UIElement? element))
+        {
+            _stack.Remove(element);
+        }
+    }
+
+    protected override void OnPointerDown(PointerEvent e) => e.Handled = true;
+
+    protected override void OnPointerMove(PointerEvent e) => e.Handled = true;
+
+    protected override void OnPointerUp(PointerEvent e) => e.Handled = true;
+
+    protected override void OnPointerWheel(PointerEvent e) => e.Handled = true;
 }

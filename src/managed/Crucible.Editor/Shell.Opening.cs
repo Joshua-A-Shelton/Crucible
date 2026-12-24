@@ -91,6 +91,9 @@ internal sealed partial class Shell
     private static string KindOf(AssetEntry asset) =>
         asset.Importer.Length > 0 ? asset.Importer : Path.GetExtension(asset.Path).ToLowerInvariant();
 
+    /// <summary>What opening something in an editor is called: "Open in Map", or a title that says it already ("Edit Particle Effect").</summary>
+    internal static string OpenText(string title) => title.StartsWith("Edit ", StringComparison.Ordinal) ? title : $"Open in {title}";
+
     /// <summary>The editors that open an asset, by ID and title, in the order registered.</summary>
     internal IReadOnlyList<(string Id, string Title)> EditorsFor(AssetEntry asset)
     {
@@ -225,7 +228,7 @@ internal sealed partial class Shell
         IReadOnlyList<(string Id, string Title)> editors = EditorsFor(asset);
         if (editors.Count == 1)
         {
-            menu.Add($"Open in {editors[0].Title}", () => OpenAsset(asset, editors[0].Id));
+            menu.Add(OpenText(editors[0].Title), () => OpenAsset(asset, editors[0].Id));
             return;
         }
         if (editors.Count == 0)

@@ -96,7 +96,7 @@ internal sealed class ShaderWorkspace : Workspace
 
     public override bool KeepOpen() => IsLoaded && base.KeepOpen();
 
-    internal override UnsavedWork? Unsaved => IsDirty ? new(System.IO.Path.GetFileName(Path), Save) : null;
+    protected internal override UnsavedWork? Unsaved => IsDirty ? new(System.IO.Path.GetFileName(Path), Save) : null;
 
     /// <summary>Writes the text to the file as it is (which reimports it). False (and logged) if it can't be written.</summary>
     internal bool Save()

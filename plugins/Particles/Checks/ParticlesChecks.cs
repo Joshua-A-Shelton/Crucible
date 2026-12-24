@@ -1,5 +1,4 @@
 using Crucible.Editor;
-using Crucible.Loop;
 using V = Crucible.Editor.ViewportChecks;
 
 namespace Crucible.Particles.Editor;
@@ -12,62 +11,11 @@ namespace Crucible.Particles.Editor;
 /// on disk starts over with the change, and Stop leaves none. The window is
 /// saved as particle-effects.png. Shipped beside the official plugin.
 /// </summary>
-internal sealed class ParticlesChecks : OfficialPluginChecks
+internal sealed class ParticlesChecks() : ScriptedChecks("check-particle-effects", "ParticlesChecks")
 {
-    private IEnumerator<int>? _script;
-    private int _wait;
-    private int _checks;
-    private int _failures;
-    private string _folder = "";
-
-    public override void Start(Shell shell, FrameContext context)
+    protected override IEnumerable<int> Script(Shell shell)
     {
-        if (!context.GameArguments.TryGetValue("check-particle-effects", out string? folder))
-        {
-            return;
-        }
-        _folder = folder;
-        _script = Script(shell).GetEnumerator();
-        _wait = 3;
-    }
-
-    public override void Run(Shell shell, FrameContext context)
-    {
-        if (_script is null || _wait-- > 0)
-        {
-            return;
-        }
-        try
-        {
-            if (_script.MoveNext())
-            {
-                _wait = _script.Current;
-                return;
-            }
-        }
-        catch (Exception exception)
-        {
-            Check(false, "the script ran", exception.ToString());
-        }
-        _script = null;
-        Console.WriteLine(_failures == 0
-            ? $"ParticlesChecks: all {_checks} checks passed"
-            : $"ParticlesChecks: {_failures} of {_checks} checks failed");
-        context.QuitRequested = true;
-    }
-
-    private IEnumerable<int> Script(Shell shell)
-    {
-        string source = Path.GetDirectoryName(AssetChecks.SourceProjectFile(shell)) ?? "";
-        string copy = Path.Combine(Path.GetFullPath(_folder), "particle-effects-project");
-        if (Directory.Exists(copy))
-        {
-            Directory.Delete(copy, recursive: true);
-        }
-        AssetChecks.CopyProject(source, copy, AssetChecks.IsWarm(shell));
-        shell.OpenProject(Path.Combine(copy, Path.GetFileName(AssetChecks.SourceProjectFile(shell))));
-        shell.OpenScene(Path.Combine(copy, "Assets", "Scenes", "Effects.crscene"));
-        shell.RestoreLayout(null);
+        string copy = OpenCopy(shell, "particle-effects-project");
         yield return 5;
         Check(Alive == 0, "nothing plays while editing", $"{Alive} particles");
 
@@ -81,7 +29,7 @@ internal sealed class ParticlesChecks : OfficialPluginChecks
         Check(shell.IsPlaying && playing.Particles > 1000, "Play makes particles", $"{playing.Particles}");
         Check(playing.Effects > 12, "on entities and by call", $"{playing.Effects} effects");
         Check(playing.Batches > 0, "and the Game panel draws them", $"{playing.Batches} batches");
-        V.Save(shell.Main.Surface, Path.Combine(_folder, "particle-effects.png"));
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-effects.png"));
 
         shell.Pause(true);
         yield return 3;
@@ -108,27 +56,5 @@ internal sealed class ParticlesChecks : OfficialPluginChecks
         shell.Commands.Find("Play.Toggle")!.Execute();
         yield return 5;
         Check(!shell.IsPlaying && Alive == 0 && Api.ParticleStats().Effects == 0, "Stop leaves none", $"{Alive} particles");
-    }
-
-    private static uint Alive => Api.ParticleStats().Particles;
-
-    // Frames until something is so, ten seconds at most.
-    private static IEnumerable<int> Until(Func<bool> so)
-    {
-        long since = Environment.TickCount64;
-        while (!so() && Environment.TickCount64 - since < 10000)
-        {
-            yield return 1;
-        }
-    }
-
-    private void Check(bool passed, string what, string detail = "")
-    {
-        ++_checks;
-        if (!passed)
-        {
-            ++_failures;
-            Console.WriteLine($"ParticlesChecks: FAILED: {what} {detail}");
-        }
     }
 }

@@ -199,6 +199,7 @@ internal sealed partial class Shell
                 continue;
             }
             workspace.Toolbar.Refresh();
+            workspace.ShowUnsaved(UnsavedOf(workspace) is not null);
         }
         foreach (PendingPanel pending in _open.Values.OfType<PendingPanel>().Where(panel => panel.Workspace is not null).ToArray())
         {

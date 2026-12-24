@@ -87,6 +87,9 @@ public sealed class EditorContext
 
     public EditorScene Scene { get; }
 
+    /// <summary>Whether the game is playing in the editor, paused or not.</summary>
+    public bool IsPlaying => _shell.IsPlaying;
+
     public EditorAssets Assets { get; }
 
     /// <summary>The Inspector's custom drawers (ADR 0126).</summary>
@@ -292,7 +295,8 @@ public sealed class EditorScene
     /// <summary>
     /// An editor opening entities with component <typeparamref name="T"/>
     /// (ADR 0120, 0123): the Inspector's Open button on it and "Open in …"
-    /// call <paramref name="open"/> with the entity.
+    /// call <paramref name="open"/> with the entity. A title starting with
+    /// "Edit " is what the menus say, as it is.
     /// </summary>
     public void AddOpener<T>(string id, string title, Action<Entity> open)
     {
@@ -346,6 +350,25 @@ public sealed class EditorScene
     {
         ArgumentNullException.ThrowIfNull(draw);
         _shell.AddGizmo(entity => _shell.HasComponentOf<T>(entity), draw, _context);
+    }
+
+    /// <summary>
+    /// The component's own icon (its <c>[ComponentIcon]</c>) drawn over the
+    /// views where each entity with <typeparamref name="T"/> is (ADR 0185),
+    /// for one with nothing else to see: clicking it selects the entity.
+    /// </summary>
+    public void AddIcon<T>() where T : unmanaged => _shell.AddSceneIcon<T>(_context);
+
+    /// <summary>
+    /// Controls in the corner of the views showing the scene while the
+    /// selected entity has <typeparamref name="T"/> (ADR 0185): Restart and
+    /// Pause for an effect. <paramref name="create"/> makes them, once for
+    /// each view.
+    /// </summary>
+    public void AddViewportControls<T>(Func<Crucible.UI.UIElement> create) where T : unmanaged
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        _shell.AddViewportControls(entity => _shell.HasComponentOf<T>(entity), create, _context);
     }
 
     /// <summary>

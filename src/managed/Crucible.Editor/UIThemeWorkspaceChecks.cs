@@ -490,7 +490,7 @@ internal sealed class UIThemeWorkspaceChecks : GameSystem
         AssetTile? tile = assets.Tiles.FirstOrDefault(each => each.Path == "New UI Theme.crstyle");
         ContextMenu? menu = tile is null ? null : assets.ShowMenu(tile, default);
         string[] titles = menu is null ? [] : [.. menu.Items.OfType<MenuItem>().Select(item => item.Title)];
-        Check(titles.Contains("Open in Edit UI Theme") && titles.Contains("Open in Default App") && titles.Contains("Show in Folder"),
+        Check(titles.Contains("Edit UI Theme") && titles.Contains("Open in Default App") && titles.Contains("Show in Folder"),
             "a theme's menu opens it in the theme editor, in the default app, or in its folder", string.Join(", ", titles));
         menu?.Close();
         AssetTile? folder = assets.Tiles.FirstOrDefault(each => each.IsFolder);

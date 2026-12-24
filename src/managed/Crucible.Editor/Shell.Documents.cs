@@ -219,6 +219,20 @@ internal sealed partial class Shell
     private Workspace? FindDocumentTab(EditorDocument document) =>
         Workspaces.FirstOrDefault(workspace => workspace.Document == document);
 
+    // Extensions' code (ADR 0185): one that fails has nothing to save.
+    private UnsavedWork? UnsavedOf(Workspace workspace)
+    {
+        try
+        {
+            return workspace.Unsaved;
+        }
+        catch (Exception exception)
+        {
+            LogError($"{workspace.Title}: Unsaved failed: {Message(exception)}");
+            return null;
+        }
+    }
+
     // A document's tab marks it while it has unsaved changes.
     internal static void ShowDocumentTitle(Workspace workspace, EditorDocument document) =>
         workspace.ShowUnsaved(document.IsDirty);
@@ -246,7 +260,7 @@ internal sealed partial class Shell
     /// </summary>
     internal bool ConfirmClose(Workspace workspace, Action close)
     {
-        if (workspace.Unsaved is not { } document)
+        if (UnsavedOf(workspace) is not { } document)
         {
             close();
             return true;
@@ -274,7 +288,7 @@ internal sealed partial class Shell
     // Quitting: each workspace document with unsaved changes asks in turn, then the scene.
     private void ConfirmDocuments(Action then)
     {
-        if (Workspaces.FirstOrDefault(workspace => workspace.Unsaved is not null) is { } dirty)
+        if (Workspaces.FirstOrDefault(workspace => UnsavedOf(workspace) is not null) is { } dirty)
         {
             ConfirmClose(dirty, () =>
             {

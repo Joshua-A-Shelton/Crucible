@@ -88,7 +88,15 @@ public sealed class EmitterData
     public int Rows = 1;
     public float FrameRate;
     public bool RandomFrame;
+
+    /// <summary>Hidden in its tab's preview; not in the file.</summary>
+    internal bool Hidden;
+
+    internal EmitterData Clone() => (EmitterData)MemberwiseClone(); // its list and curves never change
 }
+
+/// <summary>Emitters as the runtime has them (ParticlesFile.h).</summary>
+internal sealed record EffectTables(EmitterInfo[] Emitters, EmitterBurst[] Bursts, LifeRow[] Life, byte[] Names);
 
 /// <summary>
 /// Imports an effect (ADR 0185): an authored <c>.crparticles</c> (JSON with
@@ -155,7 +163,7 @@ public sealed class EmitterData
 /// All but Material may be left out, for the values shown (no bursts, and
 /// nothing changing over a life).
 /// </remarks>
-public sealed class ParticlesImporter : Importer<ParticlesImportSettings>
+public sealed partial class ParticlesImporter : Importer<ParticlesImportSettings>
 {
     public static readonly uint Kind = Tag.Of("PART");
     public const uint KindVersion = 1; // as particlesFileVersion
@@ -171,7 +179,7 @@ public sealed class ParticlesImporter : Importer<ParticlesImportSettings>
 
     public override bool IsText => true;
 
-    public override string? Icon => "flame";
+    public override string? Icon => "sparkles";
 
     public override int Version => 1;
 
@@ -181,11 +189,27 @@ public sealed class ParticlesImporter : Importer<ParticlesImportSettings>
 
     public override void Import(ImportContext context, ParticlesImportSettings settings)
     {
+        List<EmitterData> read = Read(context.ReadSource());
+        foreach (EmitterData emitter in read)
+        {
+            context.Reference(emitter.Material);
+        }
+        EffectTables effect = Pack(read);
+        ImportedFileWriter output = context.CreateOutput(Kind, KindVersion);
+        output.Add(Tag.Of("EMIT"), 1, MemoryMarshal.AsBytes(effect.Emitters.AsSpan()));
+        output.Add(Tag.Of("BRST"), 1, MemoryMarshal.AsBytes(effect.Bursts.AsSpan()));
+        output.Add(Tag.Of("LIFE"), 1, MemoryMarshal.AsBytes(effect.Life.AsSpan()));
+        output.Add(Tag.Of("NAME"), 1, effect.Names);
+    }
+
+    /// <summary>What an import writes, and its tab gives the runtime as it's edited: their curves sampled.</summary>
+    internal static EffectTables Pack(IEnumerable<EmitterData> effect)
+    {
         List<EmitterInfo> emitters = [];
         List<EmitterBurst> bursts = [];
         List<LifeRow> life = [];
         List<byte> names = [];
-        foreach (EmitterData emitter in Read(context.ReadSource()))
+        foreach (EmitterData emitter in effect)
         {
             byte[] name = Encoding.UTF8.GetBytes(emitter.Name);
             EmitterInfo info = new()
@@ -246,13 +270,8 @@ public sealed class ParticlesImporter : Importer<ParticlesImportSettings>
                 (sampled.Color[0], sampled.Color[1], sampled.Color[2]) = (color.X, color.Y, color.Z);
                 life.Add(sampled);
             }
-            context.Reference(emitter.Material);
         }
-        ImportedFileWriter output = context.CreateOutput(Kind, KindVersion);
-        output.Add(Tag.Of("EMIT"), 1, MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(emitters)));
-        output.Add(Tag.Of("BRST"), 1, MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(bursts)));
-        output.Add(Tag.Of("LIFE"), 1, MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(life)));
-        output.Add(Tag.Of("NAME"), 1, CollectionsMarshal.AsSpan(names));
+        return new EffectTables([.. emitters], [.. bursts], [.. life], [.. names]);
     }
 
     /// <summary>The emitters from a file's JSON; throws, saying where, if it's wrong.</summary>

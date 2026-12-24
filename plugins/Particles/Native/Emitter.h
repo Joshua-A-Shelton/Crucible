@@ -26,6 +26,8 @@ struct EffectData
 
     // False if the file isn't a sound one of this version.
     bool read(std::span<const uint8_t> bytes);
+    // Whether what's here is.
+    bool isSound() const;
     std::span<const EmitterBurst> burstsOf(size_t emitter) const
     {
         return bursts.span().subspan(emitters[emitter].firstBurst, emitters[emitter].burstCount);
@@ -84,6 +86,11 @@ public:
     // Farthest along `forward` first. Does nothing if they are already.
     void sort(Vector3 forward);
     void clear();
+    // Its settings were `before` and are `now`, `time` into the effect: the
+    // living go on under the new ones, and new ones come as if they'd always
+    // been so. Starts over where the living can't: another space, or none
+    // allowed.
+    void change(const EmitterInfo& before, const EmitterInfo& now, double time);
 
     std::span<const render::ParticleQuad> quads() const
     {

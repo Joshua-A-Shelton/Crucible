@@ -164,6 +164,10 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_STATUS Result<void> resizeOffscreenSurface(Surfa
 // as a prefab instance's parts or a multi-selection, ADR 0149; none for no
 // outline); and picking.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void setSurfaceGrid(SurfaceHandle surface, bool shown);
+// Shows, in place of the picture, how many particles are drawn over each
+// pixel (ADR 0185), from near black for none to pale yellow for 16. Those
+// hidden behind something are counted too.
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void setSurfaceOverdraw(SurfaceHandle surface, bool shown);
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void setSurfaceSelection(SurfaceHandle surface, std::span<const ecs::Entity> entities);
 
 // What was drawn at a pixel: the entity, from the frame that looked.

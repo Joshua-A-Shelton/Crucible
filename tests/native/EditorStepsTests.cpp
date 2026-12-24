@@ -205,7 +205,7 @@ TEST_SUITE("gpu")
                 render::clearSurfaceCamera(surface);
             }
             render::destroySurface(surface);
-            for (const char* step : {"Grid", "Pick", "SelectionOutline"})
+            for (const char* step : {"Grid", "Pick", "Overdraw", "SelectionOutline"})
             {
                 REQUIRE(render::removeStep(0, step));
             }

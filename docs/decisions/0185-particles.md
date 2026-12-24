@@ -2,9 +2,9 @@
 
 **Status:** Accepted (2026-12-23): the owner took D1 to D8 as recommended.
 The names are settled too (`docs/naming.md`), an emitter's settings on
-2026-12-24. Steps 1 to 4 are built ("The baseline", "Particle batches, as
-built", "The plugin's runtime, as built", and "The materials, as built",
-below); the rest isn't.
+2026-12-24. Steps 1 to 5 are built ("The baseline", "Particle batches, as
+built", "The plugin's runtime, as built", "The materials, as built", and "The
+editor, as built", below); the rest isn't.
 
 ## Context
 
@@ -120,7 +120,7 @@ texture. Both APIs run the same path.
 
 ## In the editor
 
-A panel for an effect: its emitters, their settings, curves, and color ramps.
+A tab for an effect: its emitters, their settings, curves, and color ramps.
 **Selecting an entity with one plays it in the viewport** without pressing
 Play, with restart, pause, and a slider for its speed. Curve and ramp fields
 are the editor's own, so plugins can use them too. Shapes and bounds are
@@ -156,7 +156,7 @@ Each is built, tested on Linux and Windows, and tried by the owner.
 3. **The plugin's runtime:** the asset, its importer, simulation, the
    component, and the call.
 4. **Materials:** unlit and toon, soft edges, flipbooks.
-5. **The editor:** the panel, curves, ramps, and playing in the viewport.
+5. **The editor:** the tab, curves, ramps, and playing in the viewport.
 6. **Ribbons.**
 7. **2D.**
 
@@ -364,3 +364,45 @@ and with these, measured as step 3's was: 10,000 particles, in milliseconds.
 - **Telling the renderer to skip the lights for ParticleUnlit gained nothing**
   on either API, so shading models have no way to say so: the driver already
   drops a loop whose result isn't used.
+
+## The editor, as built
+
+Step 5 (2026-12-24): `plugins/Particles/ParticleEffectWorkspace.cs`, on the
+editor's public API alone, and `EffectsEditing.cs` for the scene. The manual's
+`reference/particles.md` says how it's used. The owner chose a tab of its own
+rather than a panel, one graph with every curve, the selected effect playing in
+the scene with a switch for all, an icon where each effect is (first a flame,
+then sparkles, since most effects aren't fire), a gentle fountain for a new
+effect, and both a number and a heat view for its cost.
+
+- **An edit goes into the playing effect.** Living particles take the new
+  curves, forces, and look at once, and keep the start they were born with.
+  Starting over on each step of a drag would show an effect's first moment and
+  nothing else. The plugin takes the emitters from memory, checked as an
+  imported file is (`changeParticles`).
+- **The tab's preview plays an effect of its own,** with an ID made up for it,
+  so that an emitter hidden there is hidden nowhere else.
+- **Effects outside a running game** play in the world being edited
+  (`stepEditedEffects`), on the editor's clock. The game's own effects and
+  numbers are apart, and a game starting takes the world clean.
+- **The cost is an estimate:** each quad's size as seen, corners included, over
+  the view's. What's hidden behind something counts too. **The heat view** is
+  counted by the GPU, in a step of the editor's renderer (`Overdraw`) that a
+  game never has.
+- **Each undo step holds every emitter,** before and after: they're small and
+  few. A drag is one step however long it takes.
+- **The file is written with only what isn't at its default,** as written by
+  hand, and its ID kept.
+- **The four curves' colors** are the best four of the editor's palette told
+  apart by people who don't see all colors. They're close all the same (the
+  nearest pair 7 where 8 is the aim), so the active curve is thicker, with its
+  points, and each has its name beside its color.
+- **General, for any plugin:** `CurveGraph` and `ColorRampEditor`; icons and
+  controls in the Viewport (`AddIcon`, `AddViewportControls`); a workspace's
+  own unsaved work (`Unsaved`).
+
+Two older faults showed up on the way, both fixed. A file saved and imported at
+once was stored as the import of its **old** contents, so going back to those,
+with git say, showed the new ones; tilemaps, chains, and density maps are saved
+that way too. And Ctrl+Z right after scrubbing a number did nothing, because
+the field kept the key.

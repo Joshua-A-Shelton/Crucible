@@ -226,7 +226,7 @@ TEST_SUITE("gpu")
                 (void)frame(scene, surface);
                 CHECK(render::drawStats().visible == 1);
             }
-            for (const char* step : {"Grid", "Pick", "SelectionOutline"})
+            for (const char* step : {"Grid", "Pick", "Overdraw", "SelectionOutline"})
             {
                 REQUIRE(render::removeStep(0, step)); // the schedule outlives the renderer
             }

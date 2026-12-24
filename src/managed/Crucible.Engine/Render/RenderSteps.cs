@@ -29,5 +29,6 @@ public static class RenderSteps
     // The editor's, around them (editor views only).
     public const string Grid = "Grid";
     public const string Pick = "Pick";
+    public const string Overdraw = "Overdraw";
     public const string SelectionOutline = "SelectionOutline";
 }

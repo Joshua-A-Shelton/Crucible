@@ -143,7 +143,7 @@ internal sealed class UIThemeWorkspace : Workspace
 
     public override bool KeepOpen() => IsLoaded && base.KeepOpen();
 
-    internal override UnsavedWork? Unsaved => IsDirty ? new(System.IO.Path.GetFileName(Path), Save) : null;
+    protected internal override UnsavedWork? Unsaved => IsDirty ? new(System.IO.Path.GetFileName(Path), Save) : null;
 
     /// <summary>Writes the text to the file as it is. False (and logged) if it can't be written.</summary>
     internal bool Save()
@@ -311,7 +311,9 @@ internal sealed class UIThemeWorkspace : Workspace
                 }
                 _applied.Add(new Label(overridden ? $"{name}: {value} (overridden)" : $"{name}: {value}")
                 {
-                    Wrap = true, Margin = new Thickness(12, 0, 0, 0), Opacity = overridden ? 0.45f : 1,
+                    Wrap = true,
+                    Margin = new Thickness(12, 0, 0, 0),
+                    Opacity = overridden ? 0.45f : 1,
                 });
             }
         }

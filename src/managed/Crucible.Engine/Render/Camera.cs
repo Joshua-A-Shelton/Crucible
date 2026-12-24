@@ -29,5 +29,5 @@ public partial struct Camera
 /// </summary>
 [System.ComponentModel.Category("Rendering"), System.ComponentModel.Description("How a camera's image is finished: exposure, bloom, tonemapping, grading.")]
 [Serialized]
-[Crucible.Scenes.ComponentIcon("sparkles")]
+[Crucible.Scenes.ComponentIcon("aperture")]
 public partial struct PostProcess;

@@ -37,9 +37,10 @@ particles. Without one, every play is different.
 
 ## An effect: `.crparticles`
 
-A JSON file, edited by hand for now. Only `Material` is needed. Everything
-else is shown here at its default, and a mistake fails the import with a
-message naming the emitter and the setting.
+A JSON file, made and edited in the editor (*Editing effects*, below) or by
+hand. Only `Material` is needed. Everything else is shown here at its default,
+and a mistake fails the import with a message naming the emitter and the
+setting.
 
 ```json
 {
@@ -145,6 +146,54 @@ multiplies. Wind and turbulence are added to that.
 
 Emitters of one effect are drawn as a whole each, sorted among the scene's
 other blended surfaces.
+
+## Editing effects
+
+**Create > Particle Effect** in the Assets panel makes one: a small fountain of
+soft white dots, to change into what you want. It opens in a tab of its own.
+Double-clicking an effect opens it again, and so does **Edit Particle Effect**
+on a `ParticleEffect` component, which makes an effect if there isn't one.
+
+The effect plays in the middle of the tab. Drag to look around it, drag with
+the middle button to move, and scroll to come closer.
+
+- **Emitters**, on the left. Click one to see its settings. Its checkbox hides
+  it in this preview only, to see the others alone.
+- **Settings**, on the right, are the ones in the file. Those written there as
+  a value or a range have two numbers: the same number twice is one value, and
+  a larger second one gives each particle its own between them. Settings that
+  wouldn't change anything, such as a point's radius, aren't shown.
+- **Curves**, along the bottom: size, speed, spin, and opacity over a
+  particle's life, from its birth at the left to its death at the right. They
+  multiply what the particle started with, so 1 leaves it alone. Click a name
+  to edit its curve. Double-click the graph to add a point, drag one to move
+  it, and press Delete to remove it. The checkboxes hide curves that are in
+  the way.
+- **Color**, under them, is the same for its color. Double-click the strip to
+  add a color.
+
+Restart, Pause, and a speed are above, with Frame, which moves the camera to
+where the effect fits. The preview has no Wind, so an effect that uses it moves
+as it would on a still day.
+
+Every change shows at once, in the tab and wherever the effect plays in the
+editor, a game being played included, and nothing starts over. Ctrl+Z and
+Ctrl+Y undo and redo in the tab alone. Ctrl+S saves the file. Until then, only
+this editor has the change, and closing the tab asks.
+
+**What it costs** is above the preview: "142 alive, covers 3.2×" is 142
+particles that would fill the view 3.2 times over. It changes as you move the
+camera, so look from as close as a player will. **Overdraw** shows where: each
+pixel's color is how many particles are drawn over it, from near black for none
+to pale yellow for 16 or more. Whole quads count, corners and those behind
+something too.
+
+**In the scene**, the selected entity's effect plays without pressing Play, and
+so do those of entities under it. An effect that ends plays again shortly.
+Restart, Pause, and a speed are in the Viewport's corner while it's selected,
+and lines show the emitters' shapes and the box its particles are in. **View >
+Play Effects** plays every effect in the scene, selected or not. An effect has
+nothing to click while it isn't playing, so a sparkles icon marks each one.
 
 ## Materials: ParticleUnlit and ParticleToon
 

@@ -51,6 +51,15 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
   `ParticleToon`, for smoke and dust, lit by the scene (ADR 0185). They fade
   where they meet something solid and near the camera, and can blend a
   flipbook's frames or dissolve.
+- Effects are made and edited in the editor: `Create > Particle Effect`, a tab
+  with a preview, curves, and colors, and the selected effect playing in the
+  scene; `View > Play Effects` plays them all (ADR 0185).
+- For editor code: `CurveGraph` and `ColorRampEditor`, controls for a `Curve`
+  and a `ColorRamp`; `EditorScene.AddIcon` and `AddViewportControls`, a
+  component's icon and controls in the Viewport; `EditorContext.IsPlaying`;
+  `Workspace.Unsaved`, a tab's own unsaved work; a `bottomShare` for
+  `Workspace.Arrange`; `PreviewView`'s `ShowsGrid` and `ShowsOverdraw`
+  (ADR 0185).
 - A C++ system can be told when its schedule stops, `SystemDesc`'s `stop`,
   as a C# system's `Stop` is (ADR 0185).
 - `Curve` and `ColorRamp` (`Crucible.Animation`): a number, and a color, that
@@ -79,6 +88,12 @@ UI (ADR 0063, controls together):
 
 ### Fixed
 
+- An asset saved and imported by editor code (`EditorAssets.Reimport`) and
+  then put back as it was, by git say, shows what's in the file again. It kept
+  showing the newer version.
+- Ctrl+Z after scrubbing a number undoes that, rather than nothing.
+- The Assets menu's item for a UI theme or layout reads "Edit UI Theme", not
+  "Open in Edit UI Theme".
 - The editor's Viewport and Game panels, and its previews, show scenes in the
   game's own colors. They were too pale, dark colors most of all: 104 showed
   as 170.

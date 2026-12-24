@@ -68,6 +68,27 @@ public class AssetDatabaseTests
         await Assert.That(File.ReadAllText(Path.Combine(opened.Root, ".gitignore"))).Contains("/Cache/");
     }
 
+    // Saved and imported at once, before any scan, as an editor's tab does:
+    // going back to the old contents gets the old import, not the new one.
+    [Test]
+    public async Task AForcedImportIsOfTheFileAsItIsNow()
+    {
+        using Scratch scratch = new();
+        scratch.Write("hello.txt", "before");
+        AssetDatabase database = scratch.Open();
+        AssetId id = database.Find("hello.txt")!.Id;
+        database.ImportAll();
+        scratch.Write("hello.txt", "after");
+        await Assert.That(database.Import(id, force: true).Outcome).IsEqualTo(ImportOutcome.Imported);
+        await Assert.That(Output(database, id)).IsEqualTo("AFTER");
+        database.Refresh();
+        await Assert.That(Outcome(database, "hello.txt")).IsEqualTo(ImportOutcome.UpToDate);
+        scratch.Write("hello.txt", "before");
+        database.Refresh();
+        await Assert.That(Outcome(database, "hello.txt")).IsEqualTo(ImportOutcome.Imported);
+        await Assert.That(Output(database, id)).IsEqualTo("BEFORE");
+    }
+
     [Test]
     public async Task EveryFileGetsASidecarAndKeepsItsGuid()
     {

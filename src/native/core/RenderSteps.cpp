@@ -1168,7 +1168,7 @@ void addClear(RenderStepContext& context, void*)
 }
 
 // ---------------------------------------------------------------------------
-// The editor's steps (ADR 0067): Grid, Pick, SelectionOutline. They sit in
+// The editor's steps (ADR 0067): Grid, Pick, Overdraw, SelectionOutline. They sit in
 // the scene's schedule and draw only on surfaces that ask, each with its
 // state here, by surface.
 // ---------------------------------------------------------------------------
@@ -1182,6 +1182,7 @@ constexpr uint32_t readbackSize = 1024;
 struct EditorView
 {
     bool grid = false;
+    bool overdraw = false;
     // The outlined entities (ADR 0149): a bit each, by index plus one, and
     // per frame slot the buffer the outline reads them from.
     Vector<uint32_t> selectedBits{MemoryTag::Render};
@@ -1238,6 +1239,11 @@ BlackboardKey entityIdsKey()
 slag::Pipeline* gridPipeline = nullptr;
 slag::Pipeline* pickPipeline = nullptr;
 slag::Pipeline* outlinePipeline = nullptr;
+struct OverdrawPipelines
+{
+    slag::Pipeline* count = nullptr;
+    slag::Pipeline* show = nullptr;
+} overdrawPipelines;
 Vector<Draw> pickDraws{MemoryTag::Render};
 
 void destroyEditorPipeline(slag::GraphicsDevice& device, void* data)
@@ -1464,6 +1470,89 @@ void addPick(RenderStepContext& context, void*)
     editor->pickWanted = false;
 }
 
+Result<void> prepareOverdraw(slag::GraphicsDevice& device, void*)
+{
+    const slag::PixelFormat layers[] = {slag::PixelFormat::R16Float};
+    slag::GraphicsPipelineDesc count{
+        .rasterizer = {.cullMode = slag::CullMode::None}, .colorFormats = layers, .debugName = "Overdraw (count)"};
+    count.blend.targets[0] = {.blendEnable = true,
+                              .srcColorFactor = slag::BlendFactor::One,
+                              .destColorFactor = slag::BlendFactor::One,
+                              .srcAlphaFactor = slag::BlendFactor::One,
+                              .destAlphaFactor = slag::BlendFactor::One};
+    Result<slag::Pipeline*> pipeline = createStepPipeline(device, "overdraw", "overdrawVertex", "overdrawPixel", count);
+    if (!pipeline)
+    {
+        return pipeline.status();
+    }
+    overdrawPipelines.count = pipeline.value();
+    const slag::PixelFormat formats[] = {backbufferFormat};
+    pipeline = createStepPipeline(
+        device, "overdrawHeat", "heatVertex", "heatPixel",
+        {.rasterizer = {.cullMode = slag::CullMode::None}, .colorFormats = formats, .debugName = "Overdraw"});
+    if (!pipeline)
+    {
+        return pipeline.status();
+    }
+    overdrawPipelines.show = pipeline.value();
+    return {};
+}
+
+void releaseOverdraw(slag::GraphicsDevice& device, void*)
+{
+    destroyPipeline(device, &overdrawPipelines.count);
+    destroyPipeline(device, &overdrawPipelines.show);
+}
+
+// Every particle batch's squares again, each adding one, then those counts
+// as colors over the finished image.
+void addOverdraw(RenderStepContext& context, void*)
+{
+    const EditorView* editor = editorView(context.surface);
+    if (editor == nullptr || !editor->overdraw)
+    {
+        return;
+    }
+    const slag::rendergraph::RenderGraphTexture layers =
+        context.graph.createTransientTexture2D({.format = slag::PixelFormat::R16Float,
+                                                .width = context.width,
+                                                .height = context.height,
+                                                .usage = slag::TextureUsage::RenderTarget,
+                                                .debugName = "Overdraw"});
+    const slag::rendergraph::RenderGraphBuffer view = context.buffer(viewKey());
+    const DrawList* draws = &context.draws;
+    context.graph.addPass(
+        "OverdrawCount", slag::CommandQueueType::Graphics,
+        [&](slag::rendergraph::PassBuilder& pass) {
+            pass.use(view, slag::rendergraph::Usage::ConstantBuffer);
+            pass.renderTarget(layers, slag::LoadOp::Clear, slag::StoreOp::Store, {});
+        },
+        [draws, view](slag::rendergraph::PassContext& pass, slag::CommandBuffer* commands) {
+            commands->bindPipeline(overdrawPipelines.count);
+            commands->setConstantBuffer(pass.buffer(view)->gpuAddress(), viewSize());
+            for (const ParticleDraw& particles : draws->particles)
+            {
+                recordParticles(commands, *draws, particles);
+            }
+        });
+    const slag::rendergraph::RenderGraphTexture backbuffer = context.texture(backbufferKey());
+    const uint32_t firstSlot = surfaceDescriptor(context, overdrawDescriptor);
+    slag::GraphicsDevice* device = &context.device;
+    context.graph.addPass(
+        "Overdraw", slag::CommandQueueType::Graphics,
+        [&](slag::rendergraph::PassBuilder& pass) {
+            pass.use(layers, slag::rendergraph::Usage::ShaderRead);
+            pass.renderTarget(backbuffer, slag::LoadOp::Load, slag::StoreOp::Store);
+        },
+        [layers, firstSlot, device](slag::rendergraph::PassContext& pass, slag::CommandBuffer* commands) {
+            const uint32_t slot = firstSlot + pass.frameSlot();
+            device->writeTexture(slot, {.texture = pass.texture(layers)});
+            commands->bindPipeline(overdrawPipelines.show);
+            commands->pushConstants(&slot, sizeof(slot));
+            commands->draw(3, 1);
+        });
+}
+
 Result<void> prepareOutline(slag::GraphicsDevice& device, void*)
 {
     const slag::PixelFormat formats[] = {backbufferFormat};
@@ -1590,11 +1679,19 @@ Result<void> addEditorStepsTo(RenderSchedule& schedule)
     {
         return added;
     }
-    return schedule.insertAfter(steps::tonemap, {.name = steps::selectionOutline,
-                                                 .addPasses = addSelectionOutline,
-                                                 .userData = &outlinePipeline,
-                                                 .prepare = prepareOutline,
-                                                 .release = destroyEditorPipeline});
+    if (Result<void> added = schedule.insertAfter(steps::tonemap, {.name = steps::overdraw,
+                                                                   .addPasses = addOverdraw,
+                                                                   .prepare = prepareOverdraw,
+                                                                   .release = releaseOverdraw});
+        !added)
+    {
+        return added;
+    }
+    return schedule.insertAfter(steps::overdraw, {.name = steps::selectionOutline,
+                                                  .addPasses = addSelectionOutline,
+                                                  .userData = &outlinePipeline,
+                                                  .prepare = prepareOutline,
+                                                  .release = destroyEditorPipeline});
 }
 
 void setSurfaceGrid(SurfaceHandle surface, bool shown)
@@ -1602,6 +1699,14 @@ void setSurfaceGrid(SurfaceHandle surface, bool shown)
     if (EditorView* editor = editorView(surface.value))
     {
         editor->grid = shown;
+    }
+}
+
+void setSurfaceOverdraw(SurfaceHandle surface, bool shown)
+{
+    if (EditorView* editor = editorView(surface.value))
+    {
+        editor->overdraw = shown;
     }
 }
 

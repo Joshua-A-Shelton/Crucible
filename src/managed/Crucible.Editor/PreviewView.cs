@@ -116,6 +116,16 @@ public sealed class PreviewView : UIElement, IDisposable
     /// <summary>The default rig's fill: an ambient light, sky and ground. Change or destroy it.</summary>
     public Entity FillLight { get; private set; }
 
+    /// <summary>Whether the floor's grid is drawn, as the Viewport's is.</summary>
+    public bool ShowsGrid { get; set; }
+
+    /// <summary>
+    /// Shows how many particles are drawn over each pixel in place of the
+    /// picture (ADR 0185): near black for none, then brighter, to pale
+    /// yellow for 16 or more.
+    /// </summary>
+    public bool ShowsOverdraw { get; set; }
+
     /// <summary>What's behind everything (sRGB).</summary>
     public Vector3 BackgroundColor { get; set; } = new(0.05f, 0.05f, 0.06f);
 
@@ -281,7 +291,6 @@ public sealed class PreviewView : UIElement, IDisposable
                 _shell.Log("The preview's image can't be drawn");
                 return;
             }
-            Crucible.Render.Api.SetSurfaceGrid(_surface, false);
         }
         else if (Crucible.Render.Api.ResizeOffscreenSurface(_surface, width, height) < 0)
         {
@@ -291,6 +300,8 @@ public sealed class PreviewView : UIElement, IDisposable
             ? new Camera { Projection = CameraProjection.Orthographic, OrthographicHeight = ViewHeight, NearPlane = 0.1f, FarPlane = 1000 }
             : Camera.Camera;
         Crucible.Render.Api.SetSurfaceCamera(_surface, Camera.Position, Camera.Rotation, camera);
+        Crucible.Render.Api.SetSurfaceGrid(_surface, ShowsGrid);
+        Crucible.Render.Api.SetSurfaceOverdraw(_surface, ShowsOverdraw);
         Status rendered = Crucible.Render.Api.RenderFrame(_surface, world.Handle, _lastRun, BackgroundColor.X, BackgroundColor.Y, BackgroundColor.Z, 1);
         // What changes from now on is newer than this draw, as the frame
         // loop advances the scene's world after each system.

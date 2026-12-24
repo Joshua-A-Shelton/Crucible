@@ -12,6 +12,7 @@
 #include <crucible/Jobs.h>
 #include <crucible/Platform.h>
 #include <crucible/Render.h>
+#include <crucible/RenderCommands.h>
 #include <crucible/Transform.h>
 #include <crucible/Wind.h>
 
@@ -628,6 +629,154 @@ TEST_CASE("Effects hold while the game is paused and end when it stops")
     CHECK(game.alive() == 25);
 }
 
+TEST_CASE("The editor plays effects where no game runs")
+{
+    Plugin plugin;
+    const assets::AssetId fire = test::idOf(60), hit = test::idOf(61);
+    test::library[60] = effectFile({steady()});
+    test::library[61] = effectFile({puff()}, {{0, 10}});
+    Game game;
+    const ecs::Entity torch = game.entity(fire, true), unlit = game.entity(fire, false);
+    auto edit = [&](std::span<const ecs::Entity> playing, bool all, float seconds) {
+        stepEditedEffects(game.world(), playing, all, seconds);
+    };
+    auto alive = [&] {
+        return effectCost(game.world(), {}, {0, 0, -10}, {0, 0, 0, 1}, {1, 1}).particles;
+    };
+
+    // Only what's named, whatever its playOnStart; or everything.
+    edit({}, false, 0.5f);
+    CHECK(alive() == 0);
+    edit(std::span(&unlit, 1), false, 0.5f);
+    CHECK(alive() == 50);
+    edit({}, true, 0.25f);
+    CHECK(alive() == 100);
+    edit(std::span(&torch, 1), false, 0.25f);
+    CHECK(alive() == 50); // the other's went at once
+    edit(std::span(&torch, 1), false, 0);
+    CHECK(alive() == 50); // held
+    restartEditedEffects(game.world());
+    CHECK(alive() == 0);
+    edit(std::span(&torch, 1), false, 0.25f);
+    CHECK(alive() == 25);
+    CHECK(particleStats().effects == 0); // the game's
+
+    // One that ends plays again, half a second later.
+    ecs::get<ParticleEffect>(game.world(), torch)->effect = hit;
+    edit(std::span(&torch, 1), false, 0.1f);
+    CHECK(alive() == 10);
+    int ends = 0;
+    uint32_t before = 10;
+    for (int frame = 0; frame < 40; ++frame)
+    {
+        edit(std::span(&torch, 1), false, 0.1f);
+        const uint32_t now = alive();
+        ends += before != 0 && now == 0 ? 1 : 0;
+        before = now;
+    }
+    CHECK(ends >= 3);
+
+    // A game starting there starts from nothing, and the editor leaves it be.
+    edit({}, true, 0.5f);
+    ecs::get<ParticleEffect>(game.world(), torch)->effect = fire;
+    game.step(0.25);
+    CHECK(game.alive() == 25);
+    edit({}, true, 0.5f);
+    CHECK(game.alive() == 25);
+}
+
+TEST_CASE("An effect changes as it plays")
+{
+    Plugin plugin;
+    const assets::AssetId fire = test::idOf(60);
+    EmitterInfo info = steady();
+    info.lifetime[0] = info.lifetime[1] = 10;
+    test::library[60] = effectFile({info});
+    Game game;
+    const ecs::Entity torch = game.entity(fire, true);
+    auto edit = [&](float seconds) {
+        stepEditedEffects(game.world(), std::span(&torch, 1), false, seconds);
+    };
+    auto alive = [&] {
+        return effectCost(game.world(), {}, {0, 0, -10}, {0, 0, 0, 1}, {1, 1}).particles;
+    };
+    auto change = [&](const std::vector<EmitterInfo>& emitters) {
+        const std::vector<LifeRow> life(emitters.size() * lifeRows, LifeRow{1, 1, 1, 1, {1, 1, 1}, 0});
+        return changeParticles(fire, emitters, {}, life);
+    };
+    edit(0.5f);
+    CHECK(alive() == 50);
+
+    // Fewer from now on, and those there go on.
+    info.rate = 10;
+    CHECK(change({info}));
+    CHECK(alive() == 50);
+    edit(0.25f);
+    CHECK(alive() == 53);
+    info.rate = 100;
+    CHECK(change({info}));
+    edit(0.125f);
+    CHECK(alive() == 66);
+
+    // An emitter more, and one less.
+    CHECK(change({info, info}));
+    edit(0.125f);
+    CHECK(alive() == 90);
+    CHECK(change({info}));
+    CHECK(alive() == 78);
+
+    // Hidden, or in another space, they start over.
+    info.maxParticles = 0;
+    CHECK(change({info}));
+    CHECK(alive() == 0);
+    edit(0.25f);
+    CHECK(alive() == 0);
+    info.maxParticles = 1000;
+    CHECK(change({info}));
+    edit(0.25f);
+    CHECK(alive() == 25);
+    info.space = info.space == EmitterSpace::World ? EmitterSpace::Local : EmitterSpace::World;
+    CHECK(change({info}));
+    CHECK(alive() == 0);
+
+    // Not sound: as it was.
+    EmitterInfo unsound = info;
+    unsound.lifetime[0] = 0;
+    CHECK_FALSE(change({unsound}));
+    edit(0.25f);
+    CHECK(alive() == 25);
+
+    // The imported one again.
+    CHECK(reloadParticles(fire));
+    edit(0.5f);
+    CHECK(alive() == 50);
+}
+
+TEST_CASE("What an effect covers is told from where it's seen")
+{
+    Plugin plugin;
+    EmitterInfo still = puff();
+    still.lifetime[0] = still.lifetime[1] = 100;
+    still.shape = EmitterShape::Sphere;
+    still.radius = 0;
+    still.speed[0] = still.speed[1] = 0;
+    still.size[0] = still.size[1] = 1;
+    test::library[60] = effectFile({still}, {{0, 10}});
+    Game game;
+    const ecs::Entity torch = game.entity(test::idOf(60), true);
+    stepEditedEffects(game.world(), std::span(&torch, 1), false, 0.1f);
+    stepEditedEffects(game.world(), std::span(&torch, 1), false, 0);
+    auto coverage = [&](Vector3 camera, Vector2 slopes) {
+        return effectCost(game.world(), {}, camera, {0, 0, 0, 1}, slopes).coverage;
+    };
+    // Ten squares a meter wide, 10 m away, in a view 20 m by 10 m there.
+    CHECK(coverage({0, 0, -10}, {1, 0.5f}) == doctest::Approx(10.0 / 200).epsilon(0.01));
+    CHECK(coverage({0, 0, -5}, {1, 0.5f}) == doctest::Approx(10.0 / 50).epsilon(0.01));
+    CHECK(coverage({0, 0, -0.1f}, {1, 0.5f}) == doctest::Approx(10).epsilon(0.01));       // the whole view, ten times
+    CHECK(coverage({10, 0, -10}, {1, 0.5f}) == doctest::Approx(5.0 / 200).epsilon(0.01)); // half out of it
+    CHECK(coverage({0, 0, 10}, {1, 0.5f}) == 0);                                          // behind
+}
+
 TEST_CASE("An effect's particles go with its world")
 {
     Plugin plugin;
@@ -735,6 +884,26 @@ TEST_SUITE("gpu")
                 CHECK(particleStats().batches == 1);
                 game.entity(test::idOf(60), true, {4, 0, 0});
                 CHECK(lit().second > 60);
+
+                // The editor's heat view: near black for none, brighter for more.
+                REQUIRE(render::addEditorSteps(0));
+                render::setSurfaceOverdraw(surface.value(), true);
+                game.scene.render(surface.value());
+                const std::vector<uint8_t> heat = test::readPixels(surface.value(), width, height);
+                int dark = 0, bright = 0;
+                for (uint32_t at = 0; at < width * height; ++at)
+                {
+                    const int most = std::max({heat[at * 4], heat[at * 4 + 1], heat[at * 4 + 2]});
+                    dark += most < 40 ? 1 : 0;
+                    bright += most > 150 ? 1 : 0;
+                }
+                CHECK(dark > static_cast<int>(width * height) / 2);
+                CHECK(bright > 60);
+                render::setSurfaceOverdraw(surface.value(), false);
+                for (const char* step : {"Grid", "Pick", "Overdraw", "SelectionOutline"})
+                {
+                    REQUIRE(render::removeStep(0, step));
+                }
                 stopEffect(left, true);
                 const auto [gone, stays] = lit();
                 CHECK(gone == 0);

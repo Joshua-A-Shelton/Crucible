@@ -1875,5 +1875,6 @@ built and measured (2026-12-23). Step 2, particle batches in the renderer
 (`crucible/ParticleBatches.h`), with `softEdge` and surfaces that add light,
 built (2026-12-23). Step 3, the Particles plugin's runtime: `.crparticles`,
 `ParticleEffect`, and `Effects.Play`, built (2026-12-24). Step 4, its
-materials, `ParticleUnlit` and `ParticleToon`, built (2026-12-24). Pathfinding
-follows (`docs/open-items.md`).
+materials, `ParticleUnlit` and `ParticleToon`, built (2026-12-24). Step 5, the
+editor: an effect's tab, and effects playing in the scene, built (2026-12-24).
+Pathfinding follows (`docs/open-items.md`).
