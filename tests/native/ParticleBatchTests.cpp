@@ -420,6 +420,96 @@ TEST_SUITE("gpu")
         });
     }
 
+    TEST_CASE("A strip runs from its tail to where it grows")
+    {
+        Looks looks;
+        const uint8_t uvs = looks.add({.show = 1}), ages = looks.add({.show = 3}), normals = looks.add({.show = 4}),
+                      ups = looks.add({.show = 5});
+        onEveryBackend([&](render::SurfaceHandle surface) {
+            TestSource source;
+            const render::MaterialHandle uv = looks.acquire(uvs), age = looks.acquire(ages),
+                                         normal = looks.acquire(normals), up = looks.acquire(ups);
+            // To the right, 4 m long and 2 m wide, narrowing to its tail.
+            auto shown = [&](render::MaterialHandle material, ParticleFacing facing, Vector3 across,
+                             Quaternion turned = upright) {
+                source.batches.clear();
+                std::vector<ParticleQuad> points;
+                for (int i = 0; i <= 4; ++i)
+                {
+                    const float share = static_cast<float>(i) / 4;
+                    points.push_back(render::particleStripPoint({.position = {share * 4 - 2, 0, 0},
+                                                                 .along = {1, 0, 0},
+                                                                 .across = across,
+                                                                 .width = share * 2,
+                                                                 .texture = share,
+                                                                 .age = 1 - share,
+                                                                 .random = 0.5f},
+                                                                facing));
+                }
+                source.add(material, points, {}, facing).batch.strip = true;
+                test::Scene scene;
+                addCamera(scene, rotate(Vector3{0, 0, -10}, turned), turned, true);
+                return draw(scene, surface);
+            };
+            auto near = [](Vector3 a, Vector3 b, float within) {
+                CAPTURE(a.x);
+                CAPTURE(a.y);
+                CAPTURE(a.z);
+                CHECK(length(a - b) < within);
+            };
+            auto twice = [](Bgra pixel) { // what the material halved
+                return Vector3{linearOf(pixel.r), linearOf(pixel.g), linearOf(pixel.b)} * 2;
+            };
+            auto direction = [](Bgra pixel) {
+                auto back = [](uint8_t byte) {
+                    return (linearOf(byte) + 0.04f - 0.35f) * 4;
+                };
+                return Vector3{back(pixel.r), back(pixel.g), back(pixel.b)};
+            };
+            for (const ParticleFacing facing : {ParticleFacing::Camera, ParticleFacing::Flat})
+            {
+                CAPTURE(static_cast<int>(facing));
+                const Vector3 across = facing == ParticleFacing::Flat ? Vector3{0, 1, 0} : Vector3{};
+                const Picture picture = shown(uv, facing, across);
+                // The texture's right edge where it grows, its top above.
+                near(twice(picture.at({1, 0.6f, 0})), {0.75f, 0.1f, 0}, 0.12f);
+                near(twice(picture.at({1, -0.6f, 0})), {0.75f, 0.9f, 0}, 0.12f);
+                near(twice(picture.at({0, 0, 0})), {0.5f, 0.5f, 0}, 0.12f);
+                // As wide as each point says, and between them.
+                CHECK(picture.at({1.5f, 0.8f, 0}).r > 60);
+                CHECK(picture.at({-1, 0.35f, 0}).g < 20);
+                CHECK(picture.at({2.2f, 0, 0}).r < 20);
+                CHECK(picture.at({-2.2f, 0, 0}).g < 20);
+                near(twice(shown(age, facing, across).at({1, 0, 0})), {0.25f, 0.5f, 0}, 0.12f);
+                near(direction(shown(normal, facing, across).at({1, 0, 0})), {0, 0, -1}, 0.2f);
+                near(direction(shown(up, facing, across).at({1, 0, 0})), {0, 1, 0}, 0.2f);
+            }
+            // Lying flat: from above and below it's whole, from the side nothing.
+            const Quaternion above = Quaternion::fromAxisAngle({1, 0, 0}, 1.5707963f),
+                             below = Quaternion::fromAxisAngle({1, 0, 0}, -1.5707963f);
+            CHECK(litPixels(shown(uv, ParticleFacing::Flat, {0, 0, 1})) < 200);
+            const int whole = litPixels(shown(uv, ParticleFacing::Camera, {}));
+            CHECK(whole > 500);
+            for (const Quaternion& from : {above, below})
+            {
+                CHECK(litPixels(shown(uv, ParticleFacing::Flat, {0, 0, 1}, from)) ==
+                      doctest::Approx(whole).epsilon(0.05));
+                CHECK(litPixels(shown(uv, ParticleFacing::Camera, {}, from)) == doctest::Approx(whole).epsilon(0.05));
+                const float side = dot(rotate(Vector3{0, 0, -1}, from), Vector3{0, 1, 0});
+                near(direction(shown(normal, ParticleFacing::Flat, {0, 0, 1}, from).at({1, 0, 0})), {0, side, 0}, 0.2f);
+            }
+            // One point is no strip.
+            source.batches[0].quads.resize(1);
+            test::Scene scene;
+            addCamera(scene);
+            CHECK(litPixels(draw(scene, surface)) == 0);
+            for (render::MaterialHandle material : {uv, age, normal, up})
+            {
+                render::releaseMaterial(material);
+            }
+        });
+    }
+
     TEST_CASE("A particle tells its material its color and frame and age")
     {
         Looks looks;

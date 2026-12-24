@@ -147,7 +147,7 @@ void recordParticles(slag::CommandBuffer* commands, const DrawList& draws, const
     constants.materials = materialBufferDescriptor;
     constants.material = particles.material;
     constants.data = {static_cast<float>(particles.columns), static_cast<float>(particles.rows),
-                      static_cast<float>(particles.facing), 0};
+                      static_cast<float>(particles.facing), particles.strip ? 1.0f : 0.0f};
     commands->pushConstants(&constants, sizeof(constants));
     // Six vertices each rather than instances of four: hardware fills its
     // vertex batches badly with instances that small.

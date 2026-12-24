@@ -17,7 +17,8 @@ namespace Crucible.Particles.Editor;
 /// emitters, settings, curves, and colors are changed with the pointer, each
 /// change shown at once and one undo step; Ctrl+S saves it, and closing it
 /// unsaved asks. In the scene the selected effect plays, found by its icon,
-/// with its controls in the Viewport's corner, and Play Effects plays all.
+/// with its controls in the Viewport's corner, and Play Effects plays all. A
+/// selected ribbon shows its sample, and in Play its entity's path.
 /// The windows are saved as particle-editor-*.png.
 /// </summary>
 internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-editor", "ParticleEditorChecks")
@@ -389,6 +390,54 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
         yield return 3;
         Check(AliveInScene(shell) == 0, "until it's off", $"{AliveInScene(shell)}");
 
+        // A ribbon: its sample while it's selected, changing with its settings.
+        Entity blade = editing.Editor.Scene.Create("Blade", Entity.Null);
+        shell.World.Set(blade, new Crucible.Scenes.LocalTransform { Position = new Vector3(0, 3, 0), Rotation = Quaternion.Identity, Scale = Vector3.One });
+        editing.Editor.Scene.Add(blade, new Ribbon(), "Add Ribbon");
+        shell.Selection.Selected = Entity.Null;
+        view.Camera.Pivot = new Vector3(0, 3, 0);
+        yield return 5;
+        (byte[] Pixels, int Width, int Height) without = V.ReadView(view);
+        shell.Selection.Selected = blade;
+        yield return 5;
+        int small = Changed(without, V.ReadView(view));
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-ribbon.png"));
+        shell.World.Set(blade, new Ribbon { Duration = 0.6f, Width = 0.6f, EndWidth = 0.6f, Color = new Vector4(1, 0.2f, 0.05f, 1), EndColor = new Vector4(0.1f, 0.1f, 1, 0.2f) });
+        yield return 3;
+        int large = Changed(without, V.ReadView(view));
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-ribbon-wide.png"));
+        Check(small > 100 && large > small * 2, "a selected ribbon shows a sample, which its settings change", $"{small}, then {large} pixels");
+        shell.Selection.Selected = Entity.Null;
+        yield return 5;
+        Check(Changed(without, V.ReadView(view)) == 0, "gone when it isn't selected", $"{Changed(without, V.ReadView(view))} pixels");
+
+        // In Play, the path it takes: around a circle, most of it still there.
+        shell.Commands.Find("Play.Toggle")!.Execute();
+        yield return 5;
+        World playing = shell.World;
+        Render.SurfaceHandle game = shell.Main.DockSpace.Panels.OfType<GamePanel>().Single().View.Surface;
+        Entity swung = SceneIds.Of(playing).Entities.First(one => playing.Has(one, Components.Of<Ribbon>()));
+        long since = Environment.TickCount64;
+        while (Environment.TickCount64 - since < 1500)
+        {
+            float angle = (Environment.TickCount64 - since) * 0.008f;
+            playing.Set(swung, playing.Read<Crucible.Scenes.LocalTransform>(swung) with { Position = new Vector3(MathF.Cos(angle) * 1.5f, 3 + MathF.Sin(angle) * 1.5f, 0) });
+            yield return 0;
+        }
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-ribbon-play.png"));
+        shell.Pause(true); // so nothing else changes
+        yield return 3;
+        (byte[] Pixels, int Width, int Height) swinging = V.ReadView(game);
+        yield return 3;
+        int drift = Changed(V.ReadView(game), swinging);
+        Ribbons.Clear(playing, swung);
+        yield return 3;
+        int swept = Changed(V.ReadView(game), swinging);
+        Check(drift == 0 && swept > 300, "in Play it's left along the way it went, held by Pause, until it's cleared", $"{drift}, then {swept} pixels");
+        shell.Pause(false);
+        shell.Commands.Find("Play.Toggle")!.Execute();
+        yield return 5;
+
         // A new effect, from an entity without one: a fountain, in its tab.
         editing.CreateEntity(Entity.Null);
         Entity made = shell.Selection.Selected;
@@ -403,6 +452,16 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
         Check(opened is { ProblemText: "", HasUnsavedChanges: false } && AliveIn(opened) > 20 && opened.Title == "New Particle Effect.crparticles",
             "an entity's Edit Particle Effect makes it one, and opens it", $"{opened?.Title} {opened?.ProblemText}");
         V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-new.png"));
+    }
+
+    private static int Changed((byte[] Pixels, int Width, int Height) before, (byte[] Pixels, int Width, int Height) after)
+    {
+        int changed = 0;
+        for (int i = 0; i + 3 < Math.Min(before.Pixels.Length, after.Pixels.Length); i += 4)
+        {
+            changed += Math.Abs(before.Pixels[i] - after.Pixels[i]) + Math.Abs(before.Pixels[i + 1] - after.Pixels[i + 1]) + Math.Abs(before.Pixels[i + 2] - after.Pixels[i + 2]) > 24 ? 1 : 0;
+        }
+        return changed;
     }
 
     // Whatever plays in the scene.

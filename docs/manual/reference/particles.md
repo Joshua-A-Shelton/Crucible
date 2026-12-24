@@ -1,7 +1,8 @@
 # Particles components
 
-The **Particles** official plugin's component, the effects it plays, and
-playing them from code: fire, smoke, sparks, magic, rain. A project turns
+The **Particles** official plugin's components: `ParticleEffect`, with the
+effects it plays and playing them from code (fire, smoke, sparks, magic,
+rain), and `Ribbon`, a trail behind something that moves. A project turns
 the plugin on in Project Settings, or with `"Official": ["Particles"]` in
 its `.crproject`.
 
@@ -328,6 +329,105 @@ Call these from systems, not from their jobs. Effects that entities in a
 scene name are loaded with the scene. One that only code names begins
 loading the first time it's played, and appears a moment late that once.
 
+## Ribbon
+
+A trail through where an entity has been: a sword's swing, a missile, a
+dash. Add it to something that moves, or to an empty entity under it: at a
+sword's tip, under the bone attachment that holds the sword. It isn't made of
+particles and needs no effect; its settings are its own.
+
+While the game plays, the ribbon remembers where its entity was, and draws a
+strip through those places. Each part of it lasts `Duration` seconds of the
+game's time and then goes, so the trail's length is how far the entity moved
+in that time: a fast swing leaves a long one, and one that stops has none left
+soon after. The strip is **curved between the places**, not straight, so a
+swing is round even where the game shows few frames of it.
+
+**`Width`, `EndWidth`, `Color`, and `EndColor`** are at the entity and at the
+tail, and it changes evenly between them as each part grows old. `Color`'s
+alpha is its opacity.
+
+**`Facing`** is how its width lies:
+
+| `Facing` | Its width | For |
+|---|---|---|
+| `Camera` | Turned to the camera, so it's as wide from anywhere | Missiles, magic, light |
+| `AxisX`, `AxisY`, `AxisZ` | Along that axis of the entity, turning with it | A blade: the axis that runs along it, with `Width` its length and the entity halfway up it |
+
+Seen from its edge, a ribbon along an axis is a thin line, as a sheet of paper
+is.
+
+**Its material** is a particle material, ParticleUnlit or ParticleToon
+(above), or your own. Without a texture it's soft along both sides.
+`dissolve` eats it away as its opacity falls, where the texture is thinnest
+first.
+
+**A texture lies sideways** along it: its left edge at the tail, its right
+edge at the entity, and its top on the left of the way it moves (for one
+along an axis, on that axis' side). `TextureLength` says how much of the trail
+it covers:
+
+- **0** stretches it once over the whole trail, and it moves with the entity.
+  A painted slash wants this.
+- **Above 0** it repeats every so many meters, and each repeat stays where it
+  was laid, as a tire's mark does. The texture must meet itself at its left
+  and right edges.
+
+**`Emitting`** is whether it leaves a trail now. Turn it off and what's there
+fades; turn it on and it begins where the entity is:
+
+```csharp
+world.Get<Ribbon>(blade).Emitting = false;
+```
+
+**`Window` ties it to an animation**, with no code. Choose one of the
+windows marked in the model's animations (*Animation components*, *Events and
+windows*), and the ribbon leaves a trail only while the nearest `Animator`, on
+its entity or above it, has that window open. It begins and ends where the
+entity was at the very moment the window opened and closed, though that falls
+between frames. A `Hitbox` can name the same window, so the trail is there
+exactly while the sword can hit.
+
+| `Emitting` | `Window` | Leaves a trail |
+|---|---|---|
+| On | None | Always |
+| On | `Swing` | While `Swing` is open |
+| Off | Any | Never |
+
+**Moving an entity somewhere else at once** would draw a streak across the
+whole way. Clear the trail when you do:
+
+```csharp
+Ribbons.Clear(world, player);
+```
+
+When the entity is destroyed, or loses the component, its trail finishes
+fading.
+
+**In the editor** nothing moves, so while its entity is selected a ribbon
+shows a **sample**: a gentle curve behind the entity, as long as moving at 5
+meters a second would leave. Its colors, widths, and texture are as they'll be
+in the game. The path isn't.
+
+<!-- reference: Crucible.Particles.Ribbon -->
+**`Crucible.Particles.Ribbon`** · Rendering · from `Particles`
+
+> Leaves a trail where its entity has been: sword swings, missiles, dashes.
+
+| Property | Inspector | Type | Default | Notes |
+|---|---|---|---|---|
+| `Material` | Material | asset (.crmat) | `9a871c1e-0185-4000-8000-000000000002` | What it's drawn with; one that particles can use |
+| `Duration` | Duration | float | `0.3` | How long each part of the trail lasts, in seconds |
+| `Width` | Width | float | `0.2` | At the entity, in meters |
+| `EndWidth` | End Width | float | `0` | At the tail, in meters |
+| `Color` | Color | colour (RGBA) | `[1,1,1,1]` | At the entity, with its opacity |
+| `EndColor` | End Color | colour (RGBA) | `[1,1,1,0]` | At the tail, with its opacity |
+| `Facing` | Facing | enum: Camera, AxisX, AxisY, AxisZ | `Camera` | Turned to the camera, or its width along one of the entity's own axes |
+| `TextureLength` | Texture Length | float | `0` | Meters of trail to each repeat of the texture; 0 stretches it once over the whole trail |
+| `Emitting` | Emitting | bool | `true` | Whether it leaves a trail now; off, what's there fades |
+| `Window` | Window | uint | `0` | an animation window's name; The animation window it leaves a trail in; none: whenever emitting |
+<!-- /reference -->
+
 ## What particles cost
 
 Moving them is cheap: 10,000 take the main thread 0.1 to 0.3 ms on a
@@ -340,5 +440,8 @@ the camera can cost more than a storm of rain.
   cost twenty times what one strong one does.
 - **Keep them small in the picture.** A quad's empty corners cost as much as
   its middle, so fill the texture to its edges.
+- **Ribbons are cheap:** 1,000 moving at once take the main thread about a
+  quarter of a millisecond. Each is a draw call, and the screen it covers costs
+  as particles do.
 - **Prefer more particles in one emitter** to more effects: an emitter is a
   job and a draw call, however many particles it has.

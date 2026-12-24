@@ -21,6 +21,7 @@ internal sealed class EffectsEditing(EditorContext editor)
     private readonly List<ParticleEffectWorkspace> _tabs = [];
     private readonly Dictionary<AssetId, List<EmitterData>?> _read = []; // effects without a tab, for their shapes
     private readonly List<Entity> _playing = [];
+    private readonly List<Entity> _ribbons = []; // shown as samples
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly List<EffectControls> _controls = []; // one for each view that showed them
     private World? _world;
@@ -55,7 +56,9 @@ internal sealed class EffectsEditing(EditorContext editor)
             if (_world is { } left && !left.Handle.IsNull)
             {
                 Api.StepEditedEffects(left.Handle, [], false, 0);
+                Api.ShowRibbonSamples(left.Handle, []);
             }
+            _ribbons.Clear();
             (_world, _plays) = (world, false);
         }
         if (world is null)
@@ -69,9 +72,15 @@ internal sealed class EffectsEditing(EditorContext editor)
             (IsPaused, Speed) = (false, 1);
         }
         _playing.Clear();
+        bool sampled = _ribbons.Count > 0;
+        _ribbons.Clear();
         foreach (Entity entity in editor.Selection.All)
         {
             Find(world, entity);
+        }
+        if (sampled || _ribbons.Count > 0)
+        {
+            Api.ShowRibbonSamples(world.Handle, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_ribbons));
         }
         if (_playing.Count == 0 && !PlaysAll && !_plays)
         {
@@ -81,7 +90,7 @@ internal sealed class EffectsEditing(EditorContext editor)
         _plays = _playing.Count > 0 || PlaysAll;
     }
 
-    // An entity's effect, and those under it.
+    // An entity's effect and ribbon, and those under it.
     private void Find(World world, Entity entity)
     {
         if (!world.IsAlive(entity))
@@ -91,6 +100,10 @@ internal sealed class EffectsEditing(EditorContext editor)
         if (world.Has(entity, Components.Of<ParticleEffect>()))
         {
             _playing.Add(entity);
+        }
+        if (world.Has(entity, Components.Of<Ribbon>()))
+        {
+            _ribbons.Add(entity);
         }
         Entity[] children = new Entity[world.ChildrenOf(entity, [])];
         world.ChildrenOf(entity, children);

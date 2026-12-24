@@ -102,9 +102,38 @@ Particles receive shadows and cast none.
 
 ### Ribbons
 
-A trail behind a sword, a missile, a dash: a strip of quads through where
-something has been, widths and colors over its length. It's drawn by the same
-batches, with a strip's corners in place of quads.
+A trail behind a sword, a missile, a dash: a strip through where something
+has been. It's drawn by the same batches, with a strip's corners in place of
+quads, and with the same materials. Settled by the owner (2026-12-24):
+
+- **One component, `Ribbon`**, its settings its own fields: no asset, no
+  curves. `Width` and `Color` are at the entity, `EndWidth` and `EndColor` at
+  the tail.
+- **As long as `Duration` says**, in the game's time: each part goes that long
+  after it was laid. There's no longest length.
+- **Always smoothed**: a curve through where the entity was seen, so a swing
+  is round at any frame rate.
+- **`Facing`**: turned to the camera, or with its width along one of the
+  entity's own axes, as a blade's is.
+- **A texture lies sideways**: its left edge at the tail, its right edge at
+  the entity. It's stretched once over the whole trail, or with
+  `TextureLength` repeats every so many meters. Repeats stay where they were
+  laid, rather than sliding through the world with the entity.
+- **`Emitting` and `Window`**: on without a window, always; with one, only
+  while the nearest `Animator` at or above it has that window open, from and
+  to the moment it does, whatever the frame rate. When it stops, what's there
+  fades.
+- **`Ribbons.Clear(world, entity)`** takes the trail away at once, for
+  teleports.
+- Its entity gone, a trail finishes fading, as particles do.
+- **In the editor**, a selected ribbon shows a sample: a gentle curve away
+  behind it, as long as moving at 5 m/s would leave.
+- A new one shows at once: `ParticleUnlit`, 0.3 s, 0.2 m narrowing to
+  nothing, white fading out. There's no Create menu entry: it's added to
+  something that moves.
+- **Games without ribbons pay nothing for them**, and ribbons without a
+  window nothing for windows: the frame's animation events are asked for only
+  if some ribbon has one.
 
 ### 2D
 
@@ -439,3 +468,51 @@ once was stored as the import of its **old** contents, so going back to those,
 with git say, showed the new ones; tilemaps, chains, and density maps are saved
 that way too. And Ctrl+Z right after scrubbing a number did nothing, because
 the field kept the key.
+
+## Ribbons, as built
+
+Step 6 (2026-12-24): `Trail.cpp` in `plugins/Particles/Native` (a trail's
+places and its strips), `Ribbons.cpp` (the entities), and `stripVertex` in
+`material.slang`.
+
+- **A strip's point is the quad's 32 bytes** in the same buffer
+  (`particleStripPoint()`, `ParticleBatch::strip`): its width, and where
+  across the texture, in place of a size, turn, and frame. Each piece between
+  two points is six vertices. The materials are the same, and don't know.
+- **Turned to the camera in the vertex shader,** so a strip is made once a
+  frame however many views draw it.
+- **The newest place only marks where the entity is.** It's kept when the
+  path or the width has turned 5 degrees, a rest ended, or a thirty-second of
+  `Duration` has passed, so a trail costs about the same at any frame rate.
+- **The curve through the places** goes through each as the circle through it
+  and its neighbours would, near enough, and its ends carry on the same bend. A
+  swing seen every 27 degrees is within 0.6% of round.
+- **Windows use the hitboxes' own code** (`HitboxSweeps.h`), so a trail and a
+  hit agree on when a window opened. A trail begins and ends partway between
+  two places, and a ribbon with a window is followed while it's closed so
+  that the first is known.
+- **Changing `Facing` clears the trail:** what's already laid has no such
+  axis.
+- **A ribbon's own `random`** is the same along it, and its `age` changes
+  along it, so `ParticleInput`'s `age` is now blended over a triangle.
+- **Building the strips is jobs'** work, 32 trails each. Following the
+  entities is the main thread's.
+
+A release build on the Ryzen 9 7900X, 1,000 characters each with a sword
+swung in a circle, medians of nine runs, in milliseconds a frame. **Main
+thread** is following them and starting the jobs, and **waiting** is for those
+when nothing else is done meanwhile.
+
+| | Main thread | Waiting |
+|---|---|---|
+| No ribbons | 0.0005 | 0 |
+| 1,000 without a window | 0.255 | 0.235 |
+| The same, `Window` taken out of the code | 0.255 | 0.235 |
+| 1,000 with a window | 0.284 | 0.218 |
+
+- **`Window` costs ribbons without one nothing measurable,** as the owner
+  asked before agreeing to it, and those with one 0.03 ms a thousand.
+- **Particles that aren't ribbons cost what they did.** The vertex shader now
+  asks whether it's a strip: 10,000 in EffectsBench take the RX 7900 XT 1.11 ms
+  far and 0.98 near with the question, 1.10 and 0.98 without it, medians of four
+  runs each. Not measured on the RTX 2070 Super.

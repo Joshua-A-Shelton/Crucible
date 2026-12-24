@@ -182,17 +182,19 @@ internal sealed class ViewportChecks : GameSystem
         Check(shell.Selection.Selected.Value == 0, "a click on nothing cleared the selection");
     }
 
-    private static (byte[] Pixels, int Width, int Height) ReadView(SceneView view)
+    internal static (byte[] Pixels, int Width, int Height) ReadView(SceneView view) => ReadView(view.Surface);
+
+    internal static (byte[] Pixels, int Width, int Height) ReadView(SurfaceHandle surface)
     {
-        TextureSize size = Render.Api.TextureSize(SurfaceTextureOf(view));
+        TextureSize size = Render.Api.TextureSize(SurfaceTextureOf(surface));
         byte[] pixels = new byte[size.Width * size.Height * 4];
-        Render.Api.ReadSurfacePixels(view.Surface, pixels);
+        Render.Api.ReadSurfacePixels(surface, pixels);
         return (pixels, (int)size.Width, (int)size.Height);
     }
 
-    private static TextureHandle SurfaceTextureOf(SceneView view)
+    private static TextureHandle SurfaceTextureOf(SurfaceHandle surface)
     {
-        Render.Api.SurfaceTexture(view.Surface, out TextureHandle texture);
+        Render.Api.SurfaceTexture(surface, out TextureHandle texture);
         return texture;
     }
 

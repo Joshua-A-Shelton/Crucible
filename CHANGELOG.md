@@ -54,6 +54,11 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 - Effects are made and edited in the editor: `Create > Particle Effect`, a tab
   with a preview, curves, and colors, and the selected effect playing in the
   scene; `View > Play Effects` plays them all (ADR 0185).
+- A `Ribbon` component (the Particles plugin) leaves a trail where its entity
+  has been: always, while code says so, or while an animation window is open.
+  `Ribbons.Clear` removes one at once, for teleports (ADR 0185).
+- A particle batch can be a strip through points instead of quads:
+  `ParticleBatch::strip` and `particleStripPoint()` (ADR 0185).
 - For editor code: `CurveGraph` and `ColorRampEditor`, controls for a `Curve`
   and a `ColorRamp`; `EditorScene.AddIcon` and `AddViewportControls`, a
   component's icon and controls in the Viewport; `EditorContext.IsPlaying`;

@@ -35,6 +35,30 @@ struct CRUCIBLE_EXPOSE PlayingEffect
     uint32_t generation;
 };
 
+// How a ribbon's width lies.
+enum class CRUCIBLE_EXPOSE RibbonFacing : uint32_t
+{
+    Camera, // turned to the camera
+    AxisX,  // along the entity's own X axis
+    AxisY,
+    AxisZ,
+};
+
+// A trail through where its entity has been (ADR 0185).
+struct CRUCIBLE_EXPOSE Ribbon
+{
+    CRUCIBLE_HINT_ASSET(".crmat") assets::AssetId material; // what it's drawn with; one that particles can use
+    float duration;                                         // how long each part of the trail lasts, in seconds
+    float width;                                            // at the entity, in meters
+    float endWidth;                                         // at the tail, in meters
+    CRUCIBLE_HINT_COLOR Vector4 color;                      // at the entity, with its opacity
+    CRUCIBLE_HINT_COLOR Vector4 endColor;                   // at the tail, with its opacity
+    RibbonFacing facing; // turned to the camera, or its width along one of the entity's own axes
+    float textureLength; // meters of trail to each repeat of the texture; 0 stretches it once over the whole trail
+    bool emitting;       // whether it leaves a trail now; off, what's there fades
+    CRUCIBLE_HINT_WINDOW uint32_t window; // the animation window it leaves a trail in; none: whenever emitting
+};
+
 // Everything here is for the main thread, between systems' jobs.
 
 // Plays in the world the game's systems run on. `seed` makes one play the
@@ -51,6 +75,9 @@ CRUCIBLE_EXPOSE_INTERNAL bool isEffectPlaying(PlayingEffect effect);
 CRUCIBLE_EXPOSE_INTERNAL void playEntityEffect(ecs::World& world, ecs::Entity entity);
 CRUCIBLE_EXPOSE_INTERNAL void stopEntityEffect(ecs::World& world, ecs::Entity entity, bool clear);
 CRUCIBLE_EXPOSE_INTERNAL bool isEntityEffectPlaying(ecs::World& world, ecs::Entity entity);
+
+// An entity's trail, gone at once: it begins again from where the entity is.
+CRUCIBLE_EXPOSE_INTERNAL void clearRibbon(ecs::World& world, ecs::Entity entity);
 
 // Reads an effect again, starting those playing it over: the editor's, once
 // it's reimported. True if anything here used it.
@@ -70,6 +97,11 @@ CRUCIBLE_EXPOSE_INTERNAL void restartEditedEffects(ecs::World& world);
 // reloadParticles reads the imported one. False if it isn't sound.
 CRUCIBLE_EXPOSE_INTERNAL bool changeParticles(assets::AssetId effect, std::span<const EmitterInfo> emitters,
                                               std::span<const EmitterBurst> bursts, std::span<const LifeRow> life);
+
+// The editor's: these entities' ribbons are drawn as samples of themselves,
+// curving away behind them, until it's called again. For a world no game runs
+// on.
+CRUCIBLE_EXPOSE_INTERNAL void showRibbonSamples(ecs::World& world, std::span<const ecs::Entity> entities);
 
 struct CRUCIBLE_EXPOSE EffectCost
 {

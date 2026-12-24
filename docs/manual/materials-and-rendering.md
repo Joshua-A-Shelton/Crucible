@@ -410,7 +410,7 @@ Its `surface` gets everything a mesh's does, and finds the particle there:
 | `uv0` | Across the particle's flipbook frame, so sampling a texture there draws that frame |
 | `uv1` | Across the next frame |
 | `particle.frameBlend` | How far it is from the one to the other, 0 to 1: `lerp` two samples by it for a smooth flipbook |
-| `particle.age` | 0 when it's born, 1 when it dies |
+| `particle.age` | 0 when it's born, 1 when it dies; along a ribbon, 0 at its entity and 1 at the tail |
 | `particle.random` | A number from 0 to 1 of its own, the same all its life |
 | `particle.across` | Where the pixel is on the particle, -1 to 1 from left to right and bottom to top, turned with it |
 | `normal` | Toward the camera; for one lying flat, its upper side, or its lower one from below |

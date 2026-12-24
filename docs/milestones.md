@@ -1877,4 +1877,5 @@ built (2026-12-23). Step 3, the Particles plugin's runtime: `.crparticles`,
 `ParticleEffect`, and `Effects.Play`, built (2026-12-24). Step 4, its
 materials, `ParticleUnlit` and `ParticleToon`, built (2026-12-24). Step 5, the
 editor: an effect's tab, and effects playing in the scene, built (2026-12-24).
+Step 6, ribbons (`Ribbon`), built (2026-12-24). Left: step 7, 2D.
 Pathfinding follows (`docs/open-items.md`).

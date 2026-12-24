@@ -72,7 +72,7 @@ Result<void> ensureQuads(ParticleState::Quads& quads, uint32_t count, uint32_t d
 
 void addParticleBatch(ParticleBatchGather&, const ParticleBatch& batch)
 {
-    if (!batch.quads.empty())
+    if (batch.quads.size() > (batch.strip ? 1u : 0u))
     {
         sources.batches.pushBack(batch);
     }
@@ -159,8 +159,9 @@ Result<std::span<const ParticleDraw>> buildParticles(ParticleState& state, ecs::
         state.draws.pushBack({.pipeline = material.pipelines->particle,
                               .material = material.offset,
                               .first = total,
-                              .count = static_cast<uint32_t>(batch.quads.size()),
+                              .count = static_cast<uint32_t>(batch.quads.size()) - (batch.strip ? 1 : 0),
                               .facing = batch.facing,
+                              .strip = batch.strip,
                               .columns = std::max(batch.columns, 1u),
                               .rows = std::max(batch.rows, 1u),
                               .depth = batch.depth});

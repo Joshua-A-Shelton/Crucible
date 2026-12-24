@@ -3099,3 +3099,14 @@ The editor for effects, settled by the owner (2026-12-24), in step 5:
 | `Edit UI Theme`, `Edit UI Layout`, `Edit Animation State Machine` | Asset menus | Open those editors; they said "Open in Edit …" |
 | Added while building (placeholders): the tab's labels: Restart, Pause, Frame, Overdraw, "+ Add", "+ Burst", Duplicate, Delete, Emitters, "142 alive, covers 3.2×", "particles over a pixel"; its settings' names, the file's with spaces (`Shape` for `Kind`, `Box Size` for `Size`, `Eddy Size` for `TurbulenceSize`) | The effect's tab | What it says |
 | Added while building (placeholders): the render step `Overdraw`; `setSurfaceOverdraw`; `stepEditedEffects`, `restartEditedEffects`, `changeParticles`, `effectCost`, `EffectCost`; `launcher.jit.particle-editor`, `ParticleEditorChecks` | Core and plugin C++, tests | The heat view; effects outside a running game; the checks |
+
+Ribbons, settled by the owner (2026-12-24), in step 6:
+
+| Name | What it names | What it is |
+|---|---|---|
+| `Ribbon`: `Material`, `Duration`, `Width`, `EndWidth`, `Color`, `EndColor`, `Facing`, `TextureLength`, `Emitting`, `Window` | Component (plugin) | A trail through where its entity has been; how it looks at the entity and at its tail, and when it's left |
+| `RibbonFacing`: `Camera`, `AxisX`, `AxisY`, `AxisZ` | Enum (plugin) | How its width lies |
+| `Ribbons.Clear(world, entity)` | C# API (plugin) | Removes a trail at once |
+| `line-squiggle` | Icon | A `Ribbon` |
+| `ParticleBatch::strip`, `ParticleStripDesc`, `particleStripPoint()` | Core C++ API | A batch that's a strip through points, and one of them |
+| Added while building (placeholders): `Trail`, `clearRibbon`, `showRibbonSamples` | Plugin C++, internal | A ribbon's places and strips; what `Ribbons.Clear` and the editor's sample call |

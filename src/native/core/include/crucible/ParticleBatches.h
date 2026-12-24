@@ -84,24 +84,62 @@ inline uint32_t snorm16(float value)
     return static_cast<uint16_t>(static_cast<int16_t>(value * 32767.0f + (value < 0 ? -0.5f : 0.5f)));
 }
 
+inline uint32_t snorm8(float value)
+{
+    return static_cast<uint8_t>(static_cast<int8_t>(value * 127.0f + (value < 0 ? -0.5f : 0.5f)));
+}
+
+// The two numbers material.slang's octahedral() reads a direction from.
+inline Vector2 octahedral(Vector3 a)
+{
+    const float scale = 1.0f / std::max(std::fabs(a.x) + std::fabs(a.y) + std::fabs(a.z), 1e-20f);
+    const float x = a.x * scale, y = a.y * scale;
+    const float foldedX = (1.0f - std::fabs(y)) * (x >= 0 ? 1.0f : -1.0f);
+    const float foldedY = (1.0f - std::fabs(x)) * (y >= 0 ? 1.0f : -1.0f);
+    return {a.z < 0 ? foldedX : x, a.z < 0 ? foldedY : y};
+}
+
 } // namespace detail
 
 // Inline, for making thousands a frame.
 inline ParticleQuad particleQuad(const ParticleQuadDesc& desc)
 {
-    // The two numbers material.slang's octahedral() reads.
-    const Vector3 a = desc.axis;
-    const float scale = 1.0f / std::max(std::fabs(a.x) + std::fabs(a.y) + std::fabs(a.z), 1e-20f);
-    const float x = a.x * scale, y = a.y * scale;
-    const float foldedX = (1.0f - std::fabs(y)) * (x >= 0 ? 1.0f : -1.0f);
-    const float foldedY = (1.0f - std::fabs(x)) * (y >= 0 ? 1.0f : -1.0f);
+    const Vector2 axis = detail::octahedral(desc.axis);
     const float circles = desc.turn * (1.0f / 6.28318531f);
     const uint32_t turn = static_cast<uint32_t>((circles - std::floor(circles)) * 65536.0f + 0.5f) & 0xffffu;
     const auto frame = static_cast<uint32_t>(std::clamp(desc.frame, 0.0f, 255.99f) * 256.0f + 0.5f);
     return {.position = desc.position,
             .size = detail::positiveHalf(desc.size.x) | detail::positiveHalf(desc.size.y) << 16,
-            .axis = detail::snorm16(a.z < 0 ? foldedX : x) | detail::snorm16(a.z < 0 ? foldedY : y) << 16,
+            .axis = detail::snorm16(axis.x) | detail::snorm16(axis.y) << 16,
             .turnFrame = turn | frame << 16,
+            .ageRandom = detail::unorm(desc.age, 65535.0f) | detail::unorm(desc.random, 65535.0f) << 16,
+            .color = detail::unorm(desc.color.x, 255.0f) | detail::unorm(desc.color.y, 255.0f) << 8 |
+                     detail::unorm(desc.color.z, 255.0f) << 16 | detail::unorm(desc.color.w, 255.0f) << 24};
+}
+
+// A point of a strip (ParticleBatch::strip), such as a ribbon.
+struct ParticleStripDesc
+{
+    Vector3 position{};        // the middle of its width, in world space
+    Vector3 along{};           // normalized: which way the strip runs, toward the next point
+    Vector3 across{};          // normalized: which way its width lies, for Flat; unused facing the camera
+    float width = 1;           // in meters
+    float texture = 0;         // where across the texture, 0 to 1 from its left edge, and on for repeats
+    float age = 0;             // 0 to 1
+    float random = 0;          // 0 to 1; a strip's own, the same at every point
+    Vector4 color{1, 1, 1, 1}; // sRGB and alpha, 0 to 1
+};
+
+// `facing` is the batch's: Camera, or Flat for a width along `across`.
+inline ParticleQuad particleStripPoint(const ParticleStripDesc& desc, ParticleFacing facing)
+{
+    const bool flat = facing == ParticleFacing::Flat;
+    const Vector2 axis = detail::octahedral(flat ? desc.across : desc.along);
+    const Vector2 along = detail::octahedral(desc.along); // coarse: only light needs it
+    return {.position = desc.position,
+            .size = detail::positiveHalf(desc.width) | detail::snorm8(along.x) << 16 | detail::snorm8(along.y) << 24,
+            .axis = detail::snorm16(axis.x) | detail::snorm16(axis.y) << 16,
+            .turnFrame = std::bit_cast<uint32_t>(desc.texture),
             .ageRandom = detail::unorm(desc.age, 65535.0f) | detail::unorm(desc.random, 65535.0f) << 16,
             .color = detail::unorm(desc.color.x, 255.0f) | detail::unorm(desc.color.y, 255.0f) << 8 |
                      detail::unorm(desc.color.z, 255.0f) << 16 | detail::unorm(desc.color.w, 255.0f) << 24};
@@ -114,6 +152,10 @@ struct ParticleBatch
     std::span<const ParticleQuad> quads;
     MaterialHandle material; // skipped until it's ready
     ParticleFacing facing = ParticleFacing::Camera;
+    // `quads` are the points of one strip, in order, from its tail to where
+    // it grows: particleStripPoint()'s, two or more. Faces the camera, or is
+    // Flat; has no flipbook.
+    bool strip = false;
     uint32_t columns = 1; // the flipbook's, in the material's textures
     uint32_t rows = 1;
     Vector3 boundsMin{}; // of every quad, its size included, in world space

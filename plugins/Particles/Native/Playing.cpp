@@ -5,6 +5,7 @@
 
 #include "Emitter.h"
 #include "Particles.h"
+#include "Ribbons.h"
 
 #include <crucible/AssetLoads.h>
 #include <crucible/HashMap.h>
@@ -769,6 +770,7 @@ void passParticleTime(const loop::SystemContext& context, void*)
 
 void endParticles(const loop::SystemContext&, void*)
 {
+    endRibbons();
     if (state.game != nullptr)
     {
         worldReleased(*state.game);
@@ -790,6 +792,7 @@ void stepParticles(const loop::SystemContext& context, void*)
     stepEntities(world, here);
     state.counted = true;
     stepPlaying(world, here, seconds);
+    stepRibbons(context, seconds);
     state.stats.stepNs = nanoseconds(started);
 }
 
@@ -875,6 +878,7 @@ bool isEntityEffectPlaying(ecs::World& world, ecs::Entity entity)
 
 bool reloadParticles(assets::AssetId id)
 {
+    retryRibbonMaterials();
     Effect** found = state.effects.find(id);
     if (found == nullptr)
     {
@@ -1084,10 +1088,12 @@ void startParticles()
     render::addParticleBatchSource(source);
     assets::registerLoadStarter(startParticleLoads);
     ecs::addWorldReleased(worldReleased);
+    startRibbons();
 }
 
 void stopParticles()
 {
+    stopRibbons();
     ecs::removeWorldReleased(worldReleased);
     render::removeParticleBatchSource(source);
     loop::unregisterSystem(stepSystemName);

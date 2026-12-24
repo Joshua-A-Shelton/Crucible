@@ -155,7 +155,7 @@ doctest_discover_tests(crucible_native_tests ADD_LABELS 1
 add_executable(crucible_importers_tests Main.cpp FbxImportTests.cpp MeshImportTests.cpp ShaderCompilerTests.cpp
     SkinImportTests.cpp ClipImportTests.cpp PoseTests.cpp LayerTests.cpp AnimationStateMachineTests.cpp BlendSpaceTests.cpp
     SpriteAnimationTests.cpp AnimationEventTests.cpp RootMotionTests.cpp IkTests.cpp TextureImportTests.cpp SoundImportTests.cpp AdpcmTests.cpp
-    VorbisStreamingTests.cpp CollisionCookingTests.cpp BoneAttachmentTests.cpp HitboxTests.cpp AsyncLoadTests.cpp)
+    VorbisStreamingTests.cpp CollisionCookingTests.cpp BoneAttachmentTests.cpp HitboxTests.cpp RibbonTests.cpp AsyncLoadTests.cpp)
 crucible_set_compile_options(crucible_importers_tests)
 # ufbx's sample files (ADR 0044) are the FBX tests' models.
 target_compile_definitions(crucible_importers_tests PRIVATE DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS
@@ -175,6 +175,9 @@ target_include_directories(crucible_importers_tests PRIVATE "${PROJECT_SOURCE_DI
 target_link_libraries(crucible_importers_tests PRIVATE Physics_Native_static CharacterController_Native_static)
 target_include_directories(crucible_importers_tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/Physics/Native"
     "${PROJECT_SOURCE_DIR}/plugins/CharacterController/Native")
+# The Particles plugin's ribbons (ADR 0185), which animation windows drive.
+target_link_libraries(crucible_importers_tests PRIVATE Particles_Native_static)
+target_include_directories(crucible_importers_tests PRIVATE "${PROJECT_SOURCE_DIR}/plugins/Particles/Native")
 doctest_discover_tests(crucible_importers_tests ADD_LABELS 1 PROPERTIES LABELS "native;importers")
 
 # ADR 0032: the core includes only standard headers that don't allocate.

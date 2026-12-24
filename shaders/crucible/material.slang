@@ -832,16 +832,20 @@ static const uint facingFlat = 2;
 public struct ParticleVertex
 {
     public MaterialVertex surface;
-    public nointerpolation float3 particle : PARTICLE; // age, random, frameBlend
-    public float2 across : ACROSS;
+    public nointerpolation float2 particle : PARTICLE; // random, frameBlend
+    public float3 across : ACROSS;                     // and the age, which changes along a strip
 }
 
 // A corner of a quad, six to each. `draw.instances` is the quads' slot,
 // `positions` the batch's first, and `data` the flipbook's columns and rows,
-// and the facing.
+// the facing, and whether they're a strip's points instead.
 public ParticleVertex particleVertexMain(uint vertex)
 {
     StructuredBuffer<ParticleQuad> quads = heapResource<StructuredBuffer<ParticleQuad>>(draw.instances);
+    if (draw.data.w != 0.0)
+    {
+        return stripVertex(quads, vertex);
+    }
     const ParticleQuad quad = quads[draw.positions + vertex / 6];
     const uint corner = vertex % 6;
     // Two triangles, clockwise from the camera: 0 1 2, 0 2 3, from the bottom
@@ -910,9 +914,63 @@ public ParticleVertex particleVertexMain(uint vertex)
     v.color = float4(srgbToLinear(color.rgb), color.a);
     v.entity = 0;
     output.surface = v;
-    output.across = at * 2.0;
-    output.particle = float3(float(quad.ageRandom & 0xffff) / 65535.0, float(quad.ageRandom >> 16) / 65535.0,
-                             float((quad.turnFrame >> 16) & 0xff) / 256.0);
+    output.across = float3(at * 2.0, float(quad.ageRandom & 0xffff) / 65535.0);
+    output.particle = float2(float(quad.ageRandom >> 16) / 65535.0, float((quad.turnFrame >> 16) & 0xff) / 256.0);
+    return output;
+}
+
+// A corner of the piece of a strip between one point and the next:
+// particleStripPoint()'s, tail first. Seen running to the right, its sides
+// are the texture's top and bottom.
+ParticleVertex stripVertex(StructuredBuffer<ParticleQuad> points, uint vertex)
+{
+    const uint corner = vertex % 6;
+    const uint which = corner < 3 ? corner : (corner == 3 ? 0 : corner - 2); // as a quad's
+    const ParticleQuad here = points[draw.positions + vertex / 6 + (which >= 2 ? 1 : 0)];
+    const float side = which == 1 || which == 2 ? 0.5 : -0.5;
+
+    const float3 forward = view.inverseView[2].xyz;
+    const float3 toCamera =
+        view.projection[3][3] == 1.0 ? -forward : normalize(view.cameraPosition - here.position + 1e-6);
+    float3 along, across, normal;
+    float bitangentSign = -1.0;
+    if (uint(draw.data.z) == facingFlat)
+    {
+        across = octahedral(here.axis);
+        along = unfolded(float2(int(here.size << 8) >> 24, int(here.size) >> 24) / 127.0);
+        normal = cross(across, along);
+        // Moved along its own width, it has no face: any will do.
+        normal = dot(normal, normal) > 1e-8 ? normalize(normal) : toCamera;
+        if (dot(normal, toCamera) < 0.0)
+        {
+            normal = -normal; // lit as the side that's seen
+            bitangentSign = 1.0;
+        }
+    }
+    else
+    {
+        along = octahedral(here.axis);
+        across = cross(along, toCamera);
+        // Seen end on, it has no side to turn: any will do.
+        across = dot(across, across) > 1e-8 ? normalize(across) : view.inverseView[1].xyz;
+        normal = normalize(toCamera - along * dot(toCamera, along) + 1e-6);
+    }
+
+    ParticleVertex output;
+    MaterialVertex v;
+    v.world = here.position + across * (side * halfToFloat(here.size & 0xffff));
+    v.position = mul(float4(v.world, 1.0), view.viewProjection);
+    v.normal = normal;
+    v.tangent = float4(along, bitangentSign);
+    v.uv0 = float2(asfloat(here.turnFrame), 0.5 - side);
+    v.uv1 = v.uv0;
+    const float4 color = float4(here.color & 0xff, (here.color >> 8) & 0xff, (here.color >> 16) & 0xff,
+                                here.color >> 24) / 255.0;
+    v.color = float4(srgbToLinear(color.rgb), color.a);
+    v.entity = 0;
+    output.surface = v;
+    output.across = float3(0.0, side * 2.0, float(here.ageRandom & 0xffff) / 65535.0);
+    output.particle = float2(float(here.ageRandom >> 16) / 65535.0, 0.0);
     return output;
 }
 
@@ -927,10 +985,10 @@ float2 frameUv(float2 uv, uint frame, uint2 cells)
 public float4 materialParticle<M : IMaterial & IParticleMaterial>(ParticleVertex v)
 {
     SurfaceInput input = surfaceInput(v.surface, true);
-    input.particle.age = v.particle.x;
-    input.particle.random = v.particle.y;
-    input.particle.frameBlend = v.particle.z;
-    input.particle.across = v.across;
+    input.particle.age = v.across.z;
+    input.particle.random = v.particle.x;
+    input.particle.frameBlend = v.particle.y;
+    input.particle.across = v.across.xy;
     return blendedInput<M>(input);
 }
 

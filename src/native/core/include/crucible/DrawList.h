@@ -64,15 +64,17 @@ struct SkinnedInstance
     uint32_t vertexCount;
 };
 
-// A particle batch in view (ADR 0185): a draw of six vertices a quad, with
+// A particle batch in view (ADR 0185): a draw of six vertices a quad, or a
+// piece between two of a strip's points, with
 // its material's particle pipeline.
 struct ParticleDraw
 {
     slag::Pipeline* pipeline;
     uint32_t material; // byte offset in the material buffer
     uint32_t first;    // its first quad in the frame's
-    uint32_t count;
+    uint32_t count;    // of quads, or pieces
     ParticleFacing facing;
+    bool strip;
     uint32_t columns; // the flipbook's
     uint32_t rows;
     float depth; // what the Transparent step sorts it by
