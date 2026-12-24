@@ -173,8 +173,10 @@ the middle button to move, and scroll to come closer.
   add a color.
 
 Restart, Pause, and a speed are above, with Frame, which moves the camera to
-where the effect fits. The preview has no Wind, so an effect that uses it moves
-as it would on a still day.
+where the effect fits, and Wind, which blows along the red X axis as a new
+`Wind` component does, at the speed of the slider beside it. It's for this
+preview alone: never saved, and off whenever a tab opens. An effect moves with
+it as far as its emitters' Wind setting says.
 
 Every change shows at once, in the tab and wherever the effect plays in the
 editor, a game being played included, and nothing starts over. Ctrl+Z and

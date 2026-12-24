@@ -55,6 +55,28 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
         V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-overdraw.png"));
         tab.ShowsOverdraw = false;
 
+        // The preview's wind: off, then on with its slider, blowing the smoke along X, and off again.
+        float calm = ReachIn(tab);
+        Button wind = Find<Button>(tab, button => button.ToolTip?.ToString()?.StartsWith("Wind", StringComparison.Ordinal) == true)!;
+        Check(!tab.HasWind && tab.WindSpeed.Visibility == Visibility.Collapsed && tab.WindSpeed.Value == 3, "a tab opens without wind");
+        V.Click(ui, V.Center(wind));
+        tab.WindSpeed.Value = 20;
+        foreach (int frame in For(1500))
+        {
+            yield return frame;
+        }
+        Check(tab.HasWind && tab.WindSpeed.Visibility == Visibility.Visible && ReachIn(tab) > calm + 1 && !tab.HasUnsavedChanges,
+            "the Wind button blows the effect along X, and nothing's unsaved", $"{calm:0.00}, then {ReachIn(tab):0.00}");
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-wind.png"));
+        V.Click(ui, V.Center(wind));
+        yield return 2;
+        Check(!tab.HasWind && tab.WindSpeed.Visibility == Visibility.Collapsed, "and its slider goes with it");
+        tab.Restart();
+        foreach (int frame in For(1500))
+        {
+            yield return frame;
+        }
+
         // An emitter hidden with its checkbox: gone from the preview, not from the file.
         uint both = AliveIn(tab);
         Toggle eye = Find<Toggle>(tab, toggle => toggle.ToolTip == "Shown in this preview")!;
@@ -276,6 +298,10 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
     // Whatever plays in the scene.
     private static uint AliveInScene(Shell shell) =>
         Api.EffectCost(shell.World.Handle, Entity.Null, Vector3.Zero, Quaternion.Identity, Vector2.One).Particles;
+
+    // How far along X its particles are.
+    private static float ReachIn(ParticleEffectWorkspace tab) =>
+        Api.EffectCost(tab.Preview.World.Handle, Entity.Null, Vector3.Zero, Quaternion.Identity, Vector2.One).BoundsMax.X;
 
     private static uint AliveIn(ParticleEffectWorkspace tab) =>
         Api.EffectCost(tab.Preview.World.Handle, Entity.Null, Vector3.Zero, Quaternion.Identity, Vector2.One).Particles;

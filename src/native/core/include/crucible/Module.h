@@ -26,11 +26,13 @@
 #include <crucible/Ecs.h>
 #include <crucible/Export.h>
 #include <crucible/Expose.h>
+#include <crucible/Light2D.h>
 #include <crucible/Lights.h>
 #include <crucible/MeshInstance.h>
 #include <crucible/PostProcess.h>
 #include <crucible/Result.h>
 #include <crucible/Sky.h>
+#include <crucible/Sprite.h>
 #include <crucible/Transform.h>
 #include <crucible/Wind.h>
 
@@ -74,6 +76,8 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL std::string_view modulePath(uint32_t in
 // shares them between DLLs), so a module registers the engine's components
 // in its own copies, by the names the engine gave them: registering a name
 // again returns the engine's ID. Call it first in crucibleModuleStart.
+// A component left out here is missing in every module without a word, so the
+// exports.components test checks the list.
 inline void linkEngineComponents()
 {
     ecs::registerComponent<ecs::Parent>("crucible.Parent");
@@ -81,6 +85,7 @@ inline void linkEngineComponents()
     ecs::registerComponent<scenes::Transform2D>("Crucible.Scenes.Transform2D");
     ecs::registerComponent<scenes::WorldTransform>("Crucible.Scenes.WorldTransform");
     ecs::registerComponent<scenes::MeshInstance>("Crucible.Scenes.MeshInstance");
+    ecs::registerComponent<scenes::MaterialOverride>("Crucible.Scenes.MaterialOverride");
     ecs::registerComponent<scenes::LoadedMesh>("Crucible.Scenes.LoadedMesh");
     ecs::registerComponent<render::Camera>("Crucible.Render.Camera");
     ecs::registerComponent<render::PostProcess>("Crucible.Render.PostProcess");
@@ -89,10 +94,22 @@ inline void linkEngineComponents()
     ecs::registerComponent<render::SpotLight>("Crucible.Render.SpotLight");
     ecs::registerComponent<render::AmbientLight>("Crucible.Render.AmbientLight");
     ecs::registerComponent<render::Sky>("Crucible.Render.Sky");
+    ecs::registerComponent<render::Wind>("Crucible.Render.Wind");
+    ecs::registerComponent<render2d::Sprite>("Crucible.Render2D.Sprite");
+    ecs::registerComponent<render2d::PixelCamera>("Crucible.Render2D.PixelCamera");
+    ecs::registerComponent<render2d::SpriteAnimator>("Crucible.Render2D.SpriteAnimator");
+    ecs::registerComponent<render2d::ClipAnimationSource2D>("Crucible.Render2D.ClipAnimationSource2D");
+    ecs::registerComponent<render2d::StateMachineAnimationSource2D>("Crucible.Render2D.StateMachineAnimationSource2D");
+    ecs::registerComponent<render2d::PointLight2D>("Crucible.Render2D.PointLight2D");
+    ecs::registerComponent<render2d::SpotLight2D>("Crucible.Render2D.SpotLight2D");
+    ecs::registerComponent<render2d::AmbientLight2D>("Crucible.Render2D.AmbientLight2D");
     ecs::registerComponent<audio::AudioSource>("Crucible.Audio.AudioSource");
     ecs::registerComponent<audio::AudioListener>("Crucible.Audio.AudioListener");
     ecs::registerComponent<animation::Animator>("Crucible.Animation.Animator");
     ecs::registerComponent<animation::PoseHandle>("Crucible.Animation.PoseHandle");
+    ecs::registerComponent<animation::ClipAnimationSource>("Crucible.Animation.ClipAnimationSource");
+    ecs::registerComponent<animation::StateMachineAnimationSource>("Crucible.Animation.StateMachineAnimationSource");
+    ecs::registerComponent<animation::BoneAttachment>("Crucible.Animation.BoneAttachment");
 }
 
 } // namespace crucible

@@ -75,7 +75,9 @@ Decided by the owner (2026-11-09):
 7. **`linkEngineComponents()`,** an inline function in crucible/Module.h,
    registers the engine's components by name in the module's own IDs
    (registering a name again returns its existing ID); a module calls it
-   first in its start.
+   first in its start. The list is kept by hand. Twelve public components
+   and `Wind` were found missing from it (2026-12-24), silently, so the
+   `exports.components` test now fails if one is.
 8. **The Diorama gets a module:** `diorama::Bob` (`height`, `speed`) and the
    system "Diorama.Bob" bob the lamp posts' lights.
 

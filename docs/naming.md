@@ -3092,5 +3092,8 @@ The editor for effects, settled by the owner (2026-12-24), in step 5:
 | `sparkles`, `aperture` | Icons | A `ParticleEffect` and a `.crparticles`; a `PostProcess`, which had `sparkles` |
 | `CurveGraph`, `ColorRampEditor` | Editor C# API | Controls for `Curve`s and a `ColorRamp` |
 | Added while building (placeholders): `CurveLine`; `EditorScene.AddIcon`, `AddViewportControls`; `EditorContext.IsPlaying`; `Workspace.Unsaved`, `UnsavedWork`; `Arrange`'s `bottomShare`; `PreviewView.ShowsGrid`, `ShowsOverdraw` | Editor C# API | One curve on the graph; what a plugin puts in the Viewport; a tab's own unsaved work |
+| `exports.components` | Test | Whether C++ modules get the ID of every engine component; `cmake/CheckLinkedComponents.cmake` |
+| `Wind`, `Wind speed` | The effect's tab | The preview's wind, and its slider |
+| `Edit UI Theme`, `Edit UI Layout`, `Edit Animation State Machine` | Asset menus | Open those editors; they said "Open in Edit …" |
 | Added while building (placeholders): the tab's labels: Restart, Pause, Frame, Overdraw, "+ Add", "+ Burst", Duplicate, Delete, Emitters, "142 alive, covers 3.2×", "particles over a pixel"; its settings' names, the file's with spaces (`Shape` for `Kind`, `Box Size` for `Size`, `Eddy Size` for `TurbulenceSize`) | The effect's tab | What it says |
 | Added while building (placeholders): the render step `Overdraw`; `setSurfaceOverdraw`; `stepEditedEffects`, `restartEditedEffects`, `changeParticles`, `effectCost`, `EffectCost`; `launcher.jit.particle-editor`, `ParticleEditorChecks` | Core and plugin C++, tests | The heat view; effects outside a running game; the checks |

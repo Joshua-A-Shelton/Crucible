@@ -6,6 +6,7 @@ using Crucible.Assets;
 using Crucible.Ecs;
 using Crucible.Editor;
 using Crucible.Platform;
+using Crucible.Render;
 using Crucible.Scenes;
 using Crucible.UI;
 
@@ -30,6 +31,8 @@ internal sealed class ParticleEffectWorkspace : Workspace
     private readonly Label _problem = new() { VerticalAlignment = VerticalAlignment.Center, Trimming = TextTrimming.End };
     private readonly Slider _speed = EffectControls.SpeedSlider();
     private readonly Button _pause;
+    // The preview's wind (ADR 0185), shown while it blows.
+    private readonly Slider _wind = new() { Minimum = 0, Maximum = 20, Value = new Wind().Speed, Width = 80, ToolTip = "Wind speed", VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
     private readonly StackPanel _legend = new() { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(8), VerticalAlignment = VerticalAlignment.End, HorizontalAlignment = HorizontalAlignment.Start, IsHitTestVisible = false };
     private readonly Overlay _overlay;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -54,6 +57,9 @@ internal sealed class ParticleEffectWorkspace : Workspace
         Toolbar.Add(_speed);
         Toolbar.Add(new Command("ParticleEffect.Frame", "Frame", Frame), "scan");
         Toolbar.Add(new Command("ParticleEffect.Overdraw", "Overdraw", () => ShowsOverdraw = !ShowsOverdraw) { IsChecked = () => ShowsOverdraw }, "layers");
+        Toolbar.Add(new Command("ParticleEffect.Wind", "Wind", () => HasWind = !HasWind) { IsChecked = () => HasWind }, "wind");
+        Toolbar.Add(_wind);
+        _wind.ValueChanged += _ => BlowWind();
         Toolbar.Add(_cost);
         Toolbar.Add(_problem);
         AddKey("Undo", KeyModifiers.Ctrl, Keycode.Z, () => Effect?.History.Undo(Preview.World));
@@ -122,6 +128,31 @@ internal sealed class ParticleEffectWorkspace : Workspace
     public bool IsPaused { get; set; }
 
     public bool ShowsOverdraw { get => Preview.ShowsOverdraw; set => Preview.ShowsOverdraw = value; }
+
+    /// <summary>Whether a wind blows in the preview: a new Wind's, at the slider's speed. Never saved.</summary>
+    public bool HasWind
+    {
+        get => _wind.Visibility == Visibility.Visible;
+        set
+        {
+            _wind.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            BlowWind();
+        }
+    }
+
+    public Slider WindSpeed => _wind;
+
+    private void BlowWind()
+    {
+        if (HasWind)
+        {
+            Preview.World.Set(_entity, new Wind { Speed = _wind.Value });
+        }
+        else if (Preview.World.Has(_entity, Components.Of<Wind>()))
+        {
+            Preview.World.Remove(_entity, Components.Of<Wind>());
+        }
+    }
 
     /// <summary>One tab per effect.</summary>
     public override bool AllowsSeveral => true;

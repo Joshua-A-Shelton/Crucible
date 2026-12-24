@@ -113,7 +113,7 @@ internal sealed class EmitterSettings : UIElement
         Heading("Forces");
         Number("Gravity", "1 falls as things do; below 0 rises", -100, 100, 0.05, one => one.Gravity, (one, v) => one.Gravity = v);
         Number("Drag", "How much of its speed it loses, a second", 0, 1000, 0.05, one => one.Drag, (one, v) => one.Drag = v);
-        Number("Wind", "How much of the scene's Wind it moves with; the scene's, not this preview's", -10, 10, 0.05, one => one.Wind, (one, v) => one.Wind = v);
+        Number("Wind", "How much of the Wind it moves with", -10, 10, 0.05, one => one.Wind, (one, v) => one.Wind = v);
         Number("Turbulence", "How hard it's stirred, in meters a second", 0, 1000, 0.05, one => one.Turbulence, (one, v) => one.Turbulence = v);
         When(Number("Eddy Size", "Meters from one eddy to the next", 0.01f, 10000, 0.1, one => one.TurbulenceSize, (one, v) => one.TurbulenceSize = v),
             one => one.Turbulence > 0);

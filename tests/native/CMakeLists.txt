@@ -220,3 +220,9 @@ add_test(NAME exports.public
     COMMAND "${CMAKE_COMMAND}" -DHEADER_DIR=${PROJECT_SOURCE_DIR}/src/native/core/include/crucible
         -P "${PROJECT_SOURCE_DIR}/cmake/CheckExports.cmake")
 set_tests_properties(exports.public PROPERTIES LABELS native)
+
+# Every engine component has its ID in native modules (ADR 0074).
+add_test(NAME exports.components
+    COMMAND "${CMAKE_COMMAND}" -DCORE_DIR=${PROJECT_SOURCE_DIR}/src/native/core
+        -P "${PROJECT_SOURCE_DIR}/cmake/CheckLinkedComponents.cmake")
+set_tests_properties(exports.components PROPERTIES LABELS native)

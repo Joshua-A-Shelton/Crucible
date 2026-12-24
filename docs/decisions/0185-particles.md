@@ -382,6 +382,14 @@ effect, and both a number and a heat view for its cost.
   imported file is (`changeParticles`).
 - **The tab's preview plays an effect of its own,** with an ID made up for it,
   so that an emitter hidden there is hidden nowhere else.
+- **The preview can have a wind,** a `Wind` in its own world, off for each new
+  tab. Without it an emitter's Wind setting showed nothing in the tab.
+- **Settled by the owner once built** (2026-12-24): hiding an
+  emitter is for the preview alone; settings that do nothing are hidden; a
+  range is two boxes; one-shots play again after half a second; a parent plays
+  what's under it; Play uses the unsaved version; whole quads count as
+  overdraw; Duplicate, Delete, Frame, and the shape's outline stay; Pause and
+  Speed go back when something else is selected; menus say "Edit UI Theme".
 - **Effects outside a running game** play in the world being edited
   (`stepEditedEffects`), on the editor's clock. The game's own effects and
   numbers are apart, and a game starting takes the world clean.
@@ -401,7 +409,11 @@ effect, and both a number and a heat view for its cost.
   controls in the Viewport (`AddIcon`, `AddViewportControls`); a workspace's
   own unsaved work (`Unsaved`).
 
-Two older faults showed up on the way, both fixed. A file saved and imported at
+Three older faults showed up on the way, all fixed. `Wind` never reached the
+plugin except under NativeAOT: `linkEngineComponents`, which tells a C++ module
+the engine's component IDs, had been missing it since it was added (ADR 0183);
+the `exports.components` test now checks that list (ADR 0074).
+Step 3's measurements were NativeAOT's, so they had wind. A file saved and imported at
 once was stored as the import of its **old** contents, so going back to those,
 with git say, showed the new ones; tilemaps, chains, and density maps are saved
 that way too. And Ctrl+Z right after scrubbing a number did nothing, because

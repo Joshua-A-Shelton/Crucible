@@ -91,6 +91,12 @@ UI (ADR 0063, controls together):
 - An asset saved and imported by editor code (`EditorAssets.Reimport`) and
   then put back as it was, by git say, shows what's in the file again. It kept
   showing the newer version.
+- `Wind` moves particles in the editor and in packages without NativeAOT, as
+  it did with it.
+- C++ modules can use every engine component. `linkEngineComponents` had left
+  out `Wind`, `Sprite`, `PixelCamera`, `SpriteAnimator`, the 2D lights,
+  `BoneAttachment`, the animation sources, and `MaterialOverride`, whose
+  queries found nothing except under NativeAOT.
 - Ctrl+Z after scrubbing a number undoes that, rather than nothing.
 - The Assets menu's item for a UI theme or layout reads "Edit UI Theme", not
   "Open in Edit UI Theme".
