@@ -31,8 +31,8 @@ struct ShaderStage;
 namespace crucible::render {
 
 inline constexpr uint32_t shaderFileKind = binary::tag("SHDR");
-inline constexpr uint32_t shaderFileVersion =
-    4; // 2: material parameters' hints (ADR 0170); 3: sprite materials (ADR 0171); 4: moving vertices (ADR 0183)
+inline constexpr uint32_t shaderFileVersion = 5; // 2: material parameters' hints (ADR 0170); 3: sprite materials (ADR
+                                                 // 0171); 4: moving vertices (ADR 0183); 5: particles (ADR 0185)
 
 // Numbered as slag::ShaderFormat; 0x80 and up belong to private backends.
 enum class ShaderBinaryFormat : uint8_t

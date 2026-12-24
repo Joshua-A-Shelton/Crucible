@@ -30,7 +30,7 @@ inline constexpr uint32_t firstAssetDescriptor = 2048;
 // Each surface's reserved resource-heap slots, below the loaded assets':
 // `descriptorsPerSurface` from 8 + surface index * descriptorsPerSurface,
 // one per frame slot for each of these.
-inline constexpr uint32_t descriptorsPerSurface = 144;
+inline constexpr uint32_t descriptorsPerSurface = 148;
 // (LightClustering writes the cluster lists through the RW slots, Opaque
 // reads them through the others. The shadow atlas outlives frames, so it
 // has one slot.)
@@ -81,7 +81,11 @@ inline constexpr uint32_t lightBufferDescriptor = lights2DDescriptor + framesInF
 inline constexpr uint32_t outlineBitsDescriptor = lightBufferDescriptor + framesInFlight; // + frame slot
 // What mesh batches' sources add for their materials (ADR 0183), a StructuredBuffer<uint>.
 inline constexpr uint32_t batchDataDescriptor = outlineBitsDescriptor + framesInFlight; // + frame slot
-inline constexpr uint32_t stepDescriptors = batchDataDescriptor + framesInFlight;       // + frame slot * per frame
+// Particles (ADR 0185): the frame's quads, a StructuredBuffer<ParticleQuad>;
+// and SceneDepth as blended materials read it (softEdge).
+inline constexpr uint32_t particlesDescriptor = batchDataDescriptor + framesInFlight;  // + frame slot
+inline constexpr uint32_t sceneDepthDescriptor = particlesDescriptor + framesInFlight; // + frame slot
+inline constexpr uint32_t stepDescriptors = sceneDepthDescriptor + framesInFlight;     // + frame slot * per frame
 static_assert(stepDescriptors + stepDescriptorsPerFrame * framesInFlight <= descriptorsPerSurface);
 // 8 surfaces from slot 8, below the loaded assets'.
 static_assert(8 + 8 * descriptorsPerSurface <= firstAssetDescriptor);
@@ -123,6 +127,8 @@ struct Plane
     float distance;
 };
 std::array<Plane, 6> frustumPlanes(const Matrix4x4& viewProjection);
+// Whether a box (its center and half its size) may be inside them.
+bool overlaps(std::span<const Plane> planes, Vector3 center, Vector3 extent);
 
 struct ShadowFrame;
 struct DrawState;
@@ -253,6 +259,17 @@ void stopMeshBatches();
 // (StructuredBuffer<MeshPlacing>); 0 for one that's gone.
 uint32_t instanceBlockSize(InstanceBlock block);
 uint32_t instanceBlockDescriptor(InstanceBlock block);
+// ParticleBatches.cpp (ADR 0185): a surface's quads, a buffer per frame slot
+// (at `descriptor`). buildParticles asks every source for its batches, and
+// uploads those in view. stopParticleBatches tells the sources the renderer
+// is going; before stopAssets, which frees their materials.
+inline constexpr uint32_t maxParticles = 1u << 22; // a frame's; 128 MB
+struct ParticleState;
+ParticleState* createParticleState();
+void destroyParticleState(ParticleState* state); // the GPU must be done with it
+Result<std::span<const ParticleDraw>> buildParticles(ParticleState& state, ecs::World& world, const ViewConstants& view,
+                                                     uint32_t height, uint32_t frameSlot, uint32_t descriptor);
+void stopParticleBatches();
 // Tests: what the last buildDrawList did.
 struct DrawStats
 {
@@ -261,6 +278,7 @@ struct DrawStats
     uint32_t cachedModels; // models held for instances
     uint32_t batches;      // the camera's batches (ADR 0132: overrides batch by model and material)
     uint32_t placed;       // copies drawn from mesh batches (ADR 0183), not in `visible`
+    uint32_t particles;    // quads drawn from particle batches (ADR 0185)
     uint64_t cpuNs;        // building the list, uploads included
 };
 DrawStats drawStats();
@@ -343,6 +361,9 @@ struct MaterialPipelines
     // The Pick step's, for a material that moves its vertices (ADR 0183);
     // others share the editor's.
     slag::Pipeline* pick;
+    // Transparent's for particle batches (ADR 0185): a blended material whose
+    // type implements IParticleMaterial has this too.
+    slag::Pipeline* particle;
 };
 // A material's outline (MaterialInfo's), for DrawConstants.
 struct MaterialOutline

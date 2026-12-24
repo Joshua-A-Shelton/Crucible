@@ -228,7 +228,7 @@ void destroyPipelines(MaterialPipelines& pipelines)
         state.device->destroy(pipelines.forward);
     }
     for (slag::Pipeline* pipeline : {pipelines.shadow, pipelines.transparent, pipelines.outline, pipelines.sprite,
-                                     pipelines.spritePixel, pipelines.spritePick, pipelines.pick})
+                                     pipelines.spritePixel, pipelines.spritePick, pipelines.pick, pipelines.particle})
     {
         if (pipeline != nullptr)
         {
@@ -276,7 +276,8 @@ Result<slag::Pipeline*> createGamePipeline(const ShaderFile& file, const char* v
 
 // The name of material type `type` in a game shader's MTYP section, or empty.
 std::string_view typeName(const GameShader& shader, uint32_t type, uint32_t* size = nullptr,
-                          assets::MaterialKind* kind = nullptr, bool* movesVertices = nullptr)
+                          assets::MaterialKind* kind = nullptr, bool* movesVertices = nullptr,
+                          bool* takesParticles = nullptr)
 {
     const Vector<uint8_t>& types = shader.types;
     uint32_t count = 0;
@@ -307,6 +308,10 @@ std::string_view typeName(const GameShader& shader, uint32_t type, uint32_t* siz
     {
         *movesVertices = info.movesVertices != 0;
     }
+    if (takesParticles != nullptr)
+    {
+        *takesParticles = info.takesParticles != 0;
+    }
     return {reinterpret_cast<const char*>(types.data()) + info.nameOffset, info.nameLength};
 }
 
@@ -336,6 +341,10 @@ Result<slag::Pipeline*> materialPipeline(const PipelineKey& key, const char* suf
     }
     bool moves = false;
     const std::string_view name = typeName(**found, key.type, nullptr, nullptr, &moves);
+    if (name.empty())
+    {
+        return Status::InvalidData;
+    }
     char entry[256], vertex[256];
     std::snprintf(entry, sizeof(entry), "%.*s_%s", static_cast<int>(name.size()), name.data(),
                   suffix != nullptr ? suffix : "");
@@ -361,6 +370,10 @@ Result<slag::Pipeline*> materialOutlinePipeline(const PipelineKey& key, const ch
     }
     bool moves = false;
     const std::string_view name = typeName(**found, key.type, nullptr, nullptr, &moves);
+    if (name.empty())
+    {
+        return Status::InvalidData;
+    }
     char entry[256], vertex[256];
     std::snprintf(entry, sizeof(entry), "%.*s_outline", static_cast<int>(name.size()), name.data());
     std::snprintf(vertex, sizeof(vertex), "%.*s_outlineVertex", static_cast<int>(name.size()), name.data());
@@ -373,6 +386,14 @@ bool movesVertices(const PipelineKey& key)
     GameShader* const* found = isZero(key.shader) ? nullptr : state.shaders.find(key.shader);
     bool moves = false;
     return found != nullptr && !typeName(**found, key.type, nullptr, nullptr, &moves).empty() && moves;
+}
+
+// Whether particles can be drawn with it (ADR 0185).
+bool takesParticles(const PipelineKey& key)
+{
+    GameShader* const* found = isZero(key.shader) ? nullptr : state.shaders.find(key.shader);
+    bool takes = false;
+    return found != nullptr && !typeName(**found, key.type, nullptr, nullptr, nullptr, &takes).empty() && takes;
 }
 
 // Positions only: opaque materials' depth (ADR 0051).
@@ -513,6 +534,18 @@ Result<void> createPipelines(const PipelineKey& key, MaterialPipelines& out)
         made = keep(
             materialPipeline(key, "transparent", pbr ? "pbrTransparentPixel" : "toonTransparentPixel", transparent),
             out.transparent, failed);
+        if (made && takesParticles(key))
+        {
+            // Its quads face wherever their batch says (ADR 0185).
+            const GameShader& shader = **state.shaders.find(key.shader);
+            const std::string_view name = typeName(shader, key.type);
+            char pixel[256];
+            std::snprintf(pixel, sizeof(pixel), "%.*s_particle", static_cast<int>(name.size()), name.data());
+            slag::GraphicsPipelineDesc particle = transparent;
+            particle.rasterizer.cullMode = slag::CullMode::None;
+            particle.debugName = "Transparent (particles)";
+            made = keep(createGamePipeline(*shader.file, "particleVertex", pixel, particle), out.particle, failed);
+        }
         break;
     }
     }

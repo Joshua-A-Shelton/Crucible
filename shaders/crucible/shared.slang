@@ -83,6 +83,11 @@ public struct ViewConstants
     // What mesh batches' sources added to the frame (ADR 0183), read through
     // batchData() (crucible.material): a StructuredBuffer<uint>'s slot.
     public uint batchData;
+    // The scene's depth as blended materials read it (ADR 0185), through
+    // softEdge() (crucible.material): a Texture2DMS<float>'s slot, or a
+    // Texture2D<float>'s at one sample. Written for the Transparent step only.
+    public uint sceneDepth;
+    public uint sceneDepthSamples;
 };
 
 // A world matrix as shaders read it (ADR 0051): its first three columns, so

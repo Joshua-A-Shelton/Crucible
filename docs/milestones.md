@@ -1871,4 +1871,6 @@ built (2026-12-23).
 **After foliage: particles** (ADR 0185, the owner, 2026-12-23): an official
 plugin over a hook in the renderer, simulated on the CPU, in seven steps.
 Step 1, the benchmark (`samples/EffectsBench`) with particles as entities,
-built and measured (2026-12-23). Pathfinding follows (`docs/open-items.md`).
+built and measured (2026-12-23). Step 2, particle batches in the renderer
+(`crucible/ParticleBatches.h`), with `softEdge` and surfaces that add light,
+built (2026-12-23). Pathfinding follows (`docs/open-items.md`).

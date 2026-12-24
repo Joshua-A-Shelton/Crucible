@@ -3052,5 +3052,7 @@ ADR 0185. Settled by the owner (2026-12-23), before building.
 | `ParticleBatch`, `ParticleBatchSource` | Core C++ API | Quads drawn together, and the callback a plugin adds them from |
 | `EffectsBench` | Sample | The particle benchmark |
 | Added while building (placeholders): `make_effects.py`; `EffectModels`; the game arguments `particles`, `frames`, `warmup`, `capture`, `report`; the material types `GlowingParticle`, `LitParticle`; `effects-bench.json`, `effects-bench.txt`; `tests/packaging/frame_bench.cmake` (was `forest_bench.cmake`) | EffectsBench | Its files, arguments, and looks |
+| Added while building (placeholders): `crucible/ParticleBatches.h`; `ParticleQuad`, `ParticleQuadDesc`, `particleQuad()`; `ParticleFacing` (`Camera`, `Along`, `Flat`); `ParticleBatchGather`, `viewDepth()`, `addParticleBatch`, `addParticleBatchSource`, `removeParticleBatchSource`; `DrawList`'s `particles` and `particleQuads`, `ParticleDraw`; `MaterialTypes.Type.TakesParticles` | Core C++ and engine C# API | A quad and how it's packed, which way quads face, and a source's callbacks |
+| Added while building (placeholders): `SurfaceData`'s `additive`; `SurfaceInput`'s `particle`, `ParticleInput` (`age`, `random`, `frameBlend`); `ViewConstants`' `sceneDepth`, `sceneDepthSamples` | Shader API (core) | How much of a surface adds light, and what a material learns about its particle |
 
 The settings of an emitter are named in step 3.

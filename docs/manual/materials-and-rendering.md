@@ -201,7 +201,7 @@ public struct Brick : IMaterial
     public SurfaceData surface(SurfaceInput input)
     {
         SurfaceData s = SurfaceData.defaults(input);
-        float4 colour = tint * sampleTexture(albedo, input.uv0, float4(1, 1, 1, 1));
+        float4 colour = tint * albedo.sample(input.uv0, float4(1, 1, 1, 1));
         float2 cell = frac(input.uv0 * float2(4, 8));
         bool mortar = any(cell < mortarWidth);
         s.albedo = mortar ? mortarColor : colour.rgb;
@@ -231,12 +231,13 @@ What a material gets, in `SurfaceInput`:
 | `screenPosition` | Pixel coordinates and depth |
 | `time` | Seconds since the renderer started (animated materials) |
 | `entity` | The instance's entity index (per-instance variation) |
+| `particle` | What a particle is, when it's one of those; zero for a mesh (below) |
 
 And what it fills, in `SurfaceData`: `albedo`, `normal` (world space),
-`roughness`, `metallic`, `emissive`, `alpha`, `occlusion`. These are the
+`roughness`, `metallic`, `emissive`, `alpha`, `occlusion`, `additive`. These are the
 same for every shading model, so a material can switch models by
-changing its `Shading` alone. `sampleTexture(slot, uv, fallback)` samples a
-texture, or returns the fallback for an unset slot (0).
+changing its `Shading` alone. A `TextureSlot`'s `sample(uv, fallback)`
+samples its texture, or returns the fallback when none is set.
 
 **What the import makes:** the shader compiles for every variant its
 materials need, and each material type gets a generated C# struct of its
@@ -334,6 +335,98 @@ Worth knowing:
 
 The forest benchmark's trees (`samples/ForestBench`,
 `Assets/Materials/Sway.slang`) are a complete example.
+
+### Blended materials: adding light, and soft edges
+
+A material whose `.crmaterial` says `"AlphaMode": "Blend"` is drawn over
+what's behind it, by its `alpha`. Two things are for these alone.
+
+**`additive`** says how the surface's colour meets what's behind it. At 0,
+the default, it covers it, as glass and smoke do: half of one and half of
+the other at an alpha of 0.5. At 1 it's added to it, as light is: fire,
+sparks, a hologram. What was behind stays as bright as it was, so an added
+black is invisible and nothing added can darken. In between, it does some
+of each. `alpha` scales both, so fading works the same way.
+
+Added light has one more advantage: the order it's drawn in doesn't matter,
+since 1 + 2 is 2 + 1. Covering depends on what's in front.
+
+**`softEdge(input, distance)`** fades a surface where it meets something
+solid. A flat puff of smoke standing in the ground ends in a hard, straight
+line there, which gives away that it's flat. `softEdge` compares how far
+away the surface is with how far away the solid thing behind it is, at that
+pixel. It returns 0 where they touch, 1 where the solid thing is `distance`
+meters or more farther along, and what's between in between. Multiply
+`alpha` by it:
+
+```slang
+s.alpha = color.a * shape.sample(input.uv0, float4(1, 1, 1, 1)).a * softEdge(input, 0.5);
+```
+
+It reads the depth of everything opaque, which is finished before anything
+blended is drawn, so other blended surfaces don't fade it. In a material
+that isn't blended, it's 1. It also works for a force field that should
+glow where it cuts the ground: `1 - softEdge(input, 0.3)` is that line.
+
+### Materials for particles
+
+Particles are quads drawn by a plugin through the renderer's particle
+batches (`crucible/ParticleBatches.h`): thousands of them in one draw, with
+no entity for each. A blended material type can be drawn with them if it
+says so, by naming `IParticleMaterial` beside `IMaterial`. There's nothing
+in it to implement:
+
+```slang
+public struct Ember : IMaterial, IParticleMaterial
+{
+    [Color] public float4 color = float4(1, 0.4, 0.1, 1);
+    public float brightness = 3;
+    public TextureSlot shape;
+    public typealias Shading = ToonShading;
+
+    public SurfaceData surface(SurfaceInput input)
+    {
+        SurfaceData s = SurfaceData.defaults(input);
+        const float4 own = color * input.color;             // the particle's colour
+        const float cooling = 1 - input.particle.age;       // white hot, then dull
+        s.albedo = float3(0, 0, 0);                         // no light falls on it
+        s.emissive = own.rgb * brightness * cooling;
+        s.alpha = own.a * shape.sample(input.uv0, float4(1, 1, 1, 1)).a;
+        s.additive = 1;
+        return s;
+    }
+
+    public ToonData shading(SurfaceInput input) { return ToonData.defaults(); }
+}
+```
+
+Its `surface` gets everything a mesh's does, and finds the particle there:
+
+| In `SurfaceInput` | Is, for a particle |
+|---|---|
+| `color` | The particle's own colour and opacity. Multiply by it, or its effect can't tint or fade it |
+| `uv0` | Across the particle's flipbook frame, so sampling a texture there draws that frame |
+| `uv1` | Across the next frame |
+| `particle.frameBlend` | How far it is from the one to the other, 0 to 1: `lerp` two samples by it for a smooth flipbook |
+| `particle.age` | 0 when it's born, 1 when it dies |
+| `particle.random` | A number from 0 to 1 of its own, the same all its life |
+| `normal` | Toward the camera; for one lying flat, its upper side, or its lower one from below |
+| `entity` | 0: a particle isn't an entity |
+
+The same material on a mesh works too, with `particle` all zero. Particles
+are lit and shadowed by whatever shading model the material names. They cast
+no shadows.
+
+A batch is sorted among the other blended surfaces **as one thing**: all of
+it is in front of a window or all of it is behind. A material that isn't
+blended, or whose type doesn't name `IParticleMaterial`, isn't drawn, and
+the log says so once.
+
+What particles cost is mostly **how many times over they cover the
+screen**. Each layer runs `surface` and the lighting again for every pixel
+under it, so a few puffs of smoke close to the camera can cost more than
+thousands of sparks far away. Fewer and larger isn't cheaper; fewer and
+denser is.
 
 ### A shading model of your own
 
@@ -523,7 +616,7 @@ by name the way frame phases are (chapter 3). The default steps:
 | `Opaque` | Opaque and alpha-tested surfaces, lit |
 | `Outlines` | Inverted-hull outlines |
 | `Sky` | The sky, wherever nothing was drawn |
-| `Transparent` | Blended surfaces, sorted back to front |
+| `Transparent` | Blended surfaces and particles, sorted back to front |
 | `Bloom` | Blurs what's past the threshold |
 | `Tonemap` | Exposure, bloom, white balance, the tonemapper, grading; writes the final image |
 | `DebugLines` | Debug lines over the finished image |

@@ -79,9 +79,10 @@ struct Draw
     uint32_t material; // byte offset in the material buffer
     float alphaCutoff;
     MaterialOutline outline;
-    uint32_t instance = UINT32_MAX; // one instance (sorted transparency); else the whole batch
-    float distance = 0;             // sorted transparency: the instance's view depth
-    slag::Pipeline* pick = nullptr; // a moving material's own (ADR 0183)
+    uint32_t instance = UINT32_MAX;          // one instance (sorted transparency); else the whole batch
+    float distance = 0;                      // sorted transparency: the instance's view depth
+    slag::Pipeline* pick = nullptr;          // a moving material's own (ADR 0183)
+    const ParticleDraw* particles = nullptr; // a particle batch (ADR 0185), and no `batch`
 };
 
 enum class Pass : uint8_t
@@ -136,6 +137,23 @@ void gatherDraws(const DrawList& draws, Pass kind, Vector<Draw>& out)
                      [](const Draw& a, const Draw& b) { return a.pipeline < b.pipeline; });
 }
 
+// A particle batch, its pipeline bound (ADR 0185). DrawConstants as
+// material.slang's particleVertexMain reads them.
+void recordParticles(slag::CommandBuffer* commands, const DrawList& draws, const ParticleDraw& particles)
+{
+    DrawConstants constants{};
+    constants.instances = draws.particleQuads;
+    constants.positions = particles.first;
+    constants.materials = materialBufferDescriptor;
+    constants.material = particles.material;
+    constants.data = {static_cast<float>(particles.columns), static_cast<float>(particles.rows),
+                      static_cast<float>(particles.facing), 0};
+    commands->pushConstants(&constants, sizeof(constants));
+    // Six vertices each rather than instances of four: hardware fills its
+    // vertex batches badly with instances that small.
+    commands->draw(particles.count * 6, 1);
+}
+
 void recordDraws(slag::CommandBuffer* commands, const DrawList& draws, const Vector<Draw>& list)
 {
     slag::Pipeline* bound = nullptr;
@@ -145,6 +163,11 @@ void recordDraws(slag::CommandBuffer* commands, const DrawList& draws, const Vec
         {
             commands->bindPipeline(draw.pipeline);
             bound = draw.pipeline;
+        }
+        if (draw.particles != nullptr)
+        {
+            recordParticles(commands, draws, *draw.particles);
+            continue;
         }
         const DrawBatch& batch = *draw.batch;
         const MeshData& model = *batch.model;
@@ -744,8 +767,9 @@ void addSky(RenderStepContext& context, void*)
 
 Vector<Draw> transparentDraws{MemoryTag::Render};
 
-// Every blended submesh of every visible instance, farthest first, one
-// draw each (ADR 0055).
+// Every blended submesh of every visible instance, one draw each (ADR 0055),
+// and every particle batch, one draw for all of it (ADR 0185), farthest
+// first.
 void gatherSorted(const DrawList& draws, std::span<const float> distances, Vector<Draw>& out)
 {
     gatherDraws(draws, Pass::Transparent, out);
@@ -768,6 +792,14 @@ void gatherSorted(const DrawList& draws, std::span<const float> distances, Vecto
         out[d - batchDraws] = out[d];
     }
     out.resize(out.size() - batchDraws);
+    for (const ParticleDraw& particles : draws.particles)
+    {
+        Draw draw{};
+        draw.pipeline = particles.pipeline;
+        draw.distance = particles.depth;
+        draw.particles = &particles;
+        out.pushBack(draw);
+    }
     std::stable_sort(out.data(), out.data() + out.size(),
                      [](const Draw& a, const Draw& b) { return a.distance > b.distance; });
 }
@@ -784,6 +816,8 @@ void addTransparent(RenderStepContext& context, void*)
     const Lighting lighting = readLighting(context);
     const slag::rendergraph::RenderGraphBuffer view = lighting.view;
     const DrawList* draws = &context.draws;
+    const uint32_t depthSlot = context.view.sceneDepth;
+    slag::GraphicsDevice* device = &context.device;
     context.graph.addPass(
         "Transparent", slag::CommandQueueType::Graphics,
         [&](slag::rendergraph::PassBuilder& pass) {
@@ -791,8 +825,13 @@ void addTransparent(RenderStepContext& context, void*)
             lighting.declare(pass);
             pass.renderTarget(color, slag::LoadOp::Load, slag::StoreOp::Store);
             pass.depthStencil(depth, slag::LoadOp::Load, slag::StoreOp::Store, {}, true);
+            pass.use(depth, slag::rendergraph::Usage::ShaderRead); // softEdge()
         },
-        [draws, view](slag::rendergraph::PassContext& pass, slag::CommandBuffer* commands) {
+        [draws, view, depth, depthSlot, device](slag::rendergraph::PassContext& pass, slag::CommandBuffer* commands) {
+            // A transient, different from frame to frame, as Opaque's cascades.
+            device->writeTexture(depthSlot, {.texture = pass.texture(depth),
+                                             .viewType = samples > 1 ? slag::TextureViewType::Texture2DMS
+                                                                     : slag::TextureViewType::Texture2D});
             commands->setConstantBuffer(pass.buffer(view)->gpuAddress(), viewSize());
             recordDraws(commands, *draws, transparentDraws);
         });

@@ -454,6 +454,7 @@ struct DrawState
 {
     uint32_t descriptorBase = 0;
     std::array<FrameBuffers, framesInFlight> frames{};
+    ParticleState* particles = nullptr; // the particle batches' (ADR 0185)
     Vector<WorkerOutput*> workers{MemoryTag::Render};
     HashMap<uint64_t, uint32_t> batchOf{MemoryTag::Render};
     Vector<uint64_t> keys{MemoryTag::Render};
@@ -506,20 +507,6 @@ struct CullJob
     std::atomic<uint32_t> maxIndex{0};
     std::atomic<bool> overflow{false};
 };
-
-bool overlaps(std::span<const Plane> planes, Vector3 center, Vector3 extent)
-{
-    for (const Plane& plane : planes)
-    {
-        const float reach = std::fabs(plane.normal.x) * extent.x + std::fabs(plane.normal.y) * extent.y +
-                            std::fabs(plane.normal.z) * extent.z;
-        if (dot(plane.normal, center) + plane.distance + reach < 0)
-        {
-            return false;
-        }
-    }
-    return true;
-}
 
 // The coarsest level whose error, in pixels (or shadow-map texels), stays
 // under the limit.
@@ -1372,6 +1359,7 @@ DrawState* createDrawState(uint32_t descriptorBase)
 {
     auto* state = create<DrawState>(MemoryTag::Render);
     state->descriptorBase = descriptorBase;
+    state->particles = createParticleState();
     for (uint32_t i = 0; i <= jobs::workerCount(); ++i)
     {
         state->workers.pushBack(create<WorkerOutput>(MemoryTag::Render));
@@ -1397,6 +1385,7 @@ void destroyDrawState(DrawState* state)
         destroyBuffer(frame.palettes);
         destroyBuffer(frame.batchData);
     }
+    destroyParticleState(state->particles);
     clearRemaps(*state);
     for (WorkerOutput* out : state->workers)
     {
@@ -1460,6 +1449,17 @@ Result<DrawList> buildDrawList(DrawState& state, ecs::World* world, const ViewCo
     {
         return placed.status();
     }
+    const uint32_t quads = state.descriptorBase + particlesDescriptor + frameSlot;
+    Result<std::span<const ParticleDraw>> particles =
+        buildParticles(*state.particles, *world, view, height, frameSlot, quads);
+    if (!particles)
+    {
+        return particles.status();
+    }
+    for (const ParticleDraw& draw : particles.value())
+    {
+        stats.particles += draw.count;
+    }
     for (WorkerOutput* out : state.workers)
     {
         stats.instances += out->instances;
@@ -1474,8 +1474,11 @@ Result<DrawList> buildDrawList(DrawState& state, ecs::World* world, const ViewCo
     stats.batches = state.viewStarts.empty() ? 0 : state.viewStarts[1];
     stats.cpuNs =
         static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - started).count());
-    return withSkins(
+    DrawList list = withSkins(
         state, DrawList{state.batches.span().first(state.viewStarts[1]), slots[0], slots[1], state.entities.span()});
+    list.particles = particles.value();
+    list.particleQuads = quads;
+    return list;
 }
 
 DrawList shadowDrawList(const DrawState& state, uint32_t index)

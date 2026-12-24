@@ -13,6 +13,7 @@ add_executable(crucible_native_tests
     DrawListTests.cpp
     MeshBatchTests.cpp
     MovingMaterialTests.cpp
+    ParticleBatchTests.cpp
     EditorStepsTests.cpp
     EcsTests.cpp
     InputSourceTests.cpp
@@ -123,6 +124,8 @@ target_compile_definitions(crucible_native_tests PRIVATE CRUCIBLE_TEST_FONT_DIR=
 # A game's material shader (ADR 0052), compiled as the Shader importer does.
 crucible_add_shader(crucible_native_tests SOURCE shaders/TestMaterials.slang MATERIALS)
 crucible_add_shader(crucible_native_tests SOURCE shaders/TestMovingMaterials.slang MATERIALS)
+# Particles' (ADR 0185).
+crucible_add_shader(crucible_native_tests SOURCE shaders/TestParticles.slang MATERIALS)
 # A game's sprite material shader (ADR 0171).
 crucible_add_shader(crucible_native_tests SOURCE shaders/TestSpriteMaterials.slang MATERIALS)
 # The Foliage plugin's shader, the same way (ADR 0183).

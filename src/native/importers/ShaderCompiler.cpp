@@ -65,7 +65,8 @@ struct CompiledShader
         uint32_t parameterCount;
         uint32_t defaultsStart;
         assets::MaterialKind kind;
-        bool movesVertices = false; // implements IVertexMaterial (ADR 0183)
+        bool movesVertices = false;  // implements IVertexMaterial (ADR 0183)
+        bool takesParticles = false; // implements IParticleMaterial (ADR 0185)
     };
     struct Parameter
     {
@@ -771,6 +772,8 @@ Status compileMaterials(CompiledShader& shader, slang::ISession* session, slang:
         moduleLayout != nullptr ? moduleLayout->findTypeByName("ISpriteMaterial") : nullptr;
     slang::TypeReflection* vertexInterface =
         moduleLayout != nullptr ? moduleLayout->findTypeByName("IVertexMaterial") : nullptr;
+    slang::TypeReflection* particleInterface =
+        moduleLayout != nullptr ? moduleLayout->findTypeByName("IParticleMaterial") : nullptr;
     if (meshInterface == nullptr && spriteInterface == nullptr)
     {
         return Status::Ok; // it imports neither crucible.material nor crucible.sprite
@@ -806,9 +809,17 @@ Status compileMaterials(CompiledShader& shader, slang::ISession* session, slang:
             return fail("%s implements IVertexMaterial without IMaterial, so it isn't a material",
                         declaration->getName());
         }
+        else if (particleInterface != nullptr && moduleLayout->isSubType(type, particleInterface))
+        {
+            return fail("%s implements IParticleMaterial without IMaterial, so it isn't a material",
+                        declaration->getName());
+        }
     }
     auto movesVertices = [&](slang::DeclReflection* material) {
         return vertexInterface != nullptr && moduleLayout->isSubType(material->getType(), vertexInterface);
+    };
+    auto takesParticles = [&](slang::DeclReflection* material) {
+        return particleInterface != nullptr && moduleLayout->isSubType(material->getType(), particleInterface);
     };
     if (materials.empty())
     {
@@ -852,6 +863,12 @@ Status compileMaterials(CompiledShader& shader, slang::ISession* session, slang:
                         "MaterialVertex outlineVertex(uint vertex : SV_VertexID, uint instance : SV_InstanceID,\n"
                         "                             uint firstInstance : SV_StartInstanceLocation)\n"
                         "{\n    return outlineVertexMain(vertex, firstInstance + instance);\n}\n");
+        if (std::any_of(materials.data(), materials.data() + materials.size(), takesParticles))
+        {
+            append(entries, "[shader(\"vertex\")]\n"
+                            "ParticleVertex particleVertex(uint vertex : SV_VertexID)\n"
+                            "{\n    return particleVertexMain(vertex);\n}\n");
+        }
     }
     for (uint32_t m = 0; m < materials.size(); ++m)
     {
@@ -899,6 +916,14 @@ Status compileMaterials(CompiledShader& shader, slang::ISession* session, slang:
             "{\n    return movedPickVertexMain<%s>(vertex, firstInstance + instance);\n}\n",
             "[shader(\"fragment\")]\nPickOutput %s_pick(PickVaryings v)\n{\n    return pickPixelMain(v);\n}\n",
         };
+        if (takesParticles(materials[m]))
+        {
+            std::snprintf(line, sizeof(line),
+                          "[shader(\"fragment\")]\nfloat4 %s_particle(ParticleVertex v) : SV_Target\n"
+                          "{\n    return materialParticle<%s>(v);\n}\n",
+                          name, name);
+            append(entries, line);
+        }
         if (movesVertices(materials[m]))
         {
             for (const char* entryTemplate : movedTemplates)
@@ -954,6 +979,7 @@ Status compileMaterials(CompiledShader& shader, slang::ISession* session, slang:
         type.defaultsStart = static_cast<uint32_t>(shader.defaults.size());
         type.kind = sprites ? assets::MaterialKind::Sprite : assets::MaterialKind::Mesh;
         type.movesVertices = movesVertices(materials[m]);
+        type.takesParticles = takesParticles(materials[m]);
         shader.defaults.resize(shader.defaults.size() + type.size);
         for (unsigned int f = 0; f < vulkan->getFieldCount(); ++f)
         {
@@ -1125,6 +1151,7 @@ void buildSections(CompiledShader& shader)
         info.defaultsOffset = defaultsStart + type.defaultsStart;
         info.kind = type.kind;
         info.movesVertices = type.movesVertices ? 1 : 0;
+        info.takesParticles = type.takesParticles ? 1 : 0;
         infos.pushBack(info);
     }
     Vector<assets::MaterialParameter> parameters(MemoryTag::Assets);

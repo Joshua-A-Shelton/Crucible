@@ -107,6 +107,9 @@ struct CRUCIBLE_EXPOSE MaterialTypeInfo
     // "<name>_vertex" (for every pass), "<name>_outlineVertex",
     // "<name>_pickVertex", and "<name>_pick".
     uint32_t movesVertices;
+    // 1: it implements IParticleMaterial (ADR 0185), and has an entry point
+    // "<name>_particle", drawn with the shader's "particleVertex".
+    uint32_t takesParticles;
 };
 
 struct CRUCIBLE_EXPOSE MaterialParameter

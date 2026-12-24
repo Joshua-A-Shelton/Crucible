@@ -10,6 +10,7 @@
 // specialized at compile time; nothing dispatches at runtime.
 
 import slag;
+import crucible.multisample;
 import crucible.shared;
 import crucible.shadows;
 
@@ -39,6 +40,17 @@ public float specularAntialiasing(float3 normal, float roughness)
 // What a material sees, and what it returns
 // ---------------------------------------------------------------------------
 
+// What a particle is, besides its quad (ADR 0185): its color is
+// SurfaceInput's, and uv0 is in its flipbook frame.
+public struct ParticleInput
+{
+    public float age;    // 0 to 1, over its life
+    public float random; // 0 to 1, its own
+    // How far it is into the next frame, which uv1 is in: sample both and
+    // blend by this for a smooth flipbook.
+    public float frameBlend;
+}
+
 // The pixel being shaded, in world space.
 public struct SurfaceInput
 {
@@ -51,7 +63,9 @@ public struct SurfaceInput
     public float3 view;  // toward the camera, normalized
     public float4 screenPosition; // SV_Position: pixel coordinates and depth
     public float time;            // seconds since the renderer started
-    public uint entity;           // the instance's entity index
+    public uint entity;           // the instance's entity index; 0 for a particle
+    public ParticleInput particle; // all zero when it's a mesh
+    uint sceneDepth; // for softEdge(): the scene depth's slot where it can be read, else 0
 
     // A tangent-space normal (a normal map's, in -1..1) in world space.
     public float3 toWorld(float3 tangentNormal)
@@ -71,6 +85,10 @@ public struct SurfaceData
     public float3 emissive;
     public float alpha;
     public float occlusion;
+    // Blended materials: how the surface's color meets what's behind it, from
+    // covering it (0: glass, smoke) to adding to it (1: fire, sparks, magic).
+    // Alpha scales both.
+    public float additive;
 
     public static SurfaceData defaults(SurfaceInput input)
     {
@@ -82,6 +100,7 @@ public struct SurfaceData
         s.emissive = float3(0.0, 0.0, 0.0);
         s.alpha = 1.0;
         s.occlusion = 1.0;
+        s.additive = 0.0;
         return s;
     }
 }
@@ -163,6 +182,14 @@ public interface IVertexMaterial
     {
         return input.normal;
     }
+}
+
+// A material particles can be drawn with, named beside IMaterial (ADR 0185);
+// its .crmaterial must be blended. surface() finds the particle in its input:
+// `color` (multiply by it), `uv0`, and `particle`. It has nothing of its own
+// to implement. Meshes can be drawn with it too.
+public interface IParticleMaterial
+{
 }
 
 // A lattice point's value from 0 to 1, repeating every 256.
@@ -586,6 +613,10 @@ public SurfaceInput surfaceInput(MaterialVertex v, bool frontFace)
     input.screenPosition = v.position;
     input.time = view.time;
     input.entity = v.entity;
+    input.particle.age = 0.0;
+    input.particle.random = 0.0;
+    input.particle.frameBlend = 0.0;
+    input.sceneDepth = 0;
     return input;
 }
 
@@ -637,9 +668,15 @@ public LightSample pointSample(LightData light, float3 position)
 // lights in the pixel's cluster, then the ambient light for its normal.
 public float4 shadeMaterial<M : IMaterial>(MaterialVertex v, bool frontFace)
 {
+    float additive;
+    return shadeInput<M>(surfaceInput(v, frontFace), additive);
+}
+
+float4 shadeInput<M : IMaterial>(SurfaceInput input, out float additive)
+{
     const M material = loadMaterial<M>();
-    const SurfaceInput input = surfaceInput(v, frontFace);
     const SurfaceData surface = material.surface(input);
+    additive = surface.additive;
     const M.Shading.Data data = material.shading(input);
     M.Shading.Accumulator accumulator = M.Shading.begin(surface, data, input);
 
@@ -708,11 +745,186 @@ public float4 materialCoverage<M : IMaterial>(MaterialVertex v, bool frontFace)
 }
 
 // A blended material's pixel in Transparent (ADR 0055): premultiplied, so
-// the same blend also covers additive light (color with alpha 0).
+// the same blend also covers light added to what's there (color with less
+// alpha, ADR 0185).
 public float4 materialTransparent<M : IMaterial>(MaterialVertex v, bool frontFace)
 {
-    const float4 color = shadeMaterial<M>(v, frontFace);
-    return float4(color.rgb * color.a, color.a);
+    return blendedInput<M>(surfaceInput(v, frontFace));
+}
+
+float4 blendedInput<M : IMaterial>(SurfaceInput surface)
+{
+    SurfaceInput input = surface;
+    input.sceneDepth = view.sceneDepth;
+    float additive;
+    const float4 color = shadeInput<M>(input, additive);
+    return float4(color.rgb * color.a, color.a * (1.0 - saturate(additive)));
+}
+
+// A depth-buffer depth as meters in front of the camera, through either kind
+// of projection.
+float viewDepthOf(float depth)
+{
+    return (view.projection[3][2] - depth * view.projection[3][3]) /
+           (depth * view.projection[2][3] - view.projection[2][2]);
+}
+
+// Fades a blended surface out where it meets something solid (ADR 0185): 0
+// touching what's behind it, 1 once that is `distance` meters or more
+// farther away. Multiply alpha by it, so smoke doesn't end in a hard line at
+// the ground. 1 in a material that isn't blended.
+public float softEdge(SurfaceInput input, float distance)
+{
+    if (input.sceneDepth == 0)
+    {
+        return 1.0;
+    }
+    const float here = viewDepthOf(input.screenPosition.z);
+    const int2 pixel = int2(input.screenPosition.xy);
+    // Only the samples the surface is in front of, which are those it's drawn
+    // in: along the outline of something nearer, the others would darken it.
+    float sum = 0.0;
+    float count = 0.0;
+    for (uint i = 0; i < view.sceneDepthSamples; ++i)
+    {
+        float depth;
+        if (view.sceneDepthSamples > 1)
+        {
+            depth = loadSample(heapResource<Texture2DMS<float>>(input.sceneDepth), pixel, i);
+        }
+        else
+        {
+            depth = heapResource<Texture2D<float>>(input.sceneDepth).Load(int3(pixel, 0));
+        }
+        if (depth <= input.screenPosition.z)
+        {
+            // Reverse-Z: 0 is where nothing was drawn.
+            sum += depth <= 0.0 ? 1.0 : saturate((viewDepthOf(depth) - here) / max(distance, 1e-4));
+            count += 1.0;
+        }
+    }
+    return count > 0.0 ? sum / count : 0.0;
+}
+
+// ---------------------------------------------------------------------------
+// Particles (ADR 0185)
+// ---------------------------------------------------------------------------
+
+// One quad of a particle batch: crucible/ParticleBatches.h's ParticleQuad.
+struct ParticleQuad
+{
+    float3 position;
+    uint size;      // two halves
+    uint axis;      // octahedral
+    uint turnFrame; // a unorm16 of a circle; above it, the frame in 256ths
+    uint ageRandom; // two unorm16s
+    uint color;     // sRGB and alpha
+};
+
+// ParticleFacing.
+static const uint facingAlong = 1;
+static const uint facingFlat = 2;
+
+public struct ParticleVertex
+{
+    public MaterialVertex surface;
+    public nointerpolation float3 particle : PARTICLE; // age, random, frameBlend
+}
+
+// A corner of a quad, six to each. `draw.instances` is the quads' slot,
+// `positions` the batch's first, and `data` the flipbook's columns and rows,
+// and the facing.
+public ParticleVertex particleVertexMain(uint vertex)
+{
+    StructuredBuffer<ParticleQuad> quads = heapResource<StructuredBuffer<ParticleQuad>>(draw.instances);
+    const ParticleQuad quad = quads[draw.positions + vertex / 6];
+    const uint corner = vertex % 6;
+    // Two triangles, clockwise from the camera: 0 1 2, 0 2 3, from the bottom
+    // left around.
+    const uint which = corner < 3 ? corner : (corner == 3 ? 0 : corner - 2);
+    const float2 at = float2(which >= 2 ? 0.5 : -0.5, which == 1 || which == 2 ? 0.5 : -0.5);
+
+    const float3 forward = view.inverseView[2].xyz;
+    // From an orthographic camera, every pixel looks along `forward`.
+    const float3 toCamera =
+        view.projection[3][3] == 1.0 ? -forward : normalize(view.cameraPosition - quad.position + 1e-6);
+    const uint facing = uint(draw.data.z);
+    float3 x = view.inverseView[0].xyz;
+    float3 y = view.inverseView[1].xyz;
+    float3 normal = -forward;
+    float bitangentSign = -1.0;
+    if (facing == facingAlong)
+    {
+        y = octahedral(quad.axis);
+        const float3 across = cross(toCamera, y);
+        // Seen end on, it has no side to turn: any will do.
+        x = dot(across, across) > 1e-8 ? normalize(across) : x;
+        normal = normalize(toCamera - y * dot(toCamera, y) + 1e-6);
+    }
+    else
+    {
+        if (facing == facingFlat)
+        {
+            // +X and +Z tilted the shortest way from +Y onto the axis, as
+            // placedTransform's.
+            normal = octahedral(quad.axis);
+            const float k = 1.0 / max(1.0 + normal.y, 1e-4);
+            x = float3(1.0 - normal.x * normal.x * k, -normal.x, -normal.x * normal.z * k);
+            y = float3(-normal.x * normal.z * k, -normal.z, 1.0 - normal.z * normal.z * k);
+            if (normal.y < -0.9999)
+            {
+                x = float3(1.0, 0.0, 0.0);
+                y = float3(0.0, 0.0, -1.0);
+            }
+            if (dot(normal, toCamera) < 0.0)
+            {
+                normal = -normal; // lit as the side that's seen
+                bitangentSign = 1.0;
+            }
+        }
+        float s, c;
+        sincos(float(quad.turnFrame & 0xffff) * (6.28318531 / 65536.0), s, c);
+        const float3 right = x * c - y * s;
+        y = y * c + x * s;
+        x = right;
+    }
+
+    ParticleVertex output;
+    MaterialVertex v;
+    v.world = quad.position + x * (at.x * halfToFloat(quad.size & 0xffff)) + y * (at.y * halfToFloat(quad.size >> 16));
+    v.position = mul(float4(v.world, 1.0), view.viewProjection);
+    v.normal = normal;
+    v.tangent = float4(x, bitangentSign);
+    const uint2 cells = uint2(draw.data.xy);
+    const uint frame = quad.turnFrame >> 24;
+    const float2 uv = float2(at.x + 0.5, 0.5 - at.y);
+    v.uv0 = frameUv(uv, frame, cells);
+    v.uv1 = frameUv(uv, frame + 1, cells);
+    const float4 color = float4(quad.color & 0xff, (quad.color >> 8) & 0xff, (quad.color >> 16) & 0xff,
+                                quad.color >> 24) / 255.0;
+    v.color = float4(srgbToLinear(color.rgb), color.a);
+    v.entity = 0;
+    output.surface = v;
+    output.particle = float3(float(quad.ageRandom & 0xffff) / 65535.0, float(quad.ageRandom >> 16) / 65535.0,
+                             float((quad.turnFrame >> 16) & 0xff) / 256.0);
+    return output;
+}
+
+// A UV within one frame of a flipbook of columns and rows.
+float2 frameUv(float2 uv, uint frame, uint2 cells)
+{
+    const uint wrapped = frame % (cells.x * cells.y);
+    return (float2(wrapped % cells.x, wrapped / cells.x) + uv) / float2(cells);
+}
+
+// A particle's pixel in Transparent.
+public float4 materialParticle<M : IMaterial & IParticleMaterial>(ParticleVertex v)
+{
+    SurfaceInput input = surfaceInput(v.surface, true);
+    input.particle.age = v.particle.x;
+    input.particle.random = v.particle.y;
+    input.particle.frameBlend = v.particle.z;
+    return blendedInput<M>(input);
 }
 
 // Alpha-tested depth: the surface's alpha against the cutoff.

@@ -131,6 +131,20 @@ std::array<Plane, 6> frustumPlanes(const Matrix4x4& m)
     return planes;
 }
 
+bool overlaps(std::span<const Plane> planes, Vector3 center, Vector3 extent)
+{
+    for (const Plane& plane : planes)
+    {
+        const float reach = std::fabs(plane.normal.x) * extent.x + std::fabs(plane.normal.y) * extent.y +
+                            std::fabs(plane.normal.z) * extent.z;
+        if (dot(plane.normal, center) + plane.distance + reach < 0)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 void registerCamera()
 {
     ecs::registerComponent<Camera>("Crucible.Render.Camera");

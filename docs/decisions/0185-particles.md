@@ -2,7 +2,8 @@
 
 **Status:** Accepted (2026-12-23): the owner took D1 to D8 as recommended.
 The names are settled too (`docs/naming.md`), but for an emitter's settings,
-which step 3 names. Step 1 is built ("The baseline", below); the rest isn't.
+which step 3 names. Steps 1 and 2 are built ("The baseline" and "Particle
+batches, as built", below); the rest isn't.
 
 ## Context
 
@@ -94,9 +95,8 @@ solid**, so smoke doesn't end in a hard line at the ground.
 
 The plugin brings two material types: unlit (fire, magic, sparks: brighter than white
 for bloom) and toon (smoke and dust, lit by the scene). Added or blended is
-one setting. The Transparent step's blending already allows it, but
-`materialTransparent` multiplies a surface's color by its alpha, so nothing
-can add light yet: a surface needs a way to say how much of it adds.
+one setting: a surface says how much of it adds (`SurfaceData`'s
+`additive`), which the Transparent step's blending already allowed.
 
 Particles receive shadows and cast none.
 
@@ -196,3 +196,58 @@ stands in one campfire's smoke.
 - **Overdraw shows early.** One campfire close up costs the RTX 2070 Super
   0.7 ms on D3D12 with only 1,000 particles in the scene. Batches won't make
   that cheaper.
+
+## Particle batches, as built
+
+Step 2 (2026-12-23): `crucible/ParticleBatches.h`, `ParticleBatches.cpp`,
+and the end of `material.slang`.
+
+- **A quad is 32 bytes:** position, width and height, an axis, a turn, a
+  flipbook frame with a fraction, age, a random number, and a color.
+- **Three ways to face:** the camera, along its axis (sparks, rain), or flat
+  with the axis as its normal.
+- **The source gives the depth it's sorted by,** not its bounds' center.
+  Bounds change as particles move, and the emitters of one effect would
+  change places. Equal depths keep the order they were added in.
+- **Quads are uploaded only if their batch is in view,** straight from the
+  source's memory.
+- **Drawn as six vertices a quad,** not instances of four: hardware fills its
+  vertex batches badly with instances that small.
+- **`IParticleMaterial` has nothing to implement.** `surface()` finds the
+  particle in its input, so one function serves particles and meshes. Only
+  types that name it compile the extra entry points.
+- **`softEdge` counts only the depth samples behind the surface.** Averaging
+  a pixel's samples would leave a dark line around whatever stands in front.
+- **Particles can't be picked in the viewport yet,** nor can any blended
+  surface. Rain would take every click. The editor step decides.
+
+Compared in one program, the baseline's particles as entities and as
+batches, one batch a campfire's fire or smoke, or a burst: a development
+build, 1920 × 1080, medians, in milliseconds. The CPU's is the renderer's
+part of the frame only, and doesn't include moving the particles or making
+their quads. **As a game would** adds sorted and turned smoke, soft edges,
+and added light.
+
+| Particles, view | Machine | Entities, CPU / GPU | Batches | As a game would |
+|---|---|---|---|---|
+| 1,000, far | RX 7900 XT, Vulkan | 0.21 / 0.49 | 0.06 / 0.32 | |
+| | RTX 2070 Super, D3D12 | 0.47 / 0.49 | 0.21 / 0.56 | 0.21 / 0.59 |
+| 4,000, far | RX 7900 XT, Vulkan | 0.77 / 1.26 | 0.08 / 0.41 | 0.08 / 0.46 |
+| | RTX 2070 Super, D3D12 | 1.32 / 0.69 | 0.24 / 0.74 | 0.23 / 0.85 |
+| 10,000, far | RX 7900 XT, Vulkan | 1.80 / 2.37 | 0.11 / 0.74 | 0.11 / 0.90 |
+| | RTX 2070 Super, D3D12 | 3.00 / 1.22 | 0.31 / 1.33 | 0.31 / 1.57 |
+| | RTX 2070 Super, Vulkan | 3.84 / 1.56 | 0.30 / 1.47 | 0.30 / 1.53 |
+| 10,000, near | RX 7900 XT, Vulkan | 0.83 / 1.21 | 0.09 / 0.69 | 0.10 / 0.80 |
+| | RTX 2070 Super, D3D12 | 1.47 / 0.99 | 0.29 / 0.98 | 0.29 / 1.50 |
+| | RTX 2070 Super, Vulkan | 1.74 / 1.00 | 0.26 / 0.97 | 0.26 / 1.45 |
+
+The CPU's time falls by 5 to 16 times. The GPU's halves on the RX 7900 XT
+and hardly changes on the RTX 2070 Super, which spends it on pixels rather
+than draws. Reading the scene's depth costs nothing measurable on either.
+
+**Slag had to change for D3D12.** `softEdge` reads the depth that the same
+step tests against. Slag's `DepthStencilRead` layout was documented as
+readable by shaders, but its D3D12 layout, `DEPTH_STENCIL_READ`, isn't: the
+frame was dropped whenever something wrote depth just before Transparent, as
+outlines do without a sky. It's now `DIRECT_QUEUE_GENERIC_READ`, which allows
+both, and measured the same in every scene above (Slag 056d0f0, its ADR 0049).

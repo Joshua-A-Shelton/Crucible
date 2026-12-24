@@ -36,6 +36,14 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
   `Thin`, for tufts of grass (ADR 0183).
 - A `MeshBatch` can shrink its last copies away as fewer are drawn: `drawn`
   and `shrinkOver` (ADR 0183).
+- Native plugins can draw blended quads by the thousand, without an entity
+  for each: particle batches, `crucible/ParticleBatches.h`. A blended
+  material type can be drawn with them if it's also an `IParticleMaterial`,
+  and finds the particle's age, random number, and flipbook frame in its
+  `SurfaceInput` (ADR 0185).
+- A blended material can add light to what's behind it instead of covering
+  it, `SurfaceData`'s `additive`, and fade out where it meets something
+  solid, `softEdge(input, distance)` (ADR 0185).
 - The Hierarchy has a search field, over names and components (ADR 0184).
 - A `Wind` component: the direction, speed, and gusts those materials sway
   by (ADR 0183).
@@ -43,7 +51,7 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 ### Changed
 
 - Shaders, materials, and models are imported again the first time a
-  project is opened: their imported files gained fields (ADR 0183).
+  project is opened: their imported files gained fields (ADRs 0183, 0185).
 
 UI (ADR 0063, controls together):
 

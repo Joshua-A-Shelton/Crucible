@@ -53,6 +53,48 @@ ahead of time means a surface with alpha 0 but some color *adds* light
 (fire, glows, magic) with the same blend state as glass. One pipeline
 covers both.
 
+A material asks for it by number (ADR 0185): the shader outputs
+`color × alpha` and `alpha × (1 − additive)`. At `additive` 1 the second is
+0, nothing behind is taken away, and the color lands on top.
+
+## Soft particles
+
+Smoke is a flat picture that faces the camera. Where it passes through the
+ground, the depth test cuts it along a straight line, and the eye sees a
+card. The fix is to fade it out *before* it gets there.
+
+The opaque scene's depth is finished by then, so the smoke's shader can read
+it: how far away is the solid thing in this pixel, and how far am I? The
+difference is how much smoke there would be room for. Under half a meter,
+say, fade in proportion.
+
+Three details matter:
+
+- **A depth buffer doesn't hold meters.** It holds `near / z` (reverse-Z
+  with no far plane), so both depths are turned back into meters before
+  they're subtracted.
+- **It's read while it's in use.** The same pass tests against that depth.
+  Both APIs allow it if the depth is only read: a layout for exactly that
+  exists on each.
+- **With MSAA, a pixel has several depths.** Along a pillar's edge, some
+  samples are the pillar's, in front of the smoke, and some are the far
+  wall's. The smoke is drawn only in the second kind. Averaging over all of
+  them would fade it for the pillar's sake, leaving a dark line around the
+  pillar. So only the samples behind the smoke are counted.
+
+## Why particles are one draw
+
+Sorted one at a time, 10,000 particles were 10,000 draws: 1.8 ms of CPU, and
+2.4 ms of GPU, on an RX 7900 XT. Each draw's constants, bounds, and place in
+the order cost more than the quad did. As 126 batches they're 0.11 and
+0.74 ms. The GPU gains as well, because a draw of two triangles leaves most
+of a vertex batch empty.
+
+What's given up is order between batches. A cloud is in front of a window or
+behind it, never around it. Within a batch the CPU can still sort its own
+particles, and only the ones that cover need it: light that's added comes
+out the same in any order.
+
 ## Specular sparkle
 
 A shiny highlight can be smaller than a pixel. On a curved or bumpy

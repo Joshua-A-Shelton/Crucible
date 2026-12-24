@@ -58,9 +58,10 @@ is, and record which version fixed it.
 - **Box2D is pinned at v3.2.0** (2026-10-18): before each release, look for
   a newer release, check its changes, and move the pin with its SHA-256
   (cmake/CrucibleDependencies.cmake). → 0093
-- **Slag is pinned at a commit on its `metal` branch** (1107adb,
-  2026-12-22), for render graph pass timing and transparent swapchains,
-  which no release had (Crucible doesn't use the second yet): before each
+- **Slag is pinned at a commit on its `metal` branch** (056d0f0,
+  2026-12-24), for render graph pass timing, transparent swapchains
+  (Crucible doesn't use them yet), and shaders reading an attached depth
+  texture on D3D12 (ADR 0185), which no release had: before each
   release, look for a Slag release with them (2.0), and move the pin
   back to a tag with its SHA-256 (cmake/CrucibleDependencies.cmake). → 0180
 
@@ -391,9 +392,8 @@ Revisit or address at some point:
   no direction (no normal-mapped sprites); `offset` doesn't move picking
   or sorting. → 0171
 - Transparency after 9a (ADR 0055): one draw per transparent instance
-  costs about 0.1 ms of CPU per 1,000 (measured with 4,000); particle
-  systems will want their own path (GPU-sorted, or weighted blended OIT
-  just for them). Objects passing through each other sort as wholes.
+  costs about 0.1 ms of CPU per 1,000 (measured with 4,000); particles
+  have their own path (ADR 0185). Objects passing through each other sort as wholes.
   Transparent surfaces cast no shadows. Painted cubemap skies wait for
   cubemap import. → 0055
 - First-class relationship queries (flecs-style pairs: "everything related

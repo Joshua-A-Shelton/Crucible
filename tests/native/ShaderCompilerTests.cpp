@@ -272,6 +272,54 @@ TEST_CASE("A material that moves its vertices gets vertex shaders of its own")
           std::string_view::npos);
 }
 
+TEST_CASE("Only a material that takes particles gets their entries")
+{
+    const std::string shading = R"(
+            public typealias Shading = ToonShading;
+            public SurfaceData surface(SurfaceInput input)
+            {
+                SurfaceData s = SurfaceData.defaults(input);
+                s.alpha = input.color.a * input.particle.age * softEdge(input, 0.5);
+                s.additive = input.particle.random;
+                return s;
+            }
+            public ToonData shading(SurfaceInput input) { return ToonData.defaults(); }
+        }
+    )";
+    auto compiled = [&](const std::string& first) {
+        Result<CompiledShader*> shader = compileMaterialShader(
+            "Smoke.slang",
+            "import crucible.material;\npublic struct Smoke : " + first + " {\npublic float unused;\n" + shading +
+                "public struct Stone : IMaterial {\npublic float unused;\n" + shading,
+            librarySearchPaths, "spirv");
+        INFO(error());
+        REQUIRE(shader);
+        std::vector<std::string> entries;
+        for (uint32_t i = 0; i < compiledEntryCount(*shader.value()); ++i)
+        {
+            entries.emplace_back(compiledEntryName(*shader.value(), i));
+        }
+        const std::vector<uint8_t> types = materialTypes(*shader.value());
+        const uint32_t takes = at<assets::MaterialTypeInfo>(types, 8).takesParticles;
+        CHECK(at<assets::MaterialTypeInfo>(types, 8 + sizeof(assets::MaterialTypeInfo)).takesParticles == 0);
+        CHECK(std::find(entries.begin(), entries.end(), "Stone_particle") == entries.end());
+        const auto particleEntries = std::count_if(entries.begin(), entries.end(), [](const std::string& entry) {
+            return entry == "particleVertex" || entry == "Smoke_particle";
+        });
+        destroyCompiledShader(shader.value());
+        return std::pair{takes, particleEntries};
+    };
+    CHECK(compiled("IMaterial, IParticleMaterial") == std::pair{1u, std::ptrdiff_t{2}});
+    CHECK(compiled("IMaterial") == std::pair{0u, std::ptrdiff_t{0}});
+
+    Result<CompiledShader*> shader =
+        compileMaterialShader("Lost.slang", "import crucible.material;\npublic struct Lost : IParticleMaterial { }",
+                              librarySearchPaths, "spirv");
+    CHECK_FALSE(shader);
+    CHECK(std::string_view(error()).find("Lost implements IParticleMaterial without IMaterial") !=
+          std::string_view::npos);
+}
+
 TEST_CASE("Material shaders compile whatever their file is called")
 {
     // The module is named after its file, and the generated entries import it: a space, a dash, or a digit first
@@ -473,7 +521,8 @@ TEST_CASE("Engine shaders and materials compile to Metal source")
     {
         files.push_back(entry.path());
     }
-    for (const char* material : {"TestMaterials.slang", "TestMovingMaterials.slang", "TestSpriteMaterials.slang"})
+    for (const char* material :
+         {"TestMaterials.slang", "TestMovingMaterials.slang", "TestParticles.slang", "TestSpriteMaterials.slang"})
     {
         files.push_back(std::filesystem::path(CRUCIBLE_TEST_SHADER_DIR) / material);
     }

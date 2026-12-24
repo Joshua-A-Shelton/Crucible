@@ -395,6 +395,8 @@ Result<void> renderWithGraph(Surface& surface, slag::Texture* texture, slag::Att
         return prepared;
     }
     constants.batchData = drawDescriptorBase(*surface.draws) + batchDataDescriptor + frameSlot;
+    constants.sceneDepth = drawDescriptorBase(*surface.draws) + sceneDepthDescriptor + frameSlot;
+    constants.sceneDepthSamples = msaaSamples();
     std::memcpy(viewBuffer->mappedData(), &constants, sizeof(constants));
     Result<DrawList> draws = buildDrawList(*surface.draws, world, constants, surface.height, frameSlot, lastRunVersion,
                                            shadowCullViews(*surface.shadows));
@@ -930,6 +932,7 @@ void shutdown()
             }
         }
         stopMeshBatches();
+        stopParticleBatches();
         stopDrawing();
         stopPipelines();
         stopGlyphUpload();

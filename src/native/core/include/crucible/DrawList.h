@@ -7,10 +7,15 @@
 // entity's index, and the transform buffer holds world matrices by entity
 // index (kept on the GPU, updated only where WorldTransform changed).
 
+#include <crucible/ParticleBatches.h>
 #include <crucible/RenderAssets.h>
 
 #include <cstdint>
 #include <span>
+
+namespace slag {
+class Pipeline;
+}
 
 namespace crucible::render {
 
@@ -41,7 +46,7 @@ struct DrawBatch
     // 0 for mesh instances.
     uint32_t placings = 0;
     uint32_t entity = 0;
-    Vector4 data{}; // for the material (VertexInput's data)
+    Vector4 data{};      // for the material (VertexInput's data)
     float shrinkEnd = 0; // DrawConstants::shrinkEnd, shrinkScale
     float shrinkScale = 0;
 };
@@ -57,6 +62,20 @@ struct SkinnedInstance
     uint32_t boneCount;
     uint32_t deformedOffset; // in vertices
     uint32_t vertexCount;
+};
+
+// A particle batch in view (ADR 0185): a draw of six vertices a quad, with
+// its material's particle pipeline.
+struct ParticleDraw
+{
+    slag::Pipeline* pipeline;
+    uint32_t material; // byte offset in the material buffer
+    uint32_t first;    // its first quad in the frame's
+    uint32_t count;
+    ParticleFacing facing;
+    uint32_t columns; // the flipbook's
+    uint32_t rows;
+    float depth; // what the Transparent step sorts it by
 };
 
 struct DrawList
@@ -80,6 +99,10 @@ struct DrawList
     uint32_t palettes = 0;
     uint32_t deformed = 0;
     uint32_t skinnedVertexCount = 0;
+    // The particle batches in view, in the order added, and their quads' slot
+    // (StructuredBuffer<ParticleQuad>, material.slang); the camera's only.
+    std::span<const ParticleDraw> particles{};
+    uint32_t particleQuads = 0;
 };
 
 // Byte offsets of the skinned vertices' streams, for `count` vertices.

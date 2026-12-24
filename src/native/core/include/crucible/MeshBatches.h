@@ -12,7 +12,7 @@
 // thousand. So keep each one to a small area.
 //
 // Not in batches: blended materials (they're sorted one instance at a time;
-// refused with a warning), and shadows from point and spot lights (theirs
+// refused with a warning; particles have ParticleBatches.h), and shadows from point and spot lights (theirs
 // are kept until a caster changes). Placings are in world space.
 
 #include <crucible/Export.h>
