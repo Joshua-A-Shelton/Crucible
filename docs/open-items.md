@@ -354,13 +354,6 @@ Revisit or address at some point:
   was cut. To settle first: names; whether it grows back; whether saved
   games remember it; which layers can be cut. → 0183
 
-- **The editor's Viewport and Game panels are paler than the game**
-  (found 2026-12-24, there since ADR 0067): a surface shown as a texture is
-  read without its sRGB format, so it's encoded twice (104 shows as 170).
-  Giving its descriptor the sRGB format in `addSurfaceTexture` and
-  `replaceSurfaceTexture` (`RenderAssets.cpp`) should fix it. Every scene
-  would look darker in the editor, as it does when built. → 0067
-
 - **An effect only code plays loads late** (ADR 0185): the first
   `Effects.Play` of one starts its loading, so it appears some frames after.
   Effects named by a scene's `ParticleEffect`s load with the scene. A way to
@@ -509,6 +502,10 @@ work through together (owner, 2026-12-22). Add new ones here, with the log.
   Failed again there on 2026-12-24 in another way: game code using
   `CRUCIBLE_EDITOR` was expected not to build for a package, and did
   ("but not without it"). Three passes alone after.
+- `launcher.jit.foliage` failed once on Windows (debug, full parallel run,
+  2026-12-24): a painted map brought back by Redo had grown no plants yet.
+  The check gives the import a fixed number of frames, so probably only
+  slow under load (not confirmed). Four passes alone after.
 - Flaky Crucible.Engine.Tests (Linux debug, 2026-11-25): in full parallel
   runs, `SettingsComeFromAProjectFileAndTellTheRendererWhichLayersYSort`
   and `ADefaultIsInstalledWhenNothingElseIs` each failed once and passed

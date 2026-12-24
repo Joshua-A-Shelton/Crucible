@@ -1298,6 +1298,13 @@ void unloadTexture(TextureHandle texture)
     release(state.textures, texture.index, texture.generation, false, destroyTexture);
 }
 
+// Read as the sRGB it's drawn in: the image is a plain UNORM one, a swapchain's
+// format, so without this its encoded colors would be taken for linear ones.
+static slag::TextureDescriptor surfaceDescriptor(slag::Texture* texture)
+{
+    return {.texture = texture, .format = backbufferFormat};
+}
+
 TextureHandle addSurfaceTexture(slag::Texture* texture)
 {
     if (state.device == nullptr)
@@ -1310,7 +1317,7 @@ TextureHandle addSurfaceTexture(slag::Texture* texture)
     {
         return {};
     }
-    state.device->writeTexture(slot, {.texture = texture});
+    state.device->writeTexture(slot, surfaceDescriptor(texture));
     auto* loaded = create<LoadedTexture>(MemoryTag::Render);
     loaded->texture = texture;
     loaded->slot = slot;
@@ -1324,7 +1331,7 @@ void replaceSurfaceTexture(TextureHandle handle, slag::Texture* texture)
     if (Slot<LoadedTexture>* slot = state.textures.find(handle.index, handle.generation))
     {
         slot->value->texture = texture;
-        state.device->writeTexture(slot->value->slot, {.texture = texture});
+        state.device->writeTexture(slot->value->slot, surfaceDescriptor(texture));
     }
 }
 

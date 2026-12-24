@@ -91,6 +91,19 @@ internal sealed class ViewportChecks : GameSystem
         }
         Check(scene > width * height / 2, "the scene is drawn in the viewport", $"{scene} of {width * height}");
 
+        // The window shows it in the colors it was drawn in (what's drawn over it, such as the axes, aside).
+        byte[] window = new byte[Width * Height * 4];
+        Render.Api.ReadSurfacePixels(shell.Main.Surface, window);
+        int left = (int)MathF.Round(view.Bounds.X * root.Scale), top = (int)MathF.Round(view.Bounds.Y * root.Scale);
+        int same = 0;
+        for (int i = 0; i < width * height; ++i)
+        {
+            int j = ((top + i / width) * Width + left + i % width) * 4;
+            same += Math.Abs(image[i * 4] - window[j]) <= 2 && Math.Abs(image[i * 4 + 1] - window[j + 1]) <= 2 &&
+                    Math.Abs(image[i * 4 + 2] - window[j + 2]) <= 2 ? 1 : 0;
+        }
+        Check(same > width * height * 9 / 10, "the window shows the scene's own colors", $"{same} of {width * height} pixels");
+
         // A click on a house's wall picks the house (its prefab instance's root, at (7.5, 0, 7)).
         Vector3 house = new(7.5f, 0, 7);
         Vector2? wall = view.Camera.Project(house + new Vector3(0, 1.2f, 0), view.ActualSize);

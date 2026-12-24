@@ -175,4 +175,8 @@ draw and the simplest to hit. Unity's controls are the owner's choice.
   work; everything else still does.
 - **Tried by the owner on Windows (2026-11-04):** every item on the
   checklist works.
-
+- **Corrected (2026-12-24):** the image was sampled as the plain UNORM
+  texture it is, so the window encoded colors that were sRGB already, and
+  every panel that shows a surface was too pale. It's now read through its
+  sRGB format. `launcher.jit.viewport` checks that the window shows the
+  surface's own colors.

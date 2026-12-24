@@ -75,6 +75,9 @@ UI (ADR 0063, controls together):
 
 ### Fixed
 
+- The editor's Viewport and Game panels, and its previews, show scenes in the
+  game's own colors. They were too pale, dark colors most of all: 104 showed
+  as 170.
 - Play in the editor works with a game or plugin system ordered against one
   of the engine's own, `crucible.TransformPropagation` for one. It refused to
   start, though the built game ran.
