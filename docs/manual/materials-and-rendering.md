@@ -372,9 +372,10 @@ glow where it cuts the ground: `1 - softEdge(input, 0.3)` is that line.
 
 Particles are quads drawn by a plugin through the renderer's particle
 batches (`crucible/ParticleBatches.h`): thousands of them in one draw, with
-no entity for each. The official Particles plugin is one that does (its
-effects are in *Particles components*). A blended material type can be drawn with them if it
-says so, by naming `IParticleMaterial` beside `IMaterial`. There's nothing
+no entity for each. The official Particles plugin is one that does. It has
+two material types ready, ParticleUnlit and ParticleToon (*Particles
+components*). A blended material type of your own can be drawn with them if
+it says so, by naming `IParticleMaterial` beside `IMaterial`. There's nothing
 in it to implement:
 
 ```slang
@@ -411,6 +412,7 @@ Its `surface` gets everything a mesh's does, and finds the particle there:
 | `particle.frameBlend` | How far it is from the one to the other, 0 to 1: `lerp` two samples by it for a smooth flipbook |
 | `particle.age` | 0 when it's born, 1 when it dies |
 | `particle.random` | A number from 0 to 1 of its own, the same all its life |
+| `particle.across` | Where the pixel is on the particle, -1 to 1 from left to right and bottom to top, turned with it |
 | `normal` | Toward the camera; for one lying flat, its upper side, or its lower one from below |
 | `entity` | 0: a particle isn't an entity |
 

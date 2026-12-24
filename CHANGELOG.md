@@ -47,6 +47,10 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 - An official plugin, `Particles`: a `ParticleEffect` component plays a
   `.crparticles`, an effect of one or more emitters, where its entity is, and
   `Effects.Play` plays one from code without an entity (ADR 0185).
+- The Particles plugin's materials: `ParticleUnlit`, for fire and magic, and
+  `ParticleToon`, for smoke and dust, lit by the scene (ADR 0185). They fade
+  where they meet something solid and near the camera, and can blend a
+  flipbook's frames or dissolve.
 - A C++ system can be told when its schedule stops, `SystemDesc`'s `stop`,
   as a C# system's `Stop` is (ADR 0185).
 - `Curve` and `ColorRamp` (`Crucible.Animation`): a number, and a color, that

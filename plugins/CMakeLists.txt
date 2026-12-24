@@ -130,3 +130,5 @@ endfunction()
 crucible_add_official_assets(SpriteEffects)
 # Ready materials for plants (ADR 0183).
 crucible_add_official_assets(Foliage WITH_CODE)
+# Ready materials for particles (ADR 0185).
+crucible_add_official_assets(Particles WITH_CODE)

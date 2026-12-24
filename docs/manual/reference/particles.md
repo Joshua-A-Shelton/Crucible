@@ -135,7 +135,7 @@ multiplies. Wind and turbulence are added to that.
 
 | Key | What it is |
 |---|---|
-| `Material` | A blended material whose type takes particles (*Materials for particles*, chapter 11) |
+| `Material` | A blended material whose type takes particles: the plugin's own (*Materials*, below), or yours |
 | `Facing` | `Camera`; `Along`, stretched the way it moves, for sparks and rain; `Flat`, lying across the effect's up, for rings on the ground |
 | `Stretch` | For `Along`: how many seconds of its movement are added to its length |
 | `Sorted` | Drawn farthest first, which smoke needs. Turn it off where the material adds light: the order doesn't show, and it saves the sorting |
@@ -145,6 +145,70 @@ multiplies. Wind and turbulence are added to that.
 
 Emitters of one effect are drawn as a whole each, sorted among the scene's
 other blended surfaces.
+
+## Materials: ParticleUnlit and ParticleToon
+
+The plugin has two material types, and a ready `.crmaterial` of each to start
+with. For a color or texture of your own, make a material with
+`Particles.slang` as its shader, choose the type, and set `AlphaMode` to
+`Blend`.
+
+- **ParticleUnlit** gives off its own light: fire, magic, sparks. It looks
+  the same in the dark, and costs less, because no light is worked out for it.
+- **ParticleToon** is lit by the scene and receives its shadows: smoke, dust,
+  splashes, leaves.
+
+| Setting | Default | What it is |
+|---|---|---|
+| `color` | white | Times the texture and the particle's own color. Its alpha makes the whole effect fainter |
+| `baseColor` | none | The picture, or a flipbook of them. Without one, a soft round dot |
+| `brightness` | 1 | ParticleUnlit only: times the color. Above 1 is brighter than white, and glows with Bloom |
+| `additive` | 1 | ParticleUnlit only: 1 adds its light to what's behind it, as fire does; 0 covers it |
+| `rounding` | 0.6 | ParticleToon only: 0 is shaded flat, 1 as a ball |
+| `translucency` | 0.4 | ParticleToon only: how much light glows through from behind |
+| `smoothFrames` | 0 | 1 blends a flipbook from frame to frame |
+| `dissolve` | 0 | How a particle goes as its opacity falls: 0 turns see-through, 1 is eaten away |
+| `softDistance` | 0.25, toon 0.5 | Meters over which it fades where it meets something solid |
+| `nearDistance` | 0.5 | Meters from the camera within which it fades out |
+
+**A particle is a flat square facing the camera.** Left at that, the toon
+light falls on all of it alike and a puff of smoke looks like a paper cutout.
+`rounding` tilts its normal outward from the middle, so it has a lit side and
+a shaded one. Turn it to 0 for what is flat: a leaf, a scrap of paper.
+
+**Smoke in front of the sun glows.** Lit only from the front, it would be a
+dark smudge there. `translucency` lets the light through.
+
+**Where a square cuts the ground** it would end in a hard line. The last
+`softDistance` meters before it fade out instead. Turn it to 0 for what's
+small, such as sparks and rain: nobody sees the line, and fading makes them
+fainter as they land.
+
+**A camera moving through smoke** would have each puff fill the screen and
+then vanish at once. `nearDistance` fades it out on the way.
+
+**`dissolve` suits cartoon smoke.** A puff stays solid and shrinks away with
+a clear edge, instead of growing faint. What goes first is where the
+texture's alpha is lowest, so the texture needs an alpha that falls away from
+its middle, or a noise in it for holes. Where alpha is full to the end, the
+particle stays until it vanishes at once. The edge is as sharp as the
+texture: use 256 pixels or more for a large puff.
+
+**`smoothFrames` hides the steps** of a flipbook with few frames, and reads
+the texture twice. Leave it off for hand-drawn frames meant to snap.
+
+**In your own shader,** `import Particles;` gives the parts:
+
+| Function | Returns |
+|---|---|
+| `particleTexture(input, texture, smooth)` | The texture at the particle's frame, or the dot |
+| `particleDissolve(shape, opacity, amount)` | The alpha of a texture's alpha at an opacity |
+| `particleNearFade(input, distance)` | 0 at the camera, 1 from `distance` on; multiply alpha by it |
+| `particleRounding(input, amount)` | The pixel's normal |
+
+`ParticleUnlitShading` and `ParticleToonShading` are the shading models. What
+a material learns about its particle is in *Materials for particles*, chapter
+11.
 
 ## ParticleEffect
 

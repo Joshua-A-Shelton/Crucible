@@ -1,0 +1,7 @@
+{
+  "$guid": "9a871c1e-0185-4000-8000-000000000002",
+  "Shader": "9a871c1e-0185-4000-8000-000000000001",
+  "Type": "ParticleUnlit",
+  "AlphaMode": "Blend",
+  "DoubleSided": true
+}

@@ -36,11 +36,14 @@ PARTICLES = {
     "Rain": ("GlowingParticle", {"color": [0.6, 0.7, 0.9, 0.3], "brightness": 0.8}, "Soft.png"),
     "Spark": ("GlowingParticle", {"color": [1, 0.85, 0.4, 1], "brightness": 3}, "Soft.png")}
 MATERIALS = {name: ID + f"{i + 112:02x}" for i, name in enumerate(PARTICLES)}
-# The effects' own, which can add light and fade where they meet something.
+# The effects' own, of the Particles plugin's types.
+PLUGIN_SHADER = "9a871c1e-0185-4000-8000-000000000001"  # the plugin's Particles.slang
 EFFECT_MATERIALS = {
-    "FireGlow": ("GlowingParticle", {"color": [1, 0.5, 0.15, 0.4], "brightness": 1.6, "additive": 1}, "Soft.png"),
-    "SoftSmoke": ("LitParticle", {"color": [0.5, 0.48, 0.5, 0.3], "soft": 0.5}, "Puff.png"),
-    "SparkGlow": ("GlowingParticle", {"color": [1, 0.85, 0.4, 1], "brightness": 3, "additive": 1}, "Soft.png")}
+    "FireGlow": ("ParticleUnlit", {"color": [1, 0.75, 0.3, 0.4], "brightness": 2}, "Soft.png"),
+    "SoftSmoke": ("ParticleToon", {"color": [0.5, 0.48, 0.5, 0.3]}, "Puff.png"),
+    "SparkGlow": ("ParticleUnlit", {"color": [1, 0.85, 0.4, 1], "brightness": 3, "softDistance": 0}, "Soft.png"),
+    "RainStreak": ("ParticleUnlit", {"color": [0.6, 0.7, 0.9, 0.3], "brightness": 0.8, "additive": 0,
+                                     "softDistance": 0}, "Soft.png")}
 MATERIALS |= {name: ID + f"{i + 128:02x}" for i, name in enumerate(EFFECT_MATERIALS)}
 EFFECTS = {name: ID + f"{i + 144:02x}" for i, name in enumerate(["Campfire", "Rain", "Sparks"])}
 
@@ -110,9 +113,10 @@ def models():
     for name in PARTICLES:
         write_model(name, square, [1, 1, 1], MATERIALS[name])
     for name, (type_, values, texture) in (PARTICLES | EFFECT_MATERIALS).items():
+        own = name in PARTICLES
         write(ASSETS / "Materials" / f"{name}.crmaterial", {
-            "$guid": MATERIALS[name], "Shader": SHADER, "Type": type_, "AlphaMode": "Blend", "DoubleSided": True,
-            "Values": values, "Textures": {"shape": TEXTURES[texture]}})
+            "$guid": MATERIALS[name], "Shader": SHADER if own else PLUGIN_SHADER, "Type": type_, "AlphaMode": "Blend",
+            "DoubleSided": True, "Values": values, "Textures": {"shape" if own else "baseColor": TEXTURES[texture]}})
     write(ASSETS / "Materials" / "Particle.slang.crmeta", {"Guid": SHADER, "Importer": "Shader"})
 
 
@@ -127,7 +131,7 @@ def effects():
         "Shape": {"Kind": "Cone", "Radius": 0.35, "Angle": -10},
         "Start": {"Lifetime": [0.7, 1.2], "Speed": [0.9, 1.7], "Size": [0.5, 0.7], "Turn": [0, 360]},
         "OverLife": {"Size": [[0, 0.3], [0.15, 1], [1, 0.2]], "Opacity": [[0, 0], [0.1, 1], [0.6, 0.8], [1, 0]],
-                     "Color": [[0, [1, 1, 0.9]], [0.5, [1, 0.6, 0.4]], [1, [0.8, 0.2, 0.1]]]},
+                     "Color": [[0, [1, 1, 0.8]], [0.4, [1, 0.65, 0.4]], [1, [0.8, 0.15, 0.08]]]},
         "Forces": {"Turbulence": 0.25, "TurbulenceSize": 0.8, "Wind": 0.05},
         "Look": {"Material": MATERIALS["FireGlow"], "Sorted": False}
     }, {
@@ -144,7 +148,7 @@ def effects():
         "Shape": {"Kind": "Box", "Size": [36, 0, 36]},
         "Start": {"Lifetime": 0.9, "Speed": -10, "Size": 0.025},
         "Forces": {"Wind": 0.5},
-        "Look": {"Material": MATERIALS["Rain"], "Facing": "Along", "Stretch": 0.047, "Sorted": False}})
+        "Look": {"Material": MATERIALS["RainStreak"], "Facing": "Along", "Stretch": 0.047, "Sorted": False}})
     write_effect("Sparks", {
         "Name": "Sparks", "MaxParticles": 40,
         "Emission": {"Looping": False, "Duration": 0, "Rate": 0, "Bursts": [{"Count": 40}]},

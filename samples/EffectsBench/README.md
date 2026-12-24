@@ -14,9 +14,12 @@ add light.
 More particles are more campfires, bursts, and rain, not thicker ones: a
 campfire is always about 60 squares of fire and 40 of smoke.
 
-`make_effects.py` makes the models, textures, materials, effects, and scene. Run it
-again after changing it, and commit the output.
-`Assets/Materials/Particle.slang` is written by hand.
+The effects' materials are the plugin's types, ParticleUnlit and
+ParticleToon. The entities have a shader of their own,
+`Assets/Materials/Particle.slang`, written by hand.
+
+`make_effects.py` makes the models, textures, materials, effects, and scene.
+Run it again after changing it, and commit the output.
 
 ## Looking at it
 

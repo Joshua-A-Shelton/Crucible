@@ -3071,4 +3071,13 @@ The settings of an emitter, and what `Play` returns, settled by the owner
 | `Effects.Play(world, entity)`, `Effects.Stop(world, entity)` | C# API (plugin) | An entity's own effect |
 | Added while building (placeholders): `Effects.IsPlaying(world, entity)`; the `Crucible.Animation` namespace; `CurvePoint`, `ColorStop`, `Evaluate`; `.crpar`; `ParticlesImporter`, `ParticlesImportSettings`, `EmitterData`, `EmitterBurstData`, `EmitterFacing`, `ValueRange`; the systems `Particles.Step` and `Particles.Time`; `launcher.jit.particle-effects` and `ParticlesChecks`; the flame icon | Plugin and engine C# API | An entity's own effect asked about; a curve's and a ramp's parts; the importer and its data |
 | Added while building (placeholder): `SystemDesc::stop` | Core C++ API | What a C++ system runs as its schedule stops |
-| Added while building (placeholders): `EffectAssets`; the effects Campfire, Rain, Sparks; the materials FireGlow, SoftSmoke, SparkGlow; the game arguments `settle` and `as=entities` | EffectsBench | Its effects and arguments |
+| Added while building (placeholders): `EffectAssets`; the effects Campfire, Rain, Sparks; the materials FireGlow, SoftSmoke, SparkGlow, RainStreak; the game arguments `settle` and `as=entities` | EffectsBench | Its effects and arguments |
+
+The particle materials' settings, settled by the owner (2026-12-24), in step 4:
+
+| Name | What it names | What it is |
+|---|---|---|
+| `color`, `baseColor`, `softDistance`, `smoothFrames`, `nearDistance`, `dissolve` | `ParticleUnlit`, `ParticleToon` | Tint; texture; the soft edge's depth; a blended flipbook; fading near the camera; eaten away as opacity falls |
+| `brightness`, `additive` | `ParticleUnlit` | Times the color; how much it adds light |
+| `rounding`, `translucency` | `ParticleToon` | How round it's shaded; light through from behind. As FoliageToon's |
+| Added while building (placeholders): `Particles.slang`'s `particleTexture`, `particleDissolve`, `particleNearFade`, `particleRounding`, `ParticleUnlitShading`, `ParticleToonShading`; the ready materials `ParticleUnlit` and `ParticleToon`; `ParticleInput`'s `across` | Shader API (plugin and core) | The parts for a game's own shaders; where a pixel is on its particle |

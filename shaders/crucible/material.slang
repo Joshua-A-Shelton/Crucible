@@ -49,6 +49,9 @@ public struct ParticleInput
     // How far it is into the next frame, which uv1 is in: sample both and
     // blend by this for a smooth flipbook.
     public float frameBlend;
+    // Where the pixel is on the quad, -1 to 1 from left to right and from
+    // bottom to top, turned with it: along the tangent and the bitangent.
+    public float2 across;
 }
 
 // The pixel being shaded, in world space.
@@ -616,6 +619,7 @@ public SurfaceInput surfaceInput(MaterialVertex v, bool frontFace)
     input.particle.age = 0.0;
     input.particle.random = 0.0;
     input.particle.frameBlend = 0.0;
+    input.particle.across = float2(0.0, 0.0);
     input.sceneDepth = 0;
     return input;
 }
@@ -829,6 +833,7 @@ public struct ParticleVertex
 {
     public MaterialVertex surface;
     public nointerpolation float3 particle : PARTICLE; // age, random, frameBlend
+    public float2 across : ACROSS;
 }
 
 // A corner of a quad, six to each. `draw.instances` is the quads' slot,
@@ -905,6 +910,7 @@ public ParticleVertex particleVertexMain(uint vertex)
     v.color = float4(srgbToLinear(color.rgb), color.a);
     v.entity = 0;
     output.surface = v;
+    output.across = at * 2.0;
     output.particle = float3(float(quad.ageRandom & 0xffff) / 65535.0, float(quad.ageRandom >> 16) / 65535.0,
                              float((quad.turnFrame >> 16) & 0xff) / 256.0);
     return output;
@@ -924,6 +930,7 @@ public float4 materialParticle<M : IMaterial & IParticleMaterial>(ParticleVertex
     input.particle.age = v.particle.x;
     input.particle.random = v.particle.y;
     input.particle.frameBlend = v.particle.z;
+    input.particle.across = v.across;
     return blendedInput<M>(input);
 }
 

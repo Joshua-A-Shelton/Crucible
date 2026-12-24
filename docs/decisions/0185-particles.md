@@ -2,8 +2,9 @@
 
 **Status:** Accepted (2026-12-23): the owner took D1 to D8 as recommended.
 The names are settled too (`docs/naming.md`), an emitter's settings on
-2026-12-24. Steps 1 to 3 are built ("The baseline", "Particle batches, as
-built", and "The plugin's runtime, as built", below); the rest isn't.
+2026-12-24. Steps 1 to 4 are built ("The baseline", "Particle batches, as
+built", "The plugin's runtime, as built", and "The materials, as built",
+below); the rest isn't.
 
 ## Context
 
@@ -320,3 +321,46 @@ waiting for them. **Jobs** is how long those took, one after another.
   picture: the plugin's particles are turned, its smoke is sorted and fades
   where it meets things, and its fire adds light, which step 2 measured as
   dearer there. Pixels cost it more than draws do.
+
+## The materials, as built
+
+Step 4 (2026-12-24): `plugins/Particles/Assets/Particles.slang`, with a ready
+material of each type. The manual's `reference/particles.md` has their
+settings. The owner chose the settings' names, the two lighting settings, the
+dot, the fade near the camera, and dissolving, and accepted the defaults from
+pictures.
+
+- **ParticleUnlit has a shading model that ignores light,** rather than a
+  black surface that glows.
+- **`rounding` tilts the normal from where the pixel is on the quad,** which
+  the core now tells a material (`ParticleInput`'s `across`). It isn't worked
+  out from the UVs: a flipbook's are a part of the texture. Not all particles
+  are round, so it's a setting. A normal map, the usual answer for detailed
+  shapes, isn't there yet.
+- **The toon light has softer bands here, and no rim.** Puffs lie over one
+  another, and each one's hard edge would show through the next.
+- **`translucency` follows the angle to the light smoothly,** not in a step
+  as foliage's does.
+- **Dissolving rescales the texture's alpha** by the opacity: what's under
+  1 - opacity is gone, and full alpha stays full.
+- **`smoothFrames` is a number, 0 or 1:** a material's parameters can't be a
+  `bool`.
+- **EffectsBench's effects use them.** Its own shader is the entities' alone
+  again, and its fire has a yellower core.
+
+EffectsBench's GPU time with step 3's materials, which its own shader made,
+and with these, measured as step 3's was: 10,000 particles, in milliseconds.
+
+| Machine | Far | Near |
+|---|---|---|
+| RX 7900 XT, Vulkan | 1.09 → 1.11 | 0.96 → 0.97 |
+| RTX 2070 Super, D3D12 | 3.28 → 3.50 | 2.72 → 2.80 |
+| RTX 2070 Super, Vulkan | 2.30 → 2.58 | 1.95 → 2.20 |
+
+- **They cost the RTX 2070 Super 3 to 13% more,** and the RX 7900 XT nothing
+  measurable. They do more: the fire now has a soft edge too, everything
+  fades near the camera, and smoke is rounded and lit through. Which of these
+  it is wasn't measured apart.
+- **Telling the renderer to skip the lights for ParticleUnlit gained nothing**
+  on either API, so shading models have no way to say so: the driver already
+  drops a loop whose result isn't used.

@@ -15,6 +15,7 @@ add_executable(crucible_native_tests
     MovingMaterialTests.cpp
     ParticleBatchTests.cpp
     ParticlesPluginTests.cpp
+    ParticleMaterialTests.cpp
     EditorStepsTests.cpp
     EcsTests.cpp
     InputSourceTests.cpp
@@ -134,6 +135,8 @@ crucible_add_shader(crucible_native_tests SOURCE shaders/TestParticles.slang MAT
 crucible_add_shader(crucible_native_tests SOURCE shaders/TestSpriteMaterials.slang MATERIALS)
 # The Foliage plugin's shader, the same way (ADR 0183).
 crucible_add_shader(crucible_native_tests SOURCE "${PROJECT_SOURCE_DIR}/plugins/Foliage/Assets/Foliage.slang" MATERIALS)
+# The Particles plugin's, likewise (ADR 0185).
+crucible_add_shader(crucible_native_tests SOURCE "${PROJECT_SOURCE_DIR}/plugins/Particles/Assets/Particles.slang" MATERIALS)
 # The SpriteEffects plugin's shader, as projects import it (ADR 0171).
 crucible_add_shader(crucible_native_tests SOURCE "${PROJECT_SOURCE_DIR}/plugins/SpriteEffects/Assets/SpriteEffects.slang"
     MATERIALS)
