@@ -1,0 +1,19 @@
+{
+  "$guid": "effec750-0185-4000-8000-000000000072",
+  "Shader": "effec750-0185-4000-8000-000000000060",
+  "Type": "GlowingParticle",
+  "AlphaMode": "Blend",
+  "DoubleSided": true,
+  "Values": {
+    "color": [
+      0.6,
+      0.7,
+      0.9,
+      0.3
+    ],
+    "brightness": 0.8
+  },
+  "Textures": {
+    "shape": "effec750-0185-4000-8000-000000000050"
+  }
+}

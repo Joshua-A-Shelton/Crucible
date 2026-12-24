@@ -114,6 +114,10 @@ differently:
 - **Moving and standing still apart.** Work done again when nothing changed
   only shows when nothing changes.
 
+`samples/EffectsBench` (ADR 0185) does the same for particles, from afar and
+from close up: many small squares show what each draw costs, and a few large
+ones over one another show what covering the screen does.
+
 **Look at the picture before believing the numbers.** The forest's first
 grass measured well because it was mostly missing: each blade's two sides
 shared their points, which mesh simplification takes for a closed shell with

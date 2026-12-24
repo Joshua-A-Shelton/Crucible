@@ -3022,7 +3022,7 @@ ADR 0183. Settled by the owner (2026-12-23), before building.
 | Added while building (placeholders): `groundSurface`, `groundUnder`, `groundAt`, `paintDensity`; `GroundSurface`, `GroundHit`, `DensityRect`; the ids `Foliage` (panel) and `Foliage.Paint` (tool); the test `launcher.jit.foliage` and its game argument `check-foliage` | Plugin internals | What the brush asks of the runtime; its check |
 | Added while building (placeholders): `MeshBatch`'s `drawn`, `shrinkOver` | Core C++ API | How many copies to draw, and over how many the last shrink away |
 | Added while building (placeholders): `Meadow1` to `Meadow8`; the game argument `grass` (`foliage` or `entities`) | ForestBench | What its ground grows at each density; which way it's planted |
-| Added while building (placeholders): `make_forest.py`; `ForestModels`; the game arguments `densities`, `frames`, `warmup`, `seed`, `capture`, `report`; `forest-bench.json`, `forest-bench.txt`; `tests/packaging/forest_bench.cmake`; the material type `Sway` and its `color`, `baseColor`, `bend`, `flutter`; the tests `samples.forest-bench-warm`, `samples.forest-bench` | Sample, its runner and tests | What makes, runs, and checks ForestBench, as PhysicsBench's |
+| Added while building (placeholders): `make_forest.py`; `ForestModels`; the game arguments `densities`, `frames`, `warmup`, `seed`, `capture`, `report`; `forest-bench.json`, `forest-bench.txt`; `tests/packaging/frame_bench.cmake`; the material type `Sway` and its `color`, `baseColor`, `bend`, `flutter`; the tests `samples.forest-bench-warm`, `samples.forest-bench` | Sample, its runner and tests | What makes, runs, and checks ForestBench, as PhysicsBench's |
 
 ## Hierarchy search (2026-12-23)
 
@@ -3051,5 +3051,6 @@ ADR 0185. Settled by the owner (2026-12-23), before building.
 | `Curve`, `ColorRamp` | Value types | A number, and a color, that change over a life |
 | `ParticleBatch`, `ParticleBatchSource` | Core C++ API | Quads drawn together, and the callback a plugin adds them from |
 | `EffectsBench` | Sample | The particle benchmark |
+| Added while building (placeholders): `make_effects.py`; `EffectModels`; the game arguments `particles`, `frames`, `warmup`, `capture`, `report`; the material types `GlowingParticle`, `LitParticle`; `effects-bench.json`, `effects-bench.txt`; `tests/packaging/frame_bench.cmake` (was `forest_bench.cmake`) | EffectsBench | Its files, arguments, and looks |
 
 The settings of an emitter are named in step 3.

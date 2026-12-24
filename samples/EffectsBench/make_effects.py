@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Makes the particle benchmark's project (ADR 0185): its models, textures,
+materials, and scene, in samples/EffectsBench/Project/Assets.
+
+  Ground       60 m square, flat
+  Pillar       stands among the effects, so particles meet something solid
+  Fire, Smoke, Rain, Spark   a square a particle is drawn with, each with a
+               material of its own; the game code places them (Project/Code)
+  Effects.crscene  a dusk sky, a low sun, the camera, the ground, 14 pillars,
+               and EffectModels naming the four squares
+
+Standard library only. Run it again after changing it, and commit the output.
+"""
+
+import json
+import math
+import pathlib
+import struct
+import zlib
+
+HERE = pathlib.Path(__file__).resolve().parent
+ASSETS = HERE / "Project" / "Assets"
+ID = "effec750-0185-4000-8000-0000000000"  # and two digits
+SCENE = ID + "01"
+NONE = "00000000-0000-0000-0000-000000000000"
+MODELS = {name: ID + f"{i + 16:02x}" for i, name in enumerate(["Ground", "Pillar", "Fire", "Smoke", "Rain", "Spark"])}
+BUFFERS = {name: ID + f"{i + 48:02x}" for i, name in enumerate(MODELS)}
+TEXTURES = {"Soft.png": ID + "50", "Puff.png": ID + "51"}
+SHADER = ID + "60"  # Materials/Particle.slang, written by hand
+PARTICLES = {
+    "Fire": ("GlowingParticle", {"color": [1, 0.34, 0.06, 0.55], "brightness": 2.2}, "Soft.png"),
+    "Smoke": ("LitParticle", {"color": [0.5, 0.48, 0.5, 0.22]}, "Puff.png"),
+    "Rain": ("GlowingParticle", {"color": [0.6, 0.7, 0.9, 0.3], "brightness": 0.8}, "Soft.png"),
+    "Spark": ("GlowingParticle", {"color": [1, 0.85, 0.4, 1], "brightness": 3}, "Soft.png")}
+MATERIALS = {name: ID + f"{i + 112:02x}" for i, name in enumerate(PARTICLES)}
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(data if isinstance(data, str) else json.dumps(data, indent=2) + "\n", newline="\n")
+
+
+def png(size, alpha):
+    """White, with `alpha(x, y)` from -1 to 1 across."""
+    at = lambda i: (i + 0.5) / size * 2 - 1
+    rows = b"".join(b"\x00" + b"".join(bytes((255, 255, 255, round(255 * min(max(alpha(at(x), at(y)), 0), 1))))
+                                       for x in range(size)) for y in range(size))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)) +
+            chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
+
+
+def write_model(name, faces, color, material=NONE):
+    """faces: [(four corners around, normal)], glTF's way: right-handed, counter-clockwise from the front."""
+    corners = [corner for face, _ in faces for corner in face]
+    normals = [normal for _, normal in faces for _ in range(4)]
+    uvs = [uv for _ in faces for uv in ((0, 1), (1, 1), (1, 0), (0, 0))]
+    indices = [base * 4 + i for base in range(len(faces)) for i in (0, 1, 2, 0, 2, 3)]
+    flat = lambda rows: [value for row in rows for value in row]
+    parts = [struct.pack(f"<{len(corners) * 3}f", *flat(corners)), struct.pack(f"<{len(corners) * 3}f", *flat(normals)),
+             struct.pack(f"<{len(corners) * 2}f", *flat(uvs)), struct.pack(f"<{len(indices)}H", *indices)]
+    views, offset = [], 0
+    for i, part in enumerate(parts):
+        views.append({"buffer": 0, "byteOffset": offset, "byteLength": len(part), "target": 34963 if i == 3 else 34962})
+        offset += len(part)
+    write(ASSETS / "Models" / f"{name}.gltf", {
+        "asset": {"version": "2.0", "generator": "Crucible make_effects.py (ADR 0185)"}, "scene": 0,
+        "scenes": [{"nodes": [0]}], "nodes": [{"name": name, "mesh": 0}],
+        "meshes": [{"name": name, "primitives": [
+            {"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}, "indices": 3, "material": 0}]}],
+        "materials": [{"name": name, "pbrMetallicRoughness": {"baseColorFactor": [*color, 1], "metallicFactor": 0.0,
+                                                              "roughnessFactor": 0.9}}],
+        "buffers": [{"uri": f"{name}.bin", "byteLength": offset}], "bufferViews": views,
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": len(corners), "type": "VEC3",
+             "min": [min(c[i] for c in corners) for i in range(3)], "max": [max(c[i] for c in corners) for i in range(3)]},
+            {"bufferView": 1, "componentType": 5126, "count": len(corners), "type": "VEC3"},
+            {"bufferView": 2, "componentType": 5126, "count": len(corners), "type": "VEC2"},
+            {"bufferView": 3, "componentType": 5123, "count": len(indices), "type": "SCALAR"}]})
+    (ASSETS / "Models" / f"{name}.bin").write_bytes(b"".join(parts))
+    settings = {"GenerateLods": False, **({"Materials": [material]} if material != NONE else {})}
+    write(ASSETS / "Models" / f"{name}.gltf.crmeta", {"Guid": MODELS[name], "Importer": "Mesh", "Settings": settings})
+    write(ASSETS / "Models" / f"{name}.bin.crmeta", {"Guid": BUFFERS[name], "Importer": ""})
+
+
+def models():
+    write_model("Ground", [([[-30, 0, 30], [30, 0, 30], [30, 0, -30], [-30, 0, -30]], [0, 1, 0])], [0.13, 0.12, 0.11])
+    w, h = 0.35, 3
+    write_model("Pillar", [
+        ([[-w, 0, w], [w, 0, w], [w, h, w], [-w, h, w]], [0, 0, 1]),
+        ([[w, 0, -w], [-w, 0, -w], [-w, h, -w], [w, h, -w]], [0, 0, -1]),
+        ([[w, 0, w], [w, 0, -w], [w, h, -w], [w, h, w]], [1, 0, 0]),
+        ([[-w, 0, -w], [-w, 0, w], [-w, h, w], [-w, h, -w]], [-1, 0, 0]),
+        ([[-w, h, w], [w, h, w], [w, h, -w], [-w, h, -w]], [0, 1, 0])], [0.3, 0.27, 0.24])
+    # A meter square facing -Z, as a camera's own back does.
+    square = [([[0.5, -0.5, 0], [-0.5, -0.5, 0], [-0.5, 0.5, 0], [0.5, 0.5, 0]], [0, 0, -1])]
+    for name, (type_, values, texture) in PARTICLES.items():
+        write_model(name, square, [1, 1, 1], MATERIALS[name])
+        write(ASSETS / "Materials" / f"{name}.crmaterial", {
+            "$guid": MATERIALS[name], "Shader": SHADER, "Type": type_, "AlphaMode": "Blend", "DoubleSided": True,
+            "Values": values, "Textures": {"shape": TEXTURES[texture]}})
+    write(ASSETS / "Materials" / "Particle.slang.crmeta", {"Guid": SHADER, "Importer": "Shader"})
+
+
+def textures():
+    folder = ASSETS / "Textures"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "Soft.png").write_bytes(png(64, lambda x, y: (1 - min(math.hypot(x, y), 1)) ** 1.5))
+
+    def puff(x, y):
+        lumps = sum(math.exp(-((x - math.cos(a) * 0.38) ** 2 + (y - math.sin(a) * 0.38) ** 2) * 9)
+                    for a in (0.3, 1.7, 2.6, 3.9, 5.2))
+        return (0.35 + 0.65 * lumps) * max(1 - math.hypot(x, y) ** 2, 0)
+    (folder / "Puff.png").write_bytes(png(64, puff))
+    for texture, guid in TEXTURES.items():
+        write(folder / f"{texture}.crmeta", {"Guid": guid, "Importer": "Texture"})
+
+
+def facing(direction):
+    """The rotation that turns +Z to face `direction`."""
+    x, y, z = (v / math.sqrt(sum(c * c for c in direction)) for v in direction)
+    yaw, pitch = math.atan2(x, z) / 2, -math.asin(y) / 2
+    cy, sy, cp, sp = math.cos(yaw), math.sin(yaw), math.cos(pitch), math.sin(pitch)
+    return [cy * sp, sy * cp, -sy * sp, cy * cp]
+
+
+def scene():
+    entities = []
+
+    def entity(name, components):
+        entities.append({"Id": f"effe{len(entities) + 1:012x}",
+                         "Components": {"Crucible.Scenes.EntityName": {"Value": name}, **components}})
+
+    def transform(position, rotation=(0, 0, 0, 1), scale=1.0):
+        return {"Crucible.Scenes.LocalTransform": {"Position": [round(v, 4) + 0.0 for v in position],
+                                                   "Rotation": [round(v, 6) + 0.0 for v in rotation],
+                                                   "Scale": [round(scale, 4)] * 3}}
+
+    def mesh(model):
+        return {"Crucible.Scenes.MeshInstance": {"Model": MODELS[model], "Mesh": 0, "NoShadows": False}}
+
+    entity("Sky", {"Crucible.Render.Sky": {"ZenithColor": [0.03, 0.05, 0.14], "HorizonColor": [0.35, 0.2, 0.18],
+                                           "GroundColor": [0.05, 0.05, 0.06], "Intensity": 1, "SunSize": 0.03,
+                                           "SunIntensity": 2},
+                   "Crucible.Render.AmbientLight": {"SkyColor": [0.2, 0.22, 0.34], "GroundColor": [0.12, 0.1, 0.1],
+                                                    "Intensity": 0.8}})
+    entity("Sun", {"Crucible.Render.DirectionalLight": {"Color": [1, 0.6, 0.4], "Intensity": 0.8,
+                                                        "CastsShadows": True, "ShadowDistance": 60},
+                   **transform([0, 10, 0], facing([0.6, -0.35, 0.5]))})
+    entity("Camera", {"Crucible.Render.Camera": {"Projection": "Perspective", "FieldOfViewY": 1.0,
+                                                 "OrthographicHeight": 0, "NearPlane": 0.1, "FarPlane": 500,
+                                                 "Priority": 0},
+                      "Crucible.Audio.AudioListener": {},
+                      **transform([0, 5, -21], facing([0, -0.17, 1]))})
+    entity("Ground", {**mesh("Ground"), **transform([0, 0, 0])})
+    entity("Effects", {"EffectsBench.EffectModels": {name: MODELS[name] for name in PARTICLES}})
+    for i in range(14):
+        r, a = 3.1 * math.sqrt(i + 1.5), i * 2.39996 + 1.1
+        entity(f"Pillar {i + 1}", {**mesh("Pillar"), **transform([r * math.cos(a), 0, r * math.sin(a)],
+                                                                 [0, math.sin(a), 0, math.cos(a)], 0.6 + i % 3 * 0.25)})
+    body = ",\n    ".join(json.dumps(e) for e in entities)
+    write(ASSETS / "Scenes" / "Effects.crscene",
+          f'{{\n  "$guid": "{SCENE}",\n  "Entities": [\n    {body}\n  ]\n}}\n')
+    write(HERE / "Project" / "EffectsBench.crproject",
+          {"Name": "EffectsBench", "Official": [], "Plugins": 3, "Build": {"Scenes": [SCENE], "Include": []}})
+
+
+if __name__ == "__main__":
+    textures()
+    models()
+    scene()

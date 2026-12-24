@@ -21,12 +21,12 @@ square meter.
 
 ## Measuring
 
-`tests/packaging/forest_bench.cmake` packages it as a player gets it and
+`tests/packaging/frame_bench.cmake` packages it as a player gets it and
 runs it at 1920 x 1080, headless. The release and shipping presets must be
 built. From the repository's root, on Linux:
 
 ```bash
-cmake -DEDITOR=$PWD/build/release/src/native/launcher/CrucibleEditor -DENGINE=$PWD/build/release/artifacts/bin/Crucible.Engine/release -DPROJECT=$PWD/samples/ForestBench/Project/ForestBench.crproject -DRUNTIME=NativeAot -DCONFIGURATION=Shipping -DSHIPPING_TOOLKIT=$PWD/build/shipping/src/native/launcher/CrucibleModule.json -DOUT=$PWD/build/release/forest-bench -P tests/packaging/forest_bench.cmake
+cmake -DEDITOR=$PWD/build/release/src/native/launcher/CrucibleEditor -DENGINE=$PWD/build/release/artifacts/bin/Crucible.Engine/release -DPROJECT=$PWD/samples/ForestBench/Project/ForestBench.crproject -DRUNTIME=NativeAot -DCONFIGURATION=Shipping -DSHIPPING_TOOLKIT=$PWD/build/shipping/src/native/launcher/CrucibleModule.json -DOUT=$PWD/build/release/forest-bench -P tests/packaging/frame_bench.cmake
 ```
 
 On Windows, `CrucibleEditor.exe`, and `-DBACKENDS=d3d12,vulkan` to run both.

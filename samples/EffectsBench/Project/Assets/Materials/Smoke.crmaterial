@@ -1,0 +1,18 @@
+{
+  "$guid": "effec750-0185-4000-8000-000000000071",
+  "Shader": "effec750-0185-4000-8000-000000000060",
+  "Type": "LitParticle",
+  "AlphaMode": "Blend",
+  "DoubleSided": true,
+  "Values": {
+    "color": [
+      0.5,
+      0.48,
+      0.5,
+      0.22
+    ]
+  },
+  "Textures": {
+    "shape": "effec750-0185-4000-8000-000000000051"
+  }
+}

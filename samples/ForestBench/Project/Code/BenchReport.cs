@@ -152,7 +152,8 @@ public sealed class BenchReport : GameSystem
         long memory = Environment.WorkingSet / (1024 * 1024);
         _writer!.WriteStartObject();
         _writer.WriteString("Density", density.ToString(CultureInfo.InvariantCulture));
-        _writer.WriteNumber("Tufts", Meadow.Tufts);
+        _writer.WriteNumber("Count", Meadow.Tufts);
+        _writer.WriteBoolean("GpuTimed", _samples.Take(BenchSettings.Frames).Any(sample => sample.GpuDone != 0));
         _writer.WriteNumber("Entities", context.World.EntityCount);
         _writer.WriteNumber("Planting", (long)(Meadow.PlantingMs * 1000));
         _writer.WriteNumber("LongestWarmupFrame", (long)(_longestWarmup * 1000));

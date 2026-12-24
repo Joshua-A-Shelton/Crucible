@@ -2,7 +2,7 @@
 
 **Status:** Accepted (2026-12-23): the owner took D1 to D8 as recommended.
 The names are settled too (`docs/naming.md`), but for an emitter's settings,
-which step 3 names. Nothing is built.
+which step 3 names. Step 1 is built ("The baseline", below); the rest isn't.
 
 ## Context
 
@@ -94,7 +94,9 @@ solid**, so smoke doesn't end in a hard line at the ground.
 
 The plugin brings two material types: unlit (fire, magic, sparks: brighter than white
 for bloom) and toon (smoke and dust, lit by the scene). Added or blended is
-one setting, as alpha 0 adds light already.
+one setting. The Transparent step's blending already allows it, but
+`materialTransparent` multiplies a surface's color by its alpha, so nothing
+can add light yet: a surface needs a way to say how much of it adds.
 
 Particles receive shadows and cast none.
 
@@ -160,3 +162,37 @@ Each is built, tested on Linux and Windows, and tried by the owner.
 
 Steam Deck numbers wait for one to test on; until then the RTX 2070 Super and
 RX 7900 XT stand in, and overdraw is watched as a number of its own.
+
+## The baseline
+
+Step 1, `samples/EffectsBench` (2026-12-23): campfires, smoke, rain, and
+sparks, each particle an entity with a blended square, moved by a parallel
+C# job. A NativeAOT Shipping package at 1920 × 1080, the medians of three
+runs, in milliseconds a frame. **Far** has everything in view; **Near**
+stands in one campfire's smoke.
+
+| | Particles | Far: CPU | Far: GPU | Near: CPU | Near: GPU |
+|---|---|---|---|---|---|
+| RTX 2070 Super, D3D12 | 0 | 0.27 | 0.67 | 0.30 | 0.55 |
+| | 1,000 | 0.62 | 0.71 | 0.51 | 1.26 |
+| | 4,000 | 1.57 | 1.12 | 0.96 | 1.63 |
+| | 10,000 | 3.30 | 2.44 | 1.76 | 2.02 |
+| RTX 2070 Super, Vulkan | 0 | 0.24 | 0.55 | 0.22 | 0.53 |
+| | 1,000 | 0.64 | 0.66 | 0.49 | 0.92 |
+| | 4,000 | 1.82 | 0.99 | 1.05 | 1.17 |
+| | 10,000 | 4.07 | 2.08 | 2.03 | 1.40 |
+| RX 7900 XT, Vulkan | 0 | 0.13 | 0.37 | 0.13 | 0.36 |
+| | 1,000 | 0.39 | 0.70 | 0.31 | 0.65 |
+| | 4,000 | 1.01 | 1.34 | 0.58 | 0.96 |
+| | 10,000 | 2.30 | 2.76 | 1.12 | 1.43 |
+
+(The two machines have different processors too.)
+
+- **The CPU's cost is the draws.** Of the 3.0 ms that 10,000 add on D3D12,
+  the render system has 2.8. Moving them is 0.14 ms, and their transforms
+  0.07. It falls near the campfire, where fewer are in view.
+- **The GPU pays for draws as well.** Far away, 10,000 small squares cost it
+  more than close ones that cover far more of the screen.
+- **Overdraw shows early.** One campfire close up costs the RTX 2070 Super
+  0.7 ms on D3D12 with only 1,000 particles in the scene. Batches won't make
+  that cheaper.

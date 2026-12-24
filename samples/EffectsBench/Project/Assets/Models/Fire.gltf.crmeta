@@ -1,0 +1,10 @@
+{
+  "Guid": "effec750-0185-4000-8000-000000000012",
+  "Importer": "Mesh",
+  "Settings": {
+    "GenerateLods": false,
+    "Materials": [
+      "effec750-0185-4000-8000-000000000070"
+    ]
+  }
+}

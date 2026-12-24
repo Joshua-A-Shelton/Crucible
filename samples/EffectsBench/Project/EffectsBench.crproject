@@ -1,0 +1,11 @@
+{
+  "Name": "EffectsBench",
+  "Official": [],
+  "Plugins": 3,
+  "Build": {
+    "Scenes": [
+      "effec750-0185-4000-8000-000000000001"
+    ],
+    "Include": []
+  }
+}
