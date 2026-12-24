@@ -382,6 +382,27 @@ effect, and both a number and a heat view for its cost.
   imported file is (`changeParticles`).
 - **The tab's preview plays an effect of its own,** with an ID made up for it,
   so that an emitter hidden there is hidden nowhere else.
+- **The chosen emitter's settings are in the Inspector,** and the emitters in
+  a narrow column on the left (the owner's choices, 2026-12-24). The preview
+  has about half the tab, near the window's middle; it had 28%. The curves
+  run across the whole tab under both. The Inspector
+  stood empty beside the tab, and picking something to see its details there
+  is how the rest of the editor works. Tried first: both in a column on the
+  right, which left the preview off to one side. A closed Inspector hides the
+  settings, which was accepted.
+- **Any tab can do that** (ADR 0119), with `Workspace.InspectorContent`,
+  `InspectorTitle`, and `InspectorTitleDetail`: shown while the tab is worked
+  in, until something's selected. Keys in it go to the tab.
+- **Tabs can nest `SplitPanel`s** for shapes `Arrange`'s fixed places can't
+  say. One more fixed place would have been less to build, and would have
+  lasted until the next tab with another shape.
+- **An emitter is renamed in the list,** by a double-click, F2, or its
+  right-click menu, not in its settings.
+- **The numbers hold for half a second,** each the highest in the last one:
+  they changed too fast to read in rain. The highest is also what costs the
+  most. They're over the preview's corner, which makes room in the toolbar for
+  Speed's and Wind's names, sliders, and number boxes (the owner, after trying
+  it, 2026-12-24).
 - **The preview can have a wind,** a `Wind` in its own world, off for each new
   tab. Without it an emitter's Wind setting showed nothing in the tab.
 - **Settled by the owner once built** (2026-12-24): hiding an

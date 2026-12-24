@@ -157,9 +157,13 @@ on a `ParticleEffect` component, which makes an effect if there isn't one.
 The effect plays in the middle of the tab. Drag to look around it, drag with
 the middle button to move, and scroll to come closer.
 
-- **Emitters**, on the left. Click one to see its settings. Its checkbox hides
-  it in this preview only, to see the others alone.
-- **Settings**, on the right, are the ones in the file. Those written there as
+- **Emitters**, on the left. Click one to see its settings. Its checkbox
+  hides it in this preview only, to see the others alone. Double-click a name
+  or press F2 to rename it; right-click for Rename, Duplicate, and Delete.
+- **Properties**, in the Inspector, are the chosen emitter's settings, as in
+  the file. Select an entity and the Inspector shows that instead; click in the
+  effect's tab to have them back. If the Inspector is closed, open it from the
+  Window menu. Those written there as
   a value or a range have two numbers: the same number twice is one value, and
   a larger second one gives each particle its own between them. Settings that
   wouldn't change anything, such as a point's radius, aren't shown.
@@ -172,19 +176,25 @@ the middle button to move, and scroll to come closer.
 - **Color**, under them, is the same for its color. Double-click the strip to
   add a color.
 
-Restart, Pause, and a speed are above, with Frame, which moves the camera to
-where the effect fits, and Wind, which blows along the red X axis as a new
-`Wind` component does, at the speed of the slider beside it. It's for this
-preview alone: never saved, and off whenever a tab opens. An effect moves with
-it as far as its emitters' Wind setting says.
+Above the preview, from the left:
+
+- **Restart, Pause, and Speed.** Drag the slider, or type in the box. 1 is as
+  in the game.
+- **Wind** blows along the red X axis as a new `Wind` component does, at the
+  speed beside it, which you can set while it's on. It's for this preview
+  alone: never saved, and off whenever a tab opens. An effect moves with it as
+  far as its emitters' Wind setting says.
+- **Frame** moves the camera to where the effect fits.
+- **Overdraw** shows what the effect costs, below.
 
 Every change shows at once, in the tab and wherever the effect plays in the
 editor, a game being played included, and nothing starts over. Ctrl+Z and
 Ctrl+Y undo and redo in the tab alone. Ctrl+S saves the file. Until then, only
 this editor has the change, and closing the tab asks.
 
-**What it costs** is above the preview: "142 alive, covers 3.2×" is 142
-particles that would fill the view 3.2 times over. It changes as you move the
+**What it costs** is in the preview's corner: "142 alive, covers 3.2×" is 142
+particles that would fill the view 3.2 times over. Each half second it shows
+the most there were in the last one. It changes as you move the
 camera, so look from as close as a player will. **Overdraw** shows where: each
 pixel's color is how many particles are drawn over it, from near black for none
 to pale yellow for 16 or more. Whole quads count, corners and those behind

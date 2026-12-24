@@ -57,8 +57,9 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 - For editor code: `CurveGraph` and `ColorRampEditor`, controls for a `Curve`
   and a `ColorRamp`; `EditorScene.AddIcon` and `AddViewportControls`, a
   component's icon and controls in the Viewport; `EditorContext.IsPlaying`;
-  `Workspace.Unsaved`, a tab's own unsaved work; a `bottomShare` for
-  `Workspace.Arrange`; `PreviewView`'s `ShowsGrid` and `ShowsOverdraw`
+  `Workspace.Unsaved`, a tab's own unsaved work; `SplitPanel`, to lay out a
+  tab in any shape; `Workspace.InspectorContent`, `InspectorTitle`, and
+  `InspectorTitleDetail`, a tab's details in the Inspector; `PreviewView`'s `ShowsGrid` and `ShowsOverdraw`
   (ADR 0185).
 - A C++ system can be told when its schedule stops, `SystemDesc`'s `stop`,
   as a C# system's `Stop` is (ADR 0185).

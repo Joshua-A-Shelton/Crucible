@@ -101,6 +101,7 @@ internal sealed partial class Shell
             if (!selection.Selected.IsNull)
             {
                 _inspectedAsset = AssetId.None; // an entity picked: the inspector shows it instead
+                InspectSelection();
             }
             SelectionChanged?.Invoke(selection);
         };

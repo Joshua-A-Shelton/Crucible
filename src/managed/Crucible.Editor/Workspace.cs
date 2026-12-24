@@ -86,6 +86,20 @@ public abstract class Workspace : EditorPanel
     /// </summary>
     public EditorDocument? Document { get; protected set; }
 
+    /// <summary>
+    /// What the Inspector shows while this tab is the one worked in (ADR
+    /// 0119), as what's chosen in it; none by default, and the Inspector
+    /// keeps to the selected entity or asset. The same element may be kept
+    /// and changed. Keys pressed in it go to this tab's commands.
+    /// </summary>
+    public UIElement? InspectorContent { get; protected set; }
+
+    /// <summary>The Inspector's heading over <see cref="InspectorContent"/>; the tab's title unless set.</summary>
+    public string InspectorTitle { get => field.Length > 0 ? field : Title; protected set => field = value ?? ""; } = "";
+
+    /// <summary>The heading's second part, quieter, as <see cref="EditorPanel.TitleDetail"/> is; empty for none.</summary>
+    public string InspectorTitleDetail { get; protected set => field = value ?? ""; } = "";
+
     // Its tab's unsaved mark, following its document.
     internal void ShowUnsaved(bool unsaved) => HasUnsavedChanges = unsaved;
 
@@ -104,17 +118,11 @@ public abstract class Workspace : EditorPanel
     /// <summary>
     /// Its parts in fixed splits: the left, the center, and the right side
     /// by side, the bottom under them all. Splits are resizable, and their
-    /// sizes are remembered. The bottom starts with <paramref name="bottomShare"/> of the height.
+    /// sizes are remembered. For any other shape, <see cref="Arrange(SplitPanel)"/>.
     /// </summary>
-    protected void Arrange(UIElement? left, UIElement center, UIElement? right = null, UIElement? bottom = null, float bottomShare = 0.28f)
+    protected void Arrange(UIElement? left, UIElement center, UIElement? right = null, UIElement? bottom = null)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(bottomShare, 0);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(bottomShare, 1);
         ArgumentNullException.ThrowIfNull(center);
-        if (_body is not null)
-        {
-            _page.Remove(_body);
-        }
         Columns = new DockSplit(Orientation.Horizontal) { HoldsAnything = true };
         if (left is not null)
         {
@@ -126,16 +134,48 @@ public abstract class Workspace : EditorPanel
             Columns.Add(right, 0.24f);
         }
         Rows = null;
-        _body = Columns;
+        UIElement body = Columns;
         if (bottom is not null)
         {
             Rows = new DockSplit(Orientation.Vertical) { HoldsAnything = true };
-            Rows.Add(Columns, 1 - bottomShare);
-            Rows.Add(bottom, bottomShare);
-            _body = Rows;
+            Rows.Add(Columns, 0.72f);
+            Rows.Add(bottom, 0.28f);
+            body = Rows;
         }
-        _page.Add(_body);
+        ShowBody(body);
     }
+
+    /// <summary>
+    /// Its parts in splits of its own, one inside another as it likes. Their
+    /// sizes are remembered by their names, so two with one name are refused.
+    /// </summary>
+    protected void Arrange(SplitPanel split)
+    {
+        ArgumentNullException.ThrowIfNull(split);
+        HashSet<string> names = [];
+        foreach (SplitPanel each in SplitPanel.In(split))
+        {
+            if (!names.Add(each.Name))
+            {
+                throw new ArgumentException($"Two of the tab's splits are named \"{each.Name}\": each needs its own name", nameof(split));
+            }
+        }
+        (Columns, Rows) = (null, null);
+        ShowBody(split);
+    }
+
+    private void ShowBody(UIElement body)
+    {
+        if (_body is not null)
+        {
+            _page.Remove(_body);
+        }
+        _body = body;
+        _page.Add(body);
+    }
+
+    // The splits it made itself, for their sizes to be kept.
+    internal IEnumerable<SplitPanel> Splits => _body is SplitPanel ? SplitPanel.In(_body) : [];
 
     // The registered workspace it is, and what it was opened for.
     internal string WorkspaceId { get; }

@@ -29,6 +29,10 @@ public sealed class InspectorPanel : EditorPanel
     // With nothing selected (ADR 0133): an icon, what's going on, and what to do.
     private readonly StackPanel _empty = new() { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly DockPanel _header = new();
+    // What a workspace shows here (ADR 0119): its element, and its title's second part.
+    private readonly StackPanel _tabContent = new();
+    private readonly Icon _arrow = EditorIcons.Icon("chevron-right");
+    private readonly Label _detail = new() { VerticalAlignment = VerticalAlignment.Center, Trimming = TextTrimming.End };
     private Entity _entity;
     private Entity[] _entities = [];
     private string? _shape; // the entity and its component names, when the sections were made (null: not yet)
@@ -58,8 +62,17 @@ public sealed class InspectorPanel : EditorPanel
         DockPanel header = _header;
         header.Classes.Add("inspector-header");
         DockPanel.SetDock(_add, Dock.Right);
+        _tabContent.Classes.Add("component");
+        _arrow.Classes.Add("inspector-title-separator");
+        _detail.Classes.Add("inspector-title-detail");
+        DockPanel title = new();
+        DockPanel.SetDock(_title, Dock.Left);
+        DockPanel.SetDock(_arrow, Dock.Left);
+        title.Add(_title);
+        title.Add(_arrow);
+        title.Add(_detail);
         header.Add(_add);
-        header.Add(_title);
+        header.Add(title);
         DockPanel page = new();
         DockPanel.SetDock(header, Dock.Top);
         page.Add(header);
@@ -155,6 +168,7 @@ public sealed class InspectorPanel : EditorPanel
             root.ClearFocus();
         }
         _sections.Clear();
+        _tabContent.Clear();
         _shape = null;
         _stale = true;
     }
@@ -174,6 +188,12 @@ public sealed class InspectorPanel : EditorPanel
     /// <summary>Each frame, before the viewports render: sections made again if the entity or its components changed, values read again.</summary>
     internal void Update()
     {
+        if (_shell.InspectedWorkspace is { InspectorContent: { } content } tab)
+        {
+            ShowTab(tab, content);
+            return;
+        }
+        _arrow.Visibility = _detail.Visibility = Visibility.Collapsed;
         Entity selected = _shell.HasWorld && _shell.Selection.Selected.Value != 0 && _shell.World.IsAlive(_shell.Selection.Selected)
             ? _shell.Selection.Selected
             : Entity.Null;
@@ -235,12 +255,35 @@ public sealed class InspectorPanel : EditorPanel
         ];
     }
 
+    // A workspace's own details, in place of the selection's.
+    private void ShowTab(Workspace tab, UIElement content)
+    {
+        if (content.Parent != _tabContent || _tabContent.Parent is null)
+        {
+            Rebuild(Entity.Null, [], null, "tab");
+            (content.Parent as Panel)?.Remove(content); // a closed Inspector's
+            _sections.Clear();
+            _tabContent.Add(content);
+            _sections.Add(_tabContent);
+        }
+        _stale = true; // for the selection's, when they come back
+        _add.Visibility = Visibility.Collapsed;
+        _header.Visibility = Visibility.Visible;
+        _title.Text = tab.InspectorTitle;
+        _detail.Text = _detail.ToolTip = tab.InspectorTitleDetail;
+        _arrow.Visibility = _detail.Visibility = tab.InspectorTitleDetail.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>The heading as it reads: "Properties > Fire" (the checks).</summary>
+    internal string Heading => _detail.Visibility == Visibility.Visible ? $"{_title.Text} > {_detail.Text}" : _title.Text;
+
     private void Rebuild(Entity entity, Entity[] entities, AssetEntry? asset, string shape)
     {
         _entity = entity;
         _entities = entities;
         _shape = shape;
         _sections.Clear();
+        _tabContent.Clear();
         if (entity.IsNull)
         {
             _prefab = null;

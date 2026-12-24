@@ -112,8 +112,33 @@ internal sealed class WorkspaceChecks : GameSystem
               _logged.Contains($"Single closed {a.Value}"),
             "a workspace with one tab moves it to the other entity", Logged());
 
-        // Its keys while it has focus, the editor's elsewhere.
+        // Two splits of one name are refused, by name.
+        _logged.Clear();
+        Check(shell.OpenWorkspace("Twice", Entity.Null, AssetId.None) is null && _logged.Exists(line => line.Contains("are named \"same\"", StringComparison.Ordinal)),
+            "a tab with two splits of one name says so", Logged());
+
+        // Its own details in the Inspector while it's worked in, else the selection's (ADR 0185).
         UIRoot ui = shell.Main.Root;
+        yield return 1; // another tab in front
+        first!.Group?.Activate(first);
+        yield return 2;
+        InspectorPanel inspector = shell.Main.DockSpace.Panels.OfType<InspectorPanel>().Single();
+        Check(shell.InspectedWorkspace == first && inspector.Heading == $"Inspect {a.Value} > side", "its tab in front, the Inspector shows its details", inspector.Heading);
+        shell.Selection.Selected = a;
+        yield return 2;
+        Check(shell.InspectedWorkspace is null && inspector.Entity.Value == a.Value && inspector.Sections.Count > 0, "an entity selected, it shows that", inspector.Heading);
+        ViewportChecks.Click(ui, ViewportChecks.Center(first.Columns!.Nodes[0]));
+        yield return 2;
+        Check(shell.InspectedWorkspace == first && inspector.Entity.IsNull && inspector.Heading.EndsWith("> side", StringComparison.Ordinal), "and a click in the tab, its details again", inspector.Heading);
+        first.InspectorContent!.Focus();
+        _logged.Clear();
+        HierarchyChecks.Send(ui, HierarchyChecks.KeyDown(ScancodeK, Keycode.K));
+        Check(_logged.Contains("key v1"), "whose keys go to the tab", Logged());
+        viewport?.Group?.Activate(viewport);
+        yield return 2;
+        Check(shell.InspectedWorkspace is null && inspector.Entity.Value == a.Value, "another tab in front, the selection again", inspector.Heading);
+
+        // Its keys while it has focus, the editor's elsewhere.
         first!.Group?.Activate(first);
         yield return 1;
         ViewOf(first)?.Focus();
@@ -139,6 +164,10 @@ internal sealed class WorkspaceChecks : GameSystem
 
         // Saved with the layout, and back once its entity is.
         first.Columns?.SetSizes([0.3f, 0.7f]);
+        single = shell.OpenWorkspace("Single", a, AssetId.None);
+        Check(single is not null && string.Join(",", single.Splits.Select(split => split.Name)) == "outer,inner", "a tab of splits in splits opens");
+        single?.Splits.Last().Split.SetSizes([0.2f, 0.8f]);
+        first.Group?.Activate(first);
         JsonObject layout = shell.SaveLayout();
         Check(layout["PanelStates"]?["Inspect"]?["Workspace"]?["Id"]?.GetValue<string>() == "Inspect",
             "the layout keeps its tab and what it works on");
@@ -149,6 +178,17 @@ internal sealed class WorkspaceChecks : GameSystem
         Check(back is not null && back.Entity.Value == a.Value && back.Columns?.Sizes is [var left, _] && MathF.Abs(left - 0.3f) < 0.01f &&
               _logged.Contains("loaded kept"),
             "and comes back with its splits and its state", Logged());
+        moved = shell.Workspaces.FirstOrDefault(workspace => workspace.Id == "Single");
+        Check(moved?.Splits.Last().Split.Sizes is [var small, _] && MathF.Abs(small - 0.2f) < 0.01f &&
+              moved.Splits.First().Split.Sizes is [var outer, _] && MathF.Abs(outer - 0.6f) < 0.01f,
+            "each of its own splits by its name");
+        // In the Inspector too as the code reloads, which mustn't keep the old code.
+        back?.Group?.Activate(back);
+        shell.Selection.Clear();
+        yield return 1;
+        ViewportChecks.Click(ui, ViewportChecks.Center(back!.Columns!.Nodes[0]));
+        yield return 2;
+        Check(shell.InspectedWorkspace == back && back is not null, "its details in the Inspector again");
 
         // A reload of the code: waits as a placeholder, made again in place.
         // Nothing here may hold the old code's workspaces, or it can't
@@ -163,6 +203,7 @@ internal sealed class WorkspaceChecks : GameSystem
         Workspace? reloaded = shell.Workspaces.FirstOrDefault(workspace => workspace.Id == "Inspect");
         Check(reloaded is not null && reloaded.Entity.Value == a.Value && !_logged.Any(line => line.Contains("didn't unload", StringComparison.Ordinal)),
             "after a reload its tab is made again, the old code unloaded", Logged());
+        Check(shell.InspectedWorkspace == reloaded, "its details still in the Inspector");
         if (reloaded is not null)
         {
             ViewOf(reloaded)?.Focus();
@@ -172,6 +213,7 @@ internal sealed class WorkspaceChecks : GameSystem
 
             // Done.
             shell.CloseWorkspace(reloaded);
+            shell.CloseWorkspace(shell.Workspaces.First(workspace => workspace.Id == "Single"));
             Check(!shell.Workspaces.Any(), "Done closes it");
         }
         shell.Logged -= _logged.Add;
@@ -219,6 +261,8 @@ internal sealed class WorkspaceChecks : GameSystem
                 _editor = editor;
                 Title = $"Inspect {Entity.Value}";
                 Arrange(new Label("side"), new SceneView(), null, new Label("bottom"));
+                InspectorContent = new Button("details");
+                InspectorTitleDetail = "side";
                 Toolbar.Add(new Command("Inspect.Ping", "Ping", () => editor.Log("ping v{{version}}")));
                 Commands.Add(new Command("Inspect.Key", "Key", () => editor.Log("key v{{version}}")) { Shortcut = new Shortcut(KeyModifiers.None, Keycode.K) });
             }
@@ -241,10 +285,26 @@ internal sealed class WorkspaceChecks : GameSystem
             {
                 _editor = editor;
                 _entity = Entity.Value;
-                Arrange(null, new Label("one"));
+                SplitPanel inner = new("inner", Orientation.Vertical);
+                inner.Add(new Label("two"), 1);
+                inner.Add(new Label("three"), 1);
+                SplitPanel outer = new("outer", Orientation.Horizontal);
+                outer.Add(new Label("one"), 0.6f);
+                outer.Add(inner, 0.4f);
+                Arrange(outer);
             }
 
             public override void Closed() => _editor.Log($"Single closed {_entity}");
+        }
+
+        public sealed class Twice : Workspace
+        {
+            public Twice() : base("Twice")
+            {
+                SplitPanel inner = new("same", Orientation.Vertical), outer = new("same", Orientation.Horizontal);
+                outer.Add(inner, 1);
+                Arrange(outer);
+            }
         }
 
         public sealed class Tools : EditorExtension
@@ -253,6 +313,7 @@ internal sealed class WorkspaceChecks : GameSystem
             {
                 editor.Workspaces.Add("Inspect", "Inspect", () => new Inspect(editor));
                 editor.Workspaces.Add("Single", "Single", () => new Single(editor));
+                editor.Workspaces.Add("Twice", "Twice", () => new Twice());
             }
         }
         """;

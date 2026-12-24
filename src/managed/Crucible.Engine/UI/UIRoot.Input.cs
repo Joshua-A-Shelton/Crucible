@@ -337,8 +337,12 @@ public sealed partial class UIRoot
             _captureClicks = true;
             target.State |= UIState.Pressed;
         }
+        Pressing?.Invoke(target);
         HandledPointer |= Bubble(target, UIElement.EventKind.PointerDown, Pointer(target, position, button, default, modifiers));
     }
+
+    /// <summary>A press on an element, before it's told: also one it handles (the editor, to know which panel is worked in).</summary>
+    internal event Action<UIElement>? Pressing;
 
     // A press soon after the last, near it, with the same button, counts one more.
     private void CountClick(Vector2 position, PointerButton button)

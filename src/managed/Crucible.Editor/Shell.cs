@@ -125,6 +125,7 @@ internal sealed partial class Shell
             _inspectedAsset = value;
             if (!value.IsNone)
             {
+                InspectSelection();
                 Selection.Selected = Entity.Null;
             }
         }
@@ -539,6 +540,7 @@ internal sealed partial class Shell
         World world = _context.World;
         // The tab last clicked in decides the document in front (ADR 0151).
         FollowDocument();
+        FollowInspected();
         World edited = World;
         // Entities gone (deleted, undone) leave the selection (ADR 0149).
         if (Selection.All.Any(entity => !edited.IsAlive(entity)))
@@ -1377,6 +1379,7 @@ internal sealed partial class Shell
         _windows.Add(window);
         window.ShowsPlaying = IsPlaying;
         _shells[window.Root] = this;
+        window.Root.Pressing += PressedIn;
         window.Root.DragOutside = DragLeftWindow;
         if (window.Root.Content is { } content)
         {

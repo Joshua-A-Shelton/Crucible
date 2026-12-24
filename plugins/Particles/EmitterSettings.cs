@@ -24,7 +24,7 @@ internal sealed class EmitterSettings : UIElement
     {
         _tab = tab;
         Build();
-        AddChild(new ScrollView { Content = _all });
+        AddChild(_all); // the Inspector scrolls it
     }
 
     /// <summary>The fields by their names, as "Lifetime" or "Lifetime To" (the checks).</summary>
@@ -52,28 +52,6 @@ internal sealed class EmitterSettings : UIElement
 
     private void Build()
     {
-        TextField name = new() { MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
-        name.Committed += field =>
-        {
-            string text = field.Text.Trim();
-            if (text.Length > 0)
-            {
-                Edit("Name", one => one.Name = text, "Rename Emitter");
-            }
-            else if (_shown is not null)
-            {
-                field.Text = _shown.Name; // one without isn't read
-            }
-        };
-        _show.Add(one =>
-        {
-            if (!name.IsFocused || name.Text.Trim() != one.Name)
-            {
-                name.Text = one.Name;
-            }
-        });
-        Value("Name", "", name);
-
         Heading("Emission");
         Number("Rate", "Particles a second, one after another", 0, ParticlesImporter.MostParticles, 1, one => one.Rate, (one, v) => one.Rate = v);
         BuildBursts();
@@ -146,9 +124,12 @@ internal sealed class EmitterSettings : UIElement
 
     private void Heading(string text)
     {
-        Label heading = new(text);
-        heading.Classes.Add("field-header");
-        _all.Add(heading);
+        Label heading = new(text) { FontSize = 12 };
+        heading.Classes.Add("field-name"); // muted
+        StackPanel group = new() { Spacing = 2, Margin = new Thickness(0, 6, 0, 0) };
+        group.Add(heading);
+        group.Add(new UIElement { Height = 1, Background = _tab.Editor.Theme.Color("divider") });
+        _all.Add(group);
     }
 
     private UIElement Value(string label, string tip, UIElement field)

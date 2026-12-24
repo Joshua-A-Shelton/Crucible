@@ -45,7 +45,8 @@ Decided by the owner (2026-11-23):
    Its subject, `Entity` or `Asset`, is set before the subclass's
    constructor runs, so its `Title` can name it; panels may now change
    their title, and their tabs follow.
-3. **Fixed splits inside.** `Arrange(left, center, right, bottom)`: the
+3. **Fixed splits inside** (since 2026-12-24 a tab can also build its own from
+   `SplitPanel`s, ADR 0185). `Arrange(left, center, right, bottom)`: the
    center usually a `SceneView`, now public (`new SceneView()`); the
    splits resizable, their sizes remembered.
 4. **Its tools and keys.** `Toolbar` (`Add(command)`, `Add(control)`, and

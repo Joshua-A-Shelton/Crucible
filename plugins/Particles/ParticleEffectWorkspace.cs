@@ -14,11 +14,10 @@ namespace Crucible.Particles.Editor;
 
 /// <summary>
 /// An effect's tab (ADR 0185), opened from a <c>.crparticles</c>, one each:
-/// its emitters on the left, the effect playing in the middle, the chosen
-/// emitter's settings on the right, and its curves and colors over a
-/// particle's life along the bottom. It has its own undo history, and Ctrl+S
-/// saves the file; until then what's changed shows here and wherever the
-/// effect plays in the editor.
+/// its emitters on the left, the effect playing, its curves and colors over
+/// a particle's life under them both, and the chosen emitter's settings in the
+/// Inspector. It has its own undo history, and Ctrl+S saves the file; until
+/// then what's changed shows here and wherever the effect plays in the editor.
 /// </summary>
 internal sealed class ParticleEffectWorkspace : Workspace
 {
@@ -26,13 +25,17 @@ internal sealed class ParticleEffectWorkspace : Workspace
     private readonly AssetId _previewId = AssetId.New();
     private readonly EffectsEditing _editing;
     private readonly StackPanel _rows = new() { Spacing = 2 };
+    private EmitterNameField? _renaming;
     private readonly EmitterSettings _settings;
-    private readonly Label _cost = new() { VerticalAlignment = VerticalAlignment.Center, MinWidth = 160, ToolTip = "Particles alive now, and how many times over they'd fill this view: less is faster to draw" };
+    // Over the preview's corner, not in the toolbar: it's about what's seen there.
+    private readonly Label _cost = new() { ToolTip = "Particles alive now, and how many times over they'd fill this view: less is faster to draw" };
+    private readonly CostReading _reading = new();
     private readonly Label _problem = new() { VerticalAlignment = VerticalAlignment.Center, Trimming = TextTrimming.End };
-    private readonly Slider _speed = EffectControls.SpeedSlider();
+    private readonly ValueSlider _speed = EffectControls.SpeedSlider();
     private readonly Button _pause;
-    // The preview's wind (ADR 0185), shown while it blows.
-    private readonly Slider _wind = new() { Minimum = 0, Maximum = 20, Value = new Wind().Speed, Width = 80, ToolTip = "Wind speed", VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+    // The preview's wind (ADR 0185), disabled while there's none.
+    private readonly ValueSlider _wind = new("Wind", "Wind speed", 20, new Wind().Speed);
+    private bool _hasWind;
     private readonly StackPanel _legend = new() { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(8), VerticalAlignment = VerticalAlignment.End, HorizontalAlignment = HorizontalAlignment.Start, IsHitTestVisible = false };
     private readonly Overlay _overlay;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -55,17 +58,20 @@ internal sealed class ParticleEffectWorkspace : Workspace
         Toolbar.Add(new Command("ParticleEffect.Restart", "Restart", Restart), "rotate-ccw");
         _pause = Toolbar.Add(new Command("ParticleEffect.Pause", "Pause", () => IsPaused = !IsPaused), "pause");
         Toolbar.Add(_speed);
-        Toolbar.Add(new Command("ParticleEffect.Frame", "Frame", Frame), "scan");
-        Toolbar.Add(new Command("ParticleEffect.Overdraw", "Overdraw", () => ShowsOverdraw = !ShowsOverdraw) { IsChecked = () => ShowsOverdraw }, "layers");
+        Toolbar.Add(Divider());
         Toolbar.Add(new Command("ParticleEffect.Wind", "Wind", () => HasWind = !HasWind) { IsChecked = () => HasWind }, "wind");
         Toolbar.Add(_wind);
         _wind.ValueChanged += _ => BlowWind();
-        Toolbar.Add(_cost);
+        HasWind = false;
+        Toolbar.Add(Divider());
+        Toolbar.Add(new Command("ParticleEffect.Frame", "Frame", Frame), "scan");
+        Toolbar.Add(new Command("ParticleEffect.Overdraw", "Overdraw", () => ShowsOverdraw = !ShowsOverdraw) { IsChecked = () => ShowsOverdraw }, "layers");
         Toolbar.Add(_problem);
         AddKey("Undo", KeyModifiers.Ctrl, Keycode.Z, () => Effect?.History.Undo(Preview.World));
         AddKey("Redo", KeyModifiers.Ctrl, Keycode.Y, () => Effect?.History.Redo(Preview.World));
         AddKey("RedoShift", KeyModifiers.Ctrl | KeyModifiers.Shift, Keycode.Z, () => Effect?.History.Redo(Preview.World));
         AddKey("Save", KeyModifiers.Ctrl, Keycode.S, () => Save());
+        AddKey("Rename", KeyModifiers.None, Keycode.F2, RenameEmitter);
 
         // sRGB, told apart by colorblind eyes too; the active one is thicker with its points marked.
         Curves.Add(new CurveLine("Size", new Vector4(0.200f, 0.549f, 0.929f, 1), 0, 1000));
@@ -89,11 +95,23 @@ internal sealed class ParticleEffectWorkspace : Workspace
         center.Add(Preview);
         center.Add(_overlay);
         center.Add(_legend);
+        StackPanel cost = new() { Margin = new Thickness(8), Padding = new Thickness(7, 3, 7, 3), CornerRadii = new Vector4(4), Background = new Vector4(0.07f, 0.07f, 0.07f, 0.7f), VerticalAlignment = VerticalAlignment.Start, HorizontalAlignment = HorizontalAlignment.Start };
+        cost.Add(_cost);
+        center.Add(cost);
         DockPanel bottom = new();
         DockPanel.SetDock(Colors, Dock.Bottom);
         bottom.Add(Colors);
         bottom.Add(Curves);
-        Arrange(new ScrollView { Content = BuildEmitters() }, center, _settings, bottom, 0.45f);
+        SplitPanel top = new("columns", Orientation.Horizontal);
+        top.Add(BuildEmitters(), 0.18f);
+        top.Add(center, 0.82f);
+        SplitPanel all = new("rows", Orientation.Vertical);
+        all.Add(top, 0.65f);
+        all.Add(bottom, 0.35f);
+        // The chosen emitter's settings are the Inspector's to show, as an entity's components are.
+        InspectorTitle = "Properties";
+        InspectorContent = _settings;
+        Arrange(all);
 
         Effect = Load();
         if (Effect is not null)
@@ -132,15 +150,21 @@ internal sealed class ParticleEffectWorkspace : Workspace
     /// <summary>Whether a wind blows in the preview: a new Wind's, at the slider's speed. Never saved.</summary>
     public bool HasWind
     {
-        get => _wind.Visibility == Visibility.Visible;
+        get => _hasWind;
         set
         {
-            _wind.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            _hasWind = value;
+            _wind.State = (_wind.State & ~UIState.Disabled) | (value ? 0 : UIState.Disabled);
+            _wind.Opacity = value ? 1 : 0.45f; // as the theme's disabled controls
             BlowWind();
         }
     }
 
-    public Slider WindSpeed => _wind;
+    public ValueSlider WindSpeed => _wind;
+
+    public ValueSlider Speed => _speed;
+
+    private UIElement Divider() => new() { Width = 1, Height = 18, Margin = new Thickness(6, 0, 6, 0), Background = _editing.Editor.Theme.Color("edge"), VerticalAlignment = VerticalAlignment.Center };
 
     private void BlowWind()
     {
@@ -302,6 +326,60 @@ internal sealed class ParticleEffectWorkspace : Workspace
         }
     }
 
+    /// <summary>The chosen emitter's name in the list, as a box to type a new one in.</summary>
+    public void RenameEmitter()
+    {
+        if (Effect is not { } effect || Selected < 0 || _renaming is not null ||
+            _rows.Children[Selected] is not DockPanel row || row.Children.OfType<Button>().FirstOrDefault() is not { } name)
+        {
+            return;
+        }
+        int index = Selected;
+        string was = effect.Emitters[index].Name;
+        EmitterNameField field = new(was) { MinWidth = 0 };
+        _renaming = field;
+        field.TextChanged += typed => InspectorTitleDetail = typed.Text.Trim() is { Length: > 0 } text ? text : was;
+        field.Ended += keep =>
+        {
+            if (_renaming != field)
+            {
+                return; // leaving the box, after Enter or Escape
+            }
+            _renaming = null;
+            bool typing = field.IsFocused;
+            string text = field.Text.Trim();
+            InspectorTitleDetail = was;
+            row.Remove(field);
+            row.Add(name);
+            if (typing)
+            {
+                name.Focus(); // so F2 and Ctrl+Z still reach this tab
+            }
+            if (keep && text.Length > 0)
+            {
+                effect.Edit("Rename Emitter", "", emitters => emitters[index].Name = text);
+            }
+        };
+        row.Remove(name);
+        row.Add(field);
+        field.Focus();
+        field.SelectAll();
+    }
+
+    // A right-click's menu on an emitter, which it chooses.
+    private void OpenEmitterMenu(Vector2 at)
+    {
+        ContextMenu menu = new();
+        menu.Add("Rename", RenameEmitter).Shortcut = new Shortcut(KeyModifiers.None, Keycode.F2);
+        menu.Add("Duplicate", DuplicateEmitter);
+        menu.Add("Delete", DeleteEmitter);
+        menu.Open(_rows, at);
+    }
+
+    internal EmitterNameField? Renaming => _renaming;
+
+    internal UIElement EmitterRow(int index) => ((DockPanel)_rows.Children[index]).Children[1];
+
     // "Sparks" taken: "Sparks 2"; "Emitter 1": "Emitter 2".
     private string Unused(string name)
     {
@@ -321,10 +399,9 @@ internal sealed class ParticleEffectWorkspace : Workspace
     private void AddKey(string id, KeyModifiers modifiers, uint key, Action run) =>
         Commands.Add(new Command("ParticleEffect." + id, id, run) { Shortcut = new Shortcut(modifiers, key) });
 
-    private StackPanel BuildEmitters()
+    private DockPanel BuildEmitters()
     {
-        Label heading = new("Emitters");
-        heading.Classes.Add("field-header");
+        SectionTitle heading = new("Emitters");
         Button add = new("+ Add") { ToolTip = "A new emitter" };
         add.Clicked += _ => AddEmitter();
         Button duplicate = EditorIcons.Button("copy", "Duplicate");
@@ -335,10 +412,15 @@ internal sealed class ParticleEffectWorkspace : Workspace
         bar.Add(add);
         bar.Add(duplicate);
         bar.Add(delete);
-        StackPanel all = new() { Spacing = 6, Margin = new Thickness(8) };
+        // The list scrolls; the buttons stay under it.
+        bar.Margin = new Thickness(8, 6, 8, 8);
+        _rows.Margin = new Thickness(8, 8, 8, 0);
+        DockPanel all = new();
+        DockPanel.SetDock(heading, Dock.Top);
+        DockPanel.SetDock(bar, Dock.Bottom);
         all.Add(heading);
-        all.Add(_rows);
         all.Add(bar);
+        all.Add(new ScrollView { Content = _rows });
         return all;
     }
 
@@ -376,6 +458,7 @@ internal sealed class ParticleEffectWorkspace : Workspace
         BuildRows(effect);
         EmitterData? shown = Selected >= 0 ? effect.Emitters[Selected] : null;
         _settings.Show(shown);
+        InspectorTitleDetail = shown?.Name ?? "";
         Curve[] curves = shown is null ? new Curve[4] : [shown.SizeOverLife, shown.SpeedOverLife, shown.SpinOverLife, shown.OpacityOverLife];
         for (int i = 0; i < curves.Length; ++i)
         {
@@ -409,6 +492,12 @@ internal sealed class ParticleEffectWorkspace : Workspace
             return;
         }
         _rowsShown = rows;
+        bool focused = false;
+        for (UIElement? at = Root?.FocusedElement; at is not null && !focused; at = at.Parent)
+        {
+            focused = at == _rows;
+        }
+        _renaming = null; // its emitter may be gone
         _rows.Clear();
         for (int i = 0; i < effect.Emitters.Count; ++i)
         {
@@ -419,10 +508,34 @@ internal sealed class ParticleEffectWorkspace : Workspace
             DockPanel.SetDock(shown, Dock.Left);
             row.Add(shown);
             Button choose = new() { Content = new Label(effect.Emitters[i].Name) { HorizontalAlignment = HorizontalAlignment.Start, Trimming = TextTrimming.End } };
-            choose.Clicked += _ => Select(index);
+            bool twice = false;
+            choose.PointerDown += (_, e) =>
+            {
+                twice = e.Button == PointerButton.Left && e.ClickCount == 2;
+                if (e.Button == PointerButton.Right)
+                {
+                    e.Handled = true;
+                    Vector2 at = e.Position;
+                    Select(index);
+                    OpenEmitterMenu(at);
+                }
+            };
+            choose.Clicked += _ =>
+            {
+                Select(index);
+                if (twice)
+                {
+                    twice = false;
+                    RenameEmitter();
+                }
+            };
             choose.Classes.Set("selected", index == Selected);
             row.Add(choose);
             _rows.Add(row);
+            if (focused && index == Selected)
+            {
+                choose.Focus(); // the one pressed is gone, and keys go where focus is
+            }
         }
     }
 
@@ -482,7 +595,8 @@ internal sealed class ParticleEffectWorkspace : Workspace
         Preview.Speed = _speed.Value;
         EffectControls.ShowPaused(_pause, IsPaused);
         Api.StepEditedEffects(Preview.World.Handle, [_entity], false, IsPaused ? 0 : seconds * _speed.Value);
-        _cost.Text = EffectsEditing.Say(Cost());
+        _reading.Add(Cost());
+        _cost.Text = EffectsEditing.Say(_reading.Shown);
         _legend.Visibility = ShowsOverdraw ? Visibility.Visible : Visibility.Collapsed;
         _overlay.InvalidateVisual();
     }

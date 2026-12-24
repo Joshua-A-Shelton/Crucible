@@ -266,6 +266,8 @@
     // overrides in the accent.
     { "Selector": "DockPanel.inspector-header", "Set": { "Background": "@strip", "Padding": [8, 3, 6, 3] } },
     { "Selector": "Label.inspector-title", "Set": { "FontSize": 14 } },
+    { "Selector": "Label.inspector-title-detail", "Set": { "FontSize": 14, "Foreground": "@muted" } },
+    { "Selector": "Icon.inspector-title-separator", "Set": { "FontSize": 12, "Foreground": "@muted", "Margin": [4, 4, 4, 0] } },
     { "Selector": "StackPanel.inspector-sections", "Set": { "Background": "@divider" } },
     { "Selector": "StackPanel.inspector-sections > Label.placeholder", "Set": { "Background": "@panel", "Padding": [8, 6, 8, 6] } },
     // The Inspector with nothing selected (ADR 0133): centered, quiet.

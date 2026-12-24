@@ -110,8 +110,11 @@ internal sealed class EffectsEditing(EditorContext editor)
     }
 
     /// <summary>What the selected entity's effect has alive.</summary>
-    public uint Alive => _world is { } world && !world.Handle.IsNull
-        ? Api.EffectCost(world.Handle, editor.Selection.Selected, Vector3.Zero, Quaternion.Identity, Vector2.One).Particles : 0;
+    public uint Alive => Cost.Particles;
+
+    /// <summary>As <see cref="Alive"/>, from no camera in particular.</summary>
+    public EffectCost Cost => _world is { } world && !world.Handle.IsNull
+        ? Api.EffectCost(world.Handle, editor.Selection.Selected, Vector3.Zero, Quaternion.Identity, Vector2.One) : default;
 
     /// <summary>The selected entity's emitters, and the box around its particles.</summary>
     public void DrawShapes(Entity entity, ToolView view, ToolCanvas canvas)
@@ -299,7 +302,9 @@ internal sealed class EffectControls : UIElement
 {
     private readonly EffectsEditing _editing;
     private readonly Button _pause = EditorIcons.Button("pause", "Pause");
-    private readonly Slider _speed = SpeedSlider();
+    private readonly ValueSlider _speed = SpeedSlider();
+    private readonly CostReading _reading = new();
+    private ulong _shownFor;
     private readonly Label _alive = new() { VerticalAlignment = VerticalAlignment.Center, MinWidth = 64 };
 
     public EffectControls(EffectsEditing editing)
@@ -310,8 +315,8 @@ internal sealed class EffectControls : UIElement
         _pause.Classes.Add("tool");
         restart.Clicked += _ => _editing.Restart();
         _pause.Clicked += _ => _editing.IsPaused = !_editing.IsPaused;
-        _speed.ValueChanged += slider => _editing.Speed = slider.Value;
-        StackPanel row = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+        _speed.ValueChanged += speed => _editing.Speed = speed.Value;
+        StackPanel row = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
         row.Classes.Add("viewport-tools");
         row.Add(restart);
         row.Add(_pause);
@@ -325,16 +330,11 @@ internal sealed class EffectControls : UIElement
 
     public Button Pause => _pause;
 
-    public static Slider SpeedSlider() => new()
-    {
-        Minimum = 0,
-        Maximum = 2,
-        Step = 0.1f,
-        Value = 1,
-        Width = 80,
-        ToolTip = "Speed: 1, in the middle, is as in the game",
-        VerticalAlignment = VerticalAlignment.Center,
-    };
+    public ValueSlider Speed => _speed;
+
+    internal string AliveText => _alive.Text;
+
+    public static ValueSlider SpeedSlider() => new("Speed", "Speed: 1, in the middle, is as in the game", 2, 1);
 
     /// <summary>A pause button as it is: what a press does.</summary>
     public static void ShowPaused(Button button, bool paused)
@@ -352,6 +352,13 @@ internal sealed class EffectControls : UIElement
         Visibility = _editing.Editor.IsPlaying ? Visibility.Collapsed : Visibility.Visible;
         ShowPaused(_pause, _editing.IsPaused);
         _speed.Value = _editing.Speed;
-        _alive.Text = $"{_editing.Alive} alive";
+        ulong selected = _editing.Editor.Selection.Selected.Value;
+        if (selected != _shownFor)
+        {
+            _shownFor = selected;
+            _reading.Clear();
+        }
+        _reading.Add(_editing.Cost);
+        _alive.Text = $"{_reading.Shown.Particles} alive";
     }
 }

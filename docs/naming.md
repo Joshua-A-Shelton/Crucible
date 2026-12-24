@@ -3090,8 +3090,10 @@ The editor for effects, settled by the owner (2026-12-24), in step 5:
 | `Edit Particle Effect` | Asset's and component's menus | Opens an effect's tab |
 | `Play Effects` | View menu | Whether every effect in the scene plays, not only the selected |
 | `sparkles`, `aperture` | Icons | A `ParticleEffect` and a `.crparticles`; a `PostProcess`, which had `sparkles` |
+| `Workspace.InspectorContent`, `InspectorTitle`, `InspectorTitleDetail` | Editor C# API | What the Inspector shows while a tab is worked in, and its heading ("Properties > Fire") |
+| `SplitPanel`: `Add(part, share)`; `Workspace.Arrange(split)` | Editor C# API | A box of parts with dividers to drag, named, to lay out a tab in any shape |
 | `CurveGraph`, `ColorRampEditor` | Editor C# API | Controls for `Curve`s and a `ColorRamp` |
-| Added while building (placeholders): `CurveLine`; `EditorScene.AddIcon`, `AddViewportControls`; `EditorContext.IsPlaying`; `Workspace.Unsaved`, `UnsavedWork`; `Arrange`'s `bottomShare`; `PreviewView.ShowsGrid`, `ShowsOverdraw` | Editor C# API | One curve on the graph; what a plugin puts in the Viewport; a tab's own unsaved work |
+| Added while building (placeholders): `CurveLine`; `EditorScene.AddIcon`, `AddViewportControls`; `EditorContext.IsPlaying`; `Workspace.Unsaved`, `UnsavedWork`; `PreviewView.ShowsGrid`, `ShowsOverdraw` | Editor C# API | One curve on the graph; what a plugin puts in the Viewport; a tab's own unsaved work |
 | `exports.components` | Test | Whether C++ modules get the ID of every engine component; `cmake/CheckLinkedComponents.cmake` |
 | `Wind`, `Wind speed` | The effect's tab | The preview's wind, and its slider |
 | `Edit UI Theme`, `Edit UI Layout`, `Edit Animation State Machine` | Asset menus | Open those editors; they said "Open in Edit …" |

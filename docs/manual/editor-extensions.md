@@ -622,8 +622,8 @@ editor.Workspaces.OpensAssets("Characters.Character", ".crmesh");      // or dou
 - `Entity` and `Asset` are what it was opened for (set before the
   constructor runs, so the constructor can read them).
 - `Arrange(left, center, right, bottom)` lays out the tab: side panels
-  around a centre. `bottomShare` is how much of the height the bottom
-  starts with, 0.28 unless you say.
+  around a centre, the bottom under them all. For any other shape, build it
+  from `SplitPanel`s and give `Arrange` the outermost (below).
 - `Toolbar` is a row at the top: `Toolbar.Add(command, icon)` adds a
   button for a `Command`, `Toolbar.Add(element)` anything else.
   `Commands` is the tab's own command registry, whose shortcuts work
@@ -648,6 +648,48 @@ fits the camera to it, `Is2D` and `ViewHeight` for 2D, `IsRunning` and
 `ShowsGrid` for the floor's grid, and `ShowsOverdraw` for how many particles
 are drawn over each pixel in place of the picture.
 Dispose it when the workspace closes.
+
+### Laying out a tab your own way
+
+A `SplitPanel` is a box divided into parts by dividers that can be dragged,
+side by side or stacked. A part can be any element, another `SplitPanel` too.
+Here, a preview over its curves, and a column of two at the right:
+
+```csharp
+SplitPanel left = new("left", Orientation.Vertical);
+left.Add(preview, 0.65f);
+left.Add(curves, 0.35f);
+
+SplitPanel right = new("right", Orientation.Vertical);
+right.Add(emitters, 0.3f);
+right.Add(settings, 0.7f);
+
+SplitPanel all = new("all", Orientation.Horizontal);
+all.Add(left, 0.75f);
+all.Add(right, 0.25f);
+Arrange(all);
+```
+
+The number is the share of the room a part starts with. Where the dividers are
+left is remembered by each split's name, so keep the names the same between
+versions. Two splits with one name in a tab are an error.
+
+### Showing details in the Inspector
+
+A tab can show what's chosen in it in the Inspector, as an entity's components
+are, which leaves more of the tab for its main view:
+
+```csharp
+InspectorTitle = "Properties";
+InspectorTitleDetail = emitter.Name;   // "Properties > Fire"
+InspectorContent = settings;           // any element, kept and changed as you like
+```
+
+The Inspector shows it while the tab is the one being worked in: opened,
+brought to the front, or clicked in. Selecting an entity or asset, or clicking
+in the Hierarchy or Viewport, shows the selection again. Keys pressed in it go
+to the tab's `Commands`, so Ctrl+Z undoes the tab's edits. The Inspector
+scrolls, so the element needn't.
 
 ### Curves and color ramps
 

@@ -58,19 +58,41 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
         // The preview's wind: off, then on with its slider, blowing the smoke along X, and off again.
         float calm = ReachIn(tab);
         Button wind = Find<Button>(tab, button => button.ToolTip?.ToString()?.StartsWith("Wind", StringComparison.Ordinal) == true)!;
-        Check(!tab.HasWind && tab.WindSpeed.Visibility == Visibility.Collapsed && tab.WindSpeed.Value == 3, "a tab opens without wind");
+        Check(!tab.HasWind && !tab.WindSpeed.Slider.IsEnabled && !tab.WindSpeed.Box.IsEnabled && tab.WindSpeed.Value == 3, "a tab opens without wind, its slider and number disabled");
+        V.Click(ui, V.Center(tab.WindSpeed.Slider));
+        yield return 1;
+        Check(tab.WindSpeed.Value == 3, "which a press on them doesn't change");
         V.Click(ui, V.Center(wind));
         tab.WindSpeed.Value = 20;
         foreach (int frame in For(1500))
         {
             yield return frame;
         }
-        Check(tab.HasWind && tab.WindSpeed.Visibility == Visibility.Visible && ReachIn(tab) > calm + 1 && !tab.HasUnsavedChanges,
+        Check(tab.HasWind && tab.WindSpeed.Slider.IsEnabled && tab.WindSpeed.Slider.Value == 20 && ReachIn(tab) > calm + 1 && !tab.HasUnsavedChanges,
             "the Wind button blows the effect along X, and nothing's unsaved", $"{calm:0.00}, then {ReachIn(tab):0.00}");
         V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-wind.png"));
         V.Click(ui, V.Center(wind));
         yield return 2;
-        Check(!tab.HasWind && tab.WindSpeed.Visibility == Visibility.Collapsed, "and its slider goes with it");
+        Check(!tab.HasWind && !tab.WindSpeed.Slider.IsEnabled && tab.WindSpeed.Value == 20, "and it stops, its speed kept");
+
+        // Speed's slider and number are one value; the number can be between the slider's steps.
+        tab.Speed.Slider.Value = 0.5f;
+        Check(tab.Speed.Box.Value == 0.5 && tab.Speed.Value == 0.5f, "Speed's slider sets its number", $"{tab.Speed.Box.Value}");
+        tab.Speed.Box.Value = 1.25;
+        Check(tab.Speed.Value == 1.25f && MathF.Abs(tab.Speed.Slider.Value - 1.25f) < 0.06f, "and its number, the slider", $"{tab.Speed.Slider.Value}");
+        tab.Speed.Value = 1;
+        Check(tab.Speed.Box.Text == "1.0" && tab.WindSpeed.Box.Text == "20.0", "said with one decimal", $"{tab.Speed.Box.Text}, {tab.WindSpeed.Box.Text}");
+
+        // The numbers hold still long enough to read.
+        int changes = 0;
+        string said = tab.CostText;
+        foreach (int frame in For(1500))
+        {
+            yield return frame;
+            changes += tab.CostText != said ? 1 : 0;
+            said = tab.CostText;
+        }
+        Check(changes is >= 1 and <= 4, "what it costs changes at most twice a second", $"{changes} in 1.5 s");
         tab.Restart();
         foreach (int frame in For(1500))
         {
@@ -89,6 +111,82 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
         V.Click(ui, V.Center(Find<Toggle>(tab, toggle => toggle.ToolTip == "Shown in this preview")!));
         yield return 2;
         Check(!effect.Emitters[0].Hidden, "and back");
+
+        // The emitters on the left, the preview beside them, and the graph under both.
+        Check(tab.EmitterRow(0).Bounds.X < tab.Preview.Bounds.X && tab.Preview.Bounds.Width > tab.Bounds.Width * 0.75f &&
+              tab.Curves.Bounds.X < tab.Preview.Bounds.X && tab.Curves.Bounds.Width > tab.Bounds.Width * 0.95f && tab.Curves.Bounds.Y > tab.Preview.Bounds.Y,
+            "the graph is as wide as the tab, under the emitters and the preview", $"{tab.Curves.Bounds.Width} of {tab.Bounds.Width}");
+
+        // The chosen emitter's settings are the Inspector's, until something's selected.
+        InspectorPanel inspector = shell.Main.DockSpace.Panels.OfType<InspectorPanel>().Single();
+        Check(inspector.Heading == "Properties > Fire" && IsIn(tab.Settings, inspector), "the Inspector has the chosen emitter's settings", inspector.Heading);
+        V.Click(ui, V.Center(tab.EmitterRow(1)));
+        yield return 2;
+        Check(tab.Selected == 1 && inspector.Heading == "Properties > Smoke" && ((NumberField)tab.Settings.Fields["Rate"]).Value == effect.Emitters[1].Rate,
+            "a click on another shows its own", inspector.Heading);
+        World scene = shell.World;
+        shell.Selection.Selected = SceneIds.Of(scene).Entities.First(one => scene.Has(one, Components.Of<Crucible.Scenes.EntityName>()) && scene.GetManaged<Crucible.Scenes.EntityName>(one).Value == "Ground");
+        ulong ground = shell.Selection.Selected.Value;
+        yield return 2;
+        Check(ground != 0 && inspector.Entity.Value == ground && !IsIn(tab.Settings, inspector), "an entity selected shows instead", inspector.Heading);
+        V.Click(ui, V.Center(tab.EmitterRow(1)));
+        yield return 2;
+        Check(inspector.Heading == "Properties > Smoke" && inspector.Entity.IsNull && IsIn(tab.Settings, inspector), "and a click in the tab brings them back", inspector.Heading);
+        shell.Selection.Clear();
+
+        // Renamed in the list: F2, a double click, or its menu.
+        Key(shell, Keycode.F2, KeyModifiers.None);
+        yield return 1;
+        Check(tab.Renaming is { IsFocused: true, Text: "Smoke" }, "F2 renames the chosen one, a click having left the keys with it");
+        if (tab.Renaming is { } typed)
+        {
+            typed.Text = "Haze";
+            yield return 1;
+            Check(inspector.Heading == "Properties > Haze", "the heading follows as it's typed", inspector.Heading);
+            Press(shell, 41, Keycode.Escape);
+            yield return 1;
+        }
+        Check(tab.Renaming is null && effect.Emitters[1].Name == "Smoke" && inspector.Heading == "Properties > Smoke" && !effect.History.CanUndo, "Escape doesn't keep it", inspector.Heading);
+        foreach (int frame in For(700)) // or its click would count with the next
+        {
+            yield return frame;
+        }
+        Vector2 fireRow = V.Center(tab.EmitterRow(0));
+        V.Click(ui, fireRow);
+        yield return 1;
+        V.Click(ui, fireRow);
+        yield return 1;
+        Check(tab.Selected == 0 && tab.Renaming is { IsFocused: true, Text: "Fire" }, "a double click renames one not chosen before");
+        if (tab.Renaming is { } box)
+        {
+            box.Text = "  Flames ";
+            Press(shell, 40, Keycode.Return);
+            yield return 2;
+        }
+        Check(effect.Emitters[0].Name == "Flames" && effect.History.UndoCount == 1 && inspector.Heading == "Properties > Flames", "Enter keeps it, as one step",
+            $"{effect.Emitters[0].Name}; {effect.History.UndoCount} steps");
+        Key(shell, Keycode.Z, KeyModifiers.Ctrl);
+        yield return 2;
+        Check(effect.Emitters[0].Name == "Fire" && !tab.HasUnsavedChanges, "and Ctrl+Z takes it back", effect.Emitters[0].Name);
+        Vector2 smokeRow = V.Center(tab.EmitterRow(1));
+        ui.ProcessInput([V.Motion(smokeRow), V.RightButton(smokeRow, true), V.RightButton(smokeRow, false)]);
+        yield return 2;
+        MenuItem? rename = ui.Popups.Select(popup => Find<MenuItem>(popup, item => item.Title == "Rename")).FirstOrDefault(item => item is not null);
+        Check(tab.Selected == 1 && rename is not null && ui.Popups.Any(popup => Find<MenuItem>(popup, item => item.Title == "Duplicate") is not null && Find<MenuItem>(popup, item => item.Title == "Delete") is not null),
+            "a right click chooses it, with Rename, Duplicate, and Delete");
+        if (rename is not null)
+        {
+            V.Click(ui, V.Center(rename));
+            yield return 2;
+        }
+        Check(tab.Renaming is { IsFocused: true }, "whose Rename renames it");
+        if (tab.Renaming is { } empty)
+        {
+            empty.Text = " ";
+        }
+        V.Click(ui, V.Center(tab.EmitterRow(0)));
+        yield return 2;
+        Check(tab.Renaming is null && tab.Selected == 0 && effect.Emitters[1].Name == "Smoke", "clicking away ends it, and an empty name isn't kept", effect.Emitters[1].Name);
 
         // A number scrubbed for longer than a second: one step, seen as it goes.
         NumberField rate = (NumberField)tab.Settings.Fields["Rate"];
@@ -215,6 +313,18 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
             yield break;
         }
         V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-scene.png"));
+        controls.Speed.Box.Value = 0.5;
+        Check(editing.Speed == 0.5f && MathF.Abs(controls.Speed.Slider.Value - 0.5f) < 0.01f, "whose Speed has a number too", $"{editing.Speed}");
+        controls.Speed.Value = 1;
+        int alive = 0;
+        said = controls.AliveText;
+        foreach (int frame in For(1500))
+        {
+            yield return frame;
+            alive += controls.AliveText != said ? 1 : 0;
+            said = controls.AliveText;
+        }
+        Check(alive <= 4 && said.EndsWith(" alive", StringComparison.Ordinal), "and whose count changes at most twice a second", $"{alive} in 1.5 s; {said}");
         V.Click(ui, V.Center(controls.Pause));
         yield return 2;
         uint held = editing.Alive;
@@ -325,6 +435,21 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
         new InputEvent { Type = InputEventType.KeyDown, Keycode = keycode, Modifiers = (uint)modifiers, Window = shell.Main.Window },
         new InputEvent { Type = InputEventType.KeyUp, Keycode = keycode, Modifiers = (uint)modifiers, Window = shell.Main.Window },
     ]);
+
+    // A key fields know by its scancode: Enter, Escape.
+    private static void Press(Shell shell, int scancode, uint keycode) => HierarchyChecks.Send(shell.Main.Root, HierarchyChecks.KeyDown(scancode, keycode));
+
+    private static bool IsIn(UIElement element, UIElement within)
+    {
+        for (UIElement? at = element; at is not null; at = at.Parent)
+        {
+            if (at == within)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
     private static ParticleEffectWorkspace? Tab(Shell shell, AssetId effect) =>
         shell.Workspaces.OfType<ParticleEffectWorkspace>().FirstOrDefault(tab => tab.Asset == effect);

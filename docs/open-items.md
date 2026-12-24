@@ -359,6 +359,16 @@ Revisit or address at some point:
   Effects named by a scene's `ParticleEffect`s load with the scene. A way to
   load assets ahead would serve more than effects. → 0185
 
+- **Parts of a tab that the user can rearrange** (the owner, 2026-12-24):
+  dragging a tab's preview, curves, or lists to other places, as the main
+  window's panels are. To build: parts with a title and a saved name;
+  docking inside a tab, with parts kept to their own tab (the docking code
+  knows one dock area a window); saving the shape, not only the dividers'
+  places; and a reset. `SplitPanel` (ADR 0185) would be the arrangement a tab
+  starts with. Suggested: for all the editor's tabs together, and parts that
+  move but don't close or float at first. To decide then: how a part is
+  grabbed, closing and floating, and whether a kind of tab shares one
+  arrangement. When: after particles. → 0119, 0185
 - **Pathfinding** (the owner, 2026-12-23): there's none, and it had never
   been written down. A game has ray and shape casts, overlaps, and the
   character controllers to move with; choosing a route is its own work. Two

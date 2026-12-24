@@ -65,6 +65,7 @@ internal sealed partial class Shell
             {
                 ActivateDocument(shown);
             }
+            Inspect(same);
             return same;
         }
         Workspace? replaced = tabs.FirstOrDefault(tab => !tab.AllowsSeveral);
@@ -103,6 +104,7 @@ internal sealed partial class Shell
         {
             ActivateDocument(document);
         }
+        Inspect(made);
         return made;
     }
 
@@ -229,6 +231,13 @@ internal sealed partial class Shell
         Replace(pending, made);
         made.Columns?.SetSizes(Sizes(info["Columns"]));
         made.Rows?.SetSizes(Sizes(info["Rows"]));
+        if (info["Splits"] is JsonObject splits)
+        {
+            foreach (SplitPanel split in made.Splits)
+            {
+                split.Split.SetSizes(Sizes(splits[split.Name]));
+            }
+        }
         if (type.Owner is { } owner)
         {
             _extensionPanels[pending.Id] = owner;
@@ -248,7 +257,19 @@ internal sealed partial class Shell
         ["Asset"] = workspace.Asset.IsNone ? null : workspace.Asset.ToString(),
         ["Columns"] = SizesJson(workspace.Columns),
         ["Rows"] = SizesJson(workspace.Rows),
+        ["Splits"] = SplitsJson(workspace),
     };
+
+    // Its own splits' sizes, by their names; null without any.
+    private static JsonObject? SplitsJson(Workspace workspace)
+    {
+        JsonObject sizes = [];
+        foreach (SplitPanel split in workspace.Splits)
+        {
+            sizes[split.Name] = SizesJson(split.Split);
+        }
+        return sizes.Count > 0 ? sizes : null;
+    }
 
     private static JsonArray? SizesJson(DockSplit? split) =>
         split is null ? null : new JsonArray([.. split.Sizes.Select(size => (JsonNode)JsonValue.Create(size))]);
@@ -260,12 +281,65 @@ internal sealed partial class Shell
 
     private static string? Text(JsonNode? node) => node?.GetValueKind() == JsonValueKind.String ? node.GetValue<string>() : null;
 
-    // Keys go to the workspace focus is in, before the editor's.
+    // The tab whose own details the Inspector shows (ADR 0119): the one last
+    // worked in, until something's selected. By its ID, so it's still the one
+    // when a code reload makes it again; empty for none.
+    private string _inspected = "";
+    private readonly HashSet<string> _workspacesInFront = [];
+
+    /// <summary>The workspace whose <see cref="Workspace.InspectorContent"/> the Inspector shows; null while it shows the selection.</summary>
+    internal Workspace? InspectedWorkspace =>
+        _open.GetValueOrDefault(_inspected) is Workspace { InspectorContent: not null, Root: not null } tab &&
+        tab.Group?.ActivePanel == tab ? tab : null;
+
+    private void Inspect(Workspace tab) => _inspected = tab.InspectorContent is null ? "" : tab.Id;
+
+    // Back to the selected entity or asset.
+    private void InspectSelection() => _inspected = "";
+
+    // Where a press is says what's worked in: the Inspector's own, and those
+    // in menus and the Assets panel (until one's chosen), change nothing.
+    private void PressedIn(UIElement element)
+    {
+        for (UIElement? at = element; at is not null; at = at.Parent)
+        {
+            if (at is Workspace workspace)
+            {
+                Inspect(workspace);
+                return;
+            }
+            if (at is Crucible.Editor.HierarchyPanel or ViewportPanel)
+            {
+                InspectSelection();
+                return;
+            }
+        }
+    }
+
+    // Each frame: a workspace's tab brought to the front is worked in, as a click in it would say.
+    private void FollowInspected()
+    {
+        foreach (Workspace tab in Workspaces)
+        {
+            if (tab.Group?.ActivePanel != tab)
+            {
+                _workspacesInFront.Remove(tab.Id);
+            }
+            else if (_workspacesInFront.Add(tab.Id))
+            {
+                Inspect(tab);
+            }
+        }
+        _workspacesInFront.RemoveWhere(id => !_open.ContainsKey(id));
+    }
+
+    // Keys go to the workspace focus is in, before the editor's; those in the
+    // Inspector to the one whose details it shows.
     private bool WorkspaceKey(UIElement element, KeyEvent e)
     {
         for (UIElement? at = element.Root?.FocusedElement; at is not null; at = at.Parent)
         {
-            if (at is Workspace workspace)
+            if ((at as Workspace ?? (at is InspectorPanel ? InspectedWorkspace : null)) is { } workspace)
             {
                 return workspace.Commands.HandleShortcut(e);
             }
