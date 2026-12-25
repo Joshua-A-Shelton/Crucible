@@ -3113,3 +3113,11 @@ Ribbons, settled by the owner (2026-12-24), in step 6:
 | `DrawerContext.Curves((field, name), …)` | Editor C# API | One graph for a component's curve fields, over its ramps |
 | Added while building (placeholders): `crucible/SmallCurve.h` with C++'s `CurvePoint` and `ColorStop` | Core C++ API | The same types' layout for native code |
 | Added while building (placeholders): `Trail`, `clearRibbon`, `showRibbonSamples` | Plugin C++, internal | A ribbon's places and strips; what `Ribbons.Clear` and the editor's sample call |
+
+2D effects, settled by the owner (2026-12-25), before building:
+
+| Name | What it names | What it is |
+|---|---|---|
+| `ParticleEffect2D`: `Effect`, `PlayOnStart`, `SortingLayer`, `OrderInLayer` | Component (plugin) | Plays a 2D effect where its entity is, and where it sorts among the sprites |
+| `.crparticles2d` | Asset file | A 2D effect |
+| `Effects.Play2D(effect, position, sortingLayer, orderInLayer, rotation, seed)` | C# API (plugin) | Plays a 2D effect once, without an entity |
