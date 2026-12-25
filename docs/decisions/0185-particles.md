@@ -158,9 +158,14 @@ quads, and with the same materials. Settled by the owner (2026-12-24):
 
 ### 2D
 
-The same effect on an entity with a sorting layer is given to the sprite
-drawing as a sprite run, with 2D lights and pixel cameras. Its materials are
-sprite materials.
+2D effects are separate from 3D ones: their own kind of file and their own
+component, with only what 2D uses (the owner's choice, 2026-12-25). How
+they're simulated and edited shares its code with 3D's. They're drawn with the
+sprites, with 2D lights and pixel cameras, and their materials are sprite
+materials.
+
+This section first said one effect would play in both. The owner hadn't been
+asked about that; D3 only settled that there'd be 2D.
 
 ### How it maps to D3D12 and Vulkan
 
