@@ -20,6 +20,14 @@ public readonly struct Curve : IEquatable<Curve>
     /// <exception cref="ArgumentException">They aren't in order, or aren't numbers.</exception>
     public Curve(params ReadOnlySpan<CurvePoint> points)
     {
+        Check(points);
+        _points = points.ToArray();
+        _slopes = new float[points.Length];
+        Slopes(points, _slopes);
+    }
+
+    internal static void Check(ReadOnlySpan<CurvePoint> points)
+    {
         for (int i = 0; i < points.Length; ++i)
         {
             if (!float.IsFinite(points[i].Time) || !float.IsFinite(points[i].Value) ||
@@ -28,16 +36,16 @@ public readonly struct Curve : IEquatable<Curve>
                 throw new ArgumentException("a curve's points are numbers, each later than the one before", nameof(points));
             }
         }
-        _points = points.ToArray();
-        _slopes = Slopes(_points);
     }
 
     public ReadOnlySpan<CurvePoint> Points => _points;
 
     /// <summary>The value at a time.</summary>
-    public float Evaluate(float time)
+    public float Evaluate(float time) => Evaluate(_points, _slopes, time);
+
+    internal static float Evaluate(ReadOnlySpan<CurvePoint> points, ReadOnlySpan<float> slopes, float time)
     {
-        if (_points is not { Length: > 0 } points)
+        if (points.IsEmpty)
         {
             return 1;
         }
@@ -58,33 +66,36 @@ public readonly struct Curve : IEquatable<Curve>
         float width = b.Time - a.Time, t = (time - a.Time) / width, left = 1 - t;
         // A cubic Hermite curve.
         return a.Value * (1 + 2 * t) * left * left + b.Value * (3 - 2 * t) * t * t +
-            width * (_slopes![after - 1] * t * left * left - _slopes[after] * t * t * left);
+            width * (slopes[after - 1] * t * left * left - slopes[after] * t * t * left);
     }
 
     // Fritsch and Butland's slopes: flat at a peak, and gentle enough between
     // that no part rises where its points don't.
-    private static float[] Slopes(CurvePoint[] points)
+    internal static void Slopes(ReadOnlySpan<CurvePoint> points, Span<float> slopes)
     {
-        float[] slopes = new float[points.Length];
         if (points.Length < 2)
         {
-            return slopes;
+            slopes.Clear();
+            return;
         }
-        float Width(int i) => points[i + 1].Time - points[i].Time;
-        float Rise(int i) => (points[i + 1].Value - points[i].Value) / Width(i);
+        static float Width(ReadOnlySpan<CurvePoint> points, int i) => points[i + 1].Time - points[i].Time;
+        static float Rise(ReadOnlySpan<CurvePoint> points, int i) => (points[i + 1].Value - points[i].Value) / Width(points, i);
         // An end goes straight to its neighbor.
-        slopes[0] = Rise(0);
-        slopes[^1] = Rise(points.Length - 2);
+        slopes[0] = Rise(points, 0);
+        slopes[points.Length - 1] = Rise(points, points.Length - 2);
         for (int i = 1; i < points.Length - 1; ++i)
         {
-            float before = Rise(i - 1), after = Rise(i);
+            float before = Rise(points, i - 1), after = Rise(points, i);
             if (before * after > 0)
             {
-                float a = Width(i) * 2 + Width(i - 1), b = Width(i) + Width(i - 1) * 2;
+                float a = Width(points, i) * 2 + Width(points, i - 1), b = Width(points, i) + Width(points, i - 1) * 2;
                 slopes[i] = (a + b) / (a / before + b / after);
             }
+            else
+            {
+                slopes[i] = 0;
+            }
         }
-        return slopes;
     }
 
     public bool Equals(Curve other) => Points.SequenceEqual(other.Points);
@@ -122,6 +133,12 @@ public readonly struct ColorRamp : IEquatable<ColorRamp>
     /// <exception cref="ArgumentException">They aren't in order, or aren't numbers.</exception>
     public ColorRamp(params ReadOnlySpan<ColorStop> stops)
     {
+        Check(stops);
+        _stops = stops.ToArray();
+    }
+
+    internal static void Check(ReadOnlySpan<ColorStop> stops)
+    {
         for (int i = 0; i < stops.Length; ++i)
         {
             Vector3 color = stops[i].Color;
@@ -131,15 +148,16 @@ public readonly struct ColorRamp : IEquatable<ColorRamp>
                 throw new ArgumentException("a color ramp's stops are numbers, each later than the one before", nameof(stops));
             }
         }
-        _stops = stops.ToArray();
     }
 
     public ReadOnlySpan<ColorStop> Stops => _stops;
 
     /// <summary>The color at a time, in sRGB.</summary>
-    public Vector3 Evaluate(float time)
+    public Vector3 Evaluate(float time) => Evaluate(_stops, time);
+
+    internal static Vector3 Evaluate(ReadOnlySpan<ColorStop> stops, float time)
     {
-        if (_stops is not { Length: > 0 } stops)
+        if (stops.IsEmpty)
         {
             return Vector3.One;
         }

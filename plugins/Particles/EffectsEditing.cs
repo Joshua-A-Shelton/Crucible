@@ -74,9 +74,21 @@ internal sealed class EffectsEditing(EditorContext editor)
         _playing.Clear();
         bool sampled = _ribbons.Count > 0;
         _ribbons.Clear();
-        foreach (Entity entity in editor.Selection.All)
+        try
         {
-            Find(world, entity);
+            (ComponentId effect, ComponentId ribbon) = (Components.Of<ParticleEffect>(), Components.Of<Ribbon>());
+            foreach (Entity entity in editor.Selection.All)
+            {
+                Find(world, entity, effect);
+                if (world.IsAlive(entity) && world.Has(entity, ribbon))
+                {
+                    _ribbons.Add(entity);
+                }
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // Not registered until the project's code has been built once.
         }
         if (sampled || _ribbons.Count > 0)
         {
@@ -90,26 +102,22 @@ internal sealed class EffectsEditing(EditorContext editor)
         _plays = _playing.Count > 0 || PlaysAll;
     }
 
-    // An entity's effect and ribbon, and those under it.
-    private void Find(World world, Entity entity)
+    // An entity's effect, and those under it.
+    private void Find(World world, Entity entity, ComponentId effect)
     {
         if (!world.IsAlive(entity))
         {
             return;
         }
-        if (world.Has(entity, Components.Of<ParticleEffect>()))
+        if (world.Has(entity, effect))
         {
             _playing.Add(entity);
-        }
-        if (world.Has(entity, Components.Of<Ribbon>()))
-        {
-            _ribbons.Add(entity);
         }
         Entity[] children = new Entity[world.ChildrenOf(entity, [])];
         world.ChildrenOf(entity, children);
         foreach (Entity child in children)
         {
-            Find(world, child);
+            Find(world, child, effect);
         }
     }
 
@@ -121,6 +129,9 @@ internal sealed class EffectsEditing(EditorContext editor)
             Api.RestartEditedEffects(world.Handle);
         }
     }
+
+    /// <summary>How many ribbons show as samples (the checks).</summary>
+    internal int Samples => _ribbons.Count;
 
     /// <summary>What the selected entity's effect has alive.</summary>
     public uint Alive => Cost.Particles;

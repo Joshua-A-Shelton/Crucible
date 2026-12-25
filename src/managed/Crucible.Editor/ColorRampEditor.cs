@@ -18,12 +18,12 @@ public sealed class ColorRampEditor : UIElement
     private readonly NumberField _time = new() { Minimum = 0, Maximum = 1, Step = 0.01, Width = 64, ToolTip = "The color's time: 0 at the start, 1 at the end" };
     private readonly ColorField _color = new() { HasAlpha = false, Width = 64, ToolTip = "The chosen color" };
     private readonly StackPanel _stop = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+    private readonly Label _name = new("Color") { VerticalAlignment = VerticalAlignment.Center };
     private bool _showing;
 
     public ColorRampEditor()
     {
         _strip = new Strip(this);
-        Label name = new("Color") { VerticalAlignment = VerticalAlignment.Center };
         _stop.Add(new Label("Time") { VerticalAlignment = VerticalAlignment.Center });
         _stop.Add(_time);
         _stop.Add(_color);
@@ -41,10 +41,7 @@ public sealed class ColorRampEditor : UIElement
                 SetColor(new Vector3(Srgb(field.Color.X), Srgb(field.Color.Y), Srgb(field.Color.Z)));
             }
         };
-        DockPanel header = new() { Margin = new Thickness(CurveGraph.Gutter, 2, CurveGraph.RightMargin, 2) };
-        DockPanel.SetDock(_stop, Dock.Right);
-        header.Add(_stop);
-        header.Add(name);
+        CurveHeader header = new(_name, _stop) { Margin = new Thickness(0, 2, 0, 2) };
         DockPanel page = new();
         DockPanel.SetDock(header, Dock.Top);
         page.Add(header);
@@ -52,6 +49,15 @@ public sealed class ColorRampEditor : UIElement
         AddChild(page);
         Refresh();
     }
+
+    // Off for a ramp named beside it: a component's own field.
+    internal bool ShowsName
+    {
+        get => _name.Visibility == Visibility.Visible;
+        init => _name.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    internal Label NameLabel => _name;
 
     /// <summary>The colors; setting them doesn't raise <see cref="RampChanged"/>.</summary>
     public ColorRamp Ramp

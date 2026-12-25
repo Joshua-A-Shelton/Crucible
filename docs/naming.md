@@ -3104,9 +3104,12 @@ Ribbons, settled by the owner (2026-12-24), in step 6:
 
 | Name | What it names | What it is |
 |---|---|---|
-| `Ribbon`: `Material`, `Duration`, `Width`, `EndWidth`, `Color`, `EndColor`, `Facing`, `TextureLength`, `Emitting`, `Window` | Component (plugin) | A trail through where its entity has been; how it looks at the entity and at its tail, and when it's left |
+| `Ribbon`: `Material`, `Duration`, `Width`, `Color`, `Tint`, `Facing`, `TextureLength`, `Emitting`, `Window`, `WidthOverLife`, `OpacityOverLife`, `ColorOverLife` | Component (plugin) | A trail through where its entity has been; how it looks from the entity to its tail, and when it's left |
+| `SmallCurve` (`MostPoints`, `Points`, `Evaluate`), `SmallColorRamp` (`MostStops`, `Stops`, `Evaluate`) | Value types | A `Curve` and a `ColorRamp` a component can hold: up to 8 points |
 | `RibbonFacing`: `Camera`, `AxisX`, `AxisY`, `AxisZ` | Enum (plugin) | How its width lies |
 | `Ribbons.Clear(world, entity)` | C# API (plugin) | Removes a trail at once |
 | `line-squiggle` | Icon | A `Ribbon` |
 | `ParticleBatch::strip`, `ParticleStripDesc`, `particleStripPoint()` | Core C++ API | A batch that's a strip through points, and one of them |
+| `DrawerContext.Curves((field, name), …)` | Editor C# API | One graph for a component's curve fields, over its ramps |
+| Added while building (placeholders): `crucible/SmallCurve.h` with C++'s `CurvePoint` and `ColorStop` | Core C++ API | The same types' layout for native code |
 | Added while building (placeholders): `Trail`, `clearRibbon`, `showRibbonSamples` | Plugin C++, internal | A ribbon's places and strips; what `Ribbons.Clear` and the editor's sample call |

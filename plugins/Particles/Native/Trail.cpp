@@ -1,4 +1,5 @@
 #include "Trail.h"
+#include "Emitter.h"
 
 #include <algorithm>
 #include <cmath>
@@ -42,6 +43,101 @@ float encoded(float value)
     return 0.662002687f * a + 0.684122060f * b - 0.323583601f * c - 0.0225411470f * x;
 }
 
+// A curve made ready: its slopes, as Curve.cs makes them. C# checks the points.
+class Life
+{
+public:
+    explicit Life(const animation::SmallCurve& curve)
+        : points(curve.points)
+        , count(std::min<size_t>(curve.count, std::size(curve.points)))
+    {
+        if (count < 2)
+        {
+            return;
+        }
+        slopes[0] = rise(0);
+        slopes[count - 1] = rise(count - 2);
+        for (size_t i = 1; i + 1 < count; ++i)
+        {
+            const float before = rise(i - 1), after = rise(i);
+            if (before * after > 0)
+            {
+                const float a = span(i) * 2 + span(i - 1), b = span(i) + span(i - 1) * 2;
+                slopes[i] = (a + b) / (a / before + b / after);
+            }
+        }
+    }
+
+    float at(float time) const
+    {
+        if (count == 0)
+        {
+            return 1;
+        }
+        if (!(time > points[0].time))
+        {
+            return points[0].value;
+        }
+        if (time >= points[count - 1].time)
+        {
+            return points[count - 1].value;
+        }
+        size_t after = 1;
+        while (points[after].time <= time)
+        {
+            ++after;
+        }
+        const animation::CurvePoint a = points[after - 1], b = points[after];
+        const float width = b.time - a.time, t = (time - a.time) / width, u = 1 - t;
+        return a.value * (1 + 2 * t) * u * u + b.value * (3 - 2 * t) * t * t +
+               width * (slopes[after - 1] * t * u * u - slopes[after] * t * t * u);
+    }
+
+    // More than a straight line from end to end.
+    bool bends() const
+    {
+        return count > 2 || (count > 0 && (points[0].time > 0 || points[count - 1].time < 1));
+    }
+
+private:
+    float span(size_t i) const
+    {
+        return points[i + 1].time - points[i].time;
+    }
+    float rise(size_t i) const
+    {
+        return (points[i + 1].value - points[i].value) / span(i);
+    }
+
+    const animation::CurvePoint* points;
+    size_t count;
+    float slopes[std::size(animation::SmallCurve{}.points)]{};
+};
+
+Vector3 colorAt(const animation::SmallColorRamp& ramp, float time)
+{
+    const size_t count = std::min<size_t>(ramp.count, std::size(ramp.stops));
+    if (count == 0)
+    {
+        return {1, 1, 1};
+    }
+    if (!(time > ramp.stops[0].time))
+    {
+        return ramp.stops[0].color;
+    }
+    if (time >= ramp.stops[count - 1].time)
+    {
+        return ramp.stops[count - 1].color;
+    }
+    size_t after = 1;
+    while (ramp.stops[after].time <= time)
+    {
+        ++after;
+    }
+    const animation::ColorStop &a = ramp.stops[after - 1], &b = ramp.stops[after];
+    return lerp(a.color, b.color, (time - a.time) / (b.time - a.time));
+}
+
 } // namespace
 
 void Trail::begin(double from, const TrailPoint* before)
@@ -52,7 +148,7 @@ void Trail::begin(double from, const TrailPoint* before)
     if (before != nullptr)
     {
         piece.points.pushBack(*before);
-        piece.points.back().distance = 0;
+        piece.points.back().distance = piece.points.back().scaled = 0;
     }
 }
 
@@ -83,7 +179,11 @@ void Trail::add(const TrailPoint& point, double duration)
     TrailPoint added = point;
     if (!points.empty())
     {
-        added.distance = points.back().distance + static_cast<double>(length(point.position - points.back().position));
+        const TrailPoint& before = points.back();
+        const auto moved = static_cast<double>(length(point.position - before.position));
+        added.distance = before.distance + moved;
+        // Its texture's length grows with it; at no scale at all, nothing shows.
+        added.scaled = before.scaled + moved / std::max(static_cast<double>(before.scale + point.scale) * 0.5, 1.0e-3);
     }
     points.pushBack(added);
 }
@@ -146,9 +246,9 @@ void Trail::build(const Ribbon& ribbon, double now, float random)
         return;
     }
     const double duration = ribbon.duration;
-    const bool flat = ribbon.facing != RibbonFacing::Camera;
-    const float width = std::max(ribbon.width, 0.0f), endWidth = std::max(ribbon.endWidth, 0.0f);
-    const float most = std::max(width, endWidth) * 0.5f;
+    const Life widths(ribbon.widthOverLife), opacities(ribbon.opacityOverLife);
+    // Drawn straight from point to point, so enough of them for the curves.
+    const bool fine = widths.bends() || opacities.bends() || ribbon.colorOverLife.count > 1;
     for (const TrailPiece& piece : pieces)
     {
         const std::span<const TrailPoint> points = piece.points.span();
@@ -162,6 +262,9 @@ void Trail::build(const Ribbon& ribbon, double now, float random)
         {
             continue;
         }
+
+        // As it faced when it was laid, whatever the ribbon does now.
+        const bool flat = dot(points.back().across, points.back().across) > 0;
 
         // The way between two points, over their distance; a rest's goes on
         // as before it.
@@ -194,23 +297,27 @@ void Trail::build(const Ribbon& ribbon, double now, float random)
         };
 
         const auto first = static_cast<uint32_t>(made.size());
-        Strip strip{first, 0, points.front().position, points.front().position};
+        Strip strip{first, 0, flat, points.front().position, points.front().position};
+        float widest = 0;
+        const double repeat = ribbon.textureLength;
+        auto along = [&](const TrailPoint& point) {
+            return repeat > 0 ? point.scaled : point.distance;
+        };
         double startDistance = 0, endDistance = 0;
         for (size_t i = 0; i < last; ++i)
         {
             const double a = shareAt(from, i), b = shareAt(until, i);
-            const double span = points[i + 1].distance - points[i].distance;
+            const double span = along(points[i + 1]) - along(points[i]);
             if (points[i].time <= from)
             {
-                startDistance = points[i].distance + span * a;
+                startDistance = along(points[i]) + span * a;
             }
             if (points[i].time < until)
             {
-                endDistance = points[i].distance + span * b;
+                endDistance = along(points[i]) + span * b;
             }
         }
         const double whole = endDistance - startDistance;
-        const double repeat = ribbon.textureLength;
         const double base = repeat > 0 ? std::floor(startDistance / repeat) : 0;
         auto textureAt = [&](double distance) {
             if (repeat > 0)
@@ -255,8 +362,12 @@ void Trail::build(const Ribbon& ribbon, double now, float random)
                 const Vector3 out = normalizedOr(leaving, here), in = normalizedOr(arriving, here);
                 const float turned = std::max(angleBetween(out, here) + angleBetween(here, in),
                                               flat ? angleBetween(p.across, q.across) : 0.0f);
-                const int steps =
-                    std::clamp(static_cast<int>(std::ceil(turned * static_cast<float>(b - a) / stepAngle)), 1, 32);
+                float parts = turned * static_cast<float>(b - a) / stepAngle;
+                if (fine)
+                {
+                    parts = std::max(parts, static_cast<float>((b - a) * (q.time - p.time) / duration * pointsATrail));
+                }
+                const int steps = std::clamp(static_cast<int>(std::ceil(parts)), 1, 32);
                 for (int step = made.size() == first ? 0 : 1; step <= steps; ++step)
                 {
                     const double share = a + (b - a) * step / steps;
@@ -269,16 +380,23 @@ void Trail::build(const Ribbon& ribbon, double now, float random)
                         here * (6 * t * u) + leaving * (u * (1 - 3 * t)) + arriving * (t * (3 * t - 2));
                     const double time = p.time + (q.time - p.time) * share;
                     const auto age = static_cast<float>(std::clamp((now - time) / duration, 0.0, 1.0));
-                    const Vector4 color = lerp(ribbon.color, ribbon.endColor, age);
+                    // As it was laid, times what the ribbon says of its age now.
+                    const Vector4 color = lerp(p.color, q.color, t);
+                    const Vector4 tint = ribbon.tint;
+                    const Vector3 ramp = colorAt(ribbon.colorOverLife, age);
+                    const float width =
+                        std::max((p.width * p.scale * (1 - t) + q.width * q.scale * t) * widths.at(age), 0.0f);
+                    widest = std::max(widest, width);
                     made.pushBack(render::particleStripPoint(
                         {.position = position,
                          .along = normalizedOr(slope, here),
                          .across = flat ? normalizedOr(lerp(p.across, q.across, t), q.across) : Vector3{},
-                         .width = width + (endWidth - width) * age,
-                         .texture = textureAt(p.distance + (q.distance - p.distance) * share),
+                         .width = width,
+                         .texture = textureAt(along(p) + (along(q) - along(p)) * share),
                          .age = age,
                          .random = random,
-                         .color = {encoded(color.x), encoded(color.y), encoded(color.z), color.w}},
+                         .color = {encoded(color.x * tint.x) * ramp.x, encoded(color.y * tint.y) * ramp.y,
+                                   encoded(color.z * tint.z) * ramp.z, color.w * tint.w * opacities.at(age)}},
                         flat ? render::ParticleFacing::Flat : render::ParticleFacing::Camera));
                     if (made.size() - first == 1)
                     {
@@ -293,8 +411,9 @@ void Trail::build(const Ribbon& ribbon, double now, float random)
             leaving = arriving;
         }
         strip.count = static_cast<uint32_t>(made.size()) - first;
-        strip.boundsMin = strip.boundsMin - Vector3{most, most, most};
-        strip.boundsMax = strip.boundsMax + Vector3{most, most, most};
+        const float reach = widest * 0.5f;
+        strip.boundsMin = strip.boundsMin - Vector3{reach, reach, reach};
+        strip.boundsMax = strip.boundsMax + Vector3{reach, reach, reach};
         if (strip.count > 1)
         {
             built.pushBack(strip);
@@ -319,6 +438,16 @@ Vector3 ribbonAcross(const Ribbon& ribbon, const Matrix4x4& place)
                                                            : Vector3{0, 0, 1});
 }
 
+TrailPoint ribbonPoint(const Ribbon& ribbon, const Matrix4x4& place, double time)
+{
+    return {.position = {place.rows[3].x, place.rows[3].y, place.rows[3].z},
+            .across = ribbonAcross(ribbon, place),
+            .time = time,
+            .scale = scaleOf(place),
+            .width = ribbon.width,
+            .color = ribbon.color};
+}
+
 void layRibbonSample(Trail& trail, const Ribbon& ribbon, const Matrix4x4& place)
 {
     constexpr float speed = 5;
@@ -337,16 +466,16 @@ void layRibbonSample(Trail& trail, const Ribbon& ribbon, const Matrix4x4& place)
     const Vector3 back = ribbon.facing == RibbonFacing::AxisZ ? -axis(0) : -axis(2);
     const Vector3 aside =
         ribbon.facing == RibbonFacing::AxisX || ribbon.facing == RibbonFacing::AxisZ ? axis(1) : axis(0);
-    const Vector3 at{place.rows[3].x, place.rows[3].y, place.rows[3].z};
-    const Vector3 across = ribbonAcross(ribbon, place);
+    const TrailPoint here = ribbonPoint(ribbon, place, 0);
     const float reach = ribbon.duration * speed;
     trail.begin(-static_cast<double>(ribbon.duration), nullptr);
     for (int i = 0; i <= pieces; ++i)
     {
         const float share = 1 - static_cast<float>(i) / pieces; // 1 at the tail
-        trail.add({at + back * (reach * share) + aside * (reach * 0.25f * share * share), across,
-                   -static_cast<double>(ribbon.duration * share)},
-                  ribbon.duration);
+        TrailPoint point = here;
+        point.position = here.position + back * (reach * share) + aside * (reach * 0.25f * share * share);
+        point.time = -static_cast<double>(ribbon.duration * share);
+        trail.add(point, ribbon.duration);
     }
 }
 

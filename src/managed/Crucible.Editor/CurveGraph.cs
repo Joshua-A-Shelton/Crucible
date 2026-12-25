@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Globalization;
 using System.Numerics;
 using Crucible.Animation;
@@ -48,6 +49,7 @@ public sealed class CurveGraph : UIElement
     private readonly StackPanel _point = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
     private readonly List<CurveLine> _lines = [];
     private readonly List<(Toggle Shown, Button Name)> _rows = [];
+    private readonly List<Label> _labels = [];
     private readonly Plot _plot;
     private bool _showing;
 
@@ -60,10 +62,7 @@ public sealed class CurveGraph : UIElement
         _point.Add(_value);
         _time.ValueChanged += _ => TypePoint();
         _value.ValueChanged += _ => TypePoint();
-        DockPanel header = new() { Margin = new Thickness(Gutter, 4, RightMargin, 2) };
-        DockPanel.SetDock(_point, Dock.Right);
-        header.Add(_point);
-        header.Add(_names);
+        CurveHeader header = new(_names, _point) { Margin = new Thickness(0, 4, 0, 2) };
         DockPanel.SetDock(header, Dock.Top);
         _page.Add(header);
         _page.Add(_plot);
@@ -82,6 +81,16 @@ public sealed class CurveGraph : UIElement
     /// <summary>Whether a point is being dragged: its changes are one edit until it's let go.</summary>
     public bool IsDragging => _plot.IsDragging;
 
+    // Off for a curve named beside it: a component's own field.
+    internal bool ShowsNames
+    {
+        get => _names.Visibility == Visibility.Visible;
+        init => _names.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // A line's name over the graph, for a component's drawer to mark.
+    internal (Button Button, Label Label) NameOf(int line) => (_rows[line].Name, _labels[line]);
+
     /// <summary>A line's curve was changed here.</summary>
     public event Action<CurveLine>? CurveChanged;
 
@@ -99,7 +108,9 @@ public sealed class CurveGraph : UIElement
         };
         StackPanel content = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
         content.Add(new UIElement { Width = 12, Height = 3, CornerRadii = new Vector4(1.5f), Background = line.Color, VerticalAlignment = VerticalAlignment.Center });
-        content.Add(new Label(line.Name) { VerticalAlignment = VerticalAlignment.Center });
+        Label label = new(line.Name) { VerticalAlignment = VerticalAlignment.Center };
+        content.Add(label);
+        _labels.Add(label);
         Button name = new() { Content = content, ToolTip = $"Edit {line.Name}", VerticalAlignment = VerticalAlignment.Center };
         name.Classes.Add("tool");
         name.Clicked += _ => Select(index);
@@ -542,5 +553,50 @@ internal sealed class DrawnTexts(UIElement element)
         }
         _used.Add(text);
         return shaped.Shape(element, GlyphRendering.Exact, text, 0);
+    }
+}
+
+/// <summary>
+/// The row over a <see cref="CurveGraph"/> or a <see cref="ColorRampEditor"/>:
+/// what's in it, and the chosen point's fields at the right, lined up with the
+/// graph. Where there isn't the width for both, the fields are a row under.
+/// </summary>
+internal sealed class CurveHeader : UIElement
+{
+    private const float Apart = 8, RowsApart = 3;
+
+    private readonly UIElement _start, _fields;
+
+    public CurveHeader(UIElement start, UIElement fields)
+    {
+        _start = start;
+        _fields = fields;
+        AddChild(start);
+        AddChild(fields);
+    }
+
+    private float Both => _start.DesiredSize.X + (_start.DesiredSize.X > 0 ? Apart : 0) + _fields.DesiredSize.X;
+
+    protected override Vector2 MeasureCore(Vector2 available)
+    {
+        _start.Measure(available);
+        _fields.Measure(available);
+        return Both <= available.X
+            ? new Vector2(Both, MathF.Max(_start.DesiredSize.Y, _fields.DesiredSize.Y))
+            : new Vector2(MathF.Max(_start.DesiredSize.X, _fields.DesiredSize.X), _start.DesiredSize.Y + RowsApart + _fields.DesiredSize.Y);
+    }
+
+    protected override void ArrangeCore(RectangleF content)
+    {
+        // In line with the graph where that fits, else from edge to edge.
+        const float around = CurveGraph.Gutter + CurveGraph.RightMargin;
+        bool wide = Both + around <= content.Width;
+        float left = content.X + (wide ? CurveGraph.Gutter : 0), right = content.X + content.Width - (wide ? CurveGraph.RightMargin : 0);
+        bool one = Both <= content.Width;
+        float height = one ? content.Height : _start.DesiredSize.Y, width = _fields.DesiredSize.X;
+        _start.Arrange(new RectangleF(left, content.Y, _start.DesiredSize.X, height));
+        _fields.Arrange(one
+            ? new RectangleF(right - width, content.Y, width, height)
+            : new RectangleF(left, content.Y + height + RowsApart, width, _fields.DesiredSize.Y));
     }
 }

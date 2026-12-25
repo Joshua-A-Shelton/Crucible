@@ -3,6 +3,7 @@
 // batches. Nothing here does more than look for one while there are none.
 
 #include "Ribbons.h"
+#include "Emitter.h"
 
 #include <crucible/AssetLoads.h>
 #include <crucible/HashMap.h>
@@ -42,6 +43,7 @@ struct WorldRibbons
     Vector<Left*> all{tag}; // those, and the ones whose entity is gone
     double clock = 0;
     uint64_t steps = 0;
+    uint32_t version = 0; // of the world, before the last step
 };
 
 struct Material
@@ -56,10 +58,12 @@ struct BuildJob
     double clock;
 };
 
+// Where it is in its chunk, good until components are next added or removed.
 struct Seen
 {
     ecs::Entity entity;
-    Ribbon ribbon;
+    const Ribbon* ribbon;
+    bool changed; // since the last step, or one beside it was
 };
 
 struct State
@@ -138,13 +142,18 @@ void forgetWorld(const ecs::World* world)
     }
 }
 
-void findRibbons(ecs::World& world, Vector<Seen>& found)
+void findRibbons(ecs::World& world, uint32_t since, Vector<Seen>& found)
 {
     found.clear();
     if (ecs::componentIdOf<Ribbon> == ecs::invalidComponent)
     {
         return;
     }
+    struct Search
+    {
+        Vector<Seen>& found;
+        uint32_t since;
+    } search{found, since};
     const ecs::ComponentId required[] = {ecs::componentIdOf<Ribbon>};
     ecs::Query* query = ecs::createQuery(world, {.required = required});
     ecs::forEachChunk(
@@ -152,12 +161,14 @@ void findRibbons(ecs::World& world, Vector<Seen>& found)
         [](const ecs::ChunkView& view, void* data) {
             const std::span<const Ribbon> ribbons = ecs::readColumn<Ribbon>(view);
             const ecs::Entity* entities = ecs::entitiesOf(view);
+            const auto& [found, since] = *static_cast<Search*>(data);
+            const bool changed = ecs::changedSince(view, ecs::componentIdOf<Ribbon>, since);
             for (size_t i = 0; i < ribbons.size(); ++i)
             {
-                static_cast<Vector<Seen>*>(data)->pushBack({entities[i], ribbons[i]});
+                found.pushBack({entities[i], &ribbons[i], changed});
             }
         },
-        &found);
+        &search);
     ecs::destroyQuery(query);
 }
 
@@ -208,7 +219,7 @@ void addTo(Left& left, const Frame& frame)
     // With a window it's followed while that's closed too, to begin where it
     // was as it opened.
     const Matrix4x4 place = scenes::computeWorldTransform(frame.world, left.entity);
-    const TrailPoint here{{place.rows[3].x, place.rows[3].y, place.rows[3].z}, ribbonAcross(ribbon, place), frame.now};
+    const TrailPoint here = ribbonPoint(ribbon, place, frame.now);
     auto at = [&](float share) {
         return frame.before + (frame.now - frame.before) * static_cast<double>(share);
     };
@@ -243,7 +254,7 @@ void addToAll(ecs::World& world, WorldRibbons& here, const loop::SystemContext& 
     bool windows = false;
     for (const Seen& one : state.seen)
     {
-        windows |= one.ribbon.window != 0 && one.ribbon.emitting;
+        windows |= one.ribbon->window != 0 && one.ribbon->emitting;
     }
     Vector<animation::AnimationEvent> events(tag);
     if (windows)
@@ -253,15 +264,17 @@ void addToAll(ecs::World& world, WorldRibbons& here, const loop::SystemContext& 
     const Frame frame{world, events.span(), {context.frameStartNs, context.deltaSeconds}, before, here.clock};
     for (const Seen& one : state.seen)
     {
+        const Ribbon& ribbon = *one.ribbon;
         Left** known = here.entities.find(one.entity.value);
         if (known == nullptr)
         {
-            if (!one.ribbon.emitting)
+            if (!ribbon.emitting)
             {
                 continue;
             }
             auto* left = create<Left>(tag);
             left->entity = one.entity;
+            left->ribbon = ribbon;
             // Its own number, spread over 0 to 1.
             left->random = static_cast<float>((++state.made * 2654435769u) >> 8) / 16777216.0f;
             here.entities.insertOrAssign(one.entity.value, left);
@@ -269,13 +282,20 @@ void addToAll(ecs::World& world, WorldRibbons& here, const loop::SystemContext& 
             known = here.entities.find(one.entity.value);
         }
         Left& left = **known;
-        if (left.ribbon.facing != one.ribbon.facing && left.placed)
+        if (left.ribbon.facing != ribbon.facing && left.placed)
         {
-            // Turned otherwise from here on: what's laid has no such axis.
-            left.trail.clear();
-            left.placed = false;
+            // What's laid fades as it was; the rest goes on from there, turned
+            // the new way.
+            left.last.across = ribbonAcross(ribbon, scenes::computeWorldTransform(world, one.entity));
+            if (left.trail.grows())
+            {
+                left.trail.begin(left.last.time, &left.last);
+            }
         }
-        left.ribbon = one.ribbon;
+        if (one.changed) // it's large, for its curves
+        {
+            left.ribbon = ribbon;
+        }
         left.seen = here.steps;
         addTo(left, frame);
     }
@@ -342,8 +362,7 @@ void addStrips(render::ParticleBatchGather& gather, const Ribbon& ribbon, const 
         render::addParticleBatch(gather,
                                  {.quads = trail.pointsOf(strip),
                                   .material = material,
-                                  .facing = ribbon.facing == RibbonFacing::Camera ? render::ParticleFacing::Camera
-                                                                                  : render::ParticleFacing::Flat,
+                                  .facing = strip.flat ? render::ParticleFacing::Flat : render::ParticleFacing::Camera,
                                   .strip = true,
                                   .boundsMin = strip.boundsMin,
                                   .boundsMax = strip.boundsMax,
@@ -411,11 +430,11 @@ void worldReleased(const ecs::World& world)
 // The load starter (ADR 0099): every ribbon's material.
 uint32_t startRibbonLoads(ecs::World& world)
 {
-    findRibbons(world, state.seen);
+    findRibbons(world, 0, state.seen);
     uint32_t waiting = 0;
     for (const Seen& one : state.seen)
     {
-        const render::MaterialHandle material = materialOf(one.ribbon.material);
+        const render::MaterialHandle material = materialOf(one.ribbon->material);
         waiting += material.generation != 0 && assets::pendingLoads() > 0 && !render::isMaterialReady(material) ? 1 : 0;
     }
     return waiting;
@@ -428,8 +447,8 @@ constexpr render::ParticleBatchSource source{.gather = gatherRibbons, .release =
 void stepRibbons(const loop::SystemContext& context, float seconds)
 {
     ecs::World& world = *context.world;
-    findRibbons(world, state.seen);
     WorldRibbons* here = find(&world);
+    findRibbons(world, here != nullptr ? here->version : 0, state.seen);
     state.game = &world;
     if ((here == nullptr && state.seen.empty()) || !(seconds > 0)) // none, or the game is held
     {
@@ -443,6 +462,7 @@ void stepRibbons(const loop::SystemContext& context, float seconds)
         state.worlds.pushBack(here);
     }
     addToAll(world, *here, context, seconds);
+    here->version = ecs::currentVersion(world) - 1; // what's written after this at the same one counts
     buildAll(*here);
     if (here->all.empty())
     {

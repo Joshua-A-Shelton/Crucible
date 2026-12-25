@@ -97,6 +97,47 @@ swing's start?"), however long the frame. `Animator.OpenWindows` lists
 a character's open windows, with when each opened and will close.
 `Hitbox` components use windows to decide when they strike (Physics).
 
+## Curves in your components
+
+A `Curve` is a number that changes over a life from 0 to 1, and a `ColorRamp`
+a color. They're any length, so a component, which is plain memory, can't hold
+one. `SmallCurve` and `SmallColorRamp` are the same with up to 8 points, kept
+in place:
+
+```csharp
+[Component, Serialized]
+public partial struct Charge
+{
+    public float Seconds;
+    public SmallCurve Glow;
+    public SmallColorRamp Colors;
+}
+
+float glow = charge.Glow.Evaluate(age / charge.Seconds);
+Vector3 color = charge.Colors.Evaluate(age / charge.Seconds); // sRGB
+```
+
+`Evaluate` goes smoothly through the points and never past them; colors blend
+straight from one to the next. Before the first point and after the last it
+holds theirs. Without points a curve is 1 throughout, and a ramp white.
+
+The Inspector shows a graph for each `SmallCurve` and a color strip for each
+`SmallColorRamp`: double-click to add a point, drag it, Delete to remove it.
+`[Range(0, 1)]` on a `SmallCurve` keeps its points' values between the two. To
+put several on one graph, give the component a drawer (*Editor extensions*,
+*The Inspector*).
+Make them in code with points in order:
+
+```csharp
+charge.Glow = new SmallCurve(new(0, 0), new(0.8f, 1), new(1, 0));
+charge.Glow = (SmallCurve)curve; // from a Curve of up to 8 points
+Curve longer = charge.Glow;      // and back
+```
+
+More than 8 points, or points out of order, is an `ArgumentException`. A scene
+or prefab saves them as `[[time, value], …]` and `[[time, [red, green,
+blue]], …]`, and one with more doesn't load, saying why.
+
 ## Animator
 
 Makes its entity a character: `Skeleton` is the model whose skeleton

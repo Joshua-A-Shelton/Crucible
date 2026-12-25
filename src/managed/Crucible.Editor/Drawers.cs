@@ -82,6 +82,15 @@ public sealed class DrawerContext<T>
     /// </summary>
     public UIElement? Default(string field) => _host.Default(field);
 
+    /// <summary>
+    /// One graph for several of its <see cref="Crucible.Animation.SmallCurve"/>
+    /// fields, with a strip under it for each <see cref="Crucible.Animation.SmallColorRamp"/>
+    /// (ADR 0185): each a field and what it's called there. It follows and edits
+    /// them as their generated editors would.
+    /// </summary>
+    /// <exception cref="ArgumentException">A name isn't a curve's or a ramp's.</exception>
+    public UIElement Curves(params ReadOnlySpan<(string Field, string Name)> fields) => _host.Curves(fields);
+
     /// <summary>Whether a field (or, with null, the whole value) differs from its prefab's, on a prefab instance.</summary>
     public bool IsOverridden(string? field = null) => _host.IsOverridden(field);
 
@@ -206,6 +215,7 @@ internal sealed class DrawerHost
     private readonly IReadOnlyList<SerializedField> _fields;
     private readonly object[] _path;
     private readonly List<FieldEditor> _defaults = [];
+    private readonly List<(CurveField Editor, SerializedField[] Fields)> _curves = [];
 
     public DrawerHost(IFieldOwner owner, string label, object[] path, IReadOnlyList<SerializedField> fields,
         Func<JsonNode?> read, Action<JsonNode?, string> write, Func<string?, bool> overridden)
@@ -243,6 +253,51 @@ internal sealed class DrawerHost
         return editor;
     }
 
+    public UIElement Curves(ReadOnlySpan<(string Field, string Name)> names)
+    {
+        List<(SerializedField Field, string Name)> fields = [];
+        foreach ((string name, string shown) in names)
+        {
+            fields.Add(_fields.FirstOrDefault(field => field.Name == name) is { } field && CurveField.Holds(field)
+                ? (field, shown)
+                : throw new ArgumentException($"{Label} has no SmallCurve or SmallColorRamp field {name}", nameof(names)));
+        }
+        CurveField editor = new([.. fields], named: true);
+        bool grouped = false; // an undo group is open for a drag
+        editor.Changed += (field, value) =>
+        {
+            string title = $"Edit {field.Label ?? InspectorPanel.Pretty(field.Name)}";
+            if (editor.IsDragging && !grouped)
+            {
+                grouped = true;
+                Owner.BeginGroup(title);
+            }
+            Owner.Edit([.. _path, field.Name], value, title);
+        };
+        editor.LetGo += () =>
+        {
+            if (grouped)
+            {
+                grouped = false;
+                Owner.EndGroup();
+            }
+        };
+        // As a field's name does (ADR 0150).
+        editor.NamePressed += (field, name, e) =>
+        {
+            if (_path.Length == 0 && _overridden(field.Name))
+            {
+                e.Handled = true;
+                ContextMenu menu = new();
+                menu.Add("Revert", () => Owner.Revert(field.Name));
+                Owner.AddApply(menu, field.Name, "Apply to Prefab");
+                menu.Open(name, e.Position);
+            }
+        };
+        _curves.Add((editor, [.. fields.Select(each => each.Field)]));
+        return editor;
+    }
+
     // Each frame: the editors it placed follow their fields.
     public void UpdateDefaults()
     {
@@ -250,6 +305,13 @@ internal sealed class DrawerHost
         foreach (FieldEditor editor in _defaults)
         {
             editor.Update(value?[editor.Field.Name], _overridden(editor.Field.Name));
+        }
+        foreach ((CurveField editor, SerializedField[] fields) in _curves)
+        {
+            for (int i = 0; i < fields.Length; ++i)
+            {
+                editor.Show(i, value?[fields[i].Name], _overridden(fields[i].Name));
+            }
         }
     }
 }

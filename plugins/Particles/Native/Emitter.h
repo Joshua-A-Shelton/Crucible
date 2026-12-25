@@ -125,4 +125,7 @@ private:
     Vector3 sortedFor{};
 };
 
+// How much larger a transform makes things: its axes' average.
+float scaleOf(const Matrix4x4& m);
+
 } // namespace crucible::particles

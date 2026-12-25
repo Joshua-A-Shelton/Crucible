@@ -23,9 +23,13 @@ struct TrailPoint
     Vector3 across; // the axis its width lies along; zero facing the camera
     double time;
     double distance = 0; // along the trail since it began
+    double scaled = 0;   // the same, over the scale it was laid at
+    float scale = 1;     // the entity's, which the width and the texture's length grow with
+    float width = 0;     // the ribbon's as it was then
+    Vector4 color{1, 1, 1, 1};
 };
 
-// What was laid without a break.
+// What was laid without a break, facing one way.
 struct TrailPiece
 {
     Vector<TrailPoint> points{MemoryTag::Render};           // oldest first
@@ -46,6 +50,7 @@ public:
     {
         uint32_t first;
         uint32_t count;
+        bool flat; // its width along an axis, not turned to the camera
         Vector3 boundsMin;
         Vector3 boundsMax;
     };
@@ -85,6 +90,9 @@ private:
 // The trail an entity at `place` would have left, moving at 5 m/s on a gentle
 // curve: the editor's sample of its settings.
 void layRibbonSample(Trail& trail, const Ribbon& ribbon, const Matrix4x4& place);
+
+// Where the entity is, and what the ribbon is like, at `time`.
+TrailPoint ribbonPoint(const Ribbon& ribbon, const Matrix4x4& place, double time);
 
 // The axis of `place` a ribbon's width lies along; zero facing the camera.
 Vector3 ribbonAcross(const Ribbon& ribbon, const Matrix4x4& place);

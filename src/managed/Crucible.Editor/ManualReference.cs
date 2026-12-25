@@ -1,3 +1,4 @@
+using Crucible.Animation;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
@@ -304,6 +305,8 @@ internal sealed partial class ManualReference : GameSystem
         FieldKind.Array or FieldKind.List => $"list of {TypeOf(field.Element!)}",
         FieldKind.FixedArray => $"{TypeOf(field.Element!)} × {field.FixedLength}",
         FieldKind.Dictionary => $"map of {TypeOf(field.Element!)}",
+        FieldKind.Serialized when CurveField.IsCurve(field) => $"curve, up to {SmallCurve.MostPoints} points",
+        FieldKind.Serialized when CurveField.IsRamp(field) => $"color ramp, up to {SmallColorRamp.MostStops} stops",
         FieldKind.Serialized => "object (members below)",
         _ => field.Kind.ToString(),
     };

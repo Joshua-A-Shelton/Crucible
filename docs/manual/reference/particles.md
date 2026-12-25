@@ -343,9 +343,46 @@ in that time: a fast swing leaves a long one, and one that stops has none left
 soon after. The strip is **curved between the places**, not straight, so a
 swing is round even where the game shows few frames of it.
 
-**`Width`, `EndWidth`, `Color`, and `EndColor`** are at the entity and at the
-tail, and it changes evenly between them as each part grows old. `Color`'s
-alpha is its opacity.
+**`Width` and `Color`** are what each part of the trail is laid with, and it
+keeps them. Change them while the game runs and only what's laid from then on
+is different, blending into the old over a short way: a missile whose trail
+reddens as it heats. `Color`'s alpha is its opacity. An entity's scale makes
+its ribbon wider, as it makes an effect larger: by the average of its three
+axes, as it was when each part was laid.
+
+**`Tint`** multiplies the color and opacity of the whole trail at once, what's
+laid too. Use it to fade a trail out, or flash it:
+
+```csharp
+world.Get<Ribbon>(blade).Tint = new Vector4(1, 1, 1, 0.5f); // all of it, half as strong
+```
+
+**The curves under *Over life*** say how the trail changes from the entity, 0,
+to its tail, 1. A part of the trail is at 0 when it's laid and reaches 1 after
+`Duration`:
+
+| Curve | Multiplies | A new ribbon's |
+|---|---|---|
+| `WidthOverLife` | `Width` | 1 to 0, so it narrows to a point |
+| `OpacityOverLife` | `Color`'s opacity | 1 to 0, so it fades out |
+| `ColorOverLife` | `Color`, without its opacity | White: no change |
+
+In the Inspector, width and opacity are two lines on one graph, with the
+colors under it. Click a line's name to edit it. Double-click the graph to add
+a point, drag a point to move it, and press Delete to remove the chosen one, or
+type its time and value above. A line without points is 1 throughout. Each
+holds up to 8 points; a ninth isn't added. With several ribbons selected, each
+curve has a graph of its own, and changing it changes them all. On a prefab
+instance a changed curve's name is marked, and right-clicking it offers Revert
+and Apply to Prefab, as a field's does.
+
+In code a curve is a `SmallCurve`, and the colors a `SmallColorRamp`
+(*Animation components*). Unlike `Width` and `Color`, changing one changes the
+whole trail at once:
+
+```csharp
+ribbon.WidthOverLife = new SmallCurve(new(0, 0.2f), new(0.3f, 1), new(1, 0)); // a bulge behind the entity
+```
 
 **`Facing`** is how its width lies:
 
@@ -355,7 +392,8 @@ alpha is its opacity.
 | `AxisX`, `AxisY`, `AxisZ` | Along that axis of the entity, turning with it | A blade: the axis that runs along it, with `Width` its length and the entity halfway up it |
 
 Seen from its edge, a ribbon along an axis is a thin line, as a sheet of paper
-is.
+is. Change `Facing` while a trail is showing, and what's there fades as it was,
+while a new part goes on from where it ends.
 
 **Its material** is a particle material, ParticleUnlit or ParticleToon
 (above), or your own. Without a texture it's soft along both sides.
@@ -369,9 +407,9 @@ it covers:
 
 - **0** stretches it once over the whole trail, and it moves with the entity.
   A painted slash wants this.
-- **Above 0** it repeats every so many meters, and each repeat stays where it
-  was laid, as a tire's mark does. The texture must meet itself at its left
-  and right edges.
+- **Above 0** it repeats every so many meters, times the entity's scale, and
+  each repeat stays where it was laid, as a tire's mark does. The texture must
+  meet itself at its left and right edges.
 
 **`Emitting`** is whether it leaves a trail now. Turn it off and what's there
 fades; turn it on and it begins where the entity is:
@@ -394,6 +432,9 @@ exactly while the sword can hit.
 | On | `Swing` | While `Swing` is open |
 | Off | Any | Never |
 
+The Inspector warns about a ribbon with a `Window` but no `Animator`, and about
+one without a `Material`, which can't show.
+
 **Moving an entity somewhere else at once** would draw a streak across the
 whole way. Clear the trail when you do:
 
@@ -404,10 +445,10 @@ Ribbons.Clear(world, player);
 When the entity is destroyed, or loses the component, its trail finishes
 fading.
 
-**In the editor** nothing moves, so while its entity is selected a ribbon
+**In the editor** nothing moves, so while its own entity is selected a ribbon
 shows a **sample**: a gentle curve behind the entity, as long as moving at 5
 meters a second would leave. Its colors, widths, and texture are as they'll be
-in the game. The path isn't.
+in the game. The path isn't. Selecting an entity above it doesn't show it.
 
 <!-- reference: Crucible.Particles.Ribbon -->
 **`Crucible.Particles.Ribbon`** · Rendering · from `Particles`
@@ -418,14 +459,16 @@ in the game. The path isn't.
 |---|---|---|---|---|
 | `Material` | Material | asset (.crmat) | `9a871c1e-0185-4000-8000-000000000002` | What it's drawn with; one that particles can use |
 | `Duration` | Duration | float | `0.3` | How long each part of the trail lasts, in seconds |
-| `Width` | Width | float | `0.2` | At the entity, in meters |
-| `EndWidth` | End Width | float | `0` | At the tail, in meters |
-| `Color` | Color | colour (RGBA) | `[1,1,1,1]` | At the entity, with its opacity |
-| `EndColor` | End Color | colour (RGBA) | `[1,1,1,0]` | At the tail, with its opacity |
+| `Width` | Width | float | `0.2` | How wide it is, in meters, times the entity's scale |
+| `Color` | Color | colour (RGBA) | `[1,1,1,1]` | Its color and opacity; each part keeps the one it was laid with |
+| `Tint` | Tint | colour (RGBA) | `[1,1,1,1]` | Times the color of the whole trail at once |
 | `Facing` | Facing | enum: Camera, AxisX, AxisY, AxisZ | `Camera` | Turned to the camera, or its width along one of the entity's own axes |
-| `TextureLength` | Texture Length | float | `0` | Meters of trail to each repeat of the texture; 0 stretches it once over the whole trail |
+| `TextureLength` | Texture Length | float | `0` | Meters of trail to each repeat of the texture, times the entity's scale; 0 stretches it once over the whole trail |
 | `Emitting` | Emitting | bool | `true` | Whether it leaves a trail now; off, what's there fades |
 | `Window` | Window | uint | `0` | an animation window's name; The animation window it leaves a trail in; none: whenever emitting |
+| `WidthOverLife` | Width Over Life | curve, up to 8 points | `[[0,1],[1,0]]` | under "Over life"; 0 to 1000; Times Width, from the entity to the tail |
+| `OpacityOverLife` | Opacity Over Life | curve, up to 8 points | `[[0,1],[1,0]]` | 0 to 1; Times Color's opacity, from the entity to the tail |
+| `ColorOverLife` | Color Over Life | color ramp, up to 8 stops | empty | Times Color, from the entity to the tail |
 <!-- /reference -->
 
 ## What particles cost

@@ -13,6 +13,7 @@
 #include <crucible/Ecs.h>
 #include <crucible/Expose.h>
 #include <crucible/Math.h>
+#include <crucible/SmallCurve.h>
 #include <crucible/Systems.h>
 
 #include <cstdint>
@@ -49,14 +50,19 @@ struct CRUCIBLE_EXPOSE Ribbon
 {
     CRUCIBLE_HINT_ASSET(".crmat") assets::AssetId material; // what it's drawn with; one that particles can use
     float duration;                                         // how long each part of the trail lasts, in seconds
-    float width;                                            // at the entity, in meters
-    float endWidth;                                         // at the tail, in meters
-    CRUCIBLE_HINT_COLOR Vector4 color;                      // at the entity, with its opacity
-    CRUCIBLE_HINT_COLOR Vector4 endColor;                   // at the tail, with its opacity
-    RibbonFacing facing; // turned to the camera, or its width along one of the entity's own axes
-    float textureLength; // meters of trail to each repeat of the texture; 0 stretches it once over the whole trail
-    bool emitting;       // whether it leaves a trail now; off, what's there fades
+    float width;                                            // how wide it is, in meters, times the entity's scale
+    CRUCIBLE_HINT_COLOR Vector4 color; // its color and opacity; each part keeps the one it was laid with
+    CRUCIBLE_HINT_COLOR Vector4 tint;  // times the color of the whole trail at once
+    RibbonFacing facing;               // turned to the camera, or its width along one of the entity's own axes
+    // meters of trail to each repeat of the texture, times the entity's scale; 0 stretches it once over the whole trail
+    float textureLength;
+    bool emitting;                        // whether it leaves a trail now; off, what's there fades
     CRUCIBLE_HINT_WINDOW uint32_t window; // the animation window it leaves a trail in; none: whenever emitting
+    CRUCIBLE_HINT_HEADER("Over life")
+    CRUCIBLE_HINT_RANGE(0, 1000) animation::SmallCurve widthOverLife; // times Width, from the entity to the tail
+    CRUCIBLE_HINT_RANGE(0, 1)
+    animation::SmallCurve opacityOverLife;   // times Color's opacity, from the entity to the tail
+    animation::SmallColorRamp colorOverLife; // times Color, from the entity to the tail
 };
 
 // Everything here is for the main thread, between systems' jobs.

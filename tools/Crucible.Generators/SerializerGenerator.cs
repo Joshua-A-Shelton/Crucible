@@ -267,9 +267,10 @@ public sealed class SerializerGenerator : IIncrementalGenerator
                     max = Convert.ToSingle(attribute.ConstructorArguments[1].Value, System.Globalization.CultureInfo.InvariantCulture);
                     if (shape.Kind is not (ShapeKind.Byte or ShapeKind.SByte or ShapeKind.Int16 or ShapeKind.UInt16
                         or ShapeKind.Int32 or ShapeKind.UInt32 or ShapeKind.Int64 or ShapeKind.UInt64 or ShapeKind.Single
-                        or ShapeKind.Double or ShapeKind.Vector2 or ShapeKind.Vector3 or ShapeKind.Vector4))
+                        or ShapeKind.Double or ShapeKind.Vector2 or ShapeKind.Vector3 or ShapeKind.Vector4) &&
+                        (limits || shape.Type != "global::Crucible.Animation.SmallCurve")) // a curve's values
                     {
-                        report(Diagnostics.MisplacedAttribute, location, [display, $"[{bounds}] applies to numbers and vectors"]);
+                        report(Diagnostics.MisplacedAttribute, location, [display, limits ? "[Limits] applies to numbers and vectors" : "[Range] applies to numbers, vectors, and curves"]);
                     }
                     else if (!(min <= max))
                     {

@@ -369,6 +369,7 @@ editor.Inspector.AddComponentDrawer(() => new CharacterDrawer());
 | `Set(value, title)` | Sets it, as one undo step |
 | `BeginChange(title)`, `EndChange()` | Several sets (a drag) as one step |
 | `Default(field)` | The generated editor for one field, to place in your UI; it edits that field as it would anywhere |
+| `Curves((field, name), …)` | One graph for several `SmallCurve` fields, with a strip under it for each `SmallColorRamp`; each called `name` there |
 | `IsOverridden(field)` | Whether a field (or, with null, the whole value) differs from the prefab's, on an instance |
 | `Entity` | The entity it's on (none for an asset's import settings) |
 | `Label` | Its name in the Inspector |
@@ -376,6 +377,17 @@ editor.Inspector.AddComponentDrawer(() => new CharacterDrawer());
 
 Multi-selection, prefab overrides, and undo all keep working, because a
 drawer only sets values through its context.
+
+Without a drawer, each `SmallCurve` field has a graph of its own. `Curves` puts
+those that belong together on one, as a `Ribbon`'s are:
+
+```csharp
+body.Add(context.Curves(("WidthOverLife", "Width"), ("OpacityOverLife", "Opacity"), ("ColorOverLife", "Color")));
+```
+
+It keeps each curve's values within its field's `[Range]`, adds no point past
+the 8 one holds, and makes a drag one undo step. On a prefab instance a changed
+curve's name is marked, and right-clicking it offers Revert and Apply to Prefab.
 
 ### Custom fields
 

@@ -34,10 +34,27 @@ The curve then does the same thing again: more points are drawn where it bends
 and none where it doesn't. A trail costs about as much at 1,000 frames a second
 as at 60.
 
+A trail that widens in its middle needs points there too, however straight it
+is. With such a curve, no two points drawn are further apart than a
+thirty-second of the trail's time.
+
 A rest needs care. If a sword stands still for a second and moves on, the
 piece between "arrived" and "left" has no length but a whole second of age.
 Keep only one of the two places and the next piece seems to have taken that
 second, so its colors come out old.
+
+## What was and what is
+
+Some of how a trail looks belongs to the moment each part was laid: how wide
+the ribbon was, its color, how large its entity. The rest is about the whole
+trail as it is now: its tint, and how it narrows and fades toward its tail.
+So each place carries the first kind, a few numbers more, and the second is
+multiplied in when the strip is made. A trail can change color halfway along
+and still be one strip, drawn at once.
+
+A repeating texture is measured in the same spirit. Each place knows how far
+along the trail it is, with every step divided by the entity's scale there, so
+the repeats grow with it and none moves when it grows again.
 
 ## Between frames
 

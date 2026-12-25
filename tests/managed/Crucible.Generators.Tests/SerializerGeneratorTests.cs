@@ -77,6 +77,7 @@ public class SerializerGeneratorTests
     [Arguments("CRU0108", "[Serialized] public partial class Hint { [Color] public float Value; }")]
     [Arguments("CRU0108", "[Serialized] public partial class Hint { [Range(0, 1)] public string Value = \"\"; }")]
     [Arguments("CRU0108", "[Serialized] public partial class Hint { [Range(2, 1)] public float Value; }")]
+    [Arguments("CRU0108", "[Serialized] public partial class Hint { [Range(0, 1)] public Crucible.Animation.SmallColorRamp Value; }")]
     public async Task ReportsMisuse(string id, string source)
     {
         (string[] generated, ImmutableArray<Diagnostic> diagnostics, _) = Run(source);
@@ -86,6 +87,15 @@ public class SerializerGeneratorTests
         await Assert.That(where.StartLinePosition.Line).IsEqualTo(2); // after the usings
         // A type with errors gets no code, so its own errors are the only ones.
         await Assert.That(generated).IsEmpty();
+    }
+
+    [Test]
+    public async Task ARangeIsForACurvesValuesToo()
+    {
+        (string[] generated, ImmutableArray<Diagnostic> diagnostics, _) =
+            Run("[Serialized] public partial class Hint { [Range(0, 2)] public Crucible.Animation.SmallCurve Value; }");
+        await Assert.That(diagnostics).IsEmpty();
+        await Assert.That(string.Concat(generated)).Contains("min: 0");
     }
 
     [Test]

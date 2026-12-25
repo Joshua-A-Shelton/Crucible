@@ -1,4 +1,5 @@
 using System.Numerics;
+using Crucible.Animation;
 using Crucible.Assets;
 using Crucible.Ecs;
 using Crucible.Serialization;
@@ -26,8 +27,9 @@ public partial struct Ribbon
         Duration = 0.3f;
         Width = 0.2f;
         Color = Vector4.One;
-        EndColor = new Vector4(1, 1, 1, 0);
+        Tint = Vector4.One;
         Emitting = true;
+        WidthOverLife = OpacityOverLife = new SmallCurve(new(0, 1), new(1, 0));
     }
 }
 

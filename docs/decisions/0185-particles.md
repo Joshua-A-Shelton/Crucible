@@ -106,9 +106,27 @@ A trail behind a sword, a missile, a dash: a strip through where something
 has been. It's drawn by the same batches, with a strip's corners in place of
 quads, and with the same materials. Settled by the owner (2026-12-24):
 
-- **One component, `Ribbon`**, its settings its own fields: no asset, no
-  curves. `Width` and `Color` are at the entity, `EndWidth` and `EndColor` at
-  the tail.
+- **One component, `Ribbon`**, its settings its own fields, not an asset's.
+  Its `Width` and `Color` are multiplied by curves from the entity to the tail,
+  `WidthOverLife`, `OpacityOverLife`, and `ColorOverLife`, as an emitter's are.
+- **Each part keeps the `Width` and `Color` it was laid with;** the curves, and
+  `Tint`, which multiplies the color, are on the whole trail at once. The owner
+  has uses for both. It stays one draw: a trail's places remember theirs.
+- **A component holds its curves in place**: `SmallCurve` and `SmallColorRamp`,
+  up to 8 points each, in the core so any component can have them. More is an
+  error. They're saved as an effect's curves are, `[[time, value], …]`.
+- **The Inspector shows them on one graph**, over the colors, with the chosen
+  point's fields in a row of their own, which keeps its place. That graph is
+  `DrawerContext.Curves`, for any custom card, with a prefab's marks and menu on
+  the names. A game's own component gets a graph for each such field without
+  one. `[Range]` on a `SmallCurve` is for its points' values: 0 to 1000 for a
+  ribbon's width, 0 to 1 for its opacity. A `CurveGraph` too narrow for its
+  names and the point's fields together puts the fields under them.
+- **It warns** about a ribbon without a material, and one with a window but no
+  `Animator` for it.
+- **As much wider as its entity is larger,** by the average of its axes, as an
+  effect's particles are, and so is a repeat of its texture. A stretched
+  texture is stretched over each part of a trail on its own.
 - **As long as `Duration` says**, in the game's time: each part goes that long
   after it was laid. There's no longest length.
 - **Always smoothed**: a curve through where the entity was seen, so a swing
@@ -125,9 +143,10 @@ quads, and with the same materials. Settled by the owner (2026-12-24):
   fades.
 - **`Ribbons.Clear(world, entity)`** takes the trail away at once, for
   teleports.
-- Its entity gone, a trail finishes fading, as particles do.
-- **In the editor**, a selected ribbon shows a sample: a gentle curve away
-  behind it, as long as moving at 5 m/s would leave.
+- Its entity gone, or the component, a trail finishes fading, as particles do.
+- **In the editor**, a ribbon shows a sample while its own entity is selected,
+  not one above it, which would soon be noisy: a gentle curve away behind it,
+  as long as moving at 5 m/s would leave.
 - A new one shows at once: `ParticleUnlit`, 0.3 s, 0.2 m narrowing to
   nothing, white fading out. There's no Create menu entry: it's added to
   something that moves.
@@ -491,8 +510,8 @@ places and its strips), `Ribbons.cpp` (the entities), and `stripVertex` in
   hit agree on when a window opened. A trail begins and ends partway between
   two places, and a ribbon with a window is followed while it's closed so
   that the first is known.
-- **Changing `Facing` clears the trail:** what's already laid has no such
-  axis.
+- **Changing `Facing` leaves what's laid to fade as it was,** and a new part
+  goes on from where it ends, turned the new way (the owner, 2026-12-24).
 - **A ribbon's own `random`** is the same along it, and its `age` changes
   along it, so `ParticleInput`'s `age` is now blended over a triangle.
 - **Building the strips is jobs'** work, 32 trails each. Following the
@@ -509,6 +528,13 @@ when nothing else is done meanwhile.
 | 1,000 without a window | 0.255 | 0.235 |
 | The same, `Window` taken out of the code | 0.255 | 0.235 |
 | 1,000 with a window | 0.284 | 0.218 |
+
+Curves, `Tint`, and a scale, width, and color for each place came after that
+table. Old and new alternating, the same way: 1,000 without a window went from
+0.249 to 0.290 on the main thread and from 0.235 to 0.250 waiting; with one,
+from 0.292 to 0.330 and from 0.214 to 0.230. No ribbons still cost nothing. A
+place grew from 40 bytes to 72, and a `Ribbon` is 340, most of it the curves, so
+one is copied only once its chunk has been written to, not each frame.
 
 - **`Window` costs ribbons without one nothing measurable,** as the owner
   asked before agreeing to it, and those with one 0.03 ms a thousand.

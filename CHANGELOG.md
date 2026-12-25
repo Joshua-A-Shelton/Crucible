@@ -68,6 +68,11 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
   (ADR 0185).
 - A C++ system can be told when its schedule stops, `SystemDesc`'s `stop`,
   as a C# system's `Stop` is (ADR 0185).
+- `SmallCurve` and `SmallColorRamp` (`Crucible.Animation`): a `Curve` and a
+  `ColorRamp` of up to 8 points that a component can hold, edited in the
+  Inspector on a graph and a strip. `[Range]` keeps a curve's values between
+  two, and a custom card puts several on one graph with
+  `DrawerContext.Curves` (ADR 0185).
 - `Curve` and `ColorRamp` (`Crucible.Animation`): a number, and a color, that
   change over time (ADR 0185).
 - The Hierarchy has a search field, over names and components (ADR 0184).

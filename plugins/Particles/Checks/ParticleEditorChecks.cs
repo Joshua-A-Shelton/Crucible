@@ -402,14 +402,32 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
         yield return 5;
         int small = Changed(without, V.ReadView(view));
         V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-ribbon.png"));
-        shell.World.Set(blade, new Ribbon { Duration = 0.6f, Width = 0.6f, EndWidth = 0.6f, Color = new Vector4(1, 0.2f, 0.05f, 1), EndColor = new Vector4(0.1f, 0.1f, 1, 0.2f) });
+        shell.World.Set(blade, new Ribbon { Duration = 0.6f, Width = 0.6f, Color = new Vector4(1, 0.2f, 0.05f, 1), WidthOverLife = default, OpacityOverLife = new(new(0, 1), new(1, 0.2f)) });
         yield return 3;
         int large = Changed(without, V.ReadView(view));
         V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-ribbon-wide.png"));
         Check(small > 100 && large > small * 2, "a selected ribbon shows a sample, which its settings change", $"{small}, then {large} pixels");
+        foreach (int frame in RibbonCard(shell, editing, blade))
+        {
+            yield return frame;
+        }
         shell.Selection.Selected = Entity.Null;
         yield return 5;
         Check(Changed(without, V.ReadView(view)) == 0, "gone when it isn't selected", $"{Changed(without, V.ReadView(view))} pixels");
+        Entity holder = editing.Editor.Scene.Create("Holder", Entity.Null);
+        editing.Editor.Scene.Add(holder, Crucible.Scenes.LocalTransform.Identity, "Add");
+        Entity under = editing.Editor.Scene.Create("Held", holder);
+        editing.Editor.Scene.Add(under, Crucible.Scenes.LocalTransform.Identity, "Add");
+        editing.Editor.Scene.Add(under, new Ribbon(), "Add Ribbon");
+        shell.Selection.Selected = holder;
+        yield return 3;
+        int above = editing.Samples;
+        shell.Selection.Selected = under;
+        yield return 3;
+        Check(above == 0 && editing.Samples == 1, "nor when an entity above it is, only its own", $"{above}, then {editing.Samples}");
+        shell.Selection.Selected = Entity.Null;
+        shell.World.Destroy(holder);
+        yield return 2;
 
         // In Play, the path it takes: around a circle, most of it still there.
         shell.Commands.Find("Play.Toggle")!.Execute();
@@ -508,6 +526,133 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
             }
         }
         return false;
+    }
+
+    // A Ribbon's card: its curves on one graph, over its colors, and its warnings.
+    private IEnumerable<int> RibbonCard(Shell shell, EffectsEditing editing, Entity blade)
+    {
+        UIRoot ui = shell.Main.Root;
+        InspectorPanel inspector = shell.Main.DockSpace.Panels.OfType<InspectorPanel>().Single();
+        Ribbon before = shell.World.Read<Ribbon>(blade);
+        shell.World.Set(blade, new Ribbon());
+        yield return 5;
+        ComponentSection card = inspector.Sections.Single(section => section.Component == typeof(Ribbon).FullName);
+        CurveGraph graph = Find<CurveGraph>(card, _ => true)!;
+        ColorRampEditor colors = Find<ColorRampEditor>(card, _ => true)!;
+        ScrollTo(card, graph);
+        yield return 3;
+        Check(card.HasDrawer && graph.Lines.Select(line => line.Name).SequenceEqual(["Width", "Opacity"]), "a Ribbon's card has its curves on one graph");
+
+        // A point added and dragged on, in one step.
+        graph.Select(0);
+        int steps = shell.History.UndoCount;
+        Vector2 at = InGraph(graph, 0.4f, 0.8f);
+        V.Click(ui, at);
+        ui.ProcessInput([V.Motion(at), V.Button(at, true)]);
+        for (int i = 1; i <= 6; ++i)
+        {
+            ui.ProcessInput([V.Motion(at + new Vector2(i * 2, i))]);
+            yield return 1;
+        }
+        ui.ProcessInput([V.Button(at + new Vector2(12, 6), false)]);
+        yield return 2;
+        SmallCurve width = shell.World.Read<Ribbon>(blade).WidthOverLife;
+        Check(width.Points.Length == 3 && width.Points[1].Time > 0.42f && width.Points[1].Value < 0.8f && shell.History.UndoCount == steps + 1,
+            "a point added and dragged there is one step", $"{width.Points.Length} points; {shell.History.UndoCount - steps} steps");
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-ribbon-card.png"));
+        Key(shell, Keycode.Z, KeyModifiers.Ctrl);
+        yield return 2;
+        Check(shell.World.Read<Ribbon>(blade).WidthOverLife == new Ribbon().WidthOverLife && graph.Lines[0].Curve.Points.Length == 2, "and undone as one");
+
+        // Eight points, and no more.
+        for (int i = 1; i <= 7; ++i)
+        {
+            graph.AddPoint(i * 0.1f, 0.5f);
+            yield return 1;
+        }
+        CurvePoint[] held = shell.World.Read<Ribbon>(blade).WidthOverLife.Points.ToArray();
+        Check(held.Length == 8 && held[^1] == new CurvePoint(1, 0) && graph.Lines[0].Curve.Points.Length == 8 && graph.SelectedPoint < 0, "a ninth point isn't added", $"{held.Length}");
+        for (int i = 1; i <= 7; ++i)
+        {
+            colors.AddStop(i * 0.1f);
+        }
+        yield return 1;
+        Check(shell.World.Read<Ribbon>(blade).ColorOverLife.Stops.Length == 8 && colors.Ramp.Stops.Length == 8, "nor a ninth color", $"{colors.Ramp.Stops.Length}");
+
+        // What it needs to show.
+        Check(!Says(card, "A Ribbon"), "with a material, nothing's wrong with it");
+        shell.World.Set(blade, new Ribbon { Material = AssetId.None, Window = 7 });
+        yield return 3;
+        Check(Says(card, "A Ribbon needs a Material to show") && Says(card, "A Ribbon with a Window needs an Animator on its entity or above it"), "without a material, or an Animator for its window, the card says so");
+        shell.World.Set(blade, new Ribbon());
+
+        // With several selected, a graph for each curve, changed on them all.
+        Entity other = editing.Editor.Scene.Create("Other Blade", Entity.Null);
+        editing.Editor.Scene.Add(other, new Ribbon { Width = 1 }, "Add Ribbon");
+        shell.Selection.Set([blade, other]);
+        yield return 5;
+        card = inspector.Sections.Single(section => section.Component == typeof(Ribbon).FullName);
+        FieldEditor field = card.Editors.Single(editor => editor.Field.Name == nameof(Ribbon.WidthOverLife));
+        CurveGraph own = Find<CurveGraph>(field, _ => true)!;
+        own.AddPoint(0.5f, 2);
+        yield return 3;
+        ScrollTo(card, own);
+        yield return 3;
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-ribbons.png"));
+        Check(!card.HasDrawer && shell.World.Read<Ribbon>(blade).WidthOverLife.Points.Length == 3 && shell.World.Read<Ribbon>(other).WidthOverLife.Points.Length == 3 && shell.World.Read<Ribbon>(other).Width == 1,
+            "several ribbons' curve is changed together");
+        own.AddPoint(0.7f, 5000);
+        CurveGraph faint = Find<CurveGraph>(card.Editors.Single(editor => editor.Field.Name == nameof(Ribbon.OpacityOverLife)), _ => true)!;
+        faint.AddPoint(0.5f, 3);
+        yield return 2;
+        Ribbon kept = shell.World.Read<Ribbon>(other);
+        Check(kept.WidthOverLife.Points[2].Value == 1000 && kept.OpacityOverLife.Points[1].Value == 1, "and kept in its range", $"{kept.WidthOverLife.Points[2].Value}, {kept.OpacityOverLife.Points[1].Value}");
+
+        // A prefab's: the curve changed is marked, and goes back from its name's menu.
+        shell.World.Set(other, new Ribbon());
+        shell.CreatePrefabsAt([other], shell.Project!.FileOf("Blade.crprefab"));
+        yield return 5;
+        other = shell.World.IsAlive(other) ? other : shell.Selection.Selected;
+        shell.Selection.Selected = other;
+        yield return 5;
+        card = inspector.Sections.Single(section => section.Component == typeof(Ribbon).FullName);
+        graph = Find<CurveGraph>(card, _ => true)!;
+        ScrollTo(card, graph);
+        Label name = Find<Label>(graph, label => label.Text == "Width")!, second = Find<Label>(graph, label => label.Text == "Opacity")!;
+        bool plain = !name.Classes.Contains("overridden");
+        graph.Select(0);
+        graph.AddPoint(0.5f, 0.9f);
+        yield return 3;
+        Check(plain && name.Classes.Contains("overridden") && !second.Classes.Contains("overridden"), "a prefab's curve is marked once it's changed");
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-ribbon-prefab.png"));
+        ui.ProcessInput([V.Motion(V.Center(name)), V.RightButton(V.Center(name), true), V.RightButton(V.Center(name), false)]);
+        yield return 3;
+        MenuItem? revert = ui.Popups.Select(popup => Find<MenuItem>(popup, item => item.Title == "Revert")).FirstOrDefault(item => item is not null);
+        Check(revert is not null, "its name's menu has Revert");
+        if (revert is not null)
+        {
+            V.Click(revert.Root!, V.Center(revert));
+        }
+        yield return 3;
+        Check(shell.World.Read<Ribbon>(other).WidthOverLife == new Ribbon().WidthOverLife && !name.Classes.Contains("overridden"), "which takes it back to the prefab's");
+        shell.World.Destroy(other);
+        shell.World.Set(blade, before);
+        shell.Selection.Selected = blade;
+        yield return 3;
+    }
+
+    private static bool Says(UIElement within, string text) => Find<Label>(within, label => label.Text.StartsWith(text, StringComparison.Ordinal)) is not null;
+
+    private static void ScrollTo(UIElement from, UIElement to)
+    {
+        for (UIElement? at = from; at is not null; at = at.Parent)
+        {
+            if (at is ScrollView view)
+            {
+                view.ScrollIntoView(to.Bounds with { Height = to.Bounds.Height + 60 }); // and what's under it
+                return;
+            }
+        }
     }
 
     private static ParticleEffectWorkspace? Tab(Shell shell, AssetId effect) =>

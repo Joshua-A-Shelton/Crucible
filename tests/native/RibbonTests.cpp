@@ -25,7 +25,8 @@ Ribbon plain()
     ribbon.duration = 0.5f;
     ribbon.width = 0.4f;
     ribbon.color = {1, 1, 1, 1};
-    ribbon.endColor = {1, 1, 1, 0};
+    ribbon.tint = {1, 1, 1, 1};
+    ribbon.widthOverLife = ribbon.opacityOverLife = {{{0, 1}, {1, 0}}, 2};
     ribbon.emitting = true;
     return ribbon;
 }
@@ -62,7 +63,9 @@ Trail laid(const Ribbon& ribbon, double seconds, double frame, Path&& path)
     for (int i = 0; i <= frames; ++i)
     {
         const double now = i * frame;
-        trail.add({path(static_cast<float>(now)), {}, now}, ribbon.duration);
+        TrailPoint point = ribbonPoint(ribbon, Matrix4x4::identity(), now);
+        point.position = path(static_cast<float>(now));
+        trail.add(point, ribbon.duration);
         trail.expire(now, ribbon.duration);
     }
     trail.build(ribbon, frames * frame, 0);
@@ -120,6 +123,7 @@ struct Game
     }
     void step(double seconds)
     {
+        ecs::advanceVersion(*world); // as a system's run does
         clock += static_cast<uint64_t>(seconds * 1e9);
         loop::SystemContext context{};
         context.world = world;
@@ -173,7 +177,7 @@ TEST_CASE("A swing's trail is round at any frame rate")
 TEST_CASE("A trail is as long as its time and changes along it")
 {
     Ribbon ribbon = plain();
-    ribbon.endWidth = 0.1f;
+    ribbon.widthOverLife = {{{0, 1}, {1, 0.25f}}, 2};
     const Trail trail = laid(ribbon, 3, 1.0 / 60, [](float time) { return Vector3{time * 10, 0, 0}; });
     REQUIRE(trail.strips().size() == 1);
     const Trail::Strip& strip = trail.strips()[0];
@@ -349,6 +353,147 @@ TEST_CASE("A ribbon follows its entity and fades without it")
     endRibbons();
     CHECK(ribbonsLeft(*game.world) == 0);
     clearRibbon(*game.world, last); // nothing to clear
+}
+
+TEST_CASE("A ribbon is as much wider as its entity is larger")
+{
+    // As it was when each part was laid: twice, and then three times as large.
+    Ribbon ribbon = plain();
+    ribbon.width = 0.5f;
+    ribbon.widthOverLife = {};
+    ribbon.textureLength = 0.1f;
+    Trail trail;
+    trail.begin(0, nullptr);
+    for (int i = 0; i <= 10; ++i)
+    {
+        TrailPoint point = ribbonPoint(ribbon, Matrix4x4::identity(), i * 0.04);
+        point.position = {i * 0.1f, 0, 0};
+        point.scale = i < 5 ? 2.0f : 3.0f;
+        trail.add(point, ribbon.duration);
+    }
+    trail.build(ribbon, 0.4, 0);
+    REQUIRE(trail.strips().size() == 1);
+    const std::span<const ParticleQuad> points = trail.pointsOf(trail.strips()[0]);
+    CHECK(widthOf(points.front()) == doctest::Approx(1).epsilon(0.01));
+    CHECK(widthOf(points.back()) == doctest::Approx(1.5).epsilon(0.01));
+    CHECK(trail.strips()[0].boundsMax.y == doctest::Approx(0.75).epsilon(0.01));
+    // So is each repeat of its texture: 0.4 m of 0.2 m each, 0.1 m between the two, and 0.5 m of 0.3 m.
+    CHECK(textureOf(points.back()) - textureOf(points.front()) ==
+          doctest::Approx(0.4 / 0.2 + 0.1 / 0.25 + 0.5 / 0.3).epsilon(0.01));
+
+    // An entity's own, uneven: the average of its axes, as an effect's.
+    Game game;
+    ribbon.duration = 0.5f;
+    const ecs::Entity giant = game.add(ribbon);
+    for (int i = 0; i < 5; ++i)
+    {
+        ecs::get<scenes::LocalTransform>(*game.world, giant)->scale = {1, 2, 3};
+        game.place(giant, {i * 0.1f, 0, 0});
+        game.step(0.01);
+    }
+    REQUIRE(game.strips(giant) == 1);
+    CHECK(widthOf(game.points(giant).back()) == doctest::Approx(1).epsilon(0.01));
+}
+
+TEST_CASE("A ribbon's curves run from its entity to its tail")
+{
+    Ribbon ribbon = plain();
+    ribbon.widthOverLife = {{{0, 0.5f}, {0.25f, 2}, {1, 0}}, 3};
+    ribbon.opacityOverLife = {{{0.5f, 1}, {1, 0}}, 2};
+    ribbon.colorOverLife = {{{0, {1, 1, 1}}, {1, {1, 0, 0.5f}}}, 2};
+    // At 15 frames a second too: enough points for the curves, not the frames.
+    for (const double frame : {1.0 / 15, 1.0 / 60, 1.0 / 500})
+    {
+        CAPTURE(frame);
+        const Trail trail = laid(ribbon, 1, frame, [](float time) { return Vector3{time * 10, 0, 0}; });
+        REQUIRE(trail.strips().size() == 1);
+        const std::span<const ParticleQuad> points = trail.pointsOf(trail.strips()[0]);
+        CHECK(points.size() >= 32);
+        CHECK(points.size() < 80);
+        float widest = 0;
+        for (const ParticleQuad& point : points)
+        {
+            const float age = ageOf(point);
+            widest = std::max(widest, widthOf(point));
+            CHECK(opacityOf(point) == doctest::Approx(age < 0.5f ? 1 : 2 - 2 * age).epsilon(0.02));
+            CHECK((point.color & 0xff) == 255);
+            CHECK(static_cast<float>(point.color >> 8 & 0xff) / 255 == doctest::Approx(1 - age).epsilon(0.01));
+        }
+        CHECK(widthOf(points.back()) == doctest::Approx(0.2f).epsilon(0.01));
+        CHECK(widthOf(points.front()) < 0.01f);
+        CHECK(widest == doctest::Approx(0.8f).epsilon(0.02));
+        CHECK(trail.strips()[0].boundsMax.y == doctest::Approx(widest / 2).epsilon(0.01));
+    }
+}
+
+TEST_CASE("Each part of a trail keeps its width and color and the tint is on it all")
+{
+    Game game;
+    Ribbon ribbon = plain();
+    ribbon.color = {1, 0, 0, 1};
+    ribbon.widthOverLife = ribbon.opacityOverLife = {};
+    const ecs::Entity blade = game.add(ribbon);
+    float x = 0;
+    auto run = [&](int frames) {
+        for (int i = 0; i < frames; ++i)
+        {
+            x += 0.1f;
+            game.place(blade, {x, 0, 0});
+            game.step(0.01);
+        }
+    };
+    run(20);
+    ecs::get<Ribbon>(*game.world, blade)->width = 0.8f;
+    ecs::get<Ribbon>(*game.world, blade)->color = {0, 0, 1, 0.5f};
+    run(20);
+    REQUIRE(game.strips(blade) == 1); // still one draw
+    CHECK(widthOf(game.points(blade).front()) == doctest::Approx(0.4f).epsilon(0.01));
+    CHECK(widthOf(game.points(blade).back()) == doctest::Approx(0.8f).epsilon(0.01));
+    CHECK(game.points(blade).front().color == 0xff0000ff);
+    CHECK(game.points(blade).back().color == 0x80ff0000);
+
+    // The tint and the curves, on what's laid too.
+    ecs::get<Ribbon>(*game.world, blade)->tint = {0, 1, 1, 0.5f};
+    ecs::get<Ribbon>(*game.world, blade)->widthOverLife = {{{0, 0.5f}}, 1};
+    run(1);
+    CHECK(widthOf(game.points(blade).front()) == doctest::Approx(0.2f).epsilon(0.01));
+    CHECK(game.points(blade).front().color == 0x80000000);
+    CHECK(game.points(blade).back().color == 0x40ff0000);
+}
+
+TEST_CASE("A ribbon that faces another way leaves its old trail to fade")
+{
+    Game game;
+    const ecs::Entity blade = game.add(plain());
+    float x = 0;
+    auto run = [&](int frames) {
+        for (int i = 0; i < frames; ++i)
+        {
+            x += 0.1f; // 10 m/s
+            game.place(blade, {x, 0, 0});
+            game.step(0.01);
+        }
+    };
+    run(20);
+    REQUIRE(game.strips(blade) == 1);
+    CHECK_FALSE(trailOf(*game.world, blade)->strips()[0].flat);
+
+    // The old part stays, still turned to the camera, and the new one goes on
+    // from where it ends.
+    ecs::get<Ribbon>(*game.world, blade)->facing = RibbonFacing::AxisY;
+    run(10);
+    REQUIRE(game.strips(blade) == 2);
+    CHECK_FALSE(trailOf(*game.world, blade)->strips()[0].flat);
+    CHECK(trailOf(*game.world, blade)->strips()[1].flat);
+    CHECK(pathLength(game.points(blade, 0)) == doctest::Approx(1.9).epsilon(0.01));
+    CHECK(ageOf(game.points(blade, 0).back()) == doctest::Approx(0.2f).epsilon(0.01));
+    CHECK(length(game.points(blade, 0).back().position - game.points(blade, 1).front().position) < 1e-4f);
+    CHECK(pathLength(game.points(blade, 1)) == doctest::Approx(1).epsilon(0.01));
+
+    // And once that has faded, only the new one is left.
+    run(41);
+    REQUIRE(game.strips(blade) == 1);
+    CHECK(trailOf(*game.world, blade)->strips()[0].flat);
 }
 
 TEST_CASE("A ribbon with a window begins and ends when it does")

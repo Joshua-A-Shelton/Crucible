@@ -1,3 +1,5 @@
+using Crucible.Animation;
+using Crucible.Ecs;
 using Crucible.Editor;
 using Crucible.UI;
 
@@ -32,6 +34,11 @@ public sealed class ParticlesExtension : EditorExtension
         editor.Scene.AddGizmo<ParticleEffect>(editing.DrawShapes);
         editor.Scene.AddViewportControls<ParticleEffect>(editing.Controls);
         editor.Scene.AddOverlay(_ => editing.Step());
+        editor.Inspector.AddComponentDrawer(() => new RibbonDrawer());
+        editor.Inspector.AddWarning<Ribbon>((world, entity) =>
+            world.Read<Ribbon>(entity).Material.IsNone ? "A Ribbon needs a Material to show" : null);
+        editor.Inspector.AddWarning<Ribbon>((world, entity) => world.Read<Ribbon>(entity).Window != 0 && !HasAnimator(world, entity)
+            ? "A Ribbon with a Window needs an Animator on its entity or above it" : null);
         editor.Commands.Add(new Command("Particles.PlayEffects", "Play Effects", () => editing.PlaysAll = !editing.PlaysAll)
         {
             IsChecked = () => editing.PlaysAll,
@@ -39,4 +46,17 @@ public sealed class ParticlesExtension : EditorExtension
     }
 
     public override void Stop() => Current = null;
+
+    // On it or above it, where a ribbon's window is looked for.
+    private static bool HasAnimator(World world, Entity entity)
+    {
+        for (Entity at = entity; !at.IsNull; at = world.ParentOf(at))
+        {
+            if (world.Has(at, Components.Of<Animator>()))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 }

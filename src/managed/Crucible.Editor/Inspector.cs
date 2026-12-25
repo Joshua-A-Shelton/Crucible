@@ -1399,7 +1399,7 @@ public sealed class FieldEditor : UIElement
         set
         {
             _nameWidth = value;
-            _name.Width = value;
+            _name.Width = CurveField.Holds(Field) && _drawer is null ? float.NaN : value;
             foreach (MatrixRow row in _children.Children.OfType<MatrixRow>())
             {
                 row.Indent(value);
@@ -1652,6 +1652,29 @@ public sealed class FieldEditor : UIElement
                         {
                             inner.Update(value, IsOverridden, _all);
                         }
+                    };
+                    break;
+                }
+            case FieldKind.Serialized when CurveField.Holds(Field):
+                {
+                    CurveField curve = new([(Field, _label)], named: false);
+                    _name.Width = float.NaN; // nothing's beside it
+                    curve.Changed += (_, value) =>
+                    {
+                        if (curve.IsDragging)
+                        {
+                            BeginDrag();
+                        }
+                        Commit(value);
+                    };
+                    _children.Add(curve);
+                    _show = value =>
+                    {
+                        if (!curve.IsDragging)
+                        {
+                            EndDrag();
+                        }
+                        curve.Show(0, value, false);
                     };
                     break;
                 }
@@ -2279,6 +2302,7 @@ public sealed class FieldEditor : UIElement
         FieldKind.FixedArray when depth < 8 => new JsonArray(
             [.. Enumerable.Range(0, field.FixedLength).Select(_ => DefaultJson(field.Element!, depth + 1))]),
         FieldKind.Dictionary => new JsonObject(),
+        FieldKind.Serialized when CurveField.Holds(field) => new JsonArray(),
         FieldKind.Serialized when depth < 8 => new JsonObject(
             field.Fields.Select(inner => KeyValuePair.Create(inner.Name, DefaultJson(inner, depth + 1)))),
         _ => null, // AssetId, Entity, Nullable, and types nested too deep

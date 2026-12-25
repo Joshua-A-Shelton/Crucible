@@ -166,7 +166,7 @@ yaw, pitch, and roll. These attributes shape it:
 
 | C# attribute | C++ hint | Effect |
 |---|---|---|
-| `[Range(min, max)]` | `CRUCIBLE_HINT_RANGE(min, max)` | A slider beside the number, and the Inspector keeps typed values between the two. Code and scene files aren't limited by it |
+| `[Range(min, max)]` | `CRUCIBLE_HINT_RANGE(min, max)` | A slider beside the number, and the Inspector keeps typed values between the two. On a `SmallCurve`, its points' values are kept there. Code and scene files aren't limited by it |
 | `[Limits(min, max)]` | `CRUCIBLE_HINT_LIMITS(min, max)` | The same bounds, without the slider: for bounds that only keep a value sensible (a mass, a distance), not a span to pick from |
 | `[YawPitchRoll]` | `CRUCIBLE_HINT_YAW_PITCH_ROLL` | A `Quaternion`'s angles labelled P, Y, R (pitch, yaw, roll) instead of X, Y, Z, a tooltip saying which way each turns. Only for rotations in an entity's own space, where those names are true |
 | `[Tooltip("…")]` | `CRUCIBLE_HINT_TOOLTIP("…")` | Shown on hover |

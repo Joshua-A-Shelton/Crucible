@@ -85,16 +85,6 @@ Vector3 transformVectorBy(Vector3 v, const Matrix4x4& m)
             v.x * m.rows[0].z + v.y * m.rows[1].z + v.z * m.rows[2].z};
 }
 
-float scaleOf(const Matrix4x4& m)
-{
-    float sum = 0;
-    for (int i = 0; i < 3; ++i)
-    {
-        sum += std::sqrt(m.rows[i].x * m.rows[i].x + m.rows[i].y * m.rows[i].y + m.rows[i].z * m.rows[i].z);
-    }
-    return sum / 3;
-}
-
 // A world direction in the effect's space, where its particles are when Local.
 Vector3 intoSpace(Vector3 v, const Matrix4x4& m, float scale)
 {
@@ -270,6 +260,16 @@ void move(const Movement& m, size_t begin, size_t end, Bounds& bounds)
 }
 
 } // namespace
+
+float scaleOf(const Matrix4x4& m)
+{
+    float sum = 0;
+    for (int i = 0; i < 3; ++i)
+    {
+        sum += std::sqrt(m.rows[i].x * m.rows[i].x + m.rows[i].y * m.rows[i].y + m.rows[i].z * m.rows[i].z);
+    }
+    return sum / 3;
+}
 
 bool EffectData::read(std::span<const uint8_t> bytes)
 {
