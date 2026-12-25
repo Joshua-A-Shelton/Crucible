@@ -1,8 +1,8 @@
 # Foliage components
 
 The **Foliage** official plugin's components: grass, flowers, and other
-small plants over the ground. A project turns the plugin on in Project
-Settings, or with `"Official": ["Foliage"]` in its `.crproject`.
+small plants over the ground. A project turns the plugin on in **File >
+Plugins…**, or with `"Official": ["Foliage"]` in its `.crproject`.
 
 ## How foliage works
 

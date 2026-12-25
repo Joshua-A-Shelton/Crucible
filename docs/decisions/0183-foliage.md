@@ -631,3 +631,39 @@ four runs, in milliseconds a frame:
 
 With nobody walking, it's step 6's within the noise. The six's own models
 are in the GPU time too.
+
+## Settled afterwards (2026-12-25)
+
+Several behaviours above were built without asking the owner. They went
+through them all; what they changed is **not built yet**, and wins over what's
+written above.
+
+- **Wind, swaying plants, and trampled grass follow the game's time** while a
+  game plays: they stop when it's paused and slow down with it. The time every
+  material shader reads, 3D and sprite, does too. In the editor's scene view
+  outside Play they still move.
+- **Several `Wind`s blend into one,** once a frame on the CPU: their
+  velocities add, so crosswinds go diagonal and opposite ones cancel; gusts'
+  strength and spacing are averaged, stronger winds counting for more. Easing
+  stays, and shaders still see one wind.
+- **A fast `Trampler` presses its whole path,** from where it last was. A very
+  long jump in one frame is a teleport and presses only where it lands; how
+  long is still open.
+- **`Trampler.Radius` loses its 16 m limit.** How far away and how many patches
+  are pressed become project settings (ADR 0186).
+- **`FoliagePbr` gains `glare`,** 0 to 1, starting at 0: today's toned-down
+  reflections of a low sun, up to the untouched ones at 1. "How strongly it
+  mirrors a low sun: at 1 a field can turn white toward it".
+- **Both materials gain `lightBySide`,** off at first: "Lit by the side you
+  see, so undersides are darker; otherwise both sides are lit as if facing up".
+- **A material's parameter can be a plain `bool`,** shown as a checkbox, `true`
+  or `false` in the file (0 and 1 still load) and a `bool` in C#. To check
+  first: that Slang lays it out as 4 bytes for Vulkan and D3D12; if not, ask
+  the owner again.
+- **The brush:** renaming a layer renames it in every scene's density maps, in
+  one undo step; deleting one takes its painting too, and undo brings both back
+  ("Delete Layer and what was painted of it").
+- **`Trampler`'s icon is `wheat-off`.**
+- **Kept as built:** thinning from a third of `ViewDistance`; one stroke up to
+  Strength once; pressing another ground choosing its `.crfoliage`; the
+  materials' starting values; the icons `wind` and `sprout`; the panel's texts.

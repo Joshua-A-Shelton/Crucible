@@ -36,3 +36,11 @@ What follows from hiding rows:
 
 A shortcut to the field, the matched text marked in its row, and the same
 field over the asset browser.
+
+## Settled afterwards (2026-12-25)
+
+The owner went through what was built without asking. Changed, and **not built
+yet**: a component's name matches whatever the component (transforms and names
+aren't left out), and renaming an entity the search hides does nothing: the
+search stays. Kept: Select All takes only the matches, folds are put back, and
+the texts.

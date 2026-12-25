@@ -3004,8 +3004,8 @@ ADR 0183. Settled by the owner (2026-12-23), before building.
 | `MeshBatch`, `MeshBatchSource` | Core C++ API | Many copies of a mesh drawn together, and the callback a plugin adds them from |
 | `InstanceBlock` | Core C++ API | Uploaded placings that batches draw from |
 | `ForestBench` | Sample | The forest benchmark |
-| Added while building (placeholders): `crucible/MeshBatches.h`; `MeshPlacing`, `MeshPlacingDesc`, `placing()`; `MeshBatchGather`, `addMeshBatch`, `addMeshBatchSource`, `removeMeshBatchSource`; `createInstanceBlock`, `destroyInstanceBlock`; `MeshBatch`'s `block`, `first`, `count`, `boundsMin`, `boundsMax`, `largestScale`, `castsShadows`, `entity` | Core C++ API | What a plugin calls to draw mesh batches |
-| Added while building (placeholders): `MeshBatch`'s `data`; `MaterialTypes.Type.MovesVertices`; `MaterialImporter.DefaultMaxOffset` | Core C++ and engine C# API | A batch's four numbers for its material; whether a type implements `IVertexMaterial`; the 0.5 m a file leaves out |
+| Settled 2026-12-25: `crucible/MeshBatches.h`; `MeshPlacing`, `MeshPlacingDesc`, `placing()`; `MeshBatchGather`, `addMeshBatch`, `addMeshBatchSource`, `removeMeshBatchSource`; `createInstanceBlock`, `destroyInstanceBlock`; `MeshBatch`'s `block`, `first`, `count`, `boundsMin`, `boundsMax`, `largestScale`, `castsShadows`, `entity` | Core C++ API | What a plugin calls to draw mesh batches |
+| Settled 2026-12-25, but for placeholders (`MaterialTypes.Type.MovesVertices`, `MaterialImporter.DefaultMaxOffset`): `MeshBatch`'s `data`; `MaterialTypes.Type.MovesVertices`; `MaterialImporter.DefaultMaxOffset` | Core C++ and engine C# API | A batch's four numbers for its material; whether a type implements `IVertexMaterial`; the 0.5 m a file leaves out |
 | Added while building (placeholders): `.crfol`, `.crden`; `reloadFoliage`, `foliageStats`, `FoliageStats`; `FoliageImporter`, `DensityImporter`, `FoliageLayerData`, `DensityData` | Plugin files and API | What the two assets import to; reading them again, and what's placed; the importers and their data |
 | Paint Foliage (**B**) | Viewport tool (plugin) | The brush (settled 2026-12-23) |
 | Foliage | Panel (plugin) | The brush's settings, the map, and the layers (settled 2026-12-23) |
@@ -3014,19 +3014,20 @@ ADR 0183. Settled by the owner (2026-12-23), before building.
 | `FoliageToon`, `FoliagePbr` | Material types, and a `.crmaterial` each (plugin) | Ready materials for plants (settled 2026-12-23) |
 | `color`, `baseColor`, `roughness`, `bend`, `flutter`, `widen`, `rounding`, `translucency`, `farColor`, `farDistance` | Their parameters | As in `docs/manual/reference/foliage.md` (settled 2026-12-23) |
 | `trample`; `foliageTrample` | Material parameter; shader function (plugin) | How far a plant gives way to a Trampler (settled 2026-12-23) |
-| Added while building (placeholders): `addBatchData` and the shader's `batchData()`; `FoliageStats.trampled`; ForestBench's `Wanderer`, `Wanderers`, and `wanderers` argument | Core C++ and shader API; plugin; sample | Numbers a mesh batch source adds to the frame for its materials; patches of pressed plants near the camera; the figures that walk through the grass |
+| Settled 2026-12-25, but for placeholders (`FoliageStats.trampled`; ForestBench's `Wanderer`, `Wanderers`, and `wanderers`): `addBatchData` and the shader's `batchData()`; `FoliageStats.trampled`; ForestBench's `Wanderer`, `Wanderers`, and `wanderers` argument | Core C++ and shader API; plugin; sample | Numbers a mesh batch source adds to the frame for its materials; patches of pressed plants near the camera; the figures that walk through the grass |
 | `Foliage` (`import Foliage;`); `foliageSway`, `foliageWiden`, `foliageRounding`, `foliageSettle` | Shader module and functions (plugin) | What they're made of (settled 2026-12-23) |
 | `VertexInput`'s `tangent` and `ground`; `IVertexMaterial`'s `normal` | Shader API (core) | The vertex's tangent, the way its ground faces, and an optional normal (settled 2026-12-23) |
-| Added while building (placeholders): `FoliageToonShading`, `FoliagePbrShading`, their `translucency`; `hasTangents()`; `MeshPlacingDesc`'s `ground`, `MeshPlacing`'s `turnGround`; ForestBench's `ShortGrass`, `TallGrass`, `DryGrass`, `Stem`, `Petals` | Shader and C++ API; sample | The shading models; whether a mesh has tangents; a placing's ground |
-| Added while building (placeholders): New Foliage, Add Layer…, Delete Layer; Create > Foliage; the undo steps' names ("Paint Foliage", "Clear Foliage", "New Density Map", "Rename Layer") | Foliage panel and Assets panel | Make a `.crfoliage`; its layers |
+| Settled 2026-12-25, but for placeholders (`MeshPlacing`'s `turnGround`; ForestBench's `ShortGrass`, `TallGrass`, `DryGrass`, `Stem`, `Petals`): `FoliageToonShading`, `FoliagePbrShading`, their `translucency`; `hasTangents()`; `MeshPlacingDesc`'s `ground`, `MeshPlacing`'s `turnGround`; ForestBench's `ShortGrass`, `TallGrass`, `DryGrass`, `Stem`, `Petals` | Shader and C++ API; sample | The shading models; whether a mesh has tangents; a placing's ground |
+| Settled 2026-12-25: New Foliage, Add Layer…, Delete Layer; Create > Foliage; the undo steps' names ("Paint Foliage", "Clear Foliage", "New Density Map", "Rename Layer") | Foliage panel and Assets panel | Make a `.crfoliage`; its layers |
 | Added while building (placeholders): `groundSurface`, `groundUnder`, `groundAt`, `paintDensity`; `GroundSurface`, `GroundHit`, `DensityRect`; the ids `Foliage` (panel) and `Foliage.Paint` (tool); the test `launcher.jit.foliage` and its game argument `check-foliage` | Plugin internals | What the brush asks of the runtime; its check |
-| Added while building (placeholders): `MeshBatch`'s `drawn`, `shrinkOver` | Core C++ API | How many copies to draw, and over how many the last shrink away |
+| Settled 2026-12-25: `MeshBatch`'s `drawn`, `shrinkOver` | Core C++ API | How many copies to draw, and over how many the last shrink away |
 | Added while building (placeholders): `Meadow1` to `Meadow8`; the game argument `grass` (`foliage` or `entities`) | ForestBench | What its ground grows at each density; which way it's planted |
 | Added while building (placeholders): `make_forest.py`; `ForestModels`; the game arguments `densities`, `frames`, `warmup`, `seed`, `capture`, `report`; `forest-bench.json`, `forest-bench.txt`; `tests/packaging/frame_bench.cmake`; the material type `Sway` and its `color`, `baseColor`, `bend`, `flutter`; the tests `samples.forest-bench-warm`, `samples.forest-bench` | Sample, its runner and tests | What makes, runs, and checks ForestBench, as PhysicsBench's |
 
 ## Hierarchy search (2026-12-23)
 
-ADR 0184. Placeholders until the owner settles them.
+ADR 0184. The texts were settled by the owner (2026-12-25); the rest are
+placeholders.
 
 | Name | What it names | What it is |
 |---|---|---|
@@ -3052,8 +3053,8 @@ ADR 0185. Settled by the owner (2026-12-23), before building.
 | `ParticleBatch`, `ParticleBatchSource` | Core C++ API | Quads drawn together, and the callback a plugin adds them from |
 | `EffectsBench` | Sample | The particle benchmark |
 | Added while building (placeholders): `make_effects.py`; `EffectModels`; the game arguments `particles`, `frames`, `warmup`, `capture`, `report`; the material types `GlowingParticle`, `LitParticle`; `effects-bench.json`, `effects-bench.txt`; `tests/packaging/frame_bench.cmake` (was `forest_bench.cmake`) | EffectsBench | Its files, arguments, and looks |
-| Added while building (placeholders): `crucible/ParticleBatches.h`; `ParticleQuad`, `ParticleQuadDesc`, `particleQuad()`; `ParticleFacing` (`Camera`, `Along`, `Flat`); `ParticleBatchGather`, `viewDepth()`, `addParticleBatch`, `addParticleBatchSource`, `removeParticleBatchSource`; `DrawList`'s `particles` and `particleQuads`, `ParticleDraw`; `MaterialTypes.Type.TakesParticles` | Core C++ and engine C# API | A quad and how it's packed, which way quads face, and a source's callbacks |
-| Added while building (placeholders): `SurfaceData`'s `additive`; `SurfaceInput`'s `particle`, `ParticleInput` (`age`, `random`, `frameBlend`); `ViewConstants`' `sceneDepth`, `sceneDepthSamples` | Shader API (core) | How much of a surface adds light, and what a material learns about its particle |
+| Settled 2026-12-25, but for placeholders (`DrawList`'s `particles` and `particleQuads`, `ParticleDraw`; `MaterialTypes.Type.TakesParticles`): `crucible/ParticleBatches.h`; `ParticleQuad`, `ParticleQuadDesc`, `particleQuad()`; `ParticleFacing` (`Camera`, `Along`, `Flat`); `ParticleBatchGather`, `viewDepth()`, `addParticleBatch`, `addParticleBatchSource`, `removeParticleBatchSource`; `DrawList`'s `particles` and `particleQuads`, `ParticleDraw`; `MaterialTypes.Type.TakesParticles` | Core C++ and engine C# API | A quad and how it's packed, which way quads face, and a source's callbacks |
+| Settled 2026-12-25, but for placeholders (`ViewConstants`' `sceneDepth`, `sceneDepthSamples`): `SurfaceData`'s `additive`; `SurfaceInput`'s `particle`, `ParticleInput` (`age`, `random`, `frameBlend`); `ViewConstants`' `sceneDepth`, `sceneDepthSamples` | Shader API (core) | How much of a surface adds light, and what a material learns about its particle |
 
 The settings of an emitter, and what `Play` returns, settled by the owner
 (2026-12-24), in step 3:
@@ -3069,8 +3070,8 @@ The settings of an emitter, and what `Play` returns, settled by the owner
 | `Look`: `Material`, `Facing` (`Camera`, `Along`, `Flat`), `Stretch`, `Sorted`, `Columns`, `Rows`, `FrameRate`, `RandomFrame` | Group | How they're drawn |
 | `PlayingEffect`: `Move`, `Stop`, `IsPlaying` | C# type (plugin) | What `Effects.Play` returns |
 | `Effects.Play(world, entity)`, `Effects.Stop(world, entity)` | C# API (plugin) | An entity's own effect |
-| Added while building (placeholders): `Effects.IsPlaying(world, entity)`; the `Crucible.Animation` namespace; `CurvePoint`, `ColorStop`, `Evaluate`; `.crpar`; `ParticlesImporter`, `ParticlesImportSettings`, `EmitterData`, `EmitterBurstData`, `EmitterFacing`, `ValueRange`; the systems `Particles.Step` and `Particles.Time`; `launcher.jit.particle-effects` and `ParticlesChecks` | Plugin and engine C# API | An entity's own effect asked about; a curve's and a ramp's parts; the importer and its data |
-| Added while building (placeholder): `SystemDesc::stop` | Core C++ API | What a C++ system runs as its schedule stops |
+| Added while building (placeholders): `.crpar`; `ParticlesImporter`, `ParticlesImportSettings`, `EmitterData`, `EmitterBurstData`, `EmitterFacing`, `ValueRange`; the systems `Particles.Step` and `Particles.Time`; `launcher.jit.particle-effects` and `ParticlesChecks` | Plugin and engine C# API | An entity's own effect asked about; a curve's and a ramp's parts; the importer and its data |
+| Settled 2026-12-25: `SystemDesc::stop` | Core C++ API | What a C++ system runs as its schedule stops |
 | Added while building (placeholders): `EffectAssets`; the effects Campfire, Rain, Sparks; the materials FireGlow, SoftSmoke, SparkGlow, RainStreak; the game arguments `settle` and `as=entities` | EffectsBench | Its effects and arguments |
 
 The particle materials' settings, settled by the owner (2026-12-24), in step 4:
@@ -3080,7 +3081,7 @@ The particle materials' settings, settled by the owner (2026-12-24), in step 4:
 | `color`, `baseColor`, `softDistance`, `smoothFrames`, `nearDistance`, `dissolve` | `ParticleUnlit`, `ParticleToon` | Tint; texture; the soft edge's depth; a blended flipbook; fading near the camera; eaten away as opacity falls |
 | `brightness`, `additive` | `ParticleUnlit` | Times the color; how much it adds light |
 | `rounding`, `translucency` | `ParticleToon` | How round it's shaded; light through from behind. As FoliageToon's |
-| Added while building (placeholders): `Particles.slang`'s `particleTexture`, `particleDissolve`, `particleNearFade`, `particleRounding`, `ParticleUnlitShading`, `ParticleToonShading`; the ready materials `ParticleUnlit` and `ParticleToon`; `ParticleInput`'s `across` | Shader API (plugin and core) | The parts for a game's own shaders; where a pixel is on its particle |
+| Settled 2026-12-25, but for placeholders (the ready materials' names): `Particles.slang`'s `particleTexture`, `particleDissolve`, `particleNearFade`, `particleRounding`, `ParticleUnlitShading`, `ParticleToonShading`; the ready materials `ParticleUnlit` and `ParticleToon`; `ParticleInput`'s `across` | Shader API (plugin and core) | The parts for a game's own shaders; where a pixel is on its particle |
 
 The editor for effects, settled by the owner (2026-12-24), in step 5:
 
@@ -3093,11 +3094,11 @@ The editor for effects, settled by the owner (2026-12-24), in step 5:
 | `Workspace.InspectorContent`, `InspectorTitle`, `InspectorTitleDetail` | Editor C# API | What the Inspector shows while a tab is worked in, and its heading ("Properties > Fire") |
 | `SplitPanel`: `Add(part, share)`; `Workspace.Arrange(split)` | Editor C# API | A box of parts with dividers to drag, named, to lay out a tab in any shape |
 | `CurveGraph`, `ColorRampEditor` | Editor C# API | Controls for `Curve`s and a `ColorRamp` |
-| Added while building (placeholders): `CurveLine`; `EditorScene.AddIcon`, `AddViewportControls`; `EditorContext.IsPlaying`; `Workspace.Unsaved`, `UnsavedWork`; `PreviewView.ShowsGrid`, `ShowsOverdraw` | Editor C# API | One curve on the graph; what a plugin puts in the Viewport; a tab's own unsaved work |
+| Settled 2026-12-25: `CurveLine`; `EditorScene.AddIcon`, `AddViewportControls`; `EditorContext.IsPlaying`; `Workspace.Unsaved`, `UnsavedWork`; `PreviewView.ShowsGrid`, `ShowsOverdraw` | Editor C# API | One curve on the graph; what a plugin puts in the Viewport; a tab's own unsaved work |
 | `exports.components` | Test | Whether C++ modules get the ID of every engine component; `cmake/CheckLinkedComponents.cmake` |
 | `Wind`, `Wind speed` | The effect's tab | The preview's wind, and its slider |
 | `Edit UI Theme`, `Edit UI Layout`, `Edit Animation State Machine` | Asset menus | Open those editors; they said "Open in Edit …" |
-| Added while building (placeholders): the tab's labels: Restart, Pause, Frame, Overdraw, "+ Add", "+ Burst", Duplicate, Delete, Emitters, "142 alive, covers 3.2×", "particles over a pixel"; its settings' names, the file's with spaces (`Shape` for `Kind`, `Box Size` for `Size`, `Eddy Size` for `TurbulenceSize`) | The effect's tab | What it says |
+| Settled 2026-12-25: the tab's labels: Restart, Pause, Frame, Overdraw, "+ Add", "+ Burst", Duplicate, Delete, Emitters, "142 alive, covers 3.2×", "particles over a pixel"; its settings' names, the file's with spaces (`Shape` for `Kind`, `Box Size` for `Size`, `Eddy Size` for `TurbulenceSize`) | The effect's tab | What it says |
 | Added while building (placeholders): the render step `Overdraw`; `setSurfaceOverdraw`; `stepEditedEffects`, `restartEditedEffects`, `changeParticles`, `effectCost`, `EffectCost`; `launcher.jit.particle-editor`, `ParticleEditorChecks` | Core and plugin C++, tests | The heat view; effects outside a running game; the checks |
 
 Ribbons, settled by the owner (2026-12-24), in step 6:
@@ -3111,7 +3112,7 @@ Ribbons, settled by the owner (2026-12-24), in step 6:
 | `line-squiggle` | Icon | A `Ribbon` |
 | `ParticleBatch::strip`, `ParticleStripDesc`, `particleStripPoint()` | Core C++ API | A batch that's a strip through points, and one of them |
 | `DrawerContext.Curves((field, name), …)` | Editor C# API | One graph for a component's curve fields, over its ramps |
-| Added while building (placeholders): `crucible/SmallCurve.h` with C++'s `CurvePoint` and `ColorStop` | Core C++ API | The same types' layout for native code |
+| Settled 2026-12-25: `crucible/SmallCurve.h` with C++'s `CurvePoint` and `ColorStop` | Core C++ API | The same types' layout for native code |
 | Added while building (placeholders): `Trail`, `clearRibbon`, `showRibbonSamples` | Plugin C++, internal | A ribbon's places and strips; what `Ribbons.Clear` and the editor's sample call |
 
 2D effects, settled by the owner (2026-12-25), before building:
@@ -3121,3 +3122,22 @@ Ribbons, settled by the owner (2026-12-24), in step 6:
 | `ParticleEffect2D`: `Effect`, `PlayOnStart`, `SortingLayer`, `OrderInLayer` | Component (plugin) | Plays a 2D effect where its entity is, and where it sorts among the sprites |
 | `.crparticles2d` | Asset file | A 2D effect |
 | `Effects.Play2D(effect, position, sortingLayer, orderInLayer, rotation, seed)` | C# API (plugin) | Plays a 2D effect once, without an entity |
+
+After the owner's review (2026-12-25), settled before building:
+
+| Name | What it names | What it is |
+|---|---|---|
+| `glare`, `lightBySide` | `FoliagePbr`; both foliage materials | How strongly a low sun is mirrored; lit by the side seen (ADR 0183) |
+| `Effects.IsPlaying(world, entity)`; the `Crucible.Animation` namespace; `CurvePoint`, `ColorStop`, `Evaluate` | C# API | As built (ADR 0185) |
+| `wheat-off` | Icon | A `Trampler` |
+
+## Project Settings (2026-12-25)
+
+ADR 0186. Settled by the owner, before building.
+
+| Name | What it names | What it is |
+|---|---|---|
+| Project Settings; File > Project Settings… | Window and menu item | The project's settings, by section |
+| `[ProjectSettings("…")]`, `ProjectSettings.Get<T>()` | C# API | Declares a plugin's or game's section, and reads it |
+| `Settings` | `.crproject` key | Each section's values, by its name |
+| `FoliageSettings`: `TrampleDistance`, `TramplePatches` | Foliage's section | How far from the camera, and how many patches, plants are pressed |

@@ -549,3 +549,11 @@ one is copied only once its chunk has been written to, not each frame.
   asks whether it's a strip: 10,000 in EffectsBench take the RX 7900 XT 1.11 ms
   far and 0.98 near with the question, 1.10 and 0.98 without it, medians of four
   runs each. Not measured on the RTX 2070 Super.
+
+## Settled afterwards (2026-12-25)
+
+The owner went through what was built without asking. Changed, and **not built
+yet**: particles feel the same gusts as plants, worked out as the shaders'
+`windAt` does (its cost to be measured), and `smoothFrames` becomes a `bool`
+(ADR 0183). Kept: effects start over when code is reloaded during Play; the tab's
+labels, tooltips, and messages; the public names in `docs/naming.md`.

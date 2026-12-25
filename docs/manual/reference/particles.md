@@ -3,7 +3,7 @@
 The **Particles** official plugin's components: `ParticleEffect`, with the
 effects it plays and playing them from code (fire, smoke, sparks, magic,
 rain), and `Ribbon`, a trail behind something that moves. A project turns
-the plugin on in Project Settings, or with `"Official": ["Particles"]` in
+the plugin on in **File > Plugins…**, or with `"Official": ["Particles"]` in
 its `.crproject`.
 
 ## How particles work

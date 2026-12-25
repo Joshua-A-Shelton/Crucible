@@ -1,0 +1,67 @@
+# 0186 — Project Settings
+
+**Status:** Accepted (2026-12-25), not built. Every choice below was the
+owner's, asked one at a time.
+
+## Context
+
+The owner chose to make how far and how much grass is trampled (ADR 0183) a
+setting of the project's. There was nowhere for one: the editor has Build
+Settings and File > Plugins…, and sorting layers, physics layers, and the
+input asset are edited by hand in the `.crproject`. A plugin had no way to
+have settings of its own that reach a shipped game.
+
+## Decision
+
+1. **A window, `Project Settings`,** opened with **File > Project
+   Settings…** (greyed out in a mod's project, as Plugins… is). A tab that
+   docks, its sections listed on the left and the chosen one shown. Each
+   change is saved into the `.crproject` at once.
+2. **It holds everything from the start:** Input (Input Actions), UI (UI
+   Theme, which moves here from Build Settings), Sorting Layers, Physics
+   Layers, then a section for each plugin with settings under PLUGINS, and
+   the game's own under the project's name.
+3. **Every change can be undone,** a step in the editor's history that saves
+   the file again. Build Settings still has no undo.
+4. **Sorting layers** can be added (32 at most), renamed, reordered by
+   dragging, and deleted, each with Y Sort, Behind 3D, and Unlit. Scenes
+   store a layer as its place in the list, so moving or deleting one
+   rewrites every scene and prefab to keep each entity on its own layer, in
+   the same undo step. Saved games and numbers in code aren't fixed.
+   Deleting one in use asks first, saying how many entities in how many
+   scenes and prefabs are on it; they go to the layer named Default, or to
+   the first without one. An unused one goes without asking; the last can't.
+5. **Physics layers** are 32 rows, each a name box. They're only named.
+6. **A plugin declares its values** as a struct, like a component's, with the
+   same hints; the editor draws it as the Inspector would, and saving,
+   loading, and packing come with it. **A game's own code can too.**
+
+   ```csharp
+   [ProjectSettings("Foliage")]
+   public partial struct FoliageSettings { … }
+
+   FoliageSettings settings = ProjectSettings.Get<FoliageSettings>();
+   ```
+
+7. **In the file,** `"Settings": { "Foliage": { "TrampleDistance": 48 } }`:
+   only what differs from the starting values, and a plugin that's turned off
+   keeps its own.
+8. **Foliage's** are Trample Distance (32 m, from 8 to 128) and Trample
+   Patches (64, from 1 to 1024), under Trampling. A change shows at once, in
+   the scene view and while playing.
+
+The wording, as settled:
+
+| Where | Text |
+|---|---|
+| Input Actions | The game's input asset |
+| UI Theme | The game's theme, over the engine's own |
+| Sorting Layers | Sprites in a lower row draw in front. Drag to reorder. |
+| Y Sort | Sprites lower on the screen draw in front |
+| Behind 3D | Drawn under the 3D, through a pixel camera |
+| Unlit | 2D lights don't change it |
+| + Add | Makes "Layer 2", "Layer 3"… |
+| Trample Distance | How far from the camera plants are pressed, in meters |
+| Trample Patches | The most trampled squares of 4 x 4 m drawn at once, nearest first; each is 2 KB sent to the graphics card every frame |
+| Deleting | Delete the sorting layer "Characters"? 14 entities in 3 scenes and prefabs are on it. They move to "Default". (Cancel, Delete) |
+| Undo steps | Change <setting>, Add / Delete / Move / Rename Sorting Layer, Rename Physics Layer |
