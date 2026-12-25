@@ -134,7 +134,9 @@ quads, and with the same materials. Settled by the owner (2026-12-24):
 - **`Facing`**: turned to the camera, or with its width along one of the
   entity's own axes, as a blade's is.
 - **A texture lies sideways**: its left edge at the tail, its right edge at
-  the entity. It's stretched once over the whole trail, or with
+  the entity, and its top on the left of the way it moves, or along an axis,
+  on that axis' side (settled by the owner, 2026-12-25). It's stretched once
+  over the whole trail, or with
   `TextureLength` repeats every so many meters. Repeats stay where they were
   laid, rather than sliding through the world with the entity.
 - **`Emitting` and `Window`**: on without a window, always; with one, only
