@@ -29,6 +29,11 @@ workspace. **Its checks:** an assembly of their own given the editor's
 internals; the public API only. **Panels each frame:** a virtual method on
 `EditorPanel`; a frame event.
 
+**Correction (2026-12-25):** that the editor loads every official plugin's C#
+once as it starts, in point 1 below, was not the owner's decision: they were
+never asked, and are deciding it now. It costs about 2 MB and no measurable
+time (12 starts each way, 964 ms with and 958 without).
+
 ## Decision
 
 Decided by the owner (2026-11-24):

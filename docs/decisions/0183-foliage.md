@@ -691,3 +691,7 @@ same day, but for the project settings.
 - **To find a layer's maps in other scenes,** those that name the
   `.crfoliage`, or a prefab that does, are loaded and their grounds read, so a
   prefab's instances count with what they change.
+- **Settled by the owner afterwards:** a density map two `.crfoliage` files
+  share changes for both when either renames or deletes a layer; C#'s `bool`
+  parameters are properties; `foliageRounding` takes `lightBySide`, off if
+  left out.

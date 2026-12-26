@@ -67,8 +67,8 @@ have settings of its own that reach a shipped game.
 14. **`ProjectSettings` is in `Crucible.Assets`.** A value of the wrong kind
     in the file is one error in the log, and its section runs on its starting
     values.
-
-Still open: components the editor doesn't know when a layer is moved.
+15. **In a component the editor doesn't know** (its code is missing), a value
+    named `SortingLayer` is updated as one.
 
 The wording, as settled:
 
