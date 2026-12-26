@@ -42,7 +42,7 @@ Crucible's allocator.
 Every body is on some of 32 **layers** (`Layers`, a bit mask) and collides
 with the layers in its `Mask`. Two bodies collide only when each one's
 mask includes a layer the other is on. Queries take a layer mask too. The
-project file's `PhysicsLayers` list names them, and the Inspector edits
+project names them in **File > Project Settings…**, Physics Layers, and the Inspector edits
 masks as named checkboxes. A new body is on layer 1 (bit 0) and collides with
 everything.
 

@@ -21,6 +21,7 @@ namespace Crucible.Generators;
 public sealed class SerializerGenerator : IIncrementalGenerator
 {
     private const string SerializedName = "Crucible.Serialization.SerializedAttribute";
+    private const string ProjectSettingsName = "Crucible.Assets.ProjectSettingsAttribute";
     private const string NotSerializedName = "Crucible.Serialization.NotSerializedAttribute";
     private const string FormerlyNamedName = "Crucible.Serialization.FormerlyNamedAttribute";
     private const string RangeName = "Crucible.Serialization.RangeAttribute";
@@ -51,6 +52,19 @@ public sealed class SerializerGenerator : IIncrementalGenerator
             static (attributeContext, _) => Describe(attributeContext));
         context.RegisterSourceOutput(types, static (output, type) => Emit(output, type));
 
+        // Settings are serialized without saying so (ADR 0186); one that says so too is done above.
+        IncrementalValuesProvider<SerializedTypeModel?> settings = context.SyntaxProvider.ForAttributeWithMetadataName(
+            ProjectSettingsName,
+            static (node, _) => node is StructDeclarationSyntax or RecordDeclarationSyntax,
+            static (attributeContext, _) => HasAttribute(attributeContext.TargetSymbol, SerializedName) ? null : Describe(attributeContext));
+        context.RegisterSourceOutput(settings, static (output, type) =>
+        {
+            if (type is not null)
+            {
+                Emit(output, type);
+            }
+        });
+
         // [Serialized] on a member only means something inside a [Serialized] type.
         IncrementalValuesProvider<DiagnosticInfo?> misplaced = context.SyntaxProvider.ForAttributeWithMetadataName(
             SerializedName,
@@ -68,7 +82,7 @@ public sealed class SerializerGenerator : IIncrementalGenerator
     private static DiagnosticInfo? CheckMember(GeneratorAttributeSyntaxContext context)
     {
         ISymbol member = context.TargetSymbol;
-        if (member.ContainingType is { } type && HasAttribute(type, SerializedName))
+        if (member.ContainingType is { } type && (HasAttribute(type, SerializedName) || HasAttribute(type, ProjectSettingsName)))
         {
             return null;
         }

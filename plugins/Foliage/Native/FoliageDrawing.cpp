@@ -152,6 +152,8 @@ struct State
     Vector<GroundMesh> meshes{tag};
     Vector<Ground*> grounds{tag};
     Vector<WorldTrampling*> trampled{tag};
+    float trampleDistance = 32;
+    uint32_t tramplePatches = 64;
     uint64_t loads = 0;
     uint64_t placings = 0;
     uint64_t gathers = 0;
@@ -851,6 +853,7 @@ void trample(render::MeshBatchGather& gather, TrampledView& view)
         here->stepped = now;
         state.trampled.pushBack(here);
     }
+    here->trampling.limit(state.trampleDistance, state.tramplePatches);
     const auto passed = static_cast<float>(now - here->stepped);
     here->trampling.step(passed);
     here->stepped = now;
@@ -1094,6 +1097,12 @@ bool reloadFoliage(assets::AssetId asset)
     }
     state.meshes.resize(kept);
     return true;
+}
+
+void setTrampling(float distance, uint32_t patches)
+{
+    state.trampleDistance = distance;
+    state.tramplePatches = patches;
 }
 
 FoliageStats foliageStats()

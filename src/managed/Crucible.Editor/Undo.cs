@@ -25,6 +25,29 @@ public abstract class UndoStep
 
     public abstract void Redo(World world);
 
+    // As Undo and Redo; false if it couldn't be, saying why, and nothing was
+    // changed: it stays to be tried again (ADR 0186).
+    internal virtual bool TryUndo(World world)
+    {
+        Undo(world);
+        return true;
+    }
+
+    internal virtual bool TryRedo(World world)
+    {
+        Redo(world);
+        return true;
+    }
+
+    /// <summary>
+    /// The project's sorting layers took other places in their list, by a
+    /// step in another document's history (ADR 0186): what this one keeps
+    /// follows, so it still means the layers it did.
+    /// </summary>
+    internal virtual void ChangeSortingLayers(SortingLayerRewrite rewrite)
+    {
+    }
+
     /// <summary>
     /// Inside a group, folds a later step into this one (a drag's many moves
     /// of one entity becoming one); false keeps both.
@@ -151,8 +174,11 @@ public sealed class UndoHistory
             return false;
         }
         UndoStep step = _done[^1];
+        if (!step.TryUndo(world))
+        {
+            return false;
+        }
         _done.RemoveAt(_done.Count - 1);
-        step.Undo(world);
         _undone.Add(step);
         Changed?.Invoke(this);
         return true;
@@ -165,11 +191,23 @@ public sealed class UndoHistory
             return false;
         }
         UndoStep step = _undone[^1];
+        if (!step.TryRedo(world))
+        {
+            return false;
+        }
         _undone.RemoveAt(_undone.Count - 1);
-        step.Redo(world);
         _done.Add(step);
         Changed?.Invoke(this);
         return true;
+    }
+
+    // Every step kept, done or undone (ADR 0186).
+    internal void ChangeSortingLayers(SortingLayerRewrite rewrite)
+    {
+        foreach (UndoStep step in (UndoStep[])[.. _done, .. _undone])
+        {
+            step.ChangeSortingLayers(rewrite);
+        }
     }
 
     /// <summary>What's done now is what's saved.</summary>
@@ -322,6 +360,14 @@ public sealed class UndoHistory
         public readonly List<UndoStep> Steps = [];
 
         public override bool ChangesScene => Steps.Exists(step => step.ChangesScene);
+
+        internal override void ChangeSortingLayers(SortingLayerRewrite rewrite)
+        {
+            foreach (UndoStep step in Steps)
+            {
+                step.ChangeSortingLayers(rewrite);
+            }
+        }
 
         public override void Undo(World world)
         {

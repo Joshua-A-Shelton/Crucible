@@ -515,6 +515,20 @@ internal sealed partial class Shell
     private sealed class PrefabEdit(Shell shell, string title, (string Path, byte[]? Before, byte[]? After)[] files,
         byte[] before, byte[] after) : UndoStep(title)
     {
+        private byte[] _before = before;
+        private byte[] _after = after;
+
+        internal override void ChangeSortingLayers(SortingLayerRewrite rewrite)
+        {
+            _before = rewrite.InKept((this, "before"), _before)!;
+            _after = rewrite.InKept((this, "after"), _after)!;
+            for (int i = 0; i < files.Length; ++i)
+            {
+                files[i].Before = rewrite.InKept((this, i, "before"), files[i].Before);
+                files[i].After = rewrite.InKept((this, i, "after"), files[i].After);
+            }
+        }
+
         public override void Undo(World world) => Apply(world, redo: false);
 
         public override void Redo(World world) => Apply(world, redo: true);
@@ -525,7 +539,7 @@ internal sealed partial class Shell
             {
                 AssetFileEdit.Write(shell, path, redo ? now : old);
             }
-            shell.ReplaceScene(world, redo ? after : before);
+            shell.ReplaceScene(world, redo ? _after : _before);
         }
     }
 }

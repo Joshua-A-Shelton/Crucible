@@ -240,7 +240,7 @@ game sets its `Content`; the engine does the rest:
   after Tonemap, so UI is drawn over the finished image with its colours
   exactly as styled. The step is added the first time the root has
   content;
-- it themes the root from the project's **UI Theme** (Build Settings): a
+- it themes the root from the project's **UI Theme** (Project Settings): a
   `.crstyle` asset whose tokens and styles are layered over the default
   theme. With none set, the default theme alone is used;
 - it clears the root's content when the game stops, so the editor's next
@@ -505,7 +505,7 @@ A file changed on disk while nothing is unsaved is read again.
 Double-click a `.crstyle` in the Assets panel (or **Edit UI Theme**) to
 open it in a tab of its own; **Create > UI Theme** makes a new one, a
 single `*` style setting nothing. A new theme isn't the game's until
-Build Settings chooses it as the UI Theme.
+Project Settings chooses it as the UI Theme.
 
 The theme is edited as text, the same JSON as §10.4, with the game's UI
 drawn beside it as you type:

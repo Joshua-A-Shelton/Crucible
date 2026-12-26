@@ -22,8 +22,8 @@ public sealed partial class SortingLayer
 }
 
 /// <summary>
-/// The project settings a running game needs (ADR 0104), for now its sorting
-/// layers. The project file holds them; a cook packs them into the archive
+/// The project settings a running game needs (ADR 0104, 0186): its sorting
+/// layers, and plugins' and its own code's. The project file holds them; a cook packs them into the archive
 /// under <see cref="Id"/>. The host installs them as the game starts, the
 /// editor when it opens a project.
 /// </summary>
@@ -47,6 +47,9 @@ public sealed partial class RuntimeSettings
 
     /// <summary>The game's Steam app ID (ADR 0145); 0 when it isn't on Steam.</summary>
     public uint SteamAppId;
+
+    /// <summary>What plugins' and the game's code declare (ADR 0186), read with <see cref="ProjectSettings.Get{T}"/>.</summary>
+    public SettingsValues Settings = new();
 
     /// <summary>The running game's settings: "Default" alone until some are installed.</summary>
     public static RuntimeSettings Current { get; private set; } = Normalized(new RuntimeSettings());

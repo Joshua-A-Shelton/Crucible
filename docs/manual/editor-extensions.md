@@ -66,6 +66,7 @@ What the context gives:
 | `Workspaces` | Workspace tabs (§8.9) |
 | `Assets` | The project's assets: reading, writing, importing, menus, openers, previews (§8.10) |
 | `Document`, `DocumentChanged` | The document in front (the scene, or a prefab in its own tab) |
+| `SettingsChanged` | Something in Project Settings changed, by hand, undo, or redo (§7.5) |
 | `Theme` | The editor's colours, by name |
 | `Log`, `LogWarning`, `LogError`, `Status` | The Log panel and the status bar |
 | `Ask(message, choices, answered)` | A question with buttons |

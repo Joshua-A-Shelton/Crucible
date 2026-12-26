@@ -200,6 +200,47 @@ Chapter 8 covers every extension point in depth: panels, workspaces,
 tools, commands and menus, the scene and asset APIs, inspectors and
 drawers, importers, gizmos.
 
+### Settings of its own
+
+A plugin can have a section in **File > Project Settings…**: a struct in its
+runtime assembly, marked with the section's name.
+
+```csharp
+using Crucible.Assets;
+using Crucible.Serialization;
+
+namespace Dialogue;
+
+[ProjectSettings("Dialogue")]
+public partial struct DialogueSettings
+{
+    [Header("Text")]
+    [Range(1, 200), Tooltip("Letters shown a second")]
+    public float Speed = 40;
+
+    public DialogueSettings()
+    {
+    }
+}
+```
+
+- **It's drawn as a component is,** with the same hints (§2.4): ranges,
+  tooltips, headings, assets, sorting layers.
+- **Read it with `ProjectSettings.Get<DialogueSettings>()`,** in the editor and
+  in a game. In a game the values never change while it runs. In the editor,
+  `EditorContext.SettingsChanged` says when to read them again.
+- **The project file keeps only what differs** from the values the struct
+  starts with, under `"Settings"` and the section's name. So a later version
+  of the plugin can improve a starting value, and every project that left it
+  alone gets the better one. A plugin that's turned off keeps its values there.
+- **Renaming a field** works as in a component: `[FormerlyNamed]`, or a
+  version and a `Migrate`. A value that can't be read is an error in the log,
+  and the section runs on its starting values.
+
+The game's own code can declare settings the same way; they're listed under
+the project's name. With two of one name, the first is shown, plugins before
+the game, and the Log says so.
+
 ### The game's own editor code
 
 A project's `Code/**/Editor/` folders are an editor assembly too

@@ -60,6 +60,7 @@ internal sealed partial class Shell
         Commands.Add(new Command("File.NewProject", "New Project…", () => ShowNewProject()));
         // A mod project uses the official plugins its game does (ADR 0144).
         Commands.Add(new Command("File.Plugins", "Plugins…", () => ShowPlugins(), () => Project is { IsMod: false }));
+        Commands.Add(new Command("File.ProjectSettings", "Project Settings…", ShowProjectSettings, () => Project is { IsMod: false }));
     }
 
     /// <summary>Every official plugin beside the editor, by name.</summary>

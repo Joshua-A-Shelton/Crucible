@@ -236,10 +236,18 @@ internal sealed partial class Shell
         {
             return;
         }
-        Clipboard.Text = string.Join("\n", roots.Select(root =>
-            ClipboardHeader + "\n" + Encoding.UTF8.GetString(SceneIds.Capture(World, root, Prefabs))));
+        CopySubtrees(roots.Select(root => SceneIds.Capture(World, root, Prefabs)));
         Status(roots.Length == 1 ? $"Copied {LabelOf(roots[0])}" : $"Copied {roots.Length} entities");
     }
+
+    private void CopySubtrees(IEnumerable<byte[]> subtrees) => Clipboard.Text = _copied =
+        string.Join("\n", subtrees.Select(subtree => ClipboardHeader + "\n" + Encoding.UTF8.GetString(subtree)));
+
+    // What this editor last copied: from the open project, so its layers are this one's.
+    private string? _copied;
+
+    private static byte[][] SubtreesIn(string text) =>
+        [.. text[(ClipboardHeader.Length + 1)..].Split("\n" + ClipboardHeader + "\n").Select(Encoding.UTF8.GetBytes)];
 
     /// <summary>Copy, then Delete (past extensions, as Delete is).</summary>
     public void Cut(Entity entity) => Cut([entity]);
@@ -271,8 +279,7 @@ internal sealed partial class Shell
         {
             return Entity.Null;
         }
-        byte[][] subtrees = [.. Clipboard.Text[(ClipboardHeader.Length + 1)..]
-            .Split("\n" + ClipboardHeader + "\n").Select(Encoding.UTF8.GetBytes)];
+        byte[][] subtrees = SubtreesIn(Clipboard.Text);
         Entity selected = HasLive(Selection.Selected) ? Selection.Selected : Entity.Null;
         if (!selected.IsNull && RefuseInsideInstance(asChild ? selected : World.ParentOf(selected), "paste into"))
         {

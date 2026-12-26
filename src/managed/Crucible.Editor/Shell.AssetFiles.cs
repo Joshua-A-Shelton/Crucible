@@ -21,9 +21,21 @@ internal sealed partial class Shell
 
         public override bool ChangesScene => false;
 
-        public override void Undo(World world) => Write(shell, path, before);
+        private byte[]? _before = before;
+        private byte[]? _after = after;
 
-        public override void Redo(World world) => Write(shell, path, after);
+        public override void Undo(World world) => Write(shell, path, _before);
+
+        public override void Redo(World world) => Write(shell, path, _after);
+
+        internal override void ChangeSortingLayers(SortingLayerRewrite rewrite)
+        {
+            if (HoldsSortingLayers(path))
+            {
+                _before = rewrite.InKept((this, "before"), _before);
+                _after = rewrite.InKept((this, "after"), _after);
+            }
+        }
 
         public static bool Write(Shell shell, string path, string? text) => Write(shell, path, Bytes(text));
 
@@ -58,6 +70,10 @@ internal sealed partial class Shell
         // As File.WriteAllText writes it: UTF-8, no byte order mark.
         private static byte[]? Bytes(string? text) => text is null ? null : System.Text.Encoding.UTF8.GetBytes(text);
     }
+
+    // Whether a file's a scene or a prefab, which say which layer things are on (ADR 0186).
+    private static bool HoldsSortingLayers(string path) =>
+        path.EndsWith(Scene.Extension, StringComparison.OrdinalIgnoreCase) || path.EndsWith(Prefab.Extension, StringComparison.OrdinalIgnoreCase);
 
     private const string NameRule = "A name can't be empty, start with '.', or contain / \\ : * ? \" < > |";
 
@@ -307,6 +323,17 @@ internal sealed partial class Shell
         public int FileCount => _files.Count(entry => !entry.File.EndsWith(Sidecar.Extension, StringComparison.Ordinal));
 
         public override bool ChangesScene => false;
+
+        internal override void ChangeSortingLayers(SortingLayerRewrite rewrite)
+        {
+            for (int i = 0; i < _files.Count; ++i)
+            {
+                if (HoldsSortingLayers(_files[i].File))
+                {
+                    _files[i] = (_files[i].File, rewrite.InKept((this, i), _files[i].Bytes)!);
+                }
+            }
+        }
 
         public override void Undo(World world) => Restore();
 

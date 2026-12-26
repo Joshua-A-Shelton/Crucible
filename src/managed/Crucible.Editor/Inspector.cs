@@ -1180,6 +1180,9 @@ public sealed class FieldEditor : UIElement
     private InspectorPanel? _panel; // the Inspector it's in, whose name width it follows
 
     private readonly IFieldOwner _section;
+
+    // For ProjectSettingsChecks.
+    internal IFieldOwner Owner => _section;
     private readonly object[] _path;
     private readonly string _label;
     private readonly Label _name;

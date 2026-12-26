@@ -115,7 +115,7 @@ internal sealed partial class Shell
 
     // An assembly's types: those it can have, if what others need is missing.
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = JitOnly)]
-    private static IEnumerable<Type> TypesOf(Assembly assembly)
+    internal static IEnumerable<Type> TypesOf(Assembly assembly)
     {
         try
         {
@@ -140,6 +140,7 @@ internal sealed partial class Shell
     {
         List<(EditorExtension Extension, EditorContext Context, bool Kept)> stopping =
             [.. _extensions.Where(extension => all || !extension.Kept)];
+        (_open.GetValueOrDefault("ProjectSettings") as ProjectSettingsPanel)?.ForgetSections(); // drawn from code about to go
         if (stopping.Count == 0)
         {
             return;

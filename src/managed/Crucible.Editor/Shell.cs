@@ -350,6 +350,7 @@ internal sealed partial class Shell
         try
         {
             Project = Project.Open(projectFile);
+            _copied = null; // another project's layers
             Project.EditorAssetsFolder = Thumbnails.EditorAssetsFolder();
             Thumbnails.Clear();
             RuntimeSettings.Install(Project.RuntimeSettings);
@@ -908,6 +909,7 @@ internal sealed partial class Shell
         file.Add(Commands.Find("File.NewProject")!);
         file.Add(Commands.Find("File.NewModProject")!);
         file.Add(Commands.Find("File.Plugins")!);
+        file.Add(Commands.Find("File.ProjectSettings")!);
         file.AddSeparator();
         file.Add(Commands.Find("File.NewScene")!);
         file.Add(Commands.Find("File.OpenScene")!);
@@ -1068,6 +1070,7 @@ internal sealed partial class Shell
         Panels.Register("Log", "Log", () => new LogPanel());
         Panels.Register("Profiler", "Profiler", () => new ProfilerPanel());
         Panels.Register("BuildSettings", "Build Settings", () => new BuildSettingsPanel(this));
+        Panels.Register("ProjectSettings", "Project Settings", () => new ProjectSettingsPanel(this));
     }
 
     // The open panel of an ID, made if it isn't open.

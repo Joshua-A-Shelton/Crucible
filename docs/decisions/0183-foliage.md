@@ -650,7 +650,7 @@ same day, but for the project settings.
   teleport (ADR 0187) presses only where it lands, and a jump faster than
   300 m/s counts as one without being told.
 - **`Trampler.Radius` loses its 16 m limit.** How far away and how many patches
-  are pressed become project settings (ADR 0186).
+  are pressed are project settings (ADR 0186).
 - **`FoliagePbr` gains `glare`,** 0 to 1, starting at 0: today's toned-down
   reflections of a low sun, up to the untouched ones at 1. "How strongly it
   mirrors a low sun: at 1 a field can turn white toward it".

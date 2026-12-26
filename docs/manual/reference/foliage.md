@@ -180,9 +180,11 @@ it leaves a trail that closes behind it, parted to the left and right.
   and near the camera are pressed; what's out of sight is once you get there.
 - **Each costs very little.** What's pressed is drawn once into a map of
   quarter-meter cells, and a plant reads its place there however many
-  walkers there are. The map reaches about 30 m from the camera. With a
-  whole crowd in the grass, only the 64 squares of 4 m nearest the camera
-  are used.
+  walkers there are. The map reaches 32 m from the camera, and with a whole
+  crowd in the grass, only the 64 squares of 4 m nearest the camera are used.
+  Both are in **File > Project Settings…**, Foliage: **Trample Distance**, 8 to
+  128 m, and **Trample Patches**, 1 to 1024. Each patch in use is 2 KB sent to
+  the graphics card every frame.
 
 ## Where it grows: `.crdensity`
 

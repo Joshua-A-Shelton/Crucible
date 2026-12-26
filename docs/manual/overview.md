@@ -116,7 +116,7 @@ A game is a **project**: a folder with a `.crproject` file. Its layout:
 
 | Folder | Holds | In version control |
 |---|---|---|
-| `<Name>.crproject` | The project's name, which official plugins it uses, build settings | Yes |
+| `<Name>.crproject` | The project's name, which official plugins it uses, its build settings and project settings | Yes |
 | `Assets/` | Everything the game loads: scenes, models, textures, sounds, prefabs, each with a `.crmeta` sidecar | Yes |
 | `Code/` | The game's C# (and optionally C++) source | Yes |
 | `Plugins/` | The project's own plugins | Yes |
@@ -126,6 +126,38 @@ A game is a **project**: a folder with a `.crproject` file. Its layout:
 A new project gets a `.gitignore` that keeps `Cache/` and `Build/` out,
 and a font and UI theme to start from (`Assets/Fonts/`, `Assets/UI/Theme.crstyle`;
 §10.8).
+
+### Project Settings
+
+**File > Project Settings…** opens a tab with what's true of the whole
+project rather than of one scene. Its sections are listed on the left:
+
+| Section | Holds |
+|---|---|
+| Input | **Input Actions**: the game's input asset (§9.2) |
+| UI | **UI Theme**: the game's theme, over the engine's own (§10.4) |
+| Sorting Layers | The order 2D is drawn in (*Rendering 2D*) |
+| Physics Layers | The names of the 32 layers colliders are on (*Physics*) |
+| Under PLUGINS | One for each plugin the project uses that has settings, such as Foliage |
+| Under the project's name | What the game's own code declares (§7.5) |
+
+Every change is saved into the `.crproject` at once and can be undone, with
+the scene's own steps. A plugin's or the game's value that differs from its
+starting one has a bar beside it, as in the Inspector, and **Revert** in its
+right-click menu. While the game plays in the editor, the window is greyed
+out.
+
+**Sorting layers** are drawn from the top row to the bottom, so sprites in a
+lower row are in front. Drag a row by its grip to move it, double-click its
+name to rename it, and click its bin to delete it; there can be 32. Scenes
+and prefabs hold a sorting layer as its place in the list, so moving or
+deleting one rewrites every scene and prefab, open or not, so that everything
+stays on the layer it was on. What was on a deleted layer goes to the one
+named Default, or the first if none is, and undoing brings it back. If a
+scene or prefab can't be read or written, nothing changes and the Log says
+which. Two things aren't rewritten: saved games, and numbers in code, which
+is why code asks for a layer by name,
+`RuntimeSettings.Current.SortingLayer("Characters")`.
 
 ## 1.4 How a program starts
 

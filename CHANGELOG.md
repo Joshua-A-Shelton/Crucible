@@ -87,8 +87,20 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 - A `Wind` component: the direction, speed, and gusts those materials sway
   by (ADR 0183).
 
+- File > Project Settings…: the project's input asset, UI theme, sorting
+  layers, and physics layers, and what its plugins and its own code declare
+  with `[ProjectSettings("…")]` and read with `ProjectSettings.Get<T>()`. They're
+  kept in the `.crproject`'s new `"Settings"`. Moving or deleting a sorting layer
+  rewrites the scenes and prefabs so everything stays on its own (ADR 0186).
+- Editor code hears of a change there: `EditorContext.SettingsChanged`
+  (ADR 0186).
+- How far from the camera plants are trampled, and how much at once, are
+  settings of the project's: Trample Distance and Trample Patches (ADR 0186).
+
 ### Changed
 
+- UI Theme is chosen in Project Settings, no longer in Build Settings
+  (ADR 0186).
 - The time that material and sprite shaders read, the wind, and trampled
   plants follow the game's time while it plays: they stop when it's paused.
   They went by the clock (ADR 0183).

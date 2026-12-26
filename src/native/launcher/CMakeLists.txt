@@ -758,6 +758,18 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "BuildSettingsChecks: all [0-9]+ checks passed")
 
+    # The Project Settings window checking itself (ADR 0186): on a new
+    # project using Foliage, its sections, values changed and undone, and
+    # sorting layers added, renamed, dragged, and deleted, with the scenes
+    # and prefabs on them following; saved as project-settings-*.png.
+    add_test(NAME launcher.jit.project-settings
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 100000
+            --game-arg "check-project-settings=${CMAKE_CURRENT_BINARY_DIR}/project-settings"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/project-settings-settings.json")
+    set_tests_properties(launcher.jit.project-settings PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "ProjectSettingsChecks: all [0-9]+ checks passed")
+
     # Releases, patches, and DLC checking themselves (ADR 0143): on a copy
     # of the Walker's project, a JIT Development package built, run, and
     # marked as a release; a version typed and Patch From set in the Build

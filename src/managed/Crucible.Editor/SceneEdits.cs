@@ -173,15 +173,23 @@ internal sealed class SceneIds : IEntityMap
 internal sealed class ComponentEdit(string title, ulong entity, string component, JsonNode? before, JsonNode? after)
     : UndoStep(title)
 {
+    private JsonNode? _before = before;
     private JsonNode? _after = after;
 
     public ulong Entity { get; } = entity;
 
     public string Component { get; } = component;
 
-    public override void Undo(World world) => Apply(world, before);
+    public override void Undo(World world) => Apply(world, _before);
 
     public override void Redo(World world) => Apply(world, _after);
+
+    internal override void ChangeSortingLayers(SortingLayerRewrite rewrite)
+    {
+        string at = Entity.ToString("x16", System.Globalization.CultureInfo.InvariantCulture);
+        _before = rewrite.InComponent((this, "before"), at, Component, _before);
+        _after = rewrite.InComponent((this, "after"), at, Component, _after);
+    }
 
     private void Apply(World world, JsonNode? value)
     {
@@ -210,7 +218,11 @@ internal sealed class ComponentEdit(string title, ulong entity, string component
 internal sealed class SubtreeEdit(string title, ulong root, byte[] subtree, ulong parent, int index, bool created,
     PrefabLibrary? prefabs) : UndoStep(title)
 {
+    private byte[] _subtree = subtree;
+
     public ulong Root { get; } = root;
+
+    internal override void ChangeSortingLayers(SortingLayerRewrite rewrite) => _subtree = rewrite.InKept(this, _subtree)!;
 
     public override void Undo(World world)
     {
@@ -220,7 +232,7 @@ internal sealed class SubtreeEdit(string title, ulong root, byte[] subtree, ulon
         }
         else
         {
-            SceneIds.Restore(world, subtree, parent, index, prefabs);
+            SceneIds.Restore(world, _subtree, parent, index, prefabs);
         }
     }
 
@@ -228,7 +240,7 @@ internal sealed class SubtreeEdit(string title, ulong root, byte[] subtree, ulon
     {
         if (created)
         {
-            SceneIds.Restore(world, subtree, parent, index, prefabs);
+            SceneIds.Restore(world, _subtree, parent, index, prefabs);
         }
         else
         {

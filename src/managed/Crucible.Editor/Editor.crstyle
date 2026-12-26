@@ -326,6 +326,17 @@
     { "Selector": "Label.row-detail", "Set": { "Foreground": "@muted", "FontSize": 12, "Margin": [8, 0, 0, 0] } },
     { "Selector": "Label.start-tag", "Set": { "Foreground": "@accent", "FontSize": 12, "Margin": [8, 0, 0, 0] } },
 
+    // The Project Settings window (ADR 0186): the sections on the left, and the sorting layers' rows.
+    { "Selector": "ScrollView.settings-list", "Set": { "Background": "@header" } },
+    { "Selector": "Button.settings-section", "Set": { "Background": "#0000", "CornerRadii": "@small-radius", "Padding": [8, 3, 8, 3] } },
+    { "Selector": "Button.settings-section:hover", "Set": { "Background": "@hover" } },
+    { "Selector": "Button.settings-section.selected", "Set": { "Background": "@selection" } },
+    { "Selector": "Label.settings-heading", "Set": { "Foreground": "@muted", "FontSize": 11, "Margin": [8, 10, 0, 2] } },
+    { "Selector": "LayerRow", "Set": { "Background": "@control", "CornerRadii": "@small-radius", "Padding": [2, 3, 2, 3] } },
+    { "Selector": "DockPanel.layer-header", "Set": { "Padding": [2, 0, 2, 0] } },
+    { "Selector": "LayerGrip Icon", "Set": { "Foreground": "@muted" } },
+    { "Selector": "Label.layer-number", "Set": { "Foreground": "@muted", "Width": 26 } },
+
     // The start screen (ADR 0166): a project a row, a missing one quieter.
     { "Selector": "Label.start-title", "Set": { "FontSize": 24, "Margin": [0, 0, 0, 4] } },
     { "Selector": "DockPanel.start-row", "Set": { "Background": "@control", "CornerRadii": "@radius", "Padding": [0, 0, 8, 0] } },

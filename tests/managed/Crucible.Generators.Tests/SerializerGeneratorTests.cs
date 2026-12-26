@@ -53,6 +53,35 @@ public class SerializerGeneratorTests
         await Assert.That(settings).Contains("writer.WriteNumber(\"$version\"u8, 2);");
     }
 
+    [Test]
+    public async Task ProjectSettingsAreSerializedWithoutSayingSo()
+    {
+        (string[] sources, ImmutableArray<Diagnostic> diagnostics, Diagnostic[] errors) = Run("""
+            using Crucible.Assets;
+            namespace Game;
+
+            [ProjectSettings("Combat")]
+            public partial struct CombatSettings
+            {
+                [Range(1, 9)] public float Damage = 3;
+                [Serialized] private int _hidden;
+                public CombatSettings() { }
+            }
+
+            [ProjectSettings("Weather"), Serialized(Version = 2)]
+            public partial struct WeatherSettings
+            {
+                public float Rain;
+                static void Migrate(JsonObject data, int fromVersion) { }
+            }
+            """);
+        await Assert.That(diagnostics).IsEmpty();
+        await Assert.That(errors).IsEmpty();
+        await Assert.That(sources.Length).IsEqualTo(2);
+        await Assert.That(sources.Single(source => source.Contains("partial struct CombatSettings"))).Contains("\"_hidden\"u8");
+        await Assert.That(sources.Single(source => source.Contains("partial struct WeatherSettings"))).Contains("\"$version\"u8, 2");
+    }
+
     // Each misuse and the error it gives. "Run" is a member every case can share.
     [Test]
     [Arguments("CRU0101", "[Serialized] public class NotPartial { }")]

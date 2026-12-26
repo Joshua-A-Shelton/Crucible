@@ -53,11 +53,10 @@ public float3 foliageWiden(VertexInput input, float width)
 
 // The map of pressed plants the plugin adds to the frame (Trampling.cpp's
 // write()): cells of a quarter meter in patches of 16 by 16, and a table of
-// the 16 by 16 patches around the camera; 0 for one nobody walked through.
+// the patches around the camera, as many a side as its fourth number says; 0 for one nobody walked through.
 static const float trampledCellSize = 0.25;
 static const int trampledPatchCells = 16;
-static const int trampledWindow = 16;
-static const uint trampledHeader = 3;
+static const uint trampledHeader = 4;
 
 float signed8(uint bits)
 {
@@ -71,14 +70,14 @@ float signed16(uint bits)
 
 // How far down a plant is pressed at a cell of the window (z), and which way
 // (xy, as long as z): nothing if what pressed it passed above or below it.
-float3 trampledCell(uint map, int2 cell, float base, float height)
+float3 trampledCell(uint map, int window, int2 cell, float base, float height)
 {
-    if (any(cell < 0) || any(cell >= trampledWindow * trampledPatchCells))
+    if (any(cell < 0) || any(cell >= window * trampledPatchCells))
     {
         return float3(0.0, 0.0, 0.0);
     }
     const int2 patch = cell / trampledPatchCells;
-    const uint start = batchData(map + trampledHeader + patch.y * trampledWindow + patch.x);
+    const uint start = batchData(map + trampledHeader + patch.y * window + patch.x);
     if (start == 0)
     {
         return float3(0.0, 0.0, 0.0);
@@ -109,18 +108,19 @@ float3 trampledAt(VertexInput input, float amount)
     const uint map = uint(input.data.x) - 1;
     const float2 origin = float2(asfloat(batchData(map)), asfloat(batchData(map + 1)));
     const float base = input.origin.y - asfloat(batchData(map + 2));
+    const int window = int(batchData(map + 3));
     // By where the plant stands, so it bends as a whole.
     const float2 at = (input.origin.xz - origin) / trampledCellSize - 0.5;
     const int2 cell = int2(floor(at));
     const float2 f = at - floor(at);
-    float3 pressed = trampledCell(map, cell, base, input.height) * ((1.0 - f.x) * (1.0 - f.y));
-    pressed += trampledCell(map, cell + int2(1, 0), base, input.height) * (f.x * (1.0 - f.y));
-    pressed += trampledCell(map, cell + int2(0, 1), base, input.height) * ((1.0 - f.x) * f.y);
-    pressed += trampledCell(map, cell + int2(1, 1), base, input.height) * (f.x * f.y);
+    float3 pressed = trampledCell(map, window, cell, base, input.height) * ((1.0 - f.x) * (1.0 - f.y));
+    pressed += trampledCell(map, window, cell + int2(1, 0), base, input.height) * (f.x * (1.0 - f.y));
+    pressed += trampledCell(map, window, cell + int2(0, 1), base, input.height) * ((1.0 - f.x) * f.y);
+    pressed += trampledCell(map, window, cell + int2(1, 1), base, input.height) * (f.x * f.y);
     // It starts to stand gently, and comes gently to rest.
     const float eased = pressed.z * pressed.z * (3.0 - 2.0 * pressed.z);
     // Those at the window's edge go in and out of it smoothly.
-    const float2 fromEdge = min(at, float(trampledWindow * trampledPatchCells) - at) * trampledCellSize;
+    const float2 fromEdge = min(at, float(window * trampledPatchCells) - at) * trampledCellSize;
     const float down = eased * saturate(amount) * saturate(min(fromEdge.x, fromEdge.y) * 0.5);
     return float3(pressed.xy / max(pressed.z, 1e-5) * down, down);
 }

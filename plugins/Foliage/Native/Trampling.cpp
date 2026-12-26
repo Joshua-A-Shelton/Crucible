@@ -82,6 +82,14 @@ Trampling::~Trampling()
     }
 }
 
+void Trampling::limit(float distance, uint32_t patchCount)
+{
+    // Kept to what the settings offer, whatever a file says.
+    const float reach = distance >= 8 ? std::min(distance, 128.0f) : 8.0f;
+    window = static_cast<int32_t>(std::ceil(reach / patchSize)) * 2;
+    mostPatches = std::clamp(patchCount, 1u, 1024u);
+}
+
 void Trampling::step(float seconds)
 {
     stepped = std::max(seconds, 0.0f);
@@ -145,7 +153,8 @@ void Trampling::press(Vector3 center, float radius, float recovery, Vector3 came
     pressIn(close, {}, center, radius, reach, rate, turning);
     if (reach > reachAnywhere && std::fabs(camera.x) < furthest && std::fabs(camera.z) < furthest)
     {
-        const CellBox seen = boxAround(camera, (trampledWindow / 2 + 1) * patchSize), all = boxAround(center, reach);
+        const CellBox seen = boxAround(camera, static_cast<float>(window / 2 + 1) * patchSize),
+                      all = boxAround(center, reach);
         pressIn({std::max(seen.lowX, all.lowX), std::max(seen.lowZ, all.lowZ), std::min(seen.highX, all.highX),
                  std::min(seen.highZ, all.highZ)},
                 close, center, radius, reach, rate, turning);
@@ -233,8 +242,8 @@ void Trampling::write(Vector3 camera, Vector<uint32_t>& words, Vector<TrampledAr
     {
         return;
     }
-    const int32_t startX = floorInt(camera.x / patchSize + 0.5f) - trampledWindow / 2;
-    const int32_t startZ = floorInt(camera.z / patchSize + 0.5f) - trampledWindow / 2;
+    const int32_t startX = floorInt(camera.x / patchSize + 0.5f) - window / 2;
+    const int32_t startZ = floorInt(camera.z / patchSize + 0.5f) - window / 2;
     struct Near
     {
         float distance;
@@ -245,7 +254,7 @@ void Trampling::write(Vector3 camera, Vector<uint32_t>& words, Vector<TrampledAr
     for (const auto& entry : patches)
     {
         const auto x = static_cast<int32_t>(entry.key >> 32), z = static_cast<int32_t>(entry.key & 0xffffffffu);
-        if (x < startX || x >= startX + trampledWindow || z < startZ || z >= startZ + trampledWindow)
+        if (x < startX || x >= startX + window || z < startZ || z >= startZ + window)
         {
             continue;
         }
@@ -259,22 +268,23 @@ void Trampling::write(Vector3 camera, Vector<uint32_t>& words, Vector<TrampledAr
     }
     std::sort(near.data(), near.data() + near.size(),
               [](const Near& a, const Near& b) { return a.distance < b.distance; });
-    if (near.size() > mostTrampledPatches)
+    if (near.size() > mostPatches)
     {
-        near.resize(mostTrampledPatches);
+        near.resize(mostPatches);
     }
 
-    constexpr uint32_t table = trampledWindow * trampledWindow;
+    const auto table = static_cast<uint32_t>(window * window);
     constexpr uint32_t patchWords = trampledPatchCells * trampledPatchCells * 2;
     words.resize(trampledHeader + table + near.size() * patchWords);
     std::fill(words.data(), words.data() + words.size(), 0u);
     words[0] = std::bit_cast<uint32_t>(static_cast<float>(startX) * patchSize);
     words[1] = std::bit_cast<uint32_t>(static_cast<float>(startZ) * patchSize);
     words[2] = std::bit_cast<uint32_t>(camera.y);
+    words[3] = static_cast<uint32_t>(window);
     uint32_t next = trampledHeader + table;
     for (const Near& one : near)
     {
-        words[trampledHeader + (one.z - startZ) * trampledWindow + one.x - startX] = next;
+        words[trampledHeader + (one.z - startZ) * window + one.x - startX] = next;
         for (const TrampledCell& cell : one.patch->cells)
         {
             if (cell.pressed <= 0)

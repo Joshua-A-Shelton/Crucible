@@ -30,6 +30,10 @@ struct CRUCIBLE_EXPOSE Trampler
     float recovery; // how long they take to stand again, in seconds
 };
 
+// The project's settings (ADR 0186): how far from the camera plants are
+// pressed, in meters, and the most trampled patches drawn at once.
+CRUCIBLE_EXPOSE_INTERNAL void setTrampling(float distance, uint32_t patches);
+
 // Reads an asset again (what grows, a density map, or a ground's model): the
 // editor's, once it's reimported. True if anything here used it.
 CRUCIBLE_EXPOSE bool reloadFoliage(assets::AssetId asset);

@@ -14,15 +14,15 @@ can be mixed in one scene (3D characters on a 2D background, or the
 reverse), since both use the same transforms.
 
 **Ordering** is by **sorting layer**, then **order in layer**, never by
-depth. The project's sorting layers are listed in its `.crproject` file's
-`SortingLayers` (a name and three switches each; there's no editor for
-them yet, and a project without any has one, "Default"):
+depth. The project's sorting layers are listed in **File > Project
+Settings…**, Sorting Layers, those in a lower row in front (a project
+without any has one, "Default"). Each has three switches:
 
 | Setting | Does |
 |---|---|
-| `YSort` | Within the layer, a sprite lower on screen draws in front: characters walking behind and in front of each other in a top-down game |
-| `Behind3D` | Drawn behind the 3D, showing only where the 3D drew nothing (a painted backdrop) |
-| `Unlit` | 2D lights leave it as drawn (UI, sky, a glowing layer) |
+| Y Sort | Within the layer, a sprite lower on screen draws in front: characters walking behind and in front of each other in a top-down game |
+| Behind 3D | Drawn behind the 3D, showing only where the 3D drew nothing (a painted backdrop) |
+| Unlit | 2D lights leave it as drawn (UI, sky, a glowing layer) |
 
 Gameplay changes a sprite's sorting layer to move it between floors (up
 a staircase, behind a bridge).

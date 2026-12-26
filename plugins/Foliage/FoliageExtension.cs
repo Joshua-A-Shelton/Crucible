@@ -24,6 +24,9 @@ public sealed class FoliageExtension : EditorExtension
     {
         FoliageEditing editing = new(editor);
         Current = editing;
+        // How far and how much is trampled (ADR 0186), as it's changed too.
+        FoliageSettings.Apply();
+        editor.SettingsChanged += FoliageSettings.Apply;
         FoliagePanel? panel = null;
         editor.Panels.Add(PanelId, "Foliage", () => panel = new FoliagePanel(editing));
         editor.Tools.Add(new PaintFoliageTool(editing, Show), new Shortcut(KeyModifiers.None, Keycode.B));

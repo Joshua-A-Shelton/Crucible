@@ -39,6 +39,9 @@ public partial class ProjectFile
     [AssetKind(".crstyle")]
     public AssetId UITheme;
 
+    /// <summary>What plugins' and the game's code declare with <see cref="ProjectSettingsAttribute"/> (ADR 0186).</summary>
+    public SettingsValues Settings = new();
+
     /// <summary>
     /// A mod project's mod kit (ADR 0144): its folder, relative to the
     /// project's or absolute. Empty for a game's own project.
@@ -184,10 +187,11 @@ public sealed class Project
 
     private Project(string projectFile, string name, IReadOnlyList<string>? physicsLayers = null,
         BuildSettings? build = null, IReadOnlyList<SortingLayer>? sortingLayers = null, IReadOnlyList<string>? official = null,
-        AssetId input = default, ModKit? modKit = null, AssetId uiTheme = default)
+        AssetId input = default, ModKit? modKit = null, AssetId uiTheme = default, SettingsValues? settings = null)
     {
         Input = input;
         UITheme = uiTheme;
+        Settings = settings ?? new SettingsValues();
         ModKit = modKit;
         Official = official ?? [Crucible.Assets.OfficialPlugins.All];
         ProjectFilePath = Path.GetFullPath(projectFile);
@@ -195,8 +199,11 @@ public sealed class Project
         Name = name;
         PhysicsLayers = physicsLayers ?? [];
         Build = build ?? new BuildSettings();
-        SortingLayers = sortingLayers is { Count: > 0 } ? sortingLayers : [new SortingLayer { Name = "Default" }];
+        SortingLayers = LayersOf(sortingLayers);
     }
+
+    private static IReadOnlyList<SortingLayer> LayersOf(IReadOnlyList<SortingLayer>? layers) =>
+        layers is { Count: > 0 } ? layers : [new SortingLayer { Name = "Default" }];
 
     public string Name { get; }
 
@@ -215,19 +222,22 @@ public sealed class Project
     public string GameAssetsFolder => Path.Combine(CacheFolder, "Game");
 
     /// <summary>The physics layers' names, by layer (ADR 0075): what layer masks show.</summary>
-    public IReadOnlyList<string> PhysicsLayers { get; }
+    public IReadOnlyList<string> PhysicsLayers { get; private set; }
 
     /// <summary>What a cook packs (ADR 0098); <see cref="SaveBuild"/> changes it.</summary>
     public BuildSettings Build { get; private set; }
 
     /// <summary>The sorting layers, in drawing order (ADR 0104): "Default" alone when the file lists none.</summary>
-    public IReadOnlyList<SortingLayer> SortingLayers { get; }
+    public IReadOnlyList<SortingLayer> SortingLayers { get; private set; }
 
     /// <summary>The game's input actions (ADR 0141), an input asset; none for none.</summary>
-    public AssetId Input { get; }
+    public AssetId Input { get; private set; }
 
     /// <summary>The game's UI theme (ADR 0167), a style asset; none for the default theme alone. <see cref="SetUITheme"/> changes it.</summary>
     public AssetId UITheme { get; private set; }
+
+    /// <summary>What plugins' and the game's code declare, as set (ADR 0186).</summary>
+    public SettingsValues Settings { get; private set; }
 
     /// <summary>What a running game needs of the project (ADR 0104, 0141): the sorting layers, the input actions.</summary>
     public RuntimeSettings RuntimeSettings => new()
@@ -237,6 +247,7 @@ public sealed class Project
         UITheme = UITheme,
         AllowMods = Build.AllowMods,
         SteamAppId = Build.SteamAppId,
+        Settings = Settings,
     };
 
     /// <summary>
@@ -481,7 +492,7 @@ public sealed class Project
             }
         }
         Project project = new(projectFile, file.Name, [.. file.PhysicsLayers.Take(32)], file.Build,
-            [.. file.SortingLayers.Take(32)], [.. file.Official], file.Input, kit, file.UITheme);
+            [.. file.SortingLayers.Take(32)], [.. file.Official], file.Input, kit, file.UITheme, file.Settings);
         Directory.CreateDirectory(project.AssetsFolder);
         Directory.CreateDirectory(project.CacheFolder);
         project.RefreshPlugins();
@@ -545,16 +556,26 @@ public sealed class Project
     }
 
     /// <summary>
+    /// Saves one change made in Project Settings (ADR 0186) into the project
+    /// file, keeping the rest of what it holds as it is.
+    /// </summary>
+    internal void Change(Action<ProjectFile> change)
+    {
+        ProjectFile file = Json.Deserialize<ProjectFile>(File.ReadAllBytes(ProjectFilePath));
+        change(file);
+        Files.WriteAtomically(ProjectFilePath, Json.Serialize(file));
+        PhysicsLayers = [.. file.PhysicsLayers.Take(32)];
+        SortingLayers = LayersOf([.. file.SortingLayers.Take(32)]);
+        Input = file.Input;
+        UITheme = file.UITheme;
+        Settings = file.Settings;
+    }
+
+    /// <summary>
     /// Writes the game's UI theme (ADR 0167) into the project file, keeping
     /// the rest of what it holds as it is; none for the default theme alone.
     /// </summary>
-    public void SetUITheme(AssetId theme)
-    {
-        ProjectFile file = Json.Deserialize<ProjectFile>(File.ReadAllBytes(ProjectFilePath));
-        file.UITheme = theme;
-        Files.WriteAtomically(ProjectFilePath, Json.Serialize(file));
-        UITheme = theme;
-    }
+    public void SetUITheme(AssetId theme) => Change(file => file.UITheme = theme);
 
     /// <summary>
     /// Saves new build settings into the project file, keeping the rest of

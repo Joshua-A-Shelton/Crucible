@@ -421,6 +421,9 @@ Longer explanations of decisions, written to be reread:
 - [Simulating particles](docs/learning/simulating-particles.md) (ADR 0185):
   births at any frame rate, random numbers that repeat, curves as tables,
   swirling air, and what a job costs.
+- [References by number](docs/learning/references-by-number.md) (ADR 0186):
+  why moving a sorting layer rewrites scenes, all of them or none, and what
+  undo has to remember.
 - [Drawing a ribbon](docs/learning/drawing-ribbons.md) (ADR 0185): a round
   swing from a few frames, keeping only the points that matter, and starting
   between two frames.

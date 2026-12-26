@@ -149,6 +149,7 @@ TEST_CASE("Trampling is written around the camera")
     CHECK(std::bit_cast<float>(words[2]) == 10);
     const int cellX = static_cast<int>((-5 - originX) / trampledCellSize);
     const int cellZ = static_cast<int>((6 - originZ) / trampledCellSize);
+    CHECK(words[3] == 16);
     const uint32_t start = words[trampledHeader + cellZ / 16 * 16 + cellX / 16];
     REQUIRE(start != 0);
     const uint32_t at = start + (cellZ % 16 * 16 + cellX % 16) * 2;
@@ -165,9 +166,31 @@ TEST_CASE("Trampling is written around the camera")
         }
     }
     trampling.write({0, 0, 0}, words, areas);
-    CHECK(areas.size() == mostTrampledPatches);
-    CHECK(words.size() == trampledHeader + 256 + 512 * mostTrampledPatches);
+    CHECK(areas.size() == 64);
+    CHECK(words.size() == trampledHeader + 256 + 512 * 64);
     CHECK(std::fabs(areas[0].minX + areas[0].maxX) < 8.1f);
+
+    // The project's settings (ADR 0186): fewer of them, then farther.
+    trampling.limit(8, 5);
+    trampling.write({0, 0, 0}, words, areas);
+    CHECK(words[3] == 4);
+    CHECK(words.size() == trampledHeader + 16 + 512 * 5);
+    trampling.press({100, 1, 0}, 0.5f, 1, {});
+    trampling.limit(32, 1024);
+    trampling.write({0, 0, 0}, words, areas);
+    const size_t near = areas.size();
+    trampling.limit(104, 1024);
+    trampling.write({0, 0, 0}, words, areas);
+    CHECK(words[3] == 52);
+    CHECK(areas.size() > near);
+    // Out of what's offered: kept within it.
+    trampling.limit(-1, 0);
+    trampling.write({0, 0, 0}, words, areas);
+    CHECK(words[3] == 4);
+    CHECK(areas.size() == 1);
+    trampling.limit(1e9f, 1);
+    trampling.write({0, 0, 0}, words, areas);
+    CHECK(words[3] == 64);
 }
 
 TEST_CASE("A fast trampler presses the whole way it came")

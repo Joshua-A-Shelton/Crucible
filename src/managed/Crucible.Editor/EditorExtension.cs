@@ -48,6 +48,9 @@ public sealed class EditorContext
         Action documentChanged = () => _shell.GuardExtension(this, "DocumentChanged", () => DocumentChanged?.Invoke());
         shell.DocumentChanged += documentChanged;
         OnStop(() => shell.DocumentChanged -= documentChanged);
+        Action settingsChanged = () => _shell.GuardExtension(this, "SettingsChanged", () => SettingsChanged?.Invoke());
+        shell.SettingsChanged += settingsChanged;
+        OnStop(() => shell.SettingsChanged -= settingsChanged);
     }
 
     /// <summary>The extension's type, as messages name it.</summary>
@@ -84,6 +87,13 @@ public sealed class EditorContext
 
     /// <summary>Raised when another document comes to the front (the tab last clicked in).</summary>
     public event Action? DocumentChanged;
+
+    /// <summary>
+    /// Raised when something in Project Settings changed (ADR 0186), an undo
+    /// or a redo included: read them again with
+    /// <see cref="Crucible.Assets.ProjectSettings.Get{T}"/>.
+    /// </summary>
+    public event Action? SettingsChanged;
 
     public EditorScene Scene { get; }
 

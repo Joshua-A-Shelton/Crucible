@@ -3153,3 +3153,7 @@ ADR 0186. Settled by the owner, before building.
 | `[ProjectSettings("…")]`, `ProjectSettings.Get<T>()` | C# API | Declares a plugin's or game's section, and reads it |
 | `Settings` | `.crproject` key | Each section's values, by its name |
 | `FoliageSettings`: `TrampleDistance`, `TramplePatches` | Foliage's section | How far from the camera, and how many patches, plants are pressed |
+| `ProjectSettingsAttribute.Name`, `RuntimeSettings.Settings`, `ProjectFile.Settings`, `SettingsValues` | C# API | The section's name; every section's values, as the game and the file have them |
+| `EditorContext.SettingsChanged` | C# editor API | Something in the window changed |
+| `ProjectSettingsPanel`, `Project.Change`, `ProjectSettingsStep`, `SortingLayerRewrite`, `ProjectSettingsChecks`, `launcher.jit.project-settings`, `FoliageSettingsSystem`, `setTrampling` | Internal | The window, saving, undo, scenes following a moved layer, and the checks |
+| `DeclaredSettings`, `SettingsValues.Sections`, `LayerList`, `LayerRow`, `LayerGrip`, `LayerNameField`, `Trampling::limit` | Internal | A section code declares; the sections in the file; the Sorting Layers page's parts; the trample settings in C++ |

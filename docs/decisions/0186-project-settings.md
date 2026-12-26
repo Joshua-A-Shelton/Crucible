@@ -1,6 +1,6 @@
 # 0186 — Project Settings
 
-**Status:** Accepted (2026-12-25), not built. Every choice below was the
+**Status:** Accepted and built (2026-12-25). Every choice below was the
 owner's, asked one at a time.
 
 ## Context
@@ -79,6 +79,16 @@ have settings of its own that reach a shipped game.
     in alphabetical order; a heading with nothing under it is left out. Of
     two with one name, the first is shown (plugins before the game) and the
     Console says so.
+20. **During Play, undoing or redoing one of the window's changes** does
+    nothing, and the status bar says why: stopping puts the scene and the
+    history back as they were.
+21. **A sorting layer in a plugin's or the game's settings** follows a move or
+    delete as a scene's does. The question before deleting counts only
+    entities.
+22. **Entities copied in the editor** follow too: the clipboard's text is
+    rewritten if it's still what the editor copied.
+23. **The list on the left** is a lighter column than the page. It was the tab
+    strip's color at first, and read as part of the frame.
 
 The wording, as settled:
 
@@ -98,4 +108,7 @@ The wording, as settled:
 | Can't rewrite | The sorting layers weren't changed: Scenes/Level.crscene can't be read: <reason> (or "can't be written: <reason>", or "is in a compiled plugin") |
 | Wrong value | The settings for Foliage can't be read, so its starting values are used: TrampleDistance: expected a number |
 | Same name | Two settings are named Combat: Dialogue.CombatSettings and MyGame.CombatSettings. Only the first is shown. |
+| Undo during Play | Stop playing to change the project's settings |
+| A type that isn't one | Dialogue.Speeds isn't marked [ProjectSettings] |
+| Not values at all | expected the settings of Foliage; for all of `"Settings"`, expected an object of settings |
 | Undo steps | Change <setting>, Add / Delete / Move / Rename Sorting Layer, Rename Physics Layer |
