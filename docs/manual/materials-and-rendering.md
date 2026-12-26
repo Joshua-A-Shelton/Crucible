@@ -626,7 +626,7 @@ by name the way frame phases are (chapter 3). The default steps:
 
 After `Tonemap`, 2D sprites and UI draw (their colours aren't
 tonemapped), and in the editor, `Grid`, `Pick`,
-`Overdraw`, and `SelectionOutline`.
+`SelectionOutline`, and `Overdraw`.
 
 **Adding a step.** A step is a C# class implementing `IRenderStep`:
 `Prepare()` creates its pipelines (when it joins, or the renderer

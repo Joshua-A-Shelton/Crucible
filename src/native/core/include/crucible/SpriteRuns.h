@@ -57,6 +57,10 @@ struct SpriteRun
     const SpriteInstance* instances; // valid until the frame's sprites are uploaded
     uint32_t count;
     assets::AssetId material;
+    // Every quad has its own axes, origin, tint, and data, and `placing` only
+    // says whether it's lit: particles (ADR 0185). Each is snapped to a pixel
+    // camera's grid as a sprite is, and the editor doesn't pick them.
+    bool ownPlacing = false;
 };
 
 // The frame being gathered, as a source sees it.
@@ -91,8 +95,9 @@ struct SpriteTexture
     uint32_t descriptor;
     uint32_t width; // pixels; 0 until it's loaded
     uint32_t height;
-    bool ready;   // drawable now
-    bool loading; // still to come
+    float pixelsPerUnit; // its import setting
+    bool ready;          // drawable now
+    bool loading;        // still to come
 };
 
 CRUCIBLE_EXPORT SpriteTexture spriteTexture(assets::AssetId texture);

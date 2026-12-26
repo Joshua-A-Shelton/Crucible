@@ -8,6 +8,7 @@
 
 #include <crucible/Math.h>
 #include <crucible/ParticleBatches.h>
+#include <crucible/SpriteRuns.h>
 #include <crucible/Vector.h>
 #include <crucible/Wind.h>
 
@@ -24,6 +25,7 @@ struct EffectData
     Vector<EmitterInfo> emitters{memoryTag};
     Vector<EmitterBurst> bursts{memoryTag};
     Vector<LifeRow> life{memoryTag};
+    Vector<Emitter2DInfo> flat{memoryTag}; // one per emitter in a 2D effect; none in a 3D one
 
     // False if the file isn't a sound one of this version.
     bool read(std::span<const uint8_t> bytes);
@@ -50,7 +52,7 @@ struct Particle
     float spin;
     float random;
     Vector3 color;
-    float unused;
+    float mirrored; // 2D, left behind in the world: -1 if its effect was flipped, else 1
 };
 static_assert(sizeof(Particle) == 64);
 
@@ -67,6 +69,9 @@ struct EmitterStep
     bool emitting; // until it's stopped
     render::BlowingWind wind;
     Vector3 forward; // the last view's, to sort for
+    // A 2D effect's: it makes sprites() rather than quads().
+    const Emitter2DInfo* flat = nullptr;
+    Vector2 picture{}; // one frame's size in meters; zero until its texture has loaded
 };
 
 class Emitter
@@ -87,6 +92,13 @@ public:
     {
         return made.span();
     }
+    // Centered on each particle, in the order to draw them, all but their
+    // textures: showing() sets that.
+    std::span<const render2d::SpriteInstance> sprites() const
+    {
+        return drawn.span();
+    }
+    void showing(uint32_t descriptor);
     size_t count() const
     {
         return particles.size();
@@ -106,7 +118,9 @@ private:
 
     Vector<Particle> particles{memoryTag};
     Vector<render::ParticleQuad> made{memoryTag};
-    Vector<render::ParticleQuad> sorted{memoryTag}; // swapped with `made`
+    Vector<render::ParticleQuad> sorted{memoryTag};    // swapped with `made`
+    Vector<render2d::SpriteInstance> drawn{memoryTag}; // 2D's
+    uint32_t shown = 0;                                // the texture they were given
     Vector<uint32_t> keys{memoryTag};
     Vector<uint32_t> order{memoryTag};
     Vector<uint32_t> spare{memoryTag};
@@ -118,5 +132,7 @@ private:
 
 // How much larger a transform makes things: its axes' average.
 float scaleOf(const Matrix4x4& m);
+// In 2D, of its X and Y.
+float scaleOf2D(const Matrix4x4& m);
 
 } // namespace crucible::particles

@@ -160,9 +160,8 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_STATUS Result<void> resizeOffscreenSurface(Surfa
 
 // The editor's view of a surface (ADR 0067), drawn by the editor's steps
 // (RenderCommands.h's addEditorSteps) on surfaces that ask: the ground
-// grid; the selection outlined (the meshes of any number of entities, such
-// as a prefab instance's parts or a multi-selection, ADR 0149; none for no
-// outline); and picking.
+// grid, or for an orthographic camera looking along Z an upright one; the selection outlined (the meshes of any number
+// of entities, such as a prefab instance's parts or a multi-selection, ADR 0149; none for no outline); and picking.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE void setSurfaceGrid(SurfaceHandle surface, bool shown);
 // Shows, in place of the picture, how many particles are drawn over each
 // pixel (ADR 0185), from near black for none to pale yellow for 16. Those

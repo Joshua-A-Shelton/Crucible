@@ -76,10 +76,10 @@ internal sealed class EffectsEditing(EditorContext editor)
         _ribbons.Clear();
         try
         {
-            (ComponentId effect, ComponentId ribbon) = (Components.Of<ParticleEffect>(), Components.Of<Ribbon>());
+            (ComponentId effect, ComponentId flat, ComponentId ribbon) = (Components.Of<ParticleEffect>(), Components.Of<ParticleEffect2D>(), Components.Of<Ribbon>());
             foreach (Entity entity in editor.Selection.All)
             {
-                Find(world, entity, effect);
+                Find(world, entity, effect, flat);
                 if (world.IsAlive(entity) && world.Has(entity, ribbon))
                 {
                     _ribbons.Add(entity);
@@ -102,14 +102,14 @@ internal sealed class EffectsEditing(EditorContext editor)
         _plays = _playing.Count > 0 || PlaysAll;
     }
 
-    // An entity's effect, and those under it.
-    private void Find(World world, Entity entity, ComponentId effect)
+    // An entity's effect, 2D or 3D, and those under it.
+    private void Find(World world, Entity entity, ComponentId effect, ComponentId flat)
     {
         if (!world.IsAlive(entity))
         {
             return;
         }
-        if (world.Has(entity, effect))
+        if (world.Has(entity, effect) || world.Has(entity, flat))
         {
             _playing.Add(entity);
         }
@@ -117,7 +117,7 @@ internal sealed class EffectsEditing(EditorContext editor)
         world.ChildrenOf(entity, children);
         foreach (Entity child in children)
         {
-            Find(world, child, effect);
+            Find(world, child, effect, flat);
         }
     }
 
@@ -162,6 +162,28 @@ internal sealed class EffectsEditing(EditorContext editor)
         }
     }
 
+    /// <summary>A 2D effect's, likewise.</summary>
+    public void DrawShapes2D(Entity entity, ToolView view, ToolCanvas canvas)
+    {
+        if (editor.Scene.World is not { } world)
+        {
+            return;
+        }
+        Matrix4x4 place = world.ComputeWorldTransform(entity);
+        foreach (EmitterData emitter in EmittersOf(world.Read<ParticleEffect2D>(entity).Effect) ?? [])
+        {
+            EmitterShapes.Draw2D(emitter, place, view.Project, canvas.Canvas, EmitterShapes.Color);
+        }
+        if (_world is not null)
+        {
+            EffectCost cost = Api.EffectCost(world.Handle, entity, view.Camera.Position, view.Camera.Rotation, Vector2.One);
+            if (cost.Particles > 0)
+            {
+                EmitterShapes.Rectangle(cost.BoundsMin, cost.BoundsMax, Matrix4x4.Identity, view.Project, canvas.Canvas, EmitterShapes.BoundsColor);
+            }
+        }
+    }
+
     /// <summary>Restart, Pause, and Speed for the Viewport's corner.</summary>
     public UIElement Controls()
     {
@@ -190,7 +212,7 @@ internal sealed class EffectsEditing(EditorContext editor)
         {
             try
             {
-                emitters = FileOf(effect) is { } file ? ParticlesImporter.Read(File.ReadAllBytes(file)) : null;
+                emitters = FileOf(effect) is { } file ? ParticlesImporter.Read(File.ReadAllBytes(file), file.EndsWith(Particles2DImporter.FileExtension, StringComparison.OrdinalIgnoreCase)) : null;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
             {
@@ -214,7 +236,7 @@ internal sealed class EffectsEditing(EditorContext editor)
     public static void Change(AssetId effect, IEnumerable<EmitterData> emitters)
     {
         EffectTables tables = ParticlesImporter.Pack(emitters);
-        Api.ChangeParticles(effect, tables.Emitters, tables.Bursts, tables.Life);
+        Api.ChangeParticles(effect, tables.Emitters, tables.Bursts, tables.Life, tables.Flat);
     }
 
     /// <summary>An asset was imported again: an effect being edited stays as its tab has it.</summary>
@@ -233,7 +255,8 @@ internal sealed class EffectsEditing(EditorContext editor)
 
     public void AssetsChanged() => _read.Clear();
 
-    public void Open(AssetId effect) => editor.Workspaces.Open(ParticlesExtension.WorkspaceId, effect);
+    public void Open(AssetId effect, bool is2D) =>
+        editor.Workspaces.Open(is2D ? ParticlesExtension.WorkspaceId2D : ParticlesExtension.WorkspaceId, effect);
 
     /// <summary>An entity's effect opened; one without gets a new one, beside the scene.</summary>
     public void Open(Entity entity)
@@ -242,45 +265,68 @@ internal sealed class EffectsEditing(EditorContext editor)
         {
             return;
         }
-        ParticleEffect component = world.Read<ParticleEffect>(entity);
-        if (component.Effect.IsNone)
+        bool is2D = world.Has(entity, Components.Of<ParticleEffect2D>());
+        AssetId effect = is2D ? world.Read<ParticleEffect2D>(entity).Effect : world.Read<ParticleEffect>(entity).Effect;
+        if (effect.IsNone)
         {
             string? scene = editor.Scene.Path is { } file ? editor.Assets.Project?.AssetPathOf(file) : null;
-            editor.Undo.BeginGroup("Create Particle Effect");
+            editor.Undo.BeginGroup(CreateTitle(is2D));
             try
             {
-                if (Write(scene is null ? "" : AssetPaths.FolderOf(scene)) is not { } made)
+                if (Write(scene is null ? "" : AssetPaths.FolderOf(scene), is2D) is not { } made)
                 {
                     return;
                 }
-                component.Effect = made;
-                editor.Scene.Edit(entity, component, "Create Particle Effect");
+                effect = made;
+                if (is2D)
+                {
+                    editor.Scene.Edit(entity, world.Read<ParticleEffect2D>(entity) with { Effect = made }, CreateTitle(is2D));
+                }
+                else
+                {
+                    editor.Scene.Edit(entity, world.Read<ParticleEffect>(entity) with { Effect = made }, CreateTitle(is2D));
+                }
             }
             finally
             {
                 editor.Undo.EndGroup();
             }
         }
-        Open(component.Effect);
+        Open(effect, is2D);
     }
 
+    private static string CreateTitle(bool is2D) => is2D ? "Create Particle Effect 2D" : "Create Particle Effect";
+
     /// <summary>A new effect in a folder, opened.</summary>
-    public void Create(string folder)
+    public void Create(string folder, bool is2D)
     {
-        if (Write(folder) is { } made)
+        if (Write(folder, is2D) is { } made)
         {
-            Open(made);
+            Open(made, is2D);
         }
     }
 
-    public void CreateEntity(Entity parent)
+    public void CreateEntity(Entity parent) => CreateEntity(parent, is2D: false);
+
+    public void CreateEntity2D(Entity parent) => CreateEntity(parent, is2D: true);
+
+    private void CreateEntity(Entity parent, bool is2D)
     {
-        editor.Undo.BeginGroup("Create Particle Effect");
+        string title = CreateTitle(is2D);
+        editor.Undo.BeginGroup(title);
         try
         {
             Entity made = editor.Scene.Create("Particle Effect", parent);
-            editor.Scene.Add(made, Scenes.LocalTransform.Identity, "Create Particle Effect");
-            editor.Scene.Add(made, new ParticleEffect(), "Create Particle Effect");
+            if (is2D)
+            {
+                editor.Scene.Add(made, Scenes.Transform2D.Identity, title);
+                editor.Scene.Add(made, new ParticleEffect2D(), title);
+            }
+            else
+            {
+                editor.Scene.Add(made, Scenes.LocalTransform.Identity, title);
+                editor.Scene.Add(made, new ParticleEffect(), title);
+            }
             editor.Selection.Selected = made;
         }
         finally
@@ -289,31 +335,33 @@ internal sealed class EffectsEditing(EditorContext editor)
         }
     }
 
-    private AssetId? Write(string folder)
+    private AssetId? Write(string folder, bool is2D)
     {
-        string path = AssetPaths.Join(folder, "New Particle Effect" + ParticlesImporter.FileExtension);
+        (string name, string extension) = is2D ? ("New Particle Effect 2D", Particles2DImporter.FileExtension) : ("New Particle Effect", ParticlesImporter.FileExtension);
+        string path = AssetPaths.Join(folder, name + extension);
         for (int n = 2; editor.Assets.Project is { } project && File.Exists(project.FileOf(path)); ++n)
         {
-            path = AssetPaths.Join(folder, $"New Particle Effect {n}{ParticlesImporter.FileExtension}");
+            path = AssetPaths.Join(folder, $"{name} {n}{extension}");
         }
         JsonObject file = new() { ["$guid"] = AssetId.New().ToString() };
-        return editor.Assets.WriteText(path, ParticlesImporter.Format(file, [Fountain("Emitter 1")]), "Create Particle Effect")
+        return editor.Assets.WriteText(path, ParticlesImporter.Format(file, [Fountain("Emitter 1", is2D)]), CreateTitle(is2D))
             ? editor.Assets.Database?.Find(path)?.Id : null;
     }
 
-    /// <summary>What a new effect, and an emitter added to one, starts as: soft dots rising and fading.</summary>
-    public static EmitterData Fountain(string name) => new()
+    /// <summary>What a new effect, and an emitter added to one, starts as: soft dots rising and fading; in 2D, white squares.</summary>
+    public static EmitterData Fountain(string name, bool is2D) => new()
     {
+        Is2D = is2D,
         Name = name,
         Rate = 30,
         Radius = 0.15f,
         Angle = 12,
         Lifetime = new ValueRange(1.5f, 2.5f),
         Speed = new ValueRange(1.2f, 1.8f),
-        Size = new ValueRange(0.08f, 0.18f),
+        Size = is2D ? new ValueRange(1, 3) : new ValueRange(0.08f, 0.18f),
         OpacityOverLife = new Animation.Curve([new(0, 0), new(0.1f, 1), new(0.6f, 0.8f), new(1, 0)]),
         Gravity = 0.05f,
-        Material = _plainMaterial,
+        Material = is2D ? AssetId.None : _plainMaterial,
     };
 
     /// <summary>A number of particles and how much they cover, as the tab says it.</summary>

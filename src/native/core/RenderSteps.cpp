@@ -1242,6 +1242,7 @@ slag::Pipeline* outlinePipeline = nullptr;
 struct OverdrawPipelines
 {
     slag::Pipeline* count = nullptr;
+    slag::Pipeline* sprites = nullptr;
     slag::Pipeline* show = nullptr;
 } overdrawPipelines;
 Vector<Draw> pickDraws{MemoryTag::Render};
@@ -1486,6 +1487,13 @@ Result<void> prepareOverdraw(slag::GraphicsDevice& device, void*)
         return pipeline.status();
     }
     overdrawPipelines.count = pipeline.value();
+    count.debugName = "Overdraw (sprites)";
+    pipeline = createStepPipeline(device, "spriteOverdraw", "spriteOverdrawVertex", "spriteOverdrawPixel", count);
+    if (!pipeline)
+    {
+        return pipeline.status();
+    }
+    overdrawPipelines.sprites = pipeline.value();
     const slag::PixelFormat formats[] = {backbufferFormat};
     pipeline = createStepPipeline(
         device, "overdrawHeat", "heatVertex", "heatPixel",
@@ -1501,10 +1509,11 @@ Result<void> prepareOverdraw(slag::GraphicsDevice& device, void*)
 void releaseOverdraw(slag::GraphicsDevice& device, void*)
 {
     destroyPipeline(device, &overdrawPipelines.count);
+    destroyPipeline(device, &overdrawPipelines.sprites);
     destroyPipeline(device, &overdrawPipelines.show);
 }
 
-// Every particle batch's squares again, each adding one, then those counts
+// Every particle batch's and sprite's squares again, each adding one, then those counts
 // as colors over the finished image.
 void addOverdraw(RenderStepContext& context, void*)
 {
@@ -1535,6 +1544,7 @@ void addOverdraw(RenderStepContext& context, void*)
                 recordParticles(commands, *draws, particles);
             }
         });
+    addSpriteOverdraw(context, layers, overdrawPipelines.sprites);
     const slag::rendergraph::RenderGraphTexture backbuffer = context.texture(backbufferKey());
     const uint32_t firstSlot = surfaceDescriptor(context, overdrawDescriptor);
     slag::GraphicsDevice* device = &context.device;
@@ -1679,7 +1689,8 @@ Result<void> addEditorStepsTo(RenderSchedule& schedule)
     {
         return added;
     }
-    if (Result<void> added = schedule.insertAfter(steps::tonemap, {.name = steps::overdraw,
+    // After the sprites, or they'd be drawn over it.
+    if (Result<void> added = schedule.insertAfter(steps::sprites, {.name = steps::overdraw,
                                                                    .addPasses = addOverdraw,
                                                                    .prepare = prepareOverdraw,
                                                                    .release = releaseOverdraw});
@@ -1687,11 +1698,11 @@ Result<void> addEditorStepsTo(RenderSchedule& schedule)
     {
         return added;
     }
-    return schedule.insertAfter(steps::overdraw, {.name = steps::selectionOutline,
-                                                  .addPasses = addSelectionOutline,
-                                                  .userData = &outlinePipeline,
-                                                  .prepare = prepareOutline,
-                                                  .release = destroyEditorPipeline});
+    return schedule.insertAfter(steps::tonemap, {.name = steps::selectionOutline,
+                                                 .addPasses = addSelectionOutline,
+                                                 .userData = &outlinePipeline,
+                                                 .prepare = prepareOutline,
+                                                 .release = destroyEditorPipeline});
 }
 
 void setSurfaceGrid(SurfaceHandle surface, bool shown)

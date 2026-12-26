@@ -120,6 +120,10 @@ Result<void> prepareSprites(slag::GraphicsDevice& device, void* userData);
 void releaseSprites(slag::GraphicsDevice& device, void* userData);
 void addSpritePicks(RenderStepContext& context, slag::rendergraph::RenderGraphTexture ids,
                     slag::rendergraph::RenderGraphTexture depths);
+// The editor's Overdraw step's sprites (ADR 0185), each square adding one to
+// `layers`.
+void addSpriteOverdraw(RenderStepContext& context, slag::rendergraph::RenderGraphTexture layers,
+                       slag::Pipeline* pipeline);
 // A buffer an earlier step published under the key, or an invalid handle if
 // none did, without reporting it (an optional input, such as SkinnedVertices).
 slag::rendergraph::RenderGraphBuffer publishedBuffer(const RenderStepContext& context, BlackboardKey key);

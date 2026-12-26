@@ -732,7 +732,7 @@ TEST_CASE("An effect changes as it plays")
     };
     auto change = [&](const std::vector<EmitterInfo>& emitters) {
         const std::vector<LifeRow> life(emitters.size() * lifeRows, LifeRow{1, 1, 1, 1, {1, 1, 1}, 0});
-        return changeParticles(fire, emitters, {}, life);
+        return changeParticles(fire, emitters, {}, life, {});
     };
     edit(0.5f);
     CHECK(alive() == 50);

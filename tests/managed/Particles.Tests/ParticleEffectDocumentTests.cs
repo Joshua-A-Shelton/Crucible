@@ -21,10 +21,20 @@ public class ParticleEffectDocumentTests
 
     // Every setting other than it would be: none is lost, or it'd be lost on every save.
     [Test]
-    public async Task EverySettingIsWrittenAndReadBack()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task EverySettingIsWrittenAndReadBack(bool is2D)
     {
+        string[] only2D = ["Shape2D", "Facing2D", "Texture", "InFront", "Unlit", "MaterialDataOverLife"], only3D = ["Shape", "Facing", "Sorted"];
         EmitterData all = new()
         {
+            Is2D = is2D,
+            Shape2D = EmitterShape2D.Rectangle,
+            Facing2D = EmitterFacing2D.Along,
+            Texture = _material,
+            InFront = EmitterInFront.Oldest,
+            Unlit = true,
+            MaterialDataOverLife = new([new(0, 1), new(0.4f, 0.2f)]),
             Name = "Flammes é",
             Space = EmitterSpace.Local,
             MaxParticles = 7,
@@ -36,7 +46,7 @@ public class ParticleEffectDocumentTests
             Shape = EmitterShape.Box,
             Radius = 0.7f,
             Angle = -12.5f,
-            BoxSize = new(1, 2, 0.3f),
+            BoxSize = new(3, 2, is2D ? 1 : 0.3f), // a rectangle has no depth
             SurfaceOnly = true,
             Lifetime = new(0.7f, 1.2f),
             Speed = new(-3, 4),
@@ -65,10 +75,15 @@ public class ParticleEffectDocumentTests
             RandomFrame = true,
         };
         string text = ParticlesImporter.Format([], [all]);
-        EmitterData read = ParticlesImporter.Read(Encoding.UTF8.GetBytes(text)).Single();
-        EmitterData plain = new();
+        EmitterData read = ParticlesImporter.Read(Encoding.UTF8.GetBytes(text), is2D).Single();
+        EmitterData plain = EmitterData.Plain(is2D);
         foreach (System.Reflection.FieldInfo field in typeof(EmitterData).GetFields())
         {
+            if (field.IsStatic || (is2D ? only3D : only2D).Contains(field.Name))
+            {
+                await Assert.That(field.IsStatic || Say(field.GetValue(read)) == Say(field.GetValue(plain))).IsTrue().Because($"{field.Name} is the other's");
+                continue;
+            }
             object? expected = field.GetValue(all), got = field.GetValue(read);
             await Assert.That(Say(field.GetValue(plain))).IsNotEqualTo(Say(expected)).Because($"{field.Name} is one that tells");
             await Assert.That(Say(got)).IsEqualTo(Say(expected)).Because(field.Name);
@@ -138,6 +153,19 @@ public class ParticleEffectDocumentTests
         document.History.Undo(null!);
         await Assert.That((document.Emitters[1].Hidden, document.IsDirty)).IsEqualTo((true, false));
         await Assert.That(document.Text()).DoesNotContain("Hidden");
+    }
+
+    [Test]
+    public async Task AHiddenEmitterStaysHiddenWhereverItsMoved()
+    {
+        ParticleEffectDocument document = ParticleEffectDocument.Parse(Two);
+        document.Hide(1, true);
+        document.Edit("Move Emitter", "", emitters => emitters.Reverse());
+        await Assert.That((document.Emitters[0].Name, document.Emitters[0].Hidden, document.Emitters[1].Hidden)).IsEqualTo(("Smoke", true, false));
+        document.History.Undo(null!);
+        await Assert.That((document.Emitters[1].Name, document.Emitters[1].Hidden, document.Emitters[0].Hidden)).IsEqualTo(("Smoke", true, false));
+        document.History.Redo(null!);
+        await Assert.That((document.Emitters[0].Name, document.Emitters[0].Hidden)).IsEqualTo(("Smoke", true));
     }
 
     [Test]

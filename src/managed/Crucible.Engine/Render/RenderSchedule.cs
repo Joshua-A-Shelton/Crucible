@@ -79,7 +79,7 @@ public sealed unsafe class RenderSchedule : IDisposable
 
     /// <summary>
     /// Adds the editor's steps (ADR 0067): Grid after Sky, Pick after Opaque,
-    /// Overdraw and SelectionOutline after Tonemap, unless they're there. They draw only on
+    /// SelectionOutline after Tonemap, and Overdraw after Sprites, unless they're there. They draw only on
     /// surfaces that ask (an editor's viewport). The schedule must hold the
     /// scene's steps, as <see cref="Default"/> does.
     /// </summary>

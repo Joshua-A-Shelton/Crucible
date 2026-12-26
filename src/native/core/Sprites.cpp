@@ -175,6 +175,7 @@ struct SpriteDraw
     const MaterialPipelines* pipelines; // null: the engine's look
     assets::SpriteBlendMode blendMode;
     bool behind; // through a pixel camera, behind the 3D
+    bool picked; // the editor's Pick step draws it
 };
 
 // A run's quads, each placed by its gathered placing.
@@ -182,6 +183,7 @@ struct Run
 {
     const SpriteInstance* instances;
     uint32_t count;
+    bool ownPlacing;
 };
 
 // sprite.slang's SpriteConstants and pixelComposite.slang's CompositeConstants.
@@ -522,6 +524,17 @@ void gatherRuns(ecs::World& world, bool pixel, float pixelsPerUnit, uint32_t beh
     }
 }
 
+// Moved onto a pixel camera's grid: the quad's first corner on a whole pixel
+// (exactly, when it isn't turned).
+void snapToGrid(SpriteInstance& instance, float ppu)
+{
+    const Vector2 corner{
+        instance.origin.x + instance.localMin.x * instance.axisX.x + instance.localMin.y * instance.axisY.x,
+        instance.origin.y + instance.localMin.x * instance.axisX.y + instance.localMin.y * instance.axisY.y};
+    instance.origin.x += std::round(corner.x * ppu) / ppu - corner.x;
+    instance.origin.y += std::round(corner.y * ppu) / ppu - corner.y;
+}
+
 void gatherLights(ecs::World& world, FrameSprites& frame);
 slag::Buffer* uploadLights(slag::GraphicsDevice& device, uint32_t surface, uint32_t frameSlot, uint32_t slot);
 
@@ -596,16 +609,7 @@ const FrameSprites& frameSprites(const RenderStepContext& context)
                 applyMaterial(gathered, sprites[i].material, sprites[i].materialData);
                 if (gathering.pixel)
                 {
-                    // On the grid: the quad's first corner on a whole pixel
-                    // (exactly, when it isn't turned).
-                    SpriteInstance& instance = gathered.instance;
-                    const float ppu = gathering.pixelsPerUnit;
-                    const Vector2 corner{instance.origin.x + instance.localMin.x * instance.axisX.x +
-                                             instance.localMin.y * instance.axisY.x,
-                                         instance.origin.y + instance.localMin.x * instance.axisX.y +
-                                             instance.localMin.y * instance.axisY.y};
-                    instance.origin.x += std::round(corner.x * ppu) / ppu - corner.x;
-                    instance.origin.y += std::round(corner.y * ppu) / ppu - corner.y;
+                    snapToGrid(gathered.instance, gathering.pixelsPerUnit);
                 }
                 state.gathered.pushBack(gathered);
             }
@@ -618,7 +622,8 @@ const FrameSprites& frameSprites(const RenderStepContext& context)
 
     // Behind the 3D first, then layer, then order in layer, then (where the
     // layer y-sorts) higher first, so lower on screen draws on top; the
-    // entity breaks ties, so equal sprites keep their order frame to frame.
+    // entity breaks ties, so equal sprites keep their order frame to frame;
+    // an entity's runs are over its sprite, in the order they were added.
     const uint32_t ySort = render2d::ySortLayers();
     std::sort(state.gathered.begin(), state.gathered.end(), [ySort](const Gathered& a, const Gathered& b) {
         if (a.behind != b.behind)
@@ -637,34 +642,53 @@ const FrameSprites& frameSprites(const RenderStepContext& context)
         {
             return a.height > b.height;
         }
-        return a.entity < b.entity;
+        // UINT32_MAX, no run, becomes 0.
+        return a.entity != b.entity ? a.entity < b.entity : a.run + 1 < b.run + 1;
     });
     // A draw per run of one material type and blend mode, split where the
     // sprites behind the 3D end (ADR 0171).
     Vector<SpriteDraw>& draws = state.draws[surface];
     draws.clear();
-    auto drawOf = [&](const Gathered& gathered, uint32_t count) {
+    auto drawOf = [&](const Gathered& gathered, uint32_t count, bool picked) {
         if (!draws.empty() && draws.back().pipelines == gathered.pipelines &&
-            draws.back().blendMode == gathered.blendMode && draws.back().behind == gathered.behind)
+            draws.back().blendMode == gathered.blendMode && draws.back().behind == gathered.behind &&
+            draws.back().picked == picked)
         {
             draws.back().count += count;
             return;
         }
-        draws.pushBack(
-            {static_cast<uint32_t>(sorted.size()), count, gathered.pipelines, gathered.blendMode, gathered.behind});
+        draws.pushBack({static_cast<uint32_t>(sorted.size()), count, gathered.pipelines, gathered.blendMode,
+                        gathered.behind, picked});
     };
     for (const Gathered& gathered : state.gathered)
     {
         if (gathered.run == UINT32_MAX)
         {
-            drawOf(gathered, 1);
+            drawOf(gathered, 1, true);
             sorted.pushBack(gathered.instance);
             frame.behind += gathered.behind ? 1 : 0;
             continue;
         }
         // A run's quads, each placed as the run is.
         const Run& run = state.runs[gathered.run];
-        drawOf(gathered, run.count);
+        drawOf(gathered, run.count, !run.ownPlacing);
+        frame.behind += gathered.behind ? run.count : 0;
+        if (run.ownPlacing)
+        {
+            for (uint32_t i = 0; i < run.count; ++i)
+            {
+                SpriteInstance quad = run.instances[i];
+                quad.entity = 0;
+                quad.lit = gathered.instance.lit;
+                quad.material = gathered.instance.material;
+                if (frame.pixel)
+                {
+                    snapToGrid(quad, frame.camera.pixelsPerUnit);
+                }
+                sorted.pushBack(quad);
+            }
+            continue;
+        }
         for (uint32_t i = 0; i < run.count; ++i)
         {
             SpriteInstance tile = run.instances[i];
@@ -678,7 +702,6 @@ const FrameSprites& frameSprites(const RenderStepContext& context)
             tile.data = gathered.instance.data;
             sorted.pushBack(tile);
         }
-        frame.behind += gathered.behind ? run.count : 0;
     }
     if (!sorted.empty() &&
         uploadSprites(context.device, context.surface, frameSlotOf(context),
@@ -1205,11 +1228,43 @@ void addSpritePicks(RenderStepContext& context, slag::rendergraph::RenderGraphTe
         [constants, draws](slag::rendergraph::PassContext&, slag::CommandBuffer* commands) mutable {
             for (const SpriteDraw& draw : *draws)
             {
+                if (!draw.picked)
+                {
+                    continue;
+                }
                 commands->bindPipeline(draw.pipelines != nullptr ? draw.pipelines->spritePick : state.pickPipeline);
                 constants.first = draw.first;
                 commands->pushConstants(&constants, sizeof(constants));
                 commands->draw(6, draw.count);
             }
+        });
+}
+
+void addSpriteOverdraw(RenderStepContext& context, slag::rendergraph::RenderGraphTexture layers,
+                       slag::Pipeline* pipeline)
+{
+    if (context.surface < 1 || context.surface > state.surfaces.size())
+    {
+        return;
+    }
+    const FrameSprites& frame = frameSprites(context);
+    if (frame.count == 0 || frame.pixel)
+    {
+        return;
+    }
+    const SpriteConstants constants{.sprites = surfaceDescriptor(context, spritesDescriptor) + frameSlotOf(context),
+                                    .viewProjection = frame.viewProjection,
+                                    .materials = materialBufferDescriptor,
+                                    .time = context.view.time};
+    context.graph.addPass(
+        "SpriteOverdraw", slag::CommandQueueType::Graphics,
+        [&](slag::rendergraph::PassBuilder& pass) {
+            pass.renderTarget(layers, slag::LoadOp::Load, slag::StoreOp::Store);
+        },
+        [constants, pipeline, count = frame.count](slag::rendergraph::PassContext&, slag::CommandBuffer* commands) {
+            commands->bindPipeline(pipeline);
+            commands->pushConstants(&constants, sizeof(constants));
+            commands->draw(6, count);
         });
 }
 
@@ -1280,7 +1335,7 @@ void addSpriteRun(SpriteGather& gather, const SpriteRun& run)
     render::applyMaterial(gathered, run.material, run.placing.data);
     SpriteInstance& placing = gathered.instance;
     placing.entity = run.entity + 1;
-    if (gather.pixel)
+    if (gather.pixel && !run.ownPlacing)
     {
         // The run's origin on the grid, so every quad on whole cells is.
         const float ppu = gather.pixelsPerUnit;
@@ -1288,7 +1343,7 @@ void addSpriteRun(SpriteGather& gather, const SpriteRun& run)
         placing.origin.y = std::round(placing.origin.y * ppu) / ppu;
     }
     gathered.run = static_cast<uint32_t>(render::state.runs.size());
-    render::state.runs.pushBack({run.instances, run.count});
+    render::state.runs.pushBack({run.instances, run.count, run.ownPlacing});
     render::state.gathered.pushBack(gathered);
 }
 
@@ -1328,6 +1383,7 @@ SpriteTexture spriteTexture(assets::AssetId texture)
     return {.descriptor = render::textureDescriptor(handle),
             .width = size.width,
             .height = size.height,
+            .pixelsPerUnit = render::texturePixelsPerUnit(handle),
             .ready = ready && size.width != 0 && size.height != 0,
             .loading = render::isTextureLoading(handle)};
 }

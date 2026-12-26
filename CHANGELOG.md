@@ -57,6 +57,16 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 - A `Ribbon` component (the Particles plugin) leaves a trail where its entity
   has been: always, while code says so, or while an animation window is open.
   `Ribbons.Clear` removes one at once, for teleports (ADR 0185).
+- 2D particle effects: a `ParticleEffect2D` component plays a
+  `.crparticles2d` where its entity is, and `Effects.Play2D` plays one from
+  code. They're drawn among the sprites, with sprite materials, 2D lights, and
+  pixel cameras. `Create > Particle Effect 2D` makes one, in a tab of its own
+  (ADR 0185).
+- An effect's emitters are put in another order by dragging them in its tab
+  (ADR 0185).
+- A sprite run's sprites can be placed by the plugin that adds it, instead of
+  by an entity: `SpriteRun::ownPlacing` and `SpriteTexture::pixelsPerUnit`,
+  `crucible/SpriteRuns.h` (ADR 0185).
 - A particle batch can be a strip through points instead of quads:
   `ParticleBatch::strip` and `particleStripPoint()` (ADR 0185).
 - For editor code: `CurveGraph` and `ColorRampEditor`, controls for a `Curve`
@@ -108,6 +118,8 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
   feel the same gusts as plants (ADR 0183).
 - A fast `Trampler` presses its whole path, and its `Radius` has no limit; it
   was cut to 16 m (ADR 0183).
+- `PlayingEffect.Move` without a rotation keeps the one the effect has. It
+  turned it upright (ADR 0185).
 - The particle materials' `smoothFrames` is a `bool`. Files with 0 or 1 still
   load; C# code sets `true` or `false`.
 - Renaming or deleting a foliage layer changes the density maps of every

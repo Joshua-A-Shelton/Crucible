@@ -162,7 +162,45 @@ quads, and with the same materials. Settled by the owner (2026-12-24):
 component, with only what 2D uses (the owner's choice, 2026-12-25). How
 they're simulated and edited shares its code with 3D's. They're drawn with the
 sprites, with 2D lights and pixel cameras, and their materials are sprite
-materials.
+materials. Settled by the owner (2026-12-25), all before building:
+
+- **`ParticleEffect2D`** (`Effect`, `PlayOnStart`, `SortingLayer`,
+  `OrderInLayer`) plays a `.crparticles2d`; `Effects.Play2D` plays one without
+  an entity. `Effects.Play`, `Stop`, and `IsPlaying` work on either component,
+  and `PlayingEffect` has a `Move` for 2D. Without a rotation or angle, a
+  `Move` keeps the one the effect had, 3D's too (it turned upright before).
+- **Played the wrong way** (a 3D effect with `Play2D`, or a 2D one with
+  `Play`), an effect shows nothing, and the Log says which call to use.
+- **An emitter's texture is its own.** Without one, a particle is a white
+  square, one art pixel at Size 1 (by the pixel camera's pixels per unit;
+  1/16 m without a pixel camera). `Size` is times the picture's own size. The
+  material is a sprite material, or none.
+- **Motion is in the 2D plane.** Shapes are `Point`, `Circle`, `Fan` (3D's
+  cone seen flat: from a line `Radius` to each side, leaning out to `Angle`),
+  and `Rectangle`. `Facing` is `Camera` or `Along`.
+- **Pictures turn and flip with their entity,** as a child sprite would; those
+  left behind in the world keep how they were made.
+- **A `Wind` pushes by its X and Y.** Its gusts roll along X.
+- **A pixel camera snaps each particle** to whole pixels.
+- **An effect sorts as one,** by its layer, order, and in y-sorted layers its
+  entity's height. Emitters higher in the list are in front, and `In Front`
+  (`Newest` or `Oldest`) says which of one emitter's particles are. An effect
+  played from code is in front of a sprite it ties with, and the later played
+  of two in front. So is an entity's effect in front of its own `Sprite`.
+- **`Unlit`** is an emitter's own setting.
+- **`Material Data`**, a curve from 0 to 1, rising until it's changed, is the
+  first number of the material's `materialData`; the second is the particle's
+  own random number.
+- **The tab** is 3D's, looking straight on at full resolution. It keeps
+  Overdraw, which counts sprites there. Emitters are reordered by dragging, in
+  3D's tab too, by a grip as Project Settings' layers are. The one
+  dragged is then the chosen one. A new effect is 3D's fountain in white squares, Size 1 to 3.
+  Its preview has an upright grid, a line a meter; both tabs' lists of
+  emitters start at 24% of the width.
+- **Emptied, `Material Data` is the rising line again.** With no `FrameRate`, a
+  2D flipbook's frames each show for an equal share of the particle's life:
+  sprites don't blend between frames, so 3D's last would hardly be seen.
+- **2D ribbons** come after.
 
 This section first said one effect would play in both. The owner hadn't been
 asked about that; D3 only settled that there'd be 2D.

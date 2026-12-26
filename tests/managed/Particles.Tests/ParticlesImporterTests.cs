@@ -107,8 +107,62 @@ public class ParticlesImporterTests
     }
 
     [Test]
+    public async Task A2DEmitterNeedsNothing()
+    {
+        EmitterData one = ParticlesImporter.Read("{ \"Emitters\": [{}] }"u8, is2D: true).Single();
+        await Assert.That((one.Shape2D, one.Facing2D, one.InFront, one.Unlit)).IsEqualTo((EmitterShape2D.Fan, EmitterFacing2D.Camera, EmitterInFront.Newest, false));
+        await Assert.That((one.Size, one.Texture, one.Material)).IsEqualTo((new ValueRange(1, 1), AssetId.None, AssetId.None));
+        await Assert.That(one.MaterialDataOverLife.Evaluate(0.25f)).IsEqualTo(0.25f);
+        string Wrong(string settings) => Assert.Throws<InvalidDataException>(() =>
+            ParticlesImporter.Read(Encoding.UTF8.GetBytes($"{{ \"Emitters\": [{{ {settings} }}] }}"), is2D: true))!.Message;
+        await Assert.That(Wrong("\"Shape\": { \"Kind\": \"Cone\" }")).Contains("Kind is one of Point, Circle, Fan, Rectangle");
+        await Assert.That(Wrong("\"Shape\": { \"Size\": [1, 1, 1] }")).Contains("Size is [x, y]");
+        await Assert.That(Wrong("\"Look\": { \"Facing\": \"Flat\" }")).Contains("Facing is one of Camera, Along");
+        await Assert.That(Wrong("\"Look\": { \"Sorted\": true }")).Contains("there's no Sorted");
+        await Assert.That(Error("\"OverLife\": { \"MaterialData\": [[0, 0]] }")).Contains("there's no MaterialData");
+    }
+
+    [Test]
+    public async Task A2DEffectImportsIntoWhatThePluginReads()
+    {
+        Project project = Project.Create(Path.Combine(Path.GetTempPath(), "crucible-particles-" + Guid.NewGuid().ToString("N")), "Game");
+        try
+        {
+            AssetId effect = AssetId.New();
+            File.WriteAllText(Path.Combine(project.AssetsFolder, "Leaves.crparticles2d"), $$"""
+                { "$guid": "{{effect}}", "Emitters": [ {},
+                  { "Shape": { "Kind": "Rectangle", "Size": [8, 0.5] }, "OverLife": { "MaterialData": [[0, 1], [1, 0]] },
+                    "Look": { "Texture": "{{Material}}", "Facing": "Along", "InFront": "Oldest", "Unlit": true } }] }
+                """);
+            AssetDatabase database = AssetDatabase.Open(project, [new ParticlesImporter(), new Particles2DImporter()]);
+            foreach (ImportResult result in database.ImportAll())
+            {
+                await Assert.That(result.Outcome).IsEqualTo(ImportOutcome.Imported).Because(result.Error ?? "");
+            }
+            await Assert.That(database.KindOf(effect)).IsEqualTo(".crpar2d");
+            using ImportedFile file = ImportedFile.Open(database.ImportedFile(effect)!, Particles2DImporter.Kind, Particles2DImporter.KindVersion);
+            EmitterInfo[] emitters = MemoryMarshal.Cast<byte, EmitterInfo>(file.Read(file.Find(Tag.Of("EMIT")))).ToArray();
+            Emitter2DInfo[] flat = MemoryMarshal.Cast<byte, Emitter2DInfo>(file.Read(file.Find(Tag.Of("EM2D")))).ToArray();
+            LifeRow[] life = MemoryMarshal.Cast<byte, LifeRow>(file.Read(file.Find(Tag.Of("LIFE")))).ToArray();
+            await Assert.That((emitters.Length, flat.Length)).IsEqualTo((2, 2));
+            await Assert.That((flat[0].Shape, flat[0].Texture, flat[0].InFront, flat[0].Unlit)).IsEqualTo((EmitterShape2D.Fan, AssetId.None, EmitterInFront.Newest, 0u));
+            await Assert.That((flat[1].Shape, flat[1].Texture, flat[1].InFront, flat[1].Unlit))
+                .IsEqualTo((EmitterShape2D.Rectangle, AssetId.Parse(Material), EmitterInFront.Oldest, 1u));
+            await Assert.That(emitters[1].Facing).IsEqualTo(1u);
+            await Assert.That((life[0].MaterialData, life[ParticlesImporter.LifeRows - 1].MaterialData, life[ParticlesImporter.LifeRows].MaterialData, life[^1].MaterialData))
+                .IsEqualTo((0f, 1f, 1f, 0f));
+        }
+        finally
+        {
+            Directory.Delete(project.Root, recursive: true);
+        }
+    }
+
+    [Test]
     public async Task ParticleEffectPicksEffectsAndPlaysAtOnce()
     {
+        await Assert.That(ParticleEffect2D.SerializedFields.Single(field => field.Name == "Effect").AssetKinds.SequenceEqual([".crpar2d"])).IsTrue();
+        await Assert.That(new ParticleEffect2D().PlayOnStart).IsTrue();
         await Assert.That(ParticleEffect.SerializedFields.Single(field => field.Name == "Effect").AssetKinds.SequenceEqual([".crpar"])).IsTrue();
         await Assert.That(new ParticleEffect().PlayOnStart).IsTrue();
     }

@@ -28,6 +28,15 @@ struct CRUCIBLE_EXPOSE alignas(4) ParticleEffect
     bool playOnStart; // from when the entity is first seen; else Effects.Play starts it
 };
 
+// The same for a 2D effect, drawn among the sprites.
+struct CRUCIBLE_EXPOSE alignas(4) ParticleEffect2D
+{
+    CRUCIBLE_HINT_ASSET(".crpar2d") assets::AssetId effect; // what it plays
+    bool playOnStart; // from when the entity is first seen; else Effects.Play starts it
+    CRUCIBLE_HINT_SORTING_LAYER uint32_t sortingLayer; // which of the project's sorting layers it's in
+    int32_t orderInLayer;                              // within the layer, higher draws on top
+};
+
 // An effect that was played; zero for none. Once it has finished, everything
 // done with it does nothing.
 struct CRUCIBLE_EXPOSE PlayingEffect
@@ -71,13 +80,20 @@ struct CRUCIBLE_EXPOSE Ribbon
 // same way again; 0 is another way each time.
 CRUCIBLE_EXPOSE_INTERNAL PlayingEffect playEffect(assets::AssetId effect, Vector3 position, Quaternion rotation,
                                                   uint32_t seed);
-CRUCIBLE_EXPOSE_INTERNAL void moveEffect(PlayingEffect effect, Vector3 position, Quaternion rotation);
+// A 2D effect; `rotation` is an angle, in radians. In front of what's in the
+// same layer and order.
+CRUCIBLE_EXPOSE_INTERNAL PlayingEffect playEffect2D(assets::AssetId effect, Vector2 position, uint32_t sortingLayer,
+                                                    int32_t orderInLayer, float rotation, uint32_t seed);
+// Either kind: a 2D one turns about Z, and stays at depth 0. Without `turns`
+// it keeps the rotation it has.
+CRUCIBLE_EXPOSE_INTERNAL void moveEffect(PlayingEffect effect, Vector3 position, Quaternion rotation, bool turns);
 // No more particles: the living finish, or with `clear` are gone at once.
 CRUCIBLE_EXPOSE_INTERNAL void stopEffect(PlayingEffect effect, bool clear);
 // Until its last particle is gone.
 CRUCIBLE_EXPOSE_INTERNAL bool isEffectPlaying(PlayingEffect effect);
 
-// An entity's ParticleEffect, from its start; without one, nothing.
+// An entity's ParticleEffect or ParticleEffect2D, from its start; without
+// one, nothing.
 CRUCIBLE_EXPOSE_INTERNAL void playEntityEffect(ecs::World& world, ecs::Entity entity);
 CRUCIBLE_EXPOSE_INTERNAL void stopEntityEffect(ecs::World& world, ecs::Entity entity, bool clear);
 CRUCIBLE_EXPOSE_INTERNAL bool isEntityEffectPlaying(ecs::World& world, ecs::Entity entity);
@@ -91,7 +107,7 @@ CRUCIBLE_EXPOSE bool reloadParticles(assets::AssetId effect);
 
 // The editor's, for worlds no game runs on (ADR 0185): a scene being edited,
 // or a preview. Only the entities named play, or with `all` every one with a
-// ParticleEffect, whatever its playOnStart; one that ends plays again soon
+// ParticleEffect or ParticleEffect2D, whatever its playOnStart; one that ends plays again soon
 // after. The rest stop at once. Does nothing in a playing game's world. With
 // `wholeWorld` the world's time goes on by `seconds` too, its wind with it: a
 // preview's, which can be paused or slowed.
@@ -102,9 +118,11 @@ CRUCIBLE_EXPOSE_INTERNAL void restartEditedEffects(ecs::World& world);
 // An effect as it's being edited: what importing it would make
 // (ParticlesFile.h), but that an emitter with maxParticles 0 is hidden.
 // Whatever plays it goes on with that, without starting over, until
-// reloadParticles reads the imported one. False if it isn't sound.
+// reloadParticles reads the imported one. `flat` is a 2D effect's, empty for
+// a 3D one. False if it isn't sound.
 CRUCIBLE_EXPOSE_INTERNAL bool changeParticles(assets::AssetId effect, std::span<const EmitterInfo> emitters,
-                                              std::span<const EmitterBurst> bursts, std::span<const LifeRow> life);
+                                              std::span<const EmitterBurst> bursts, std::span<const LifeRow> life,
+                                              std::span<const Emitter2DInfo> flat);
 
 // The editor's: these entities' ribbons are drawn as samples of themselves,
 // curving away behind them, until it's called again. For a world no game runs
@@ -127,7 +145,7 @@ struct CRUCIBLE_EXPOSE ParticleStats
 {
     uint32_t effects;   // playing, in every world
     uint32_t particles; // alive, in the last step
-    uint32_t batches;   // added in the last gather, before culling
+    uint32_t batches;   // and 2D's runs, added in the last gather, before culling
     uint64_t stepNs;    // the last step's time on the main thread: starting its jobs
     uint64_t waitNs;    // spent since then waiting for those to finish
     uint64_t jobNs;     // how long those took, one after another

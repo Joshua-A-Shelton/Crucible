@@ -187,7 +187,33 @@ TEST_SUITE("gpu")
                 scene.render(surface);
                 const std::vector<uint8_t> with = readPixels(surface, width, height);
                 CHECK(differing(without, with) > 50);
+
+                // Upright for a 2D view: its axes cross in the middle, X red and Y green.
+                const render::Camera straightOn{.projection = render::CameraProjection::Orthographic,
+                                                .orthographicHeight = 400,
+                                                .nearPlane = 0.1f,
+                                                .farPlane = 1000};
+                REQUIRE(render::setSurfaceCamera(surface, {0, 0, -500}, {0, 0, 0, 1}, straightOn));
+                scene.render(surface);
+                const std::vector<uint8_t> upright = readPixels(surface, width, height);
+                auto most = [&](uint32_t x, uint32_t y, int channel) {
+                    const size_t at = (static_cast<size_t>(y) * width + x) * 4;
+                    const int bgr[] = {upright[at], upright[at + 1], upright[at + 2]};
+                    return bgr[channel] > bgr[(channel + 1) % 3] + 20 && bgr[channel] > bgr[(channel + 2) % 3] + 20;
+                };
+                int red = 0, green = 0;
+                for (uint32_t x = 0; x < width; ++x)
+                {
+                    red += most(x, height / 2, 2) || most(x, height / 2 - 1, 2) ? 1 : 0;
+                }
+                for (uint32_t y = 0; y < height; ++y)
+                {
+                    green += most(width / 2, y, 1) || most(width / 2 - 1, y, 1) ? 1 : 0;
+                }
+                CHECK(red > static_cast<int>(width) * 3 / 4);
+                CHECK(green > static_cast<int>(height) * 3 / 4);
                 render::setSurfaceGrid(surface, false);
+                REQUIRE(render::setSurfaceCamera(surface, {0, 3, -10}, {0, 0, 0, 1}, camera));
 
                 // The image as a texture, kept through a resize.
                 Result<render::TextureHandle> texture = render::surfaceTexture(surface);

@@ -658,7 +658,7 @@ editor.Workspaces.OpensAssets("Characters.Character", ".crmesh");      // or dou
 lights, and camera: `Load(asset)` places a model or prefab, `Frame()`
 fits the camera to it, `Is2D` and `ViewHeight` for 2D, `IsRunning` and
 `Speed` for its clock (animation and systems), `BackgroundColor`,
-`ShowsGrid` for the floor's grid, and `ShowsOverdraw` for how many particles
+`ShowsGrid` for the floor's grid (upright in 2D), and `ShowsOverdraw` for how many particles
 are drawn over each pixel in place of the picture.
 Dispose it when the workspace closes.
 

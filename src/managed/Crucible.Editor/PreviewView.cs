@@ -116,7 +116,7 @@ public sealed class PreviewView : UIElement, IDisposable
     /// <summary>The default rig's fill: an ambient light, sky and ground. Change or destroy it.</summary>
     public Entity FillLight { get; private set; }
 
-    /// <summary>Whether the floor's grid is drawn, as the Viewport's is.</summary>
+    /// <summary>Whether the floor's grid is drawn, as the Viewport's is; in 2D, an upright one.</summary>
     public bool ShowsGrid { get; set; }
 
     /// <summary>

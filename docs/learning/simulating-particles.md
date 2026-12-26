@@ -50,6 +50,13 @@ can't be squeezed into one place. The turbulence here is a field with that
 property: how fast x changes depends only on y and z, and so on around. What
 flows into any small box then equals what flows out.
 
+In 2D there's no y and z to choose from: if how fast x changes depended on y
+alone, and y on x, the swirls would line up in a grid. So four waves run
+through the plane at different angles and sizes, and each pushes particles
+only sideways to the way it runs, as a wave in a shaken rope does. A sideways
+push can't bunch anything up along the wave, so none of the four gathers
+particles, and neither does their sum.
+
 ## Arrays of what
 
 The usual advice is an array for each field, so that a loop reads only what

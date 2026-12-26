@@ -14,6 +14,9 @@
 #include <crucible/Memory.h>
 #include <crucible/ParticleBatches.h>
 #include <crucible/Profiler.h>
+#include <crucible/Sprite.h>
+#include <crucible/SpriteRuns.h>
+#include <crucible/TextureFile.h>
 #include <crucible/Transform.h>
 #include <crucible/Wind.h>
 #include <crucible/WorldTime.h>
@@ -67,6 +70,9 @@ struct Playing
     ecs::Entity entity{};              // whose place it follows; none for a call's
     Matrix4x4 from{};
     Matrix4x4 to{};
+    bool flat = false; // played as a 2D effect
+    uint32_t sortingLayer = 0;
+    int32_t orderInLayer = 0;
     uint64_t seed = 0;
     double time = 0;
     bool placed = false; // `from` is a place it has been
@@ -87,7 +93,9 @@ struct EntityEffect
 struct WorldEffects
 {
     const ecs::World* world;
-    HashMap<uint64_t, EntityEffect> entities{memoryTag};
+    // By entity: those with a ParticleEffect, and those with a ParticleEffect2D.
+    HashMap<uint64_t, EntityEffect> entities[2]{HashMap<uint64_t, EntityEffect>(memoryTag),
+                                                HashMap<uint64_t, EntityEffect>(memoryTag)};
     uint64_t steps = 0;
     Vector3 forward{};      // the last view's
     bool edited = false;    // stepEditedEffects()'s
@@ -114,7 +122,9 @@ struct State
     Vector<jobs::Job> jobs{memoryTag};
     uint64_t loads = 0;
     uint64_t seeds = 0;
-    double passed = 0; // since the last step, in seconds
+    double passed = 0;                          // since the last step, in seconds
+    render::TextureHandle white{};              // what a 2D emitter without a texture shows
+    Vector<const Playing*> gathered{memoryTag}; // 2D's, in the order they were played
     ParticleStats stats{};
 };
 
@@ -165,6 +175,21 @@ void releaseMaterials(Effect& effect)
     effect.materials.clear();
 }
 
+// Each emitter's; a 2D one's may be none, and is found by its ID as it's drawn.
+void acquireMaterials(const EffectData& data, Vector<render::MaterialHandle>& into)
+{
+    for (const EmitterInfo& emitter : data.emitters)
+    {
+        if (!data.flat.empty() && isZero(emitter.material))
+        {
+            into.pushBack({});
+            continue;
+        }
+        const Result<render::MaterialHandle> material = render::acquireMaterial(emitter.material);
+        into.pushBack(material ? material.value() : render::MaterialHandle{});
+    }
+}
+
 // The effect, a load of it started now if need be; it may still be loading.
 Effect& effectOf(const assets::AssetId& id)
 {
@@ -206,11 +231,7 @@ Effect& effectOf(const assets::AssetId& id)
                     into.data = static_cast<EffectData&&>(self->data);
                     if (self->good)
                     {
-                        for (const EmitterInfo& emitter : into.data.emitters)
-                        {
-                            const Result<render::MaterialHandle> material = render::acquireMaterial(emitter.material);
-                            into.materials.pushBack(material ? material.value() : render::MaterialHandle{});
-                        }
+                        acquireMaterials(into.data, into.materials);
                     }
                     else
                     {
@@ -263,6 +284,9 @@ Playing& start(const assets::AssetId& effect, const ecs::World* world, const Mat
     playing->world = world;
     playing->entity = {};
     playing->from = playing->to = place;
+    playing->flat = false;
+    playing->sortingLayer = 0;
+    playing->orderInLayer = 0;
     playing->seed = seed != 0 ? seed : (++state.seeds << 32 | 0x5eed);
     playing->time = 0;
     playing->placed = playing->stopped = playing->ended = false;
@@ -330,7 +354,10 @@ void clearWorld(const ecs::World& world)
             free(*playing);
         }
     }
-    worldOf(world).entities.clear();
+    for (auto& entities : worldOf(world).entities)
+    {
+        entities.clear();
+    }
 }
 
 // A world as its game sees it: what the editor played in it before is gone.
@@ -350,36 +377,56 @@ WorldEffects& gameWorld(const ecs::World& world)
 // The step
 // ---------------------------------------------------------------------------
 
+// An entity's effect, 2D or 3D.
 struct Seen
 {
     ecs::Entity entity;
-    ParticleEffect effect;
+    ParticleEffect2D effect; // a 3D one's layer and order are 0
+    bool flat;
     Matrix4x4 matrix;
 };
+
+ParticleEffect2D seenAs(const ParticleEffect& effect)
+{
+    return {.effect = effect.effect, .playOnStart = effect.playOnStart, .sortingLayer = 0, .orderInLayer = 0};
+}
+
+ParticleEffect2D seenAs(const ParticleEffect2D& effect)
+{
+    return effect;
+}
 
 // Places are worked out here, not read from WorldTransform: in the editor's
 // Play this runs before that's brought up to date, and an entity just made
 // has none yet.
-void findEffects(ecs::World& world, Vector<Seen>& found)
+template <class Component>
+void findEffectsOf(ecs::World& world, Vector<Seen>& found)
 {
-    if (ecs::componentIdOf<ParticleEffect> == ecs::invalidComponent)
+    if (ecs::componentIdOf<Component> == ecs::invalidComponent)
     {
         return;
     }
-    const ecs::ComponentId required[] = {ecs::componentIdOf<ParticleEffect>};
+    const ecs::ComponentId required[] = {ecs::componentIdOf<Component>};
     ecs::Query* query = ecs::createQuery(world, {.required = required});
     ecs::forEachChunk(
         *query,
         [](const ecs::ChunkView& view, void* data) {
-            const std::span<const ParticleEffect> effects = ecs::readColumn<ParticleEffect>(view);
+            const std::span<const Component> effects = ecs::readColumn<Component>(view);
             const ecs::Entity* entities = ecs::entitiesOf(view);
             for (size_t i = 0; i < effects.size(); ++i)
             {
-                static_cast<Vector<Seen>*>(data)->pushBack({entities[i], effects[i], {}});
+                static_cast<Vector<Seen>*>(data)->pushBack(
+                    {entities[i], seenAs(effects[i]), std::is_same_v<Component, ParticleEffect2D>, {}});
             }
         },
         &found);
     ecs::destroyQuery(query);
+}
+
+void findEffects(ecs::World& world, Vector<Seen>& found)
+{
+    findEffectsOf<ParticleEffect>(world, found);
+    findEffectsOf<ParticleEffect2D>(world, found);
     for (Seen& one : found)
     {
         one.matrix = scenes::computeWorldTransform(world, one.entity);
@@ -390,17 +437,42 @@ void findEffects(ecs::World& world, Vector<Seen>& found)
 void forgetUnseen(WorldEffects& here, bool clear)
 {
     Vector<uint64_t> gone(memoryTag);
-    for (const auto& entry : here.entities)
+    for (auto& entities : here.entities)
     {
-        if (entry.value.seen != here.steps)
+        gone.clear();
+        for (const auto& entry : entities)
         {
-            stop(entry.value.playing, clear);
-            gone.pushBack(entry.key);
+            if (entry.value.seen != here.steps)
+            {
+                stop(entry.value.playing, clear);
+                gone.pushBack(entry.key);
+            }
+        }
+        for (const uint64_t key : gone)
+        {
+            entities.erase(key);
         }
     }
-    for (const uint64_t key : gone)
+}
+
+// An entity's effect from its start, where it is.
+PlayingEffect startEntity(ecs::World& world, const Seen& one)
+{
+    Playing& playing = start(one.effect.effect, &world, one.matrix, 0);
+    playing.entity = one.entity;
+    playing.flat = one.flat;
+    playing.sortingLayer = one.effect.sortingLayer;
+    playing.orderInLayer = one.effect.orderInLayer;
+    return handleOf(playing);
+}
+
+// Where it's sorted is the component's to change as it plays.
+void sortAs(PlayingEffect effect, const Seen& one)
+{
+    if (Playing* playing = find(effect))
     {
-        here.entities.erase(key);
+        playing->sortingLayer = one.effect.sortingLayer;
+        playing->orderInLayer = one.effect.orderInLayer;
     }
 }
 
@@ -410,12 +482,13 @@ void stepEntities(ecs::World& world, WorldEffects& here)
     findEffects(world, found);
     for (const Seen& one : found)
     {
-        EntityEffect* known = here.entities.find(one.entity.value);
+        auto& entities = here.entities[one.flat ? 1 : 0];
+        EntityEffect* known = entities.find(one.entity.value);
         bool begin = false;
         if (known == nullptr)
         {
-            here.entities.insertOrAssign(one.entity.value, {one.effect.effect, {}, 0});
-            known = here.entities.find(one.entity.value);
+            entities.insertOrAssign(one.entity.value, {one.effect.effect, {}, 0});
+            known = entities.find(one.entity.value);
             begin = one.effect.playOnStart;
         }
         else if (!(known->effect == one.effect.effect))
@@ -429,10 +502,9 @@ void stepEntities(ecs::World& world, WorldEffects& here)
         known->seen = here.steps;
         if (begin && !isZero(one.effect.effect))
         {
-            Playing& playing = start(one.effect.effect, &world, one.matrix, 0);
-            playing.entity = one.entity;
-            known->playing = handleOf(playing);
+            known->playing = startEntity(world, one);
         }
+        sortAs(known->playing, one);
     }
     forgetUnseen(here, false); // their particles finish without them
 }
@@ -450,11 +522,12 @@ void stepEditedEntities(ecs::World& world, WorldEffects& here, std::span<const e
         {
             continue;
         }
-        EntityEffect* known = here.entities.find(one.entity.value);
+        auto& entities = here.entities[one.flat ? 1 : 0];
+        EntityEffect* known = entities.find(one.entity.value);
         if (known == nullptr)
         {
-            here.entities.insertOrAssign(one.entity.value, {one.effect.effect, {}, 0, rest});
-            known = here.entities.find(one.entity.value);
+            entities.insertOrAssign(one.entity.value, {one.effect.effect, {}, 0, rest});
+            known = entities.find(one.entity.value);
         }
         else if (!(known->effect == one.effect.effect))
         {
@@ -465,21 +538,95 @@ void stepEditedEntities(ecs::World& world, WorldEffects& here, std::span<const e
         known->seen = here.steps;
         if (find(known->playing) != nullptr)
         {
+            sortAs(known->playing, one);
             continue;
         }
         known->idle += seconds;
         if (known->idle >= rest)
         {
-            Playing& playing = start(one.effect.effect, &world, one.matrix, 0);
-            playing.entity = one.entity;
-            known->playing = handleOf(playing);
+            known->playing = startEntity(world, one);
             known->idle = 0;
         }
     }
     forgetUnseen(here, true);
 }
 
-void addWork(Playing& playing, const Effect& effect, const EmitterStep& common)
+// A white pixel, made the first time a 2D emitter has no texture of its own.
+uint32_t whiteDescriptor()
+{
+    if (state.white.generation == 0)
+    {
+        const assets::TextureInfo info{
+            .format = assets::TextureFormat::Rgba8, .width = 1, .height = 1, .mipCount = 1, .srgb = 1};
+        const uint8_t pixel[] = {255, 255, 255, 255};
+        binary::Writer* writer = binary::createWriter(assets::textureFileKind, assets::textureFileVersion);
+        Vector<std::byte> file(memoryTag);
+        const bool made = binary::addSection(*writer, binary::tag("INFO"), 1,
+                                             std::span(reinterpret_cast<const uint8_t*>(&info), sizeof(info)), 16) &&
+                          binary::addSection(*writer, assets::textureMipTag(0), 1, pixel, 16) &&
+                          binary::writeToMemory(*writer, binary::Compression::None, file);
+        binary::destroyWriter(writer);
+        const Result<render::TextureHandle> loaded =
+            made ? render::loadTexture(std::span(reinterpret_cast<const uint8_t*>(file.data()), file.size()))
+                 : Result<render::TextureHandle>(Status::InvalidData);
+        state.white = loaded ? loaded.value() : render::TextureHandle{};
+    }
+    return render::textureDescriptor(state.white);
+}
+
+// The size of one frame of a 2D emitter's picture, in meters; zero until its
+// texture has loaded.
+Vector2 pictureOf(const EmitterInfo& info, const Emitter2DInfo& flat, float artPixel)
+{
+    if (isZero(flat.texture))
+    {
+        return {artPixel, artPixel};
+    }
+    const render2d::SpriteTexture texture = render2d::spriteTexture(flat.texture);
+    if (!texture.ready || !(texture.pixelsPerUnit > 0))
+    {
+        return {};
+    }
+    return {static_cast<float>(texture.width) / (static_cast<float>(info.columns) * texture.pixelsPerUnit),
+            static_cast<float>(texture.height) / (static_cast<float>(info.rows) * texture.pixelsPerUnit)};
+}
+
+// One pixel of the world's art, in meters: its pixel camera's (the one the
+// Sprites step draws with), or as sprites are by default.
+float artPixelOf(ecs::World& world)
+{
+    struct Found
+    {
+        uint32_t entity = UINT32_MAX;
+        float pixelsPerUnit = assets::defaultPixelsPerUnit;
+    } found;
+    if (ecs::componentIdOf<render2d::PixelCamera> == ecs::invalidComponent)
+    {
+        return 1 / found.pixelsPerUnit;
+    }
+    const ecs::ComponentId required[] = {ecs::componentIdOf<render2d::PixelCamera>};
+    ecs::Query* query = ecs::createQuery(world, {.required = required});
+    ecs::forEachChunk(
+        *query,
+        [](const ecs::ChunkView& view, void* data) {
+            auto& found = *static_cast<Found*>(data);
+            const std::span<const render2d::PixelCamera> cameras = ecs::readColumn<render2d::PixelCamera>(view);
+            const ecs::Entity* entities = ecs::entitiesOf(view);
+            for (size_t i = 0; i < cameras.size(); ++i)
+            {
+                if (ecs::indexOf(entities[i]) < found.entity && cameras[i].width > 0 && cameras[i].height > 0 &&
+                    cameras[i].pixelsPerUnit > 0)
+                {
+                    found = {ecs::indexOf(entities[i]), cameras[i].pixelsPerUnit};
+                }
+            }
+        },
+        &found);
+    ecs::destroyQuery(query);
+    return 1 / found.pixelsPerUnit;
+}
+
+void addWork(Playing& playing, const Effect& effect, const EmitterStep& common, float artPixel)
 {
     playing.emitters.resize(effect.data.emitters.size());
     playing.ended = true;
@@ -490,6 +637,11 @@ void addWork(Playing& playing, const Effect& effect, const EmitterStep& common)
         step.info = &info;
         step.bursts = effect.data.burstsOf(i);
         step.life = effect.data.lifeOf(i);
+        if (playing.flat)
+        {
+            step.flat = &effect.data.flat[i];
+            step.picture = pictureOf(info, *step.flat, artPixel);
+        }
         step.from = playing.from;
         step.to = playing.to;
         step.time = playing.time;
@@ -512,6 +664,7 @@ void stepPlaying(ecs::World& world, WorldEffects& here, float seconds)
     common.seconds = seconds;
     common.wind = render::blowingWind(world);
     common.forward = here.forward;
+    float artPixel = 0; // looked for once a 2D effect plays
     state.work.clear();
     for (Playing* playing : state.playing)
     {
@@ -541,6 +694,18 @@ void stepPlaying(ecs::World& world, WorldEffects& here, float seconds)
         {
             continue; // it begins once it's here
         }
+        if (playing->flat == effect.data.flat.empty() && !effect.data.emitters.empty())
+        {
+            log::warning(playing->flat ? "a 3D particle effect was played as a 2D one: use Effects.Play"
+                                       : "a 2D particle effect was played as a 3D one: use Effects.Play2D");
+            free(*playing);
+            --state.stats.effects;
+            continue;
+        }
+        if (playing->flat && artPixel == 0)
+        {
+            artPixel = artPixelOf(world);
+        }
         if (playing->entity.value != 0 && ecs::isAlive(world, playing->entity))
         {
             playing->to = scenes::computeWorldTransform(world, playing->entity);
@@ -554,7 +719,7 @@ void stepPlaying(ecs::World& world, WorldEffects& here, float seconds)
             playing->from = playing->to;
             playing->placed = true;
         }
-        addWork(*playing, effect, common);
+        addWork(*playing, effect, common, artPixel);
     }
 
     here.teleports = scenes::teleportCount(world);
@@ -586,7 +751,7 @@ void stepPlaying(ecs::World& world, WorldEffects& here, float seconds)
 void gatherParticles(render::ParticleBatchGather& gather, void*)
 {
     finishStep();
-    state.stats.batches = 0;
+    state.stats.batches = 0; // the sprites' gather comes after this one
     WorldEffects* here = nullptr;
     for (WorldEffects* one : state.worlds)
     {
@@ -599,7 +764,7 @@ void gatherParticles(render::ParticleBatchGather& gather, void*)
     here->forward = gather.forward;
     for (Playing* playing : state.playing)
     {
-        if (playing->generation == 0 || playing->world != gather.world || playing->emitters.empty())
+        if (playing->generation == 0 || playing->world != gather.world || playing->flat || playing->emitters.empty())
         {
             continue;
         }
@@ -636,6 +801,66 @@ void gatherParticles(render::ParticleBatchGather& gather, void*)
     }
 }
 
+// 2D's, among the sprites.
+void gatherSprites(render2d::SpriteGather& gather, void*)
+{
+    state.gathered.clear();
+    for (const Playing* playing : state.playing)
+    {
+        if (playing->generation != 0 && playing->world == gather.world && playing->flat && !playing->emitters.empty())
+        {
+            state.gathered.pushBack(playing);
+        }
+    }
+    if (state.gathered.empty())
+    {
+        return;
+    }
+    finishStep();
+    // Those played by call sort after every entity, the later the further.
+    std::sort(state.gathered.begin(), state.gathered.end(),
+              [](const Playing* a, const Playing* b) { return a->generation < b->generation; });
+    for (const Playing* playing : state.gathered)
+    {
+        const Effect** found = const_cast<const Effect**>(state.effects.find(playing->effect));
+        if (found == nullptr || !(*found)->good || (*found)->data.flat.size() != playing->emitters.size())
+        {
+            continue;
+        }
+        const EffectData& data = (*found)->data;
+        // The first in the list is in front, so it's added last.
+        for (size_t i = playing->emitters.size(); i-- > 0;)
+        {
+            Emitter& emitter = const_cast<Emitter&>(playing->emitters[i]);
+            const Emitter2DInfo& info = data.flat[i];
+            if (emitter.count() == 0)
+            {
+                continue;
+            }
+            const uint32_t texture =
+                isZero(info.texture) ? whiteDescriptor() : render2d::spriteTexture(info.texture).descriptor;
+            if (texture == 0)
+            {
+                continue;
+            }
+            emitter.showing(texture);
+            render2d::SpriteInstance placing{};
+            placing.lit = render2d::isLit(playing->sortingLayer, info.unlit != 0) ? 1 : 0;
+            render2d::addSpriteRun(gather,
+                                   {.sortingLayer = playing->sortingLayer,
+                                    .orderInLayer = playing->orderInLayer,
+                                    .height = playing->to.rows[3].y,
+                                    .entity = playing->entity.value != 0 ? ecs::indexOf(playing->entity) : UINT32_MAX,
+                                    .placing = placing,
+                                    .instances = emitter.sprites().data(),
+                                    .count = static_cast<uint32_t>(emitter.sprites().size()),
+                                    .material = data.emitters[i].material,
+                                    .ownPlacing = true});
+            ++state.stats.batches;
+        }
+    }
+}
+
 // `renderer`: it's still there to hand materials back to.
 void forgetAll(bool renderer)
 {
@@ -660,6 +885,11 @@ void forgetAll(bool renderer)
         destroy(memoryTag, entry.value);
     }
     state.effects.clear();
+    if (renderer && state.white.generation != 0)
+    {
+        render::unloadTexture(state.white);
+    }
+    state.white = {};
     state.game = nullptr;
     state.stats = {};
 }
@@ -717,11 +947,16 @@ uint32_t startParticleLoads(ecs::World& world)
                 loading |= material.generation != 0 && !render::isMaterialReady(material);
             }
         }
+        for (const Emitter2DInfo& emitter : effect.data.flat)
+        {
+            loading |= !isZero(emitter.texture) && render2d::spriteTexture(emitter.texture).loading;
+        }
         waiting += loading ? 1 : 0;
     }
     return waiting;
 }
 
+constexpr render2d::SpriteRunSource sprites{.gather = gatherSprites, .release = nullptr, .user = nullptr};
 constexpr render::ParticleBatchSource source{.gather = gatherParticles, .release = releaseAll, .user = nullptr};
 
 } // namespace
@@ -769,11 +1004,32 @@ PlayingEffect playEffect(assets::AssetId effect, Vector3 position, Quaternion ro
     return handleOf(start(effect, nullptr, Matrix4x4::rotation(rotation) * Matrix4x4::translation(position), seed));
 }
 
-void moveEffect(PlayingEffect effect, Vector3 position, Quaternion rotation)
+PlayingEffect playEffect2D(assets::AssetId effect, Vector2 position, uint32_t sortingLayer, int32_t orderInLayer,
+                           float rotation, uint32_t seed)
+{
+    if (isZero(effect))
+    {
+        return {};
+    }
+    finishStep();
+    const Quaternion turned{0, 0, std::sin(rotation * 0.5f), std::cos(rotation * 0.5f)};
+    Playing& playing =
+        start(effect, nullptr, Matrix4x4::rotation(turned) * Matrix4x4::translation({position.x, position.y, 0}), seed);
+    playing.flat = true;
+    playing.sortingLayer = sortingLayer;
+    playing.orderInLayer = orderInLayer;
+    return handleOf(playing);
+}
+
+void moveEffect(PlayingEffect effect, Vector3 position, Quaternion rotation, bool turns)
 {
     if (Playing* playing = find(effect)) // the jobs have copies of its place
     {
-        playing->to = Matrix4x4::rotation(rotation) * Matrix4x4::translation(position);
+        if (turns)
+        {
+            playing->to = Matrix4x4::rotation(rotation);
+        }
+        playing->to.rows[3] = {position.x, position.y, position.z, 1};
     }
 }
 
@@ -794,49 +1050,88 @@ bool isEffectPlaying(PlayingEffect effect)
     return (!playing->ended && !playing->stopped) || alive(*playing) > 0;
 }
 
+namespace {
+
+// What an entity plays: `flat` for its ParticleEffect2D.
+bool effectOn(ecs::World& world, ecs::Entity entity, bool flat, Seen& seen)
+{
+    if (!ecs::isAlive(world, entity))
+    {
+        return false;
+    }
+    seen = {entity, {}, flat, {}};
+    if (flat)
+    {
+        const ParticleEffect2D* effect = ecs::componentIdOf<ParticleEffect2D> != ecs::invalidComponent
+                                             ? ecs::read<ParticleEffect2D>(world, entity)
+                                             : nullptr;
+        seen.effect = effect != nullptr ? *effect : ParticleEffect2D{};
+        return effect != nullptr;
+    }
+    const ParticleEffect* effect = ecs::read<ParticleEffect>(world, entity);
+    seen.effect = effect != nullptr ? seenAs(*effect) : ParticleEffect2D{};
+    return effect != nullptr;
+}
+
+} // namespace
+
 void playEntityEffect(ecs::World& world, ecs::Entity entity)
 {
-    const ParticleEffect* effect = ecs::isAlive(world, entity) ? ecs::read<ParticleEffect>(world, entity) : nullptr;
-    if (effect == nullptr)
-    {
-        return;
-    }
     finishStep();
-    WorldEffects& here = gameWorld(world);
-    if (const EntityEffect* known = here.entities.find(entity.value))
+    for (const bool flat : {false, true})
     {
-        stop(known->playing, false);
+        Seen seen{};
+        if (!effectOn(world, entity, flat, seen))
+        {
+            continue;
+        }
+        WorldEffects& here = gameWorld(world);
+        auto& entities = here.entities[flat ? 1 : 0];
+        if (const EntityEffect* known = entities.find(entity.value))
+        {
+            stop(known->playing, false);
+        }
+        EntityEffect now{seen.effect.effect, {}, here.steps};
+        if (!isZero(seen.effect.effect))
+        {
+            seen.matrix = scenes::computeWorldTransform(world, entity);
+            now.playing = startEntity(world, seen);
+        }
+        entities.insertOrAssign(entity.value, now);
     }
-    EntityEffect now{effect->effect, {}, here.steps};
-    if (!isZero(effect->effect))
-    {
-        Playing& playing = start(effect->effect, &world, scenes::computeWorldTransform(world, entity), 0);
-        playing.entity = entity;
-        now.playing = handleOf(playing);
-    }
-    here.entities.insertOrAssign(entity.value, now);
 }
 
 void stopEntityEffect(ecs::World& world, ecs::Entity entity, bool clear)
 {
     finishStep();
     WorldEffects& here = gameWorld(world);
-    if (const EntityEffect* known = here.entities.find(entity.value))
+    for (const bool flat : {false, true})
     {
-        stop(known->playing, clear);
-        return;
-    }
-    // Before it was ever seen: its start is past.
-    if (const ParticleEffect* effect = ecs::isAlive(world, entity) ? ecs::read<ParticleEffect>(world, entity) : nullptr)
-    {
-        here.entities.insertOrAssign(entity.value, {effect->effect, {}, here.steps});
+        auto& entities = here.entities[flat ? 1 : 0];
+        Seen seen{};
+        if (const EntityEffect* known = entities.find(entity.value))
+        {
+            stop(known->playing, clear);
+        }
+        // Before it was ever seen: its start is past.
+        else if (effectOn(world, entity, flat, seen))
+        {
+            entities.insertOrAssign(entity.value, {seen.effect.effect, {}, here.steps});
+        }
     }
 }
 
 bool isEntityEffectPlaying(ecs::World& world, ecs::Entity entity)
 {
-    const EntityEffect* known = gameWorld(world).entities.find(entity.value);
-    return known != nullptr && isEffectPlaying(known->playing);
+    for (const auto& entities : gameWorld(world).entities)
+    {
+        const EntityEffect* known = entities.find(entity.value);
+        if (known != nullptr && isEffectPlaying(known->playing))
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool reloadParticles(assets::AssetId id)
@@ -916,7 +1211,7 @@ void restartEditedEffects(ecs::World& world)
 }
 
 bool changeParticles(assets::AssetId id, std::span<const EmitterInfo> emitters, std::span<const EmitterBurst> bursts,
-                     std::span<const LifeRow> life)
+                     std::span<const LifeRow> life, std::span<const Emitter2DInfo> flat)
 {
     EffectData data;
     auto copy = [](const auto& from, auto& to) {
@@ -929,6 +1224,7 @@ bool changeParticles(assets::AssetId id, std::span<const EmitterInfo> emitters, 
     copy(emitters, data.emitters);
     copy(bursts, data.bursts);
     copy(life, data.life);
+    copy(flat, data.flat);
     if (isZero(id) || !data.isSound())
     {
         return false;
@@ -937,11 +1233,7 @@ bool changeParticles(assets::AssetId id, std::span<const EmitterInfo> emitters, 
     Effect& effect = effectOf(id);
     effect.load = ++state.loads; // what's still loading is older
     Vector<render::MaterialHandle> materials(memoryTag);
-    for (const EmitterInfo& emitter : data.emitters)
-    {
-        const Result<render::MaterialHandle> material = render::acquireMaterial(emitter.material);
-        materials.pushBack(material ? material.value() : render::MaterialHandle{});
-    }
+    acquireMaterials(data, materials);
     for (Playing* playing : state.playing)
     {
         if (playing->generation == 0 || !(playing->effect == id) || playing->emitters.empty())
@@ -1001,6 +1293,18 @@ EffectCost effectCost(ecs::World& world, ecs::Entity entity, Vector3 camera, Qua
             low = min(low, emitter.boundsMin);
             high = max(high, emitter.boundsMax);
             cost.particles += static_cast<uint32_t>(emitter.count());
+            for (const render2d::SpriteInstance& sprite : emitter.sprites())
+            {
+                const Vector3 from = sprite.origin - camera;
+                const float depth = dot(from, forward);
+                const float area = (sprite.localMax.x - sprite.localMin.x) * (sprite.localMax.y - sprite.localMin.y);
+                if (depth >= 0.05f)
+                {
+                    const float reach = 0.5f * std::sqrt(area) / depth;
+                    covered += static_cast<double>(within(dot(from, right) / (depth * slopes.x), reach / slopes.x) *
+                                                   within(dot(from, up) / (depth * slopes.y), reach / slopes.y));
+                }
+            }
             const auto facing = static_cast<render::ParticleFacing>((*effect)->data.emitters[i].facing);
             for (const render::ParticleQuad& quad : emitter.quads())
             {
@@ -1044,6 +1348,7 @@ EffectCost effectCost(ecs::World& world, ecs::Entity entity, Vector3 camera, Qua
 void startParticles()
 {
     ecs::registerComponent<ParticleEffect>("Crucible.Particles.ParticleEffect");
+    ecs::registerComponent<ParticleEffect2D>("Crucible.Particles.ParticleEffect2D");
     const std::string_view after[] = {afterTransforms};
     loop::registerSystem({.name = stepSystemName,
                           .phase = "RenderPrepare",
@@ -1054,6 +1359,7 @@ void startParticles()
     loop::registerSystem(
         {.name = timeSystemName, .phase = "LateUpdate", .function = passParticleTime, .gameplay = true});
     render::addParticleBatchSource(source);
+    render2d::addSpriteRunSource(sprites);
     assets::registerLoadStarter(startParticleLoads);
     ecs::addWorldReleased(worldReleased);
     startRibbons();
@@ -1064,6 +1370,7 @@ void stopParticles()
     stopRibbons();
     ecs::removeWorldReleased(worldReleased);
     render::removeParticleBatchSource(source);
+    render2d::removeSpriteRunSource(sprites);
     loop::unregisterSystem(stepSystemName);
     loop::unregisterSystem(timeSystemName);
     forgetAll(true);

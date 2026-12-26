@@ -26,7 +26,7 @@ public sealed partial class ParticlesImporter
 
     private static JsonObject Json(EmitterData one)
     {
-        EmitterData plain = new();
+        EmitterData plain = EmitterData.Plain(one.Is2D);
         JsonObject emitter = new() { ["Name"] = one.Name };
         Put(emitter, "Space", one.Space, plain.Space, value => value.ToString());
         Put(emitter, "MaxParticles", one.MaxParticles, plain.MaxParticles, value => value);
@@ -43,11 +43,18 @@ public sealed partial class ParticlesImporter
         Group(emitter, "Emission", emission);
 
         JsonObject shape = [];
-        Put(shape, "Kind", one.Shape, plain.Shape, value => value.ToString());
+        if (one.Is2D)
+        {
+            Put(shape, "Kind", one.Shape2D, plain.Shape2D, value => value.ToString());
+        }
+        else
+        {
+            Put(shape, "Kind", one.Shape, plain.Shape, value => value.ToString());
+        }
         Put(shape, "Radius", one.Radius, plain.Radius, value => value);
         Put(shape, "Angle", one.Angle, plain.Angle, value => value);
-        Put(shape, "Size", one.BoxSize, plain.BoxSize, Three);
-        Put(shape, "SurfaceOnly", one.SurfaceOnly, plain.SurfaceOnly, value => value);
+        Put(shape, "Size", one.BoxSize, plain.BoxSize, one.Is2D ? value => new JsonArray(value.X, value.Y) : Three);
+        Put(shape, one.Is2D ? "EdgeOnly" : "SurfaceOnly", one.SurfaceOnly, plain.SurfaceOnly, value => value);
         Group(emitter, "Shape", shape);
 
         JsonObject start = [];
@@ -67,6 +74,10 @@ public sealed partial class ParticlesImporter
         Put(over, "Opacity", one.OpacityOverLife, default, Points);
         Put(over, "Color", one.ColorOverLife, default,
             value => new JsonArray([.. value.Stops.ToArray().Select(stop => new JsonArray(stop.Time, Three(stop.Color)))]));
+        if (one.Is2D)
+        {
+            Put(over, "MaterialData", one.MaterialDataOverLife, plain.MaterialDataOverLife, Points);
+        }
         Group(emitter, "OverLife", over);
 
         JsonObject forces = [];
@@ -79,9 +90,19 @@ public sealed partial class ParticlesImporter
 
         JsonObject look = [];
         Put(look, "Material", one.Material, AssetId.None, value => value.ToString());
-        Put(look, "Facing", one.Facing, plain.Facing, value => value.ToString());
+        if (one.Is2D)
+        {
+            Put(look, "Texture", one.Texture, AssetId.None, value => value.ToString());
+            Put(look, "Facing", one.Facing2D, plain.Facing2D, value => value.ToString());
+            Put(look, "InFront", one.InFront, plain.InFront, value => value.ToString());
+            Put(look, "Unlit", one.Unlit, plain.Unlit, value => value);
+        }
+        else
+        {
+            Put(look, "Facing", one.Facing, plain.Facing, value => value.ToString());
+            Put(look, "Sorted", one.Sorted, plain.Sorted, value => value);
+        }
         Put(look, "Stretch", one.Stretch, plain.Stretch, value => value);
-        Put(look, "Sorted", one.Sorted, plain.Sorted, value => value);
         Put(look, "Columns", one.Columns, plain.Columns, value => value);
         Put(look, "Rows", one.Rows, plain.Rows, value => value);
         Put(look, "FrameRate", one.FrameRate, plain.FrameRate, value => value);

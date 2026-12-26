@@ -14,6 +14,7 @@ add_executable(crucible_native_tests
     MeshBatchTests.cpp
     MovingMaterialTests.cpp
     ParticleBatchTests.cpp
+    Particles2DTests.cpp
     ParticlesPluginTests.cpp
     ParticleMaterialTests.cpp
     EditorStepsTests.cpp

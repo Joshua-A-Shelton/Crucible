@@ -26,6 +26,16 @@ public enum EmitterFacing
     Flat,
 }
 
+/// <summary>Which way 2D particles face, numbered as <see cref="EmitterFacing"/>.</summary>
+public enum EmitterFacing2D
+{
+    /// <summary>As the picture is, standing as the effect does.</summary>
+    Camera,
+
+    /// <summary>Along the way they move.</summary>
+    Along,
+}
+
 /// <summary>A value, or a range each particle takes its own from.</summary>
 public readonly record struct ValueRange(float From, float To)
 {
@@ -38,6 +48,15 @@ public readonly record struct EmitterBurstData(float Time, int Count);
 /// <summary>One emitter, as its file holds it; <see cref="ParticlesImporter"/> says what each setting is.</summary>
 public sealed class EmitterData
 {
+    /// <summary>What a 2D emitter's material gets until it's changed: 0 at birth, 1 at the end.</summary>
+    public static readonly Curve Rising = new([new(0, 0), new(1, 1)]);
+
+    /// <summary>One with every setting as it is when a file leaves it out.</summary>
+    public static EmitterData Plain(bool is2D) => is2D ? new() { Is2D = true, Size = 1 } : new();
+
+    /// <summary>A 2D effect's (<c>.crparticles2d</c>): some settings are only 2D's, and some only 3D's.</summary>
+    public bool Is2D { get; init; }
+
     public string Name = "Emitter 1";
     public EmitterSpace Space = EmitterSpace.World;
     public int MaxParticles = 1000;
@@ -89,14 +108,26 @@ public sealed class EmitterData
     public float FrameRate;
     public bool RandomFrame;
 
+    // Only 2D's. Radius, Angle, SurfaceOnly (its Edge Only), and the X and Y
+    // of BoxSize (its Rectangle Size) are both's; Size is times the picture's.
+    public EmitterShape2D Shape2D = EmitterShape2D.Fan;
+    public EmitterFacing2D Facing2D = EmitterFacing2D.Camera;
+    public AssetId Texture;
+    public EmitterInFront InFront = EmitterInFront.Newest;
+    public bool Unlit;
+    public Curve MaterialDataOverLife = Rising;
+
+    /// <summary>The same one through copies, edits, and undos; not in the file.</summary>
+    internal object Identity = new();
+
     /// <summary>Hidden in its tab's preview; not in the file.</summary>
     internal bool Hidden;
 
     internal EmitterData Clone() => (EmitterData)MemberwiseClone(); // its list and curves never change
 }
 
-/// <summary>Emitters as the runtime has them (ParticlesFile.h).</summary>
-internal sealed record EffectTables(EmitterInfo[] Emitters, EmitterBurst[] Bursts, LifeRow[] Life, byte[] Names);
+/// <summary>Emitters as the runtime has them (ParticlesFile.h); <c>Flat</c> is empty for a 3D effect.</summary>
+internal sealed record EffectTables(EmitterInfo[] Emitters, EmitterBurst[] Bursts, LifeRow[] Life, byte[] Names, Emitter2DInfo[] Flat);
 
 /// <summary>
 /// Imports an effect (ADR 0185): an authored <c>.crparticles</c> (JSON with
@@ -187,24 +218,33 @@ public sealed partial class ParticlesImporter : Importer<ParticlesImportSettings
 
     public override string OutputExtension => ImportedExtension;
 
-    public override void Import(ImportContext context, ParticlesImportSettings settings)
+    public override void Import(ImportContext context, ParticlesImportSettings settings) =>
+        Write(context, Read(context.ReadSource()), Kind, KindVersion);
+
+    /// <summary>The imported file, of a 2D effect or a 3D one.</summary>
+    internal static void Write(ImportContext context, List<EmitterData> read, uint kind, uint version)
     {
-        List<EmitterData> read = Read(context.ReadSource());
         foreach (EmitterData emitter in read)
         {
             context.Reference(emitter.Material);
+            context.Reference(emitter.Texture);
         }
         EffectTables effect = Pack(read);
-        ImportedFileWriter output = context.CreateOutput(Kind, KindVersion);
+        ImportedFileWriter output = context.CreateOutput(kind, version);
         output.Add(Tag.Of("EMIT"), 1, MemoryMarshal.AsBytes(effect.Emitters.AsSpan()));
         output.Add(Tag.Of("BRST"), 1, MemoryMarshal.AsBytes(effect.Bursts.AsSpan()));
         output.Add(Tag.Of("LIFE"), 1, MemoryMarshal.AsBytes(effect.Life.AsSpan()));
         output.Add(Tag.Of("NAME"), 1, effect.Names);
+        if (kind == Particles2DImporter.Kind)
+        {
+            output.Add(Tag.Of("EM2D"), 1, MemoryMarshal.AsBytes(effect.Flat.AsSpan()));
+        }
     }
 
     /// <summary>What an import writes, and its tab gives the runtime as it's edited: their curves sampled.</summary>
     internal static EffectTables Pack(IEnumerable<EmitterData> effect)
     {
+        List<Emitter2DInfo> flat = [];
         List<EmitterInfo> emitters = [];
         List<EmitterBurst> bursts = [];
         List<LifeRow> life = [];
@@ -234,9 +274,9 @@ public sealed partial class ParticlesImporter : Importer<ParticlesImportSettings
                 Wind = emitter.Wind,
                 Turbulence = emitter.Turbulence,
                 TurbulenceSize = emitter.TurbulenceSize,
-                Facing = (uint)emitter.Facing,
+                Facing = emitter.Is2D ? (uint)emitter.Facing2D : (uint)emitter.Facing,
                 Stretch = emitter.Stretch,
-                Sorted = emitter.Sorted ? 1u : 0u,
+                Sorted = emitter.Sorted && !emitter.Is2D ? 1u : 0u,
                 Columns = (uint)emitter.Columns,
                 Rows = (uint)emitter.Rows,
                 FrameRate = emitter.FrameRate,
@@ -254,6 +294,10 @@ public sealed partial class ParticlesImporter : Importer<ParticlesImportSettings
             (info.Turn[0], info.Turn[1]) = (float.DegreesToRadians(emitter.Turn.From), float.DegreesToRadians(emitter.Turn.To));
             (info.Spin[0], info.Spin[1]) = (float.DegreesToRadians(emitter.Spin.From), float.DegreesToRadians(emitter.Spin.To));
             emitters.Add(info);
+            if (emitter.Is2D)
+            {
+                flat.Add(new Emitter2DInfo { Texture = emitter.Texture, Shape = emitter.Shape2D, InFront = emitter.InFront, Unlit = emitter.Unlit ? 1u : 0u });
+            }
             names.AddRange(name);
             bursts.AddRange(emitter.Bursts.Select(burst => new EmitterBurst { Time = burst.Time, Count = (uint)burst.Count }));
             for (int row = 0; row < LifeRows; ++row)
@@ -266,16 +310,17 @@ public sealed partial class ParticlesImporter : Importer<ParticlesImportSettings
                     Speed = emitter.SpeedOverLife.Evaluate(age),
                     Spin = emitter.SpinOverLife.Evaluate(age),
                     Opacity = emitter.OpacityOverLife.Evaluate(age),
+                    MaterialData = emitter.Is2D ? emitter.MaterialDataOverLife.Evaluate(age) : 0,
                 };
                 (sampled.Color[0], sampled.Color[1], sampled.Color[2]) = (color.X, color.Y, color.Z);
                 life.Add(sampled);
             }
         }
-        return new EffectTables([.. emitters], [.. bursts], [.. life], [.. names]);
+        return new EffectTables([.. emitters], [.. bursts], [.. life], [.. names], [.. flat]);
     }
 
-    /// <summary>The emitters from a file's JSON; throws, saying where, if it's wrong.</summary>
-    public static List<EmitterData> Read(ReadOnlySpan<byte> json)
+    /// <summary>The emitters from a file's JSON, a 2D effect's or a 3D one's; throws, saying where, if it's wrong.</summary>
+    public static List<EmitterData> Read(ReadOnlySpan<byte> json, bool is2D = false)
     {
         using JsonDocument document = JsonDocument.Parse(json.ToArray());
         JsonElement root = document.RootElement;
@@ -288,7 +333,8 @@ public sealed partial class ParticlesImporter : Importer<ParticlesImportSettings
         foreach (JsonElement element in list.EnumerateArray())
         {
             string where = $"emitter {emitters.Count + 1}";
-            EmitterData one = new() { Name = $"Emitter {emitters.Count + 1}" };
+            EmitterData one = EmitterData.Plain(is2D);
+            one.Name = $"Emitter {emitters.Count + 1}";
             Settings whole = new(element, where, "Name", "Space", "MaxParticles", "Emission", "Shape", "Start", "OverLife", "Forces", "Look");
             one.Name = whole.Text("Name", one.Name);
             where = $"emitter {one.Name}";
@@ -320,7 +366,15 @@ public sealed partial class ParticlesImporter : Importer<ParticlesImportSettings
                     }
                 }
             }
-            if (whole.Group("Shape", "Kind", "Radius", "Angle", "Size", "SurfaceOnly") is { } shape)
+            if (is2D && whole.Group("Shape", "Kind", "Radius", "Angle", "Size", "EdgeOnly") is { } shape2D)
+            {
+                one.Shape2D = shape2D.Choice("Kind", one.Shape2D);
+                one.Radius = shape2D.Number("Radius", one.Radius, 0, 1000);
+                one.Angle = shape2D.Number("Angle", one.Angle, -90, 180);
+                one.BoxSize = shape2D.Two("Size", one.BoxSize, 0, 1000, "[x, y], each");
+                one.SurfaceOnly = shape2D.Flag("EdgeOnly", one.SurfaceOnly);
+            }
+            if (!is2D && whole.Group("Shape", "Kind", "Radius", "Angle", "Size", "SurfaceOnly") is { } shape)
             {
                 one.Shape = shape.Choice("Kind", one.Shape);
                 one.Radius = shape.Number("Radius", one.Radius, 0, 1000);
@@ -337,8 +391,10 @@ public sealed partial class ParticlesImporter : Importer<ParticlesImportSettings
                 one.Spin = start.Range("Spin", one.Spin, -36000, 36000);
                 (one.ColorA, one.ColorB) = start.Colors("Color", one.ColorA, one.ColorB);
             }
-            if (whole.Group("OverLife", "Size", "Speed", "Spin", "Opacity", "Color") is { } over)
+            ReadOnlySpan<string> curves = ["Size", "Speed", "Spin", "Opacity", "Color", "MaterialData"];
+            if (whole.Group("OverLife", is2D ? curves : curves[..^1]) is { } over)
             {
+                one.MaterialDataOverLife = over.Curve("MaterialData", 0, 1, one.MaterialDataOverLife);
                 one.SizeOverLife = over.Curve("Size", 0, 1000);
                 one.SpeedOverLife = over.Curve("Speed", -1000, 1000);
                 one.SpinOverLife = over.Curve("Spin", -1000, 1000);
@@ -353,12 +409,25 @@ public sealed partial class ParticlesImporter : Importer<ParticlesImportSettings
                 one.Turbulence = forces.Number("Turbulence", one.Turbulence, 0, 1000);
                 one.TurbulenceSize = forces.Number("TurbulenceSize", one.TurbulenceSize, 0.01f, 10000);
             }
-            if (whole.Group("Look", "Material", "Facing", "Stretch", "Sorted", "Columns", "Rows", "FrameRate", "RandomFrame") is { } look)
+            ReadOnlySpan<string> looks = is2D
+                ? ["Texture", "Material", "Facing", "Stretch", "InFront", "Unlit", "Columns", "Rows", "FrameRate", "RandomFrame"]
+                : ["Material", "Facing", "Stretch", "Sorted", "Columns", "Rows", "FrameRate", "RandomFrame"];
+            if (whole.Group("Look", looks) is { } look)
             {
                 one.Material = look.Asset("Material");
-                one.Facing = look.Choice("Facing", one.Facing);
                 one.Stretch = look.Number("Stretch", one.Stretch, 0, 100);
-                one.Sorted = look.Flag("Sorted", one.Sorted);
+                if (is2D)
+                {
+                    one.Texture = look.Asset("Texture");
+                    one.Facing2D = look.Choice("Facing", one.Facing2D);
+                    one.InFront = look.Choice("InFront", one.InFront);
+                    one.Unlit = look.Flag("Unlit", one.Unlit);
+                }
+                else
+                {
+                    one.Facing = look.Choice("Facing", one.Facing);
+                    one.Sorted = look.Flag("Sorted", one.Sorted);
+                }
                 one.Columns = look.Whole("Columns", one.Columns, 1, 256);
                 one.Rows = look.Whole("Rows", one.Rows, 1, 256);
                 one.FrameRate = look.Number("FrameRate", one.FrameRate, 0, 1000);
@@ -368,7 +437,7 @@ public sealed partial class ParticlesImporter : Importer<ParticlesImportSettings
                     throw new InvalidDataException($"{look.Where}: a flipbook has 256 frames at most");
                 }
             }
-            if (one.Material.IsNone)
+            if (one.Material.IsNone && !is2D)
             {
                 throw new InvalidDataException($"{where} needs a Material in its Look, a blended one's asset ID");
             }
@@ -500,6 +569,17 @@ public sealed partial class ParticlesImporter : Importer<ParticlesImportSettings
             return Three(value, least, most, out Vector3 three) ? three : throw Wrong(name, $"{what} from {least} to {most}");
         }
 
+        // The X and Y; the Z is the fallback's.
+        public Vector3 Two(string name, Vector3 fallback, float least, float most, string what)
+        {
+            if (!_element.TryGetProperty(name, out JsonElement value))
+            {
+                return fallback;
+            }
+            return value.ValueKind == JsonValueKind.Array && value.GetArrayLength() == 2 && Within(value[0], least, most, out float x) &&
+                Within(value[1], least, most, out float y) ? new Vector3(x, y, fallback.Z) : throw Wrong(name, $"{what} from {least} to {most}");
+        }
+
         public (Vector3 A, Vector3 B) Colors(string name, Vector3 a, Vector3 b)
         {
             if (!_element.TryGetProperty(name, out JsonElement value))
@@ -526,11 +606,11 @@ public sealed partial class ParticlesImporter : Importer<ParticlesImportSettings
             return value.ValueKind == JsonValueKind.Array ? [.. value.EnumerateArray().Select(one => read(one, where))] : throw Wrong(name, $"an array");
         }
 
-        public Curve Curve(string name, float least, float most)
+        public Curve Curve(string name, float least, float most, Curve fallback = default)
         {
             if (!_element.TryGetProperty(name, out JsonElement value))
             {
-                return default;
+                return fallback;
             }
             InvalidDataException wrong = Wrong(name,
                 $"points, [time, value], each time from 0 to 1 and later than the last, each value from {least} to {most}");

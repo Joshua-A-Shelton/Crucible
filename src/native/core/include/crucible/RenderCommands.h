@@ -159,9 +159,8 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void setStepTrampoline(uint64_t trampol
 // go back to the default.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL uint32_t createRenderSchedule();
 // Adds the editor's steps to a schedule holding the scene's (ADR 0067):
-// Grid after Sky, Pick after Opaque, Overdraw and SelectionOutline after
-// Tonemap. They
-// draw only on surfaces that ask (Render.h's setSurfaceGrid and friends).
+// Grid after Sky, Pick after Opaque, SelectionOutline after Tonemap, and
+// Overdraw after Sprites. They draw only on surfaces that ask (Render.h's setSurfaceGrid and friends).
 // NotFound for an unknown schedule or one without those steps.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL Result<void> addEditorSteps(uint32_t schedule);
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void destroyRenderSchedule(uint32_t schedule);

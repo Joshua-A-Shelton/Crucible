@@ -8,6 +8,10 @@
 //   LIFE  LifeRow, lifeRows of them per emitter: its curves and color ramp,
 //         sampled, so they cost one lookup however many points they have
 //   NAME  the emitters' names, UTF-8, one after another
+//
+// A 2D effect is a .crpar2d, from a .crparticles2d: a PAR2 file (kind
+// tag("PAR2"), version 1) of the same sections and one more:
+//   EM2D  Emitter2DInfo, one per emitter: what only 2D's have
 
 #include <crucible/AssetSource.h>
 #include <crucible/BinaryFile.h>
@@ -19,6 +23,8 @@ namespace crucible::particles {
 
 inline constexpr uint32_t particlesFileKind = binary::tag("PART");
 inline constexpr uint32_t particlesFileVersion = 1;
+inline constexpr uint32_t particles2DFileKind = binary::tag("PAR2");
+inline constexpr uint32_t particles2DFileVersion = 1;
 inline constexpr uint32_t lifeRows = 128; // from birth, the first, to death, the last
 
 enum class CRUCIBLE_EXPOSE EmitterSpace : uint32_t
@@ -83,6 +89,34 @@ struct CRUCIBLE_EXPOSE EmitterInfo
     uint32_t randomFrame;
 };
 
+// Where a 2D emitter's particles start and which way they go, its up being Y.
+enum class CRUCIBLE_EXPOSE EmitterShape2D : uint32_t
+{
+    Point,     // up
+    Circle,    // out from the center
+    Fan,       // from a line `radius` to each side: up in its middle, leaning out to `angle` at its ends
+    Rectangle, // up
+};
+
+// Which of an emitter's particles are over the others.
+enum class CRUCIBLE_EXPOSE EmitterInFront : uint32_t
+{
+    Newest,
+    Oldest,
+};
+
+// Of a 2D emitter, beside its EmitterInfo, whose `size` is then times the
+// picture's own, whose `facing` is Camera (as the picture is) or Along, and
+// whose `shape` and `sorted` say nothing. `boxSize`'s first two are the
+// rectangle's, and `surfaceOnly` is its edge, or the circle's.
+struct CRUCIBLE_EXPOSE Emitter2DInfo
+{
+    assets::AssetId texture; // none: a white square
+    EmitterShape2D shape;
+    EmitterInFront inFront;
+    uint32_t unlit; // left as drawn by 2D lights
+};
+
 struct CRUCIBLE_EXPOSE EmitterBurst
 {
     float time; // seconds after the delay
@@ -97,7 +131,7 @@ struct CRUCIBLE_EXPOSE LifeRow
     float spin;
     float opacity;
     float color[3];
-    float unused;
+    float materialData; // 2D's: the material's first number, itself
 };
 
 } // namespace crucible::particles

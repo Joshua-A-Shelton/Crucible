@@ -14,7 +14,9 @@ namespace Crucible.Particles.Editor;
 public sealed class ParticlesExtension : EditorExtension
 {
     internal const string WorkspaceId = "ParticleEffect";
+    internal const string WorkspaceId2D = "ParticleEffect2D";
     private const string EditTitle = "Edit Particle Effect";
+    private const string EditTitle2D = "Edit Particle Effect 2D";
 
     /// <summary>The running plugin's editing (the checks drive it); null while it isn't running.</summary>
     internal static EffectsEditing? Current { get; private set; }
@@ -23,9 +25,12 @@ public sealed class ParticlesExtension : EditorExtension
     {
         EffectsEditing editing = new(editor);
         Current = editing;
-        editor.Workspaces.Add(WorkspaceId, "Particle Effect", () => new ParticleEffectWorkspace(editing));
-        editor.Assets.AddOpener(WorkspaceId, EditTitle, [ParticlesImporter.FileExtension], asset => editing.Open(asset.Id));
-        editor.Assets.AddCreate("Particle Effect", (folder, _) => editing.Create(folder));
+        editor.Workspaces.Add(WorkspaceId, "Particle Effect", () => new ParticleEffectWorkspace(editing, is2D: false));
+        editor.Workspaces.Add(WorkspaceId2D, "Particle Effect 2D", () => new ParticleEffectWorkspace(editing, is2D: true));
+        editor.Assets.AddOpener(WorkspaceId, EditTitle, [ParticlesImporter.FileExtension], asset => editing.Open(asset.Id, is2D: false));
+        editor.Assets.AddOpener(WorkspaceId2D, EditTitle2D, [Particles2DImporter.FileExtension], asset => editing.Open(asset.Id, is2D: true));
+        editor.Assets.AddCreate("Particle Effect", (folder, _) => editing.Create(folder, is2D: false));
+        editor.Assets.AddCreate("Particle Effect 2D", (folder, _) => editing.Create(folder, is2D: true));
         editor.Assets.Reimported += editing.Reimported;
         editor.Assets.Changed += editing.AssetsChanged;
         editor.Scene.AddOpener<ParticleEffect>(WorkspaceId, EditTitle, editing.Open);
@@ -33,6 +38,11 @@ public sealed class ParticlesExtension : EditorExtension
         editor.Scene.AddIcon<ParticleEffect>();
         editor.Scene.AddGizmo<ParticleEffect>(editing.DrawShapes);
         editor.Scene.AddViewportControls<ParticleEffect>(editing.Controls);
+        editor.Scene.AddOpener<ParticleEffect2D>(WorkspaceId2D, EditTitle2D, editing.Open);
+        editor.Scene.AddCreate("2D/Particle Effect", editing.CreateEntity2D);
+        editor.Scene.AddIcon<ParticleEffect2D>();
+        editor.Scene.AddGizmo<ParticleEffect2D>(editing.DrawShapes2D);
+        editor.Scene.AddViewportControls<ParticleEffect2D>(editing.Controls);
         editor.Scene.AddOverlay(_ => editing.Step());
         editor.Inspector.AddComponentDrawer(() => new RibbonDrawer());
         editor.Inspector.AddWarning<Ribbon>((world, entity) =>

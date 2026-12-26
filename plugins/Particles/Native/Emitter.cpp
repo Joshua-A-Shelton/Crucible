@@ -105,6 +105,37 @@ Matrix4x4 between(const Matrix4x4& a, const Matrix4x4& b, float t)
     return result;
 }
 
+// swirl() in the 2D plane: waves across four directions, no two alike.
+Vector3 swirl2D(Vector3 p)
+{
+    const float a = wave(p.y + 0.25f), b = wave(p.x);
+    const float c = wave((p.x * 0.6f + p.y * 0.8f) * 1.7f + 0.4f) * 0.7f;
+    const float d = wave((p.x * 0.8f - p.y * 0.6f) * 2.3f + 0.1f) * 0.5f;
+    return {a - c * 0.8f + d * 0.6f, b + c * 0.6f + d * 0.8f, 0};
+}
+
+// The file's colors are sRGB, a sprite's tint linear. Within 0.003, and
+// exact at 0 and 1.
+float toLinear(float c)
+{
+    return c * (c * (c * 0.305306011f + 0.682171111f) + 0.012522878f);
+}
+
+// Which way a 2D effect's pictures stand: their up, and whether they're
+// flipped.
+struct Standing
+{
+    Vector2 up{0, 1};
+    float mirrored = 1;
+};
+
+Standing standingOf(const Matrix4x4& m)
+{
+    const Vector2 x{m.rows[0].x, m.rows[0].y}, y{m.rows[1].x, m.rows[1].y};
+    const float size = std::sqrt(y.x * y.x + y.y * y.y);
+    return {size > 1.0e-6f ? Vector2{y.x / size, y.y / size} : Vector2{0, 1}, x.x * y.y - x.y * y.x < 0 ? -1.0f : 1.0f};
+}
+
 struct Start
 {
     Vector3 position;
@@ -161,6 +192,41 @@ Start startOf(const EmitterInfo& info, Random& random)
     return {{0, 0, 0}, up};
 }
 
+Start startOf2D(const EmitterInfo& info, const Emitter2DInfo& flat, Random& random)
+{
+    constexpr Vector3 up{0, 1, 0};
+    const bool edge = info.surfaceOnly != 0;
+    switch (flat.shape)
+    {
+    case EmitterShape2D::Circle:
+    {
+        const float around = random.unit() * 2 * pi;
+        const Vector3 out{std::cos(around), std::sin(around), 0};
+        return {out * (info.radius * (edge ? 1.0f : std::sqrt(random.unit()))), out};
+    }
+    case EmitterShape2D::Fan:
+    {
+        const float side = random.unit() * 2 - 1, lean = info.angle * side;
+        return {{info.radius * side, 0, 0}, {std::sin(lean), std::cos(lean), 0}};
+    }
+    case EmitterShape2D::Rectangle:
+    {
+        const float width = info.boxSize[0], height = info.boxSize[1];
+        Vector3 at{random.unit() - 0.5f, random.unit() - 0.5f, 0};
+        if (edge)
+        {
+            // A side, as often as it's long.
+            const bool across = random.unit() * (width + height) < width;
+            (across ? at.y : at.x) = (across ? at.y : at.x) < 0 ? -0.5f : 0.5f;
+        }
+        return {{at.x * width, at.y * height, 0}, up};
+    }
+    case EmitterShape2D::Point:
+        break;
+    }
+    return {{0, 0, 0}, up};
+}
+
 // What moves every particle of an emitter in a step.
 struct Movement
 {
@@ -178,6 +244,8 @@ struct Movement
     Vector3 swirlShift;
     Vector3 up;
     float frames;
+    render2d::SpriteInstance* sprites; // a 2D effect's, in place of `quads`
+    Standing standing;                 // of what's Local
 };
 
 struct Bounds
@@ -186,6 +254,61 @@ struct Bounds
     Vector3 high{-1.0e30f, -1.0e30f, -1.0e30f};
 };
 
+// What a particle shows, and how: `flipbook` is a frame, with a fraction.
+struct Look
+{
+    Vector3 center;
+    Vector3 moving;
+    float size;
+    float turn;
+    float flipbook;
+    float opacity;
+    float materialData;
+    Vector3 color;
+};
+
+// A 2D particle as a sprite, and how far it reaches from its center.
+render2d::SpriteInstance spriteOf(const Movement& m, const Particle& one, const Look& look, float& reach)
+{
+    const EmitterInfo& info = *m.step->info;
+    const float mirrored = m.local ? m.standing.mirrored : one.mirrored;
+    float width = look.size * m.scale * m.step->picture.x, height = look.size * m.scale * m.step->picture.y;
+    Vector2 up = m.standing.up;
+    const float speed = std::sqrt(look.moving.x * look.moving.x + look.moving.y * look.moving.y);
+    if (info.facing != static_cast<uint32_t>(render::ParticleFacing::Along))
+    {
+        // Clockwise as the picture is seen, so the other way once flipped.
+        // Those left behind have their effect's angle in their own turn.
+        const float turn = look.turn * mirrored, s = std::sin(turn), c = std::cos(turn);
+        const Vector2 from = m.local ? up : Vector2{0, 1};
+        up = {from.x * c + from.y * s, from.y * c - from.x * s};
+    }
+    else if (speed > 1.0e-5f)
+    {
+        up = {look.moving.x / speed, look.moving.y / speed};
+        height += height > 0 ? speed * info.stretch : 0.0f;
+    }
+    reach = 0.5f * std::sqrt(width * width + height * height);
+    const float column = std::fmod(look.flipbook, static_cast<float>(info.columns));
+    const float row = std::floor(look.flipbook / static_cast<float>(info.columns));
+    const float across = 1 / static_cast<float>(info.columns), down = 1 / static_cast<float>(info.rows);
+    return {.axisX = {up.y * mirrored, -up.x * mirrored},
+            .axisY = up,
+            .origin = look.center,
+            .pad0 = 0,
+            .localMin = {width * -0.5f, height * -0.5f},
+            .localMax = {width * 0.5f, height * 0.5f},
+            .uvMin = {column * across, row * down},
+            .uvMax = {(column + 1) * across, (row + 1) * down},
+            .tint = {toLinear(look.color.x), toLinear(look.color.y), toLinear(look.color.z), look.opacity},
+            .texture = 0,
+            .entity = 0,
+            .lit = 0,
+            .material = 0,
+            .data = {look.materialData, one.random, 0, 0}};
+}
+
+template <bool flat>
 void move(const Movement& m, size_t begin, size_t end, Bounds& bounds)
 {
     const EmitterInfo& info = *m.step->info;
@@ -213,51 +336,79 @@ void move(const Movement& m, size_t begin, size_t end, Bounds& bounds)
         if (info.wind != 0)
         {
             // The gust plants there sway in.
-            const float strength =
-                m.step->wind.gusts > 0
-                    ? render::windStrength(m.step->wind,
-                                           m.local ? transformPointBy(one.position, m.step->to) : one.position)
-                    : 1.0f;
+            Vector3 there = m.local ? transformPointBy(one.position, m.step->to) : one.position;
+            there.z = flat ? 0 : there.z; // depth only sorts, in 2D
+            const float strength = m.step->wind.gusts > 0 ? render::windStrength(m.step->wind, there) : 1.0f;
             moving = moving + m.blows * strength;
         }
         if (m.swirling != 0)
         {
             const Vector3 p = one.position * m.swirlScale + m.swirlShift;
-            moving = moving + (swirl(p) + swirl(p * 2.17f + Vector3{0.31f, 0.67f, 0.13f}) * 0.5f) * m.swirling;
+            moving = moving + (flat ? swirl2D(p) : swirl(p) + swirl(p * 2.17f + Vector3{0.31f, 0.67f, 0.13f}) * 0.5f) *
+                                  m.swirling;
         }
         one.position = one.position + moving * seconds;
         one.turn += one.spin * now(a.spin, b.spin) * seconds;
 
         const float size = one.size * now(a.size, b.size);
         const Vector3 center = m.local ? transformPointBy(one.position, m.step->to) : one.position;
-        render::ParticleQuadDesc quad{.position = center,
-                                      .size = {size * m.scale, size * m.scale},
-                                      .axis = m.up,
-                                      .turn = one.turn,
-                                      .age = one.age,
-                                      .random = one.random,
-                                      .color = {one.color.x * now(a.color[0], b.color[0]),
-                                                one.color.y * now(a.color[1], b.color[1]),
-                                                one.color.z * now(a.color[2], b.color[2]), now(a.opacity, b.opacity)}};
-        if (along)
+        if constexpr (flat)
         {
-            const Vector3 going = m.local ? transformVectorBy(moving, m.step->to) : moving;
-            const float speed = length(going);
-            quad.axis = speed > 1.0e-5f ? going / speed : m.up;
-            quad.size.y += speed * info.stretch;
+            Look look{.center = center,
+                      .moving = m.local ? transformVectorBy(moving, m.step->to) : moving,
+                      .size = size,
+                      .turn = one.turn,
+                      .flipbook = 0,
+                      .opacity = now(a.opacity, b.opacity),
+                      .materialData = now(a.materialData, b.materialData),
+                      .color = {one.color.x * now(a.color[0], b.color[0]), one.color.y * now(a.color[1], b.color[1]),
+                                one.color.z * now(a.color[2], b.color[2])}};
+            if (m.frames > 1)
+            {
+                // Whole frames: a sprite doesn't blend one into the next.
+                const float own = info.randomFrame != 0 ? std::floor(one.random * m.frames) : 0.0f;
+                const float played = info.frameRate > 0      ? own + one.age / one.aging * info.frameRate
+                                     : info.randomFrame != 0 ? own
+                                                             : one.age * m.frames;
+                look.flipbook = std::min(std::floor(played - std::floor(played / m.frames) * m.frames), m.frames - 1);
+            }
+            float reach = 0;
+            const size_t place = m.step->flat->inFront == EmitterInFront::Oldest ? m.count - 1 - i : i;
+            m.sprites[place] = spriteOf(m, one, look, reach);
+            found.low = min(found.low, center - Vector3{reach, reach, 0});
+            found.high = max(found.high, center + Vector3{reach, reach, 0});
         }
-        if (m.frames > 1)
+        else
         {
-            const float own = info.randomFrame != 0 ? std::floor(one.random * m.frames) : 0.0f;
-            const float played = info.frameRate > 0      ? own + one.age / one.aging * info.frameRate
-                                 : info.randomFrame != 0 ? own
-                                                         : one.age * (m.frames - 1);
-            quad.frame = played - std::floor(played / m.frames) * m.frames;
+            render::ParticleQuadDesc quad{
+                .position = center,
+                .size = {size * m.scale, size * m.scale},
+                .axis = m.up,
+                .turn = one.turn,
+                .age = one.age,
+                .random = one.random,
+                .color = {one.color.x * now(a.color[0], b.color[0]), one.color.y * now(a.color[1], b.color[1]),
+                          one.color.z * now(a.color[2], b.color[2]), now(a.opacity, b.opacity)}};
+            if (along)
+            {
+                const Vector3 going = m.local ? transformVectorBy(moving, m.step->to) : moving;
+                const float speed = length(going);
+                quad.axis = speed > 1.0e-5f ? going / speed : m.up;
+                quad.size.y += speed * info.stretch;
+            }
+            if (m.frames > 1)
+            {
+                const float own = info.randomFrame != 0 ? std::floor(one.random * m.frames) : 0.0f;
+                const float played = info.frameRate > 0      ? own + one.age / one.aging * info.frameRate
+                                     : info.randomFrame != 0 ? own
+                                                             : one.age * (m.frames - 1);
+                quad.frame = played - std::floor(played / m.frames) * m.frames;
+            }
+            const float reach = 0.5f * std::sqrt(quad.size.x * quad.size.x + quad.size.y * quad.size.y);
+            found.low = min(found.low, center - Vector3{reach, reach, reach});
+            found.high = max(found.high, center + Vector3{reach, reach, reach});
+            m.quads[i] = render::particleQuad(quad);
         }
-        const float reach = 0.5f * std::sqrt(quad.size.x * quad.size.x + quad.size.y * quad.size.y);
-        found.low = min(found.low, center - Vector3{reach, reach, reach});
-        found.high = max(found.high, center + Vector3{reach, reach, reach});
-        m.quads[i] = render::particleQuad(quad);
     }
     bounds = found;
 }
@@ -274,24 +425,46 @@ float scaleOf(const Matrix4x4& m)
     return sum / 3;
 }
 
+float scaleOf2D(const Matrix4x4& m)
+{
+    float sum = 0;
+    for (int i = 0; i < 2; ++i)
+    {
+        sum += std::sqrt(m.rows[i].x * m.rows[i].x + m.rows[i].y * m.rows[i].y);
+    }
+    return sum / 2;
+}
+
 bool EffectData::read(std::span<const uint8_t> bytes)
 {
-    const Result<binary::File*> opened = binary::parseFile(bytes, particlesFileKind, particlesFileVersion);
+    Result<binary::File*> opened = binary::parseFile(bytes, particlesFileKind, particlesFileVersion);
+    const bool is2D = !opened;
+    if (is2D)
+    {
+        opened = binary::parseFile(bytes, particles2DFileKind, particles2DFileVersion);
+    }
     if (!opened)
     {
         return false;
     }
     const bool good = readTable(*opened.value(), "EMIT", emitters) && readTable(*opened.value(), "BRST", bursts) &&
-                      readTable(*opened.value(), "LIFE", life);
+                      readTable(*opened.value(), "LIFE", life) && (!is2D || readTable(*opened.value(), "EM2D", flat));
     binary::closeFile(opened.value());
     return good && isSound();
 }
 
 bool EffectData::isSound() const
 {
-    if (life.size() != emitters.size() * lifeRows)
+    if (life.size() != emitters.size() * lifeRows || (!flat.empty() && flat.size() != emitters.size()))
     {
         return false;
+    }
+    for (const Emitter2DInfo& info : flat)
+    {
+        if (info.shape > EmitterShape2D::Rectangle || info.inFront > EmitterInFront::Oldest)
+        {
+            return false;
+        }
     }
     for (const EmitterInfo& info : emitters)
     {
@@ -310,6 +483,7 @@ void Emitter::clear()
 {
     particles.clear();
     made.clear();
+    drawn.clear();
     number = 0;
     steadily = 0;
     old = 0;
@@ -338,7 +512,7 @@ void Emitter::add(const EmitterStep& step, double born)
     Random random{mix(step.seed ^ mix(own * 0x9e3779b97f4a7c15ull + 1))};
     const double end = step.time + static_cast<double>(step.seconds);
     const auto lived = static_cast<float>(std::max(end - born, 0.0));
-    const Start start = startOf(info, random);
+    const Start start = step.flat != nullptr ? startOf2D(info, *step.flat, random) : startOf(info, random);
     const float lifetime = random.between(info.lifetime), speed = random.between(info.speed);
     Particle one{};
     one.aging = 1 / lifetime;
@@ -362,7 +536,14 @@ void Emitter::add(const EmitterStep& step, double born)
         const Matrix4x4 place = between(step.from, step.to, t);
         one.position = transformPointBy(one.position, place);
         one.velocity = transformVectorBy(one.velocity, place);
-        one.size *= scaleOf(place);
+        one.size *= step.flat != nullptr ? scaleOf2D(place) : scaleOf(place);
+        if (step.flat != nullptr)
+        {
+            // Standing as its effect did then, whatever that does after.
+            const Standing standing = standingOf(place);
+            one.mirrored = standing.mirrored;
+            one.turn += std::atan2(standing.up.x, standing.up.y) * standing.mirrored;
+        }
     }
     particles.pushBack(one);
 }
@@ -441,20 +622,31 @@ void Emitter::step(const EmitterStep& step)
     }
 
     const size_t count = particles.size();
-    made.resize(count);
+    const bool flat = step.flat != nullptr;
+    if (flat)
+    {
+        drawn.resize(count);
+        shown = 0;
+    }
+    else
+    {
+        made.resize(count);
+    }
     sortedFor = {};
     if (count == 0)
     {
         return;
     }
     const bool local = info.space == EmitterSpace::Local;
-    const float scale = local ? scaleOf(step.to) : 1.0f;
+    const float scale = !local ? 1.0f : flat ? scaleOf2D(step.to) : scaleOf(step.to);
     auto space = [&](Vector3 v) {
         return local ? intoSpace(v, step.to, scale) : v;
     };
     const Vector3 up = transformVectorBy({0, 1, 0}, step.to);
     const float upLength = length(up);
     const auto drift = static_cast<float>(std::fmod((step.time + static_cast<double>(step.seconds)) * 0.15, 1000.0));
+    const Vector3 wind = step.wind.velocity;
+    void (*const moveAll)(const Movement&, size_t, size_t, Bounds&) = flat ? move<true> : move<false>;
     Movement movement{.step = &step,
                       .particles = particles.data(),
                       .quads = made.data(),
@@ -463,17 +655,19 @@ void Emitter::step(const EmitterStep& step)
                       .local = local,
                       .scale = scale,
                       .pull = space({0, -gravityPerSecond * info.gravity, 0}),
-                      .blows = space(step.wind.velocity * info.wind),
+                      .blows = space(Vector3{wind.x, wind.y, flat ? 0 : wind.z} * info.wind),
                       // Two octaves of swirl(), about 1 on the whole.
                       .swirling = info.turbulence * 0.6f,
                       .swirlScale = 1 / info.turbulenceSize,
                       .swirlShift = {drift, drift * 0.7f, -drift * 0.4f},
                       .up = upLength > 1.0e-6f ? up / upLength : Vector3{0, 1, 0},
-                      .frames = static_cast<float>(info.columns * info.rows)};
+                      .frames = static_cast<float>(info.columns * info.rows),
+                      .sprites = drawn.data(),
+                      .standing = flat ? standingOf(step.to) : Standing{}};
     if (count <= particlesPerJob)
     {
         Bounds bounds;
-        move(movement, 0, count, bounds);
+        moveAll(movement, 0, count, bounds);
         boundsMin = bounds.low;
         boundsMax = bounds.high;
     }
@@ -482,8 +676,9 @@ void Emitter::step(const EmitterStep& step)
         struct Split
         {
             const Movement* movement;
+            decltype(moveAll) run;
             Vector<Bounds> bounds{memoryTag};
-        } split{.movement = &movement};
+        } split{.movement = &movement, .run = moveAll};
         split.bounds.resize((count + particlesPerJob - 1) / particlesPerJob);
         jobs::parallelFor(
             static_cast<uint32_t>(split.bounds.size()), 1,
@@ -492,8 +687,8 @@ void Emitter::step(const EmitterStep& step)
                 for (uint32_t part = begin; part < end; ++part)
                 {
                     const size_t first = size_t{part} * particlesPerJob;
-                    move(*all.movement, first, std::min(first + particlesPerJob, all.movement->count),
-                         all.bounds[part]);
+                    all.run(*all.movement, first, std::min(first + particlesPerJob, all.movement->count),
+                            all.bounds[part]);
                 }
             },
             &split);
@@ -505,9 +700,21 @@ void Emitter::step(const EmitterStep& step)
             boundsMax = max(boundsMax, part.high);
         }
     }
-    if (info.sorted != 0)
+    if (info.sorted != 0 && !flat)
     {
         sort(step.forward);
+    }
+}
+
+void Emitter::showing(uint32_t descriptor)
+{
+    if (shown != descriptor)
+    {
+        shown = descriptor;
+        for (render2d::SpriteInstance& sprite : drawn)
+        {
+            sprite.texture = descriptor;
+        }
     }
 }
 

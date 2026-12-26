@@ -16,23 +16,26 @@ internal sealed class ParticleEffectDocument
     private Step? _open;      // the last step, while the same edit may go on
     private long _openTicks;
 
-    private ParticleEffectDocument(JsonObject file, List<EmitterData> emitters, string text)
+    private ParticleEffectDocument(JsonObject file, List<EmitterData> emitters, string text, bool is2D)
     {
-        (_file, Emitters, SavedText) = (file, emitters, text);
+        (_file, Emitters, SavedText, Is2D) = (file, emitters, text, is2D);
         History.Changed += _ => Changed?.Invoke();
         Check();
     }
 
     /// <summary>A file's document; throws, saying what's wrong, for one that doesn't read.</summary>
-    public static ParticleEffectDocument Parse(string text)
+    public static ParticleEffectDocument Parse(string text, bool is2D = false)
     {
-        (JsonObject file, List<EmitterData> emitters) = Read(text);
-        return new ParticleEffectDocument(file, emitters, text);
+        (JsonObject file, List<EmitterData> emitters) = Read(text, is2D);
+        return new ParticleEffectDocument(file, emitters, text, is2D);
     }
 
-    private static (JsonObject, List<EmitterData>) Read(string text)
+    /// <summary>A <c>.crparticles2d</c>'s, not a <c>.crparticles</c>'s.</summary>
+    public bool Is2D { get; }
+
+    private static (JsonObject, List<EmitterData>) Read(string text, bool is2D)
     {
-        List<EmitterData> emitters = ParticlesImporter.Read(Encoding.UTF8.GetBytes(text));
+        List<EmitterData> emitters = ParticlesImporter.Read(Encoding.UTF8.GetBytes(text), is2D);
         return ((JsonObject)JsonNode.Parse(text)!, emitters);
     }
 
@@ -116,7 +119,7 @@ internal sealed class ParticleEffectDocument
     /// <summary>The file changed with nothing unsaved here: what's there now. Throws as <see cref="Parse"/> does.</summary>
     public void Reload(string text)
     {
-        (_file, Emitters) = Read(text);
+        (_file, Emitters) = Read(text, Is2D);
         SavedText = text;
         _open = null;
         Check();
@@ -130,7 +133,7 @@ internal sealed class ParticleEffectDocument
         Problem = "";
         try
         {
-            ParticlesImporter.Read(Encoding.UTF8.GetBytes(Text()));
+            ParticlesImporter.Read(Encoding.UTF8.GetBytes(Text()), Is2D);
         }
         catch (Exception exception) when (exception is InvalidDataException or JsonException)
         {
@@ -144,9 +147,9 @@ internal sealed class ParticleEffectDocument
     {
         // What's hidden stays so.
         List<EmitterData> restored = Copy(emitters);
-        for (int i = 0; i < restored.Count; ++i)
+        foreach (EmitterData emitter in restored)
         {
-            restored[i].Hidden = restored.Count == Emitters.Count ? Emitters[i].Hidden : restored[i].Hidden;
+            emitter.Hidden = Emitters.Find(one => one.Identity == emitter.Identity)?.Hidden ?? emitter.Hidden;
         }
         Emitters = restored;
         _open = null;

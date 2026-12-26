@@ -2,7 +2,8 @@
 
 The **Particles** official plugin's components: `ParticleEffect`, with the
 effects it plays and playing them from code (fire, smoke, sparks, magic,
-rain), and `Ribbon`, a trail behind something that moves. A project turns
+rain), `ParticleEffect2D`, the same among a 2D game's sprites, and `Ribbon`, a
+trail behind something that moves. A project turns
 the plugin on in **File > Plugins…**, or with `"Official": ["Particles"]` in
 its `.crproject`.
 
@@ -161,6 +162,9 @@ the middle button to move, and scroll to come closer.
 - **Emitters**, on the left. Click one to see its settings. Its checkbox
   hides it in this preview only, to see the others alone. Double-click a name
   or press F2 to rename it; right-click for Rename, Duplicate, and Delete.
+  Drag one by the grip at its left to put it in another place: a line shows
+  where it goes. In a 2D effect those higher up are in front; in a 3D one the
+  order is only for you.
 - **Properties**, in the Inspector, are the chosen emitter's settings, as in
   the file. Select an entity and the Inspector shows that instead; click in the
   effect's tab to have them back. If the Inspector is closed, open it from the
@@ -312,6 +316,7 @@ what `Play` returns, a `PlayingEffect`:
 ```csharp
 PlayingEffect beam = Effects.Play(assets.Beam, position, rotation, seed: 7);
 beam.Move(position, rotation); // the particles it makes from now on
+beam.Move(position);           // the same, turned as it was
 beam.Stop();                   // no more; the living finish
 beam.Stop(clear: true);        // gone at once
 bool going = beam.IsPlaying;   // or some still alive
@@ -328,6 +333,120 @@ another over it.
 Call these from systems, not from their jobs. Effects that entities in a
 scene name are loaded with the scene. One that only code names begins
 loading the first time it's played, and appears a moment late that once.
+
+## 2D effects: `.crparticles2d`
+
+A 2D game's effects are their own kind of file, played by their own
+component, `ParticleEffect2D`. How particles are born, move, change, and die
+is as above. What differs is that they're **drawn as sprites are**: among the
+sprites by layer and order, lit by 2D lights, on a pixel camera's grid, and in
+their texture's exact colors. A 3D effect can't be played as a 2D one or the
+other way around; the Log says which call to use.
+
+**Create > Particle Effect 2D** in the Assets panel makes one, and **Edit
+Particle Effect 2D** on the component does too if it hasn't one. Its tab is a
+3D effect's, but looks straight on: drag to move, and scroll to come closer.
+It shows the effect at full resolution, without your game's pixel camera, over
+a grid of one line a meter.
+
+The file is a `.crparticles` but for these. No setting is needed, a `Material`
+neither: `{ "Emitters": [{}] }` is an effect of white squares. The values
+shown are the defaults.
+
+```json
+"Shape": { "Kind": "Fan", "Radius": 0.25, "Angle": 15, "Size": [1, 1], "EdgeOnly": false },
+"Start": { "Size": 1 },
+"OverLife": { "MaterialData": [[0, 0], [1, 1]] },
+"Look": {
+    "Texture": "the texture's ID", "Material": "a sprite material's ID",
+    "Facing": "Camera", "Stretch": 0, "InFront": "Newest", "Unlit": false,
+    "Columns": 1, "Rows": 1, "FrameRate": 0, "RandomFrame": false
+}
+```
+
+**`Shape`** lies in the 2D plane, and up is the entity's own up:
+
+| `Kind` | Particles start | And go |
+|---|---|---|
+| `Point` | At the effect | Up |
+| `Circle` | Within `Radius`; on its edge with `EdgeOnly` | Outward |
+| `Fan` | On a line, `Radius` to each side | Up, leaning outward toward the line's ends, by `Angle` degrees there. With a `Radius` of 0, from one point, anywhere within `Angle` |
+| `Rectangle` | Within `Size`; on its edges with `EdgeOnly` | Up |
+
+**`Start`'s `Size`** is times the picture's own size, so 1 is as large as a
+`Sprite` of the same texture, by the texture's Pixels Per Unit. Without a
+texture a particle is a **white square, one pixel of the art**: a pixel
+camera's pixel where there is one, and 1/16 of a meter where there isn't.
+Give it colors, and it's a spark or a speck of dust that fits pixel art as it
+is. Sizes of whole numbers stay whole pixels.
+
+**`Look`**
+
+| Key | What it is |
+|---|---|
+| `Texture` | The picture, or a flipbook of `Columns` by `Rows` |
+| `Material` | A sprite material (*Materials for sprites*, chapter 11), or none for a plain sprite. The Particles plugin's own materials are for 3D effects |
+| `Facing` | `Camera`, as the picture is; `Along`, its top turned the way it moves, and `Stretch` lengthens it by its speed |
+| `InFront` | Which of the emitter's particles cover the others: the `Newest` or the `Oldest` |
+| `Unlit` | Left as drawn by 2D lights: fire, sparks, magic. Others are lit as sprites are |
+
+Pictures turn and flip with the effect's entity, as a child sprite would: a
+character facing left by a scale of -1 has its dust mirrored too. Those a
+`World` emitter has left behind keep how they were made.
+
+**`Wind`** pushes by its X and Y alone, and its gusts pass along X.
+
+**`MaterialData`** gives the material something to change over a particle's
+life. In a sprite material, `input.data.x` is this curve's value and
+`input.data.y` is the particle's own random number, from 0 to 1; the other two
+are 0. As it stands the curve rises from 0 to 1, so `input.data.x` is the
+particle's age. A dissolve, say, eats the picture away by the first and starts
+at a place of its own by the second. In the tab it's the violet line, Material
+Data.
+
+### What's in front of what
+
+An effect **sorts as one**, among the sprites, by its `SortingLayer`, then its
+`OrderInLayer`, and in a layer that sorts by height, its entity's height. So a
+torch's flames pass behind a character with the torch, however far the flames
+rise. Within the effect, emitters higher in its list are in front.
+
+Where nothing else decides, an entity's effect is in front of its own
+`Sprite`, one played from code is in front of any sprite, and the later played
+of two is in front.
+
+### ParticleEffect2D
+
+Works as `ParticleEffect` does, with a `Transform2D`.
+
+<!-- reference: Crucible.Particles.ParticleEffect2D -->
+**`Crucible.Particles.ParticleEffect2D`** · 2D · from `Particles`
+
+> Plays a 2D particle effect: fire, smoke, sparks, or weather.
+
+| Property | Inspector | Type | Default | Notes |
+|---|---|---|---|---|
+| `Effect` | Effect | asset (.crpar2d) | — | What it plays |
+| `PlayOnStart` | Play On Start | bool | `true` | From when the entity is first seen; else Effects.Play starts it |
+| `SortingLayer` | Sorting Layer | uint | `0` | a sorting layer; Which of the project's sorting layers it's in |
+| `OrderInLayer` | Order In Layer | int | `0` | Within the layer, higher draws on top |
+<!-- /reference -->
+
+### From code
+
+`Effects.Play2D` plays one with no entity, at an angle in radians if you give
+one:
+
+```csharp
+Effects.Play2D(assets.Hit, position, sortingLayer: 2);
+
+PlayingEffect dust = Effects.Play2D(assets.Dust, position);
+dust.Move(position);        // keeps its angle
+dust.Move(position, angle);
+```
+
+The `PlayingEffect` is the same as a 3D effect's, and `Effects.Play`, `Stop`,
+and `IsPlaying` with an entity work on either component.
 
 ## Ribbon
 

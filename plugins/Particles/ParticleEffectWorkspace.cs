@@ -13,7 +13,8 @@ using Crucible.UI;
 namespace Crucible.Particles.Editor;
 
 /// <summary>
-/// An effect's tab (ADR 0185), opened from a <c>.crparticles</c>, one each:
+/// An effect's tab (ADR 0185), opened from a <c>.crparticles</c> or a
+/// <c>.crparticles2d</c>, one each:
 /// its emitters on the left, the effect playing, its curves and colors over
 /// a particle's life under them both, and the chosen emitter's settings in the
 /// Inspector. It has its own undo history, and Ctrl+S saves the file; until
@@ -24,7 +25,8 @@ internal sealed class ParticleEffectWorkspace : Workspace
     // The preview's own, so what's hidden in it isn't in the scene.
     private readonly AssetId _previewId = AssetId.New();
     private readonly EffectsEditing _editing;
-    private readonly StackPanel _rows = new() { Spacing = 2 };
+    private readonly EmitterList _list;
+    private readonly StackPanel _rows;
     private EmitterNameField? _renaming;
     private readonly EmitterSettings _settings;
     // Over the preview's corner, not in the toolbar: it's about what's seen there.
@@ -42,9 +44,11 @@ internal sealed class ParticleEffectWorkspace : Workspace
     private readonly Entity _entity;
     private int _version = -1;
 
-    public ParticleEffectWorkspace(EffectsEditing editing) : base("Particle Effect")
+    public ParticleEffectWorkspace(EffectsEditing editing, bool is2D) : base(is2D ? "Particle Effect 2D" : "Particle Effect")
     {
-        _editing = editing;
+        (_editing, Is2D) = (editing, is2D);
+        _list = new EmitterList(this);
+        _rows = _list.Rows;
         Title = NameOf(Asset);
         _settings = new EmitterSettings(this);
         _overlay = new Overlay(this);
@@ -52,8 +56,18 @@ internal sealed class ParticleEffectWorkspace : Workspace
         Preview = new PreviewView { ShowsGrid = true };
         Preview.Camera.Pivot = new Vector3(0, 1, 0);
         _entity = Preview.World.CreateEntity();
-        Preview.World.Set(_entity, LocalTransform.Identity);
-        Preview.World.Set(_entity, new ParticleEffect { Effect = _previewId });
+        if (is2D)
+        {
+            // Straight on, and at full resolution: there's no pixel camera in it.
+            Preview.Is2D = true;
+            Preview.World.Set(_entity, Transform2D.Identity);
+            Preview.World.Set(_entity, new ParticleEffect2D { Effect = _previewId });
+        }
+        else
+        {
+            Preview.World.Set(_entity, LocalTransform.Identity);
+            Preview.World.Set(_entity, new ParticleEffect { Effect = _previewId });
+        }
 
         Toolbar.Add(new Command("ParticleEffect.Restart", "Restart", Restart), "rotate-ccw");
         _pause = Toolbar.Add(new Command("ParticleEffect.Pause", "Pause", () => IsPaused = !IsPaused), "pause");
@@ -78,6 +92,10 @@ internal sealed class ParticleEffectWorkspace : Workspace
         Curves.Add(new CurveLine("Speed", new Vector4(0.922f, 0.384f, 0.388f, 1), -1000, 1000));
         Curves.Add(new CurveLine("Spin", new Vector4(0, 0.659f, 0.533f, 1), -1000, 1000));
         Curves.Add(new CurveLine("Opacity", new Vector4(0.824f, 0.557f, 0.020f, 1), 0, 1));
+        if (is2D)
+        {
+            Curves.Add(new CurveLine("Material Data", new Vector4(0.941f, 0.651f, 1, 1), 0, 1));
+        }
         Curves.CurveChanged += line => EditSelected($"Change {line.Name} Over Life", "over " + line.Name, one =>
         {
             switch (line.Name)
@@ -85,6 +103,7 @@ internal sealed class ParticleEffectWorkspace : Workspace
                 case "Size": one.SizeOverLife = line.Curve; break;
                 case "Speed": one.SpeedOverLife = line.Curve; break;
                 case "Spin": one.SpinOverLife = line.Curve; break;
+                case "Material Data": one.MaterialDataOverLife = line.Curve.Points.IsEmpty ? EmitterData.Rising : line.Curve; break;
                 default: one.OpacityOverLife = line.Curve; break;
             }
         }, Curves.IsDragging);
@@ -103,8 +122,8 @@ internal sealed class ParticleEffectWorkspace : Workspace
         bottom.Add(Colors);
         bottom.Add(Curves);
         SplitPanel top = new("columns", Orientation.Horizontal);
-        top.Add(BuildEmitters(), 0.18f);
-        top.Add(center, 0.82f);
+        top.Add(BuildEmitters(), 0.24f);
+        top.Add(center, 0.76f);
         SplitPanel all = new("rows", Orientation.Vertical);
         all.Add(top, 0.65f);
         all.Add(bottom, 0.35f);
@@ -125,6 +144,9 @@ internal sealed class ParticleEffectWorkspace : Workspace
 
     /// <summary>What it edits; null if its file couldn't be read.</summary>
     public ParticleEffectDocument? Effect { get; }
+
+    /// <summary>A 2D effect's.</summary>
+    public bool Is2D { get; }
 
     public EditorContext Editor => _editing.Editor;
 
@@ -188,7 +210,7 @@ internal sealed class ParticleEffectWorkspace : Workspace
     public override void Closed()
     {
         _editing.Closed(this);
-        Api.ChangeParticles(_previewId, [], [], []);
+        Api.ChangeParticles(_previewId, [], [], [], []);
         if (Effect is { IsDirty: true })
         {
             Api.ReloadParticles(Asset); // as saved
@@ -200,7 +222,7 @@ internal sealed class ParticleEffectWorkspace : Workspace
     // -----------------------------------------------------------------------
 
     private string NameOf(AssetId effect) =>
-        Editor.Assets.Database?.Find(effect) is { } entry ? Path.GetFileName(entry.Path) : "Particle Effect";
+        Editor.Assets.Database?.Find(effect) is { } entry ? Path.GetFileName(entry.Path) : Is2D ? "Particle Effect 2D" : "Particle Effect";
 
     private ParticleEffectDocument? Load()
     {
@@ -208,7 +230,7 @@ internal sealed class ParticleEffectWorkspace : Workspace
         {
             if (_editing.FileOf(Asset) is { } file)
             {
-                return ParticleEffectDocument.Parse(File.ReadAllText(file));
+                return ParticleEffectDocument.Parse(File.ReadAllText(file), Is2D);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
@@ -302,7 +324,7 @@ internal sealed class ParticleEffectWorkspace : Workspace
         if (Effect is { } effect)
         {
             string name = Unused("Emitter 1");
-            effect.Edit("Add Emitter", "", emitters => emitters.Add(EffectsEditing.Fountain(name)));
+            effect.Edit("Add Emitter", "", emitters => emitters.Add(EffectsEditing.Fountain(name, Is2D)));
             Select(effect.Emitters.Count - 1);
         }
     }
@@ -313,6 +335,7 @@ internal sealed class ParticleEffectWorkspace : Workspace
         {
             EmitterData copy = effect.Emitters[Selected].Clone();
             copy.Name = Unused(copy.Name);
+            copy.Identity = new object();
             effect.Edit("Duplicate Emitter", "", emitters => emitters.Insert(Selected + 1, copy));
             Select(Selected + 1);
         }
@@ -324,6 +347,18 @@ internal sealed class ParticleEffectWorkspace : Workspace
         {
             Effect?.Edit("Delete Emitter", "", emitters => emitters.RemoveAt(Selected));
         }
+    }
+
+    /// <summary>An emitter to another place in the list, and chosen. In 2D those higher are in front.</summary>
+    public void MoveEmitter(int from, int to)
+    {
+        Effect?.Edit("Move Emitter", "", emitters =>
+        {
+            EmitterData moved = emitters[from];
+            emitters.RemoveAt(from);
+            emitters.Insert(to, moved);
+        });
+        Select(to);
     }
 
     /// <summary>The chosen emitter's name in the list, as a box to type a new one in.</summary>
@@ -378,7 +413,9 @@ internal sealed class ParticleEffectWorkspace : Workspace
 
     internal EmitterNameField? Renaming => _renaming;
 
-    internal UIElement EmitterRow(int index) => ((DockPanel)_rows.Children[index]).Children[1];
+    internal UIElement EmitterRow(int index) => ((DockPanel)_rows.Children[index]).Children[2];
+
+    internal UIElement GripOf(int index) => ((DockPanel)_rows.Children[index]).Children[0];
 
     // "Sparks" taken: "Sparks 2"; "Emitter 1": "Emitter 2".
     private string Unused(string name)
@@ -414,13 +451,13 @@ internal sealed class ParticleEffectWorkspace : Workspace
         bar.Add(delete);
         // The list scrolls; the buttons stay under it.
         bar.Margin = new Thickness(8, 6, 8, 8);
-        _rows.Margin = new Thickness(8, 8, 8, 0);
+        _list.Margin = new Thickness(8, 8, 8, 0);
         DockPanel all = new();
         DockPanel.SetDock(heading, Dock.Top);
         DockPanel.SetDock(bar, Dock.Bottom);
         all.Add(heading);
         all.Add(bar);
-        all.Add(new ScrollView { Content = _rows });
+        all.Add(new ScrollView { Content = _list });
         return all;
     }
 
@@ -459,8 +496,9 @@ internal sealed class ParticleEffectWorkspace : Workspace
         EmitterData? shown = Selected >= 0 ? effect.Emitters[Selected] : null;
         _settings.Show(shown);
         InspectorTitleDetail = shown?.Name ?? "";
-        Curve[] curves = shown is null ? new Curve[4] : [shown.SizeOverLife, shown.SpeedOverLife, shown.SpinOverLife, shown.OpacityOverLife];
-        for (int i = 0; i < curves.Length; ++i)
+        Curve[] curves = shown is null ? new Curve[5]
+            : [shown.SizeOverLife, shown.SpeedOverLife, shown.SpinOverLife, shown.OpacityOverLife, shown.MaterialDataOverLife];
+        for (int i = 0; i < Curves.Lines.Count; ++i)
         {
             Curves.Lines[i].Curve = curves[i];
         }
@@ -498,6 +536,7 @@ internal sealed class ParticleEffectWorkspace : Workspace
             focused = at == _rows;
         }
         _renaming = null; // its emitter may be gone
+        _list.Cancel();
         _rows.Clear();
         for (int i = 0; i < effect.Emitters.Count; ++i)
         {
@@ -505,6 +544,9 @@ internal sealed class ParticleEffectWorkspace : Workspace
             Toggle shown = new() { IsOn = !effect.Emitters[i].Hidden, ToolTip = "Shown in this preview", VerticalAlignment = VerticalAlignment.Center };
             shown.Changed += toggle => effect.Hide(index, !toggle.IsOn);
             DockPanel row = new();
+            EmitterGrip grip = new(_list, index);
+            DockPanel.SetDock(grip, Dock.Left);
+            row.Add(grip);
             DockPanel.SetDock(shown, Dock.Left);
             row.Add(shown);
             Button choose = new() { Content = new Label(effect.Emitters[i].Name) { HorizontalAlignment = HorizontalAlignment.Start, Trimming = TextTrimming.End } };
@@ -565,7 +607,13 @@ internal sealed class ParticleEffectWorkspace : Workspace
             }
         }
         Api.RestartEditedEffects(world.Handle);
-        if (low.X <= high.X)
+        if (low.X <= high.X && Is2D)
+        {
+            Preview.Camera.Pivot = new Vector3((low.X + high.X) * 0.5f, (low.Y + high.Y) * 0.5f, 0);
+            Preview.Camera.Distance = 50;
+            Preview.ViewHeight = Math.Clamp(MathF.Max(high.Y - low.Y, (high.X - low.X) * Preview.ActualSize.Y / MathF.Max(Preview.ActualSize.X, 1)) * 1.2f, 0.1f, 1000);
+        }
+        else if (low.X <= high.X)
         {
             Preview.Camera.Frame((low + high) * 0.5f, Math.Clamp((high - low).Length() * 0.45f, 0.1f, 500));
         }
@@ -574,8 +622,16 @@ internal sealed class ParticleEffectWorkspace : Workspace
     private EffectCost Cost()
     {
         EditorCamera camera = Preview.Camera;
-        float slope = MathF.Tan(camera.FieldOfViewY * 0.5f);
         Vector2 size = Preview.ActualSize;
+        if (Is2D)
+        {
+            // From so far that every particle is as large as it looks from here.
+            const float far = 1000;
+            float slope2D = Preview.ViewHeight * 0.5f / far;
+            return Api.EffectCost(Preview.World.Handle, _entity, camera.Pivot with { Z = -far }, Quaternion.Identity,
+                new Vector2(slope2D * size.X / MathF.Max(size.Y, 1), slope2D));
+        }
+        float slope = MathF.Tan(camera.FieldOfViewY * 0.5f);
         return Api.EffectCost(Preview.World.Handle, _entity, camera.Position, camera.Rotation, new Vector2(slope * size.X / MathF.Max(size.Y, 1), slope));
     }
 
@@ -601,6 +657,17 @@ internal sealed class ParticleEffectWorkspace : Workspace
         _overlay.InvalidateVisual();
     }
 
+    // Where a point in the preview's world is seen.
+    private Vector2? Project(Vector3 point, Vector2 size)
+    {
+        if (!Is2D)
+        {
+            return Preview.Camera.Project(point, size);
+        }
+        float pixels = size.Y / Preview.ViewHeight;
+        return new Vector2(size.X * 0.5f + (point.X - Preview.Camera.Pivot.X) * pixels, size.Y * 0.5f - (point.Y - Preview.Camera.Pivot.Y) * pixels);
+    }
+
     // The chosen emitter's shape, over the preview.
     private sealed class Overlay : UIElement
     {
@@ -617,7 +684,12 @@ internal sealed class ParticleEffectWorkspace : Workspace
         {
             if (_tab.Effect is { } effect && _tab.Selected >= 0 && !_tab.ShowsOverdraw)
             {
-                EmitterShapes.Draw(effect.Emitters[_tab.Selected], Matrix4x4.Identity, point => _tab.Preview.Camera.Project(point, ActualSize), canvas,
+                if (_tab.Is2D)
+                {
+                    EmitterShapes.Draw2D(effect.Emitters[_tab.Selected], Matrix4x4.Identity, point => _tab.Project(point, ActualSize), canvas, EmitterShapes.Quiet);
+                    return;
+                }
+                EmitterShapes.Draw(effect.Emitters[_tab.Selected], Matrix4x4.Identity, point => _tab.Project(point, ActualSize), canvas,
                     EmitterShapes.Quiet);
             }
         }

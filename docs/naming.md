@@ -3122,6 +3122,16 @@ Ribbons, settled by the owner (2026-12-24), in step 6:
 | `ParticleEffect2D`: `Effect`, `PlayOnStart`, `SortingLayer`, `OrderInLayer` | Component (plugin) | Plays a 2D effect where its entity is, and where it sorts among the sprites |
 | `.crparticles2d` | Asset file | A 2D effect |
 | `Effects.Play2D(effect, position, sortingLayer, orderInLayer, rotation, seed)` | C# API (plugin) | Plays a 2D effect once, without an entity |
+| `PlayingEffect.Move(Vector2)`, `Move(Vector2, float)` | C# API (plugin) | Moves a 2D effect played from code |
+| `Particle Effect 2D`, `Edit Particle Effect 2D`, `Create Particle Effect 2D`, `New Particle Effect 2D` | Editor wording | Its tab, its menu entry and button, an undo step, and a new file |
+| `Circle`, `Fan`, `Rectangle`, `Rectangle Size`, `Edge Only`, `Texture`, `In Front` (`Newest`, `Oldest`), `Unlit`, `Material Data` | Emitter settings | What 2D's emitters have that 3D's don't; keys `Size`, `EdgeOnly`, `Texture`, `InFront`, `Unlit`, `MaterialData` |
+| `.crpar2d` | Imported file | A 2D effect in a build |
+| `Move Emitter` | Undo step | An emitter dragged elsewhere in the list |
+| `SpriteTexture::pixelsPerUnit` | Core C++ API | A texture's pixels per unit, its import setting |
+| `SpriteRun::ownPlacing` | Core C++ API | Each quad of a run has its own place, tint, and data |
+| `Particles2DImporter`, `EmitterShape2D`, `EmitterFacing2D`, `EmitterInFront`, `Emitter2DInfo`, `spriteOverdraw.slang` | Internal | The importer; the settings' types; the heat view's shader for sprites |
+| `addSpriteOverdraw`, `snapToGrid`, `SpriteDraw::picked`, `swirl2D`, `startOf2D`, `scaleOf2D`, `Standing`, `standingOf`, `Look`, `spriteOf`, `toLinear`, `showing`, `sprites`, `artPixelOf`, `pictureOf`, `gatherSprites`, `Seen`, `seenAs`, `playEffect2D`, `whiteDescriptor` | Internal C++ | 2D effects, moved and drawn |
+| `EmitterList`, `EmitterGrip`, `MoveEmitter`, `EmitterData.Plain`, `Rising`, `Is2D`, `Identity`; `Draw2D`, `DrawShapes2D`, `CreateEntity2D`; `Particles2DTests.cpp` | Internal C#; a test file | The tab's list, dragged by its grips; 2D's part of the editor |
 
 After the owner's review (2026-12-25), settled before building:
 

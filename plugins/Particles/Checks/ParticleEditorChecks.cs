@@ -18,7 +18,8 @@ namespace Crucible.Particles.Editor;
 /// change shown at once and one undo step; Ctrl+S saves it, and closing it
 /// unsaved asks. In the scene the selected effect plays, found by its icon,
 /// with its controls in the Viewport's corner, and Play Effects plays all. A
-/// selected ribbon shows its sample, and in Play its entity's path.
+/// selected ribbon shows its sample, and in Play its entity's path. A 2D
+/// effect is made, edited in its tab, and plays among the sprites.
 /// The windows are saved as particle-editor-*.png.
 /// </summary>
 internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-editor", "ParticleEditorChecks")
@@ -273,6 +274,17 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
         effect.History.Undo(tab.Preview.World);
         Check(tab.ProblemText.Length == 0, "until it's right again");
 
+        // Dragged by its grip to another place, as one step.
+        foreach (int frame in DragLastUp(shell, tab))
+        {
+            yield return frame;
+        }
+        Check(string.Join(", ", effect.Emitters.Select(one => one.Name)) == "Emitter 1, Fire, Smoke" && tab.Selected == 0, "an emitter's grip drags it to another place",
+            string.Join(", ", effect.Emitters.Select(one => one.Name)));
+        Key(shell, Keycode.Z, KeyModifiers.Ctrl);
+        yield return 2;
+        Check(string.Join(", ", effect.Emitters.Select(one => one.Name)) == "Fire, Smoke, Emitter 1", "and Ctrl+Z puts it back");
+
         // Saved with Ctrl+S.
         Key(shell, Keycode.S, KeyModifiers.Ctrl);
         yield return 2;
@@ -470,6 +482,116 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
         Check(opened is { ProblemText: "", HasUnsavedChanges: false } && AliveIn(opened) > 20 && opened.Title == "New Particle Effect.crparticles",
             "an entity's Edit Particle Effect makes it one, and opens it", $"{opened?.Title} {opened?.ProblemText}");
         V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-new.png"));
+        foreach (int frame in Effects2D(shell, editing))
+        {
+            yield return frame;
+        }
+    }
+
+    // The last emitter's row, pulled by its grip over the first.
+    private IEnumerable<int> DragLastUp(Shell shell, ParticleEffectWorkspace tab)
+    {
+        UIRoot ui = shell.Main.Root;
+        Vector2 grip = V.Center(tab.GripOf(tab.Effect!.Emitters.Count - 1));
+        float top = tab.GripOf(0).Bounds.Y + 1;
+        ui.ProcessInput([V.Motion(grip), V.Button(grip, true)]);
+        yield return 1;
+        for (int i = 1; i <= 5; ++i)
+        {
+            ui.ProcessInput([V.Motion(new Vector2(grip.X, grip.Y + (top - grip.Y) * i / 5))]);
+            yield return 1;
+        }
+        V.Save(shell.Main.Surface, Path.Combine(Folder, tab.Is2D ? "particle-editor-2d-drag.png" : "particle-editor-drag.png"));
+        ui.ProcessInput([V.Button(new Vector2(grip.X, top), false)]);
+        yield return 2;
+    }
+
+    // A 2D effect: made from an entity, edited in its tab, and in the scene.
+    private IEnumerable<int> Effects2D(Shell shell, EffectsEditing editing)
+    {
+        UIRoot ui = shell.Main.Root;
+        shell.OpenPanel("Viewport");
+        yield return 3;
+        Check(shell.CreateMenu(Entity.Null).Items.OfType<MenuItem>().Single(item => item.Title == "2D").Submenu!.Items.OfType<MenuItem>().Any(item => item.Title == "Particle Effect"),
+            "the Create menu's 2D has Particle Effect");
+        editing.CreateEntity2D(Entity.Null);
+        Entity made = shell.Selection.Selected;
+        Check(shell.World.Has(made, Components.Of<ParticleEffect2D>()) && shell.World.Has(made, Components.Of<Crucible.Scenes.Transform2D>()) &&
+              shell.EditorsFor(made).Any(editor => editor.Title == "Edit Particle Effect 2D"), "which makes one, with an opener of its own");
+        shell.OpenEntityIn(made, ParticlesExtension.WorkspaceId2D);
+        yield return 5;
+        AssetId id = shell.World.Read<ParticleEffect2D>(made).Effect;
+        ParticleEffectWorkspace? tab = Tab(shell, id);
+        foreach (int frame in For(1500))
+        {
+            yield return frame;
+        }
+        if (tab is not { Is2D: true, Effect: { } effect })
+        {
+            Check(false, "it opens in a 2D tab");
+            yield break;
+        }
+        Check(tab.ProblemText.Length == 0 && !tab.HasUnsavedChanges && AliveIn(tab) > 20 && tab.Title == "New Particle Effect 2D.crparticles2d",
+            "a new 2D effect plays in its tab", $"{tab.Title} {tab.ProblemText} {AliveIn(tab)}");
+        Check(tab.CostText.Contains("covers", StringComparison.Ordinal) && !tab.CostText.Contains("covers 0.00", StringComparison.Ordinal), "and says what it costs", tab.CostText);
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-2d-tab.png"));
+        tab.ShowsOverdraw = true;
+        yield return 5;
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-2d-overdraw.png"));
+        tab.ShowsOverdraw = false;
+
+        // Its own settings, and none of 3D's.
+        Check(new[] { "Shape", "Texture", "Material", "In Front", "Unlit" }.All(tab.Settings.Fields.ContainsKey) && !tab.Settings.Fields.ContainsKey("Sorted"),
+            "its settings are 2D's", string.Join(", ", tab.Settings.Fields.Keys));
+        Check(tab.Curves.Lines.Select(line => line.Name).SequenceEqual(["Size", "Speed", "Spin", "Opacity", "Material Data"]), "with Material Data on the graph");
+        ComboBox shape = (ComboBox)tab.Settings.Fields["Shape"];
+        shape.SelectedIndex = shape.Options.ToList().IndexOf("Rectangle");
+        yield return 2;
+        Check(effect.Emitters[0].Shape2D == EmitterShape2D.Rectangle, "Shape changes it", $"{effect.Emitters[0].Shape2D}");
+        tab.EditSelected("Change Rectangle Size", "", one => one.BoxSize = new Vector3(3, 0.5f, 1));
+
+        // Another over it, moved to the front.
+        V.Click(ui, V.Center(Find<Button>(tab, button => button.Text == "+ Add")!));
+        yield return 2;
+        tab.EditSelected("Change Color", "", one => one.ColorA = one.ColorB = new Vector3(1, 0.4f, 0.1f));
+        foreach (int frame in DragLastUp(shell, tab))
+        {
+            yield return frame;
+        }
+        Check(effect.Emitters.Count == 2 && effect.Emitters[0].Name == "Emitter 2" && effect.Emitters[1].Shape2D == EmitterShape2D.Rectangle, "its emitters are dragged too");
+        foreach (int frame in For(1000))
+        {
+            yield return frame;
+        }
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-2d-edited.png"));
+        Key(shell, Keycode.S, KeyModifiers.Ctrl);
+        yield return 2;
+        string file = shell.Project!.FileOf(shell.Database!.Find(id)!.Path);
+        List<EmitterData> saved = ParticlesImporter.Read(File.ReadAllBytes(file), is2D: true);
+        Check(!tab.HasUnsavedChanges && saved.Count == 2 && saved[1].BoxSize.X == 3, "Ctrl+S saves it");
+
+        // In the scene, selected.
+        shell.OpenPanel("Viewport");
+        shell.Selection.Selected = made;
+        SceneView view = shell.Main.DockSpace.Panels.OfType<ViewportPanel>().Single().View;
+        view.Camera.Pivot = new Vector3(0, 0.5f, 0);
+        view.Camera.Distance = 7;
+        foreach (int frame in For(1200))
+        {
+            yield return frame;
+        }
+        Check(editing.Alive > 20 && editing.Shown is { Visibility: Visibility.Visible }, "a selected 2D effect plays in the scene, with its controls", $"{editing.Alive}");
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-2d-scene.png"));
+        shell.Selection.Selected = Entity.Null;
+        yield return 5;
+        shell.Commands.Find("Particles.PlayEffects")!.Execute();
+        foreach (int frame in Until(() => AliveInScene(shell) > 20))
+        {
+            yield return frame;
+        }
+        Check(AliveInScene(shell) > 20, "and Play Effects plays it", $"{AliveInScene(shell)}");
+        shell.Commands.Find("Particles.PlayEffects")!.Execute();
+        yield return 3;
     }
 
     private static int Changed((byte[] Pixels, int Width, int Height) before, (byte[] Pixels, int Width, int Height) after)

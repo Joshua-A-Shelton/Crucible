@@ -20,9 +20,11 @@ internal sealed class EmitterSettings : UIElement
     private EmitterData? _shown;
     private bool _showing;
 
+    private readonly bool _is2D;
+
     public EmitterSettings(ParticleEffectWorkspace tab)
     {
-        _tab = tab;
+        (_tab, _is2D) = (tab, tab.Is2D);
         Build();
         AddChild(_all); // the Inspector scrolls it
     }
@@ -64,19 +66,43 @@ internal sealed class EmitterSettings : UIElement
             one => one.Space, (one, v) => one.Space = v);
 
         Heading("Shape");
-        Choice("Shape", "Where particles start, and which way they go", one => one.Shape, (one, v) => one.Shape = v);
+        const string shapeTip = "Where particles start, and which way they go";
+        if (_is2D)
+        {
+            Choice("Shape", shapeTip, one => one.Shape2D, (one, v) => one.Shape2D = v);
+            When(Number("Radius", "Meters", 0, 1000, 0.05, one => one.Radius, (one, v) => one.Radius = v),
+                one => one.Shape2D is EmitterShape2D.Circle or EmitterShape2D.Fan);
+            When(Number("Angle", "Degrees: how far a fan opens to each side", -90, 180, 1, one => one.Angle, (one, v) => one.Angle = v),
+                one => one.Shape2D is EmitterShape2D.Fan);
+            When(Vector("Rectangle Size", "Meters", 2, one => one.BoxSize, (one, v) => one.BoxSize = v), one => one.Shape2D is EmitterShape2D.Rectangle);
+            When(Flag("Edge Only", "From its edge, rather than all through it", one => one.SurfaceOnly, (one, v) => one.SurfaceOnly = v),
+                one => one.Shape2D is EmitterShape2D.Circle or EmitterShape2D.Rectangle);
+        }
+        else
+        {
+            BuildShape3D(shapeTip);
+        }
+        BuildRest();
+    }
+
+    private void BuildShape3D(string tip)
+    {
+        Choice("Shape", tip, one => one.Shape, (one, v) => one.Shape = v);
         When(Number("Radius", "Meters", 0, 1000, 0.05, one => one.Radius, (one, v) => one.Radius = v),
             one => one.Shape is EmitterShape.Sphere or EmitterShape.Cone or EmitterShape.Ring);
         When(Number("Angle", "Degrees: how far a cone opens, or a ring is raised", -90, 180, 1, one => one.Angle, (one, v) => one.Angle = v),
             one => one.Shape is EmitterShape.Cone or EmitterShape.Ring);
-        When(Vector("Box Size", "Meters", one => one.BoxSize, (one, v) => one.BoxSize = v), one => one.Shape is EmitterShape.Box);
+        When(Vector("Box Size", "Meters", 3, one => one.BoxSize, (one, v) => one.BoxSize = v), one => one.Shape is EmitterShape.Box);
         When(Flag("Surface Only", "From its surface, or a cone's rim, rather than all through it", one => one.SurfaceOnly, (one, v) => one.SurfaceOnly = v),
             one => one.Shape is EmitterShape.Sphere or EmitterShape.Cone or EmitterShape.Box);
+    }
 
+    private void BuildRest()
+    {
         Heading("Start");
         Range("Lifetime", "Seconds", 0.01f, 3600, 0.1, one => one.Lifetime, (one, v) => one.Lifetime = v);
         Range("Speed", "Meters a second; below 0, the other way", -1000, 1000, 0.1, one => one.Speed, (one, v) => one.Speed = v);
-        Range("Size", "Meters", 0, 1000, 0.01, one => one.Size, (one, v) => one.Size = v);
+        Range("Size", _is2D ? "Times the picture's own size; 1 is as a sprite shows it" : "Meters", 0, 1000, _is2D ? 0.1 : 0.01, one => one.Size, (one, v) => one.Size = v);
         Range("Turn", "Degrees, clockwise", -36000, 36000, 1, one => one.Turn, (one, v) => one.Turn = v);
         Range("Spin", "Degrees a second", -36000, 36000, 1, one => one.Spin, (one, v) => one.Spin = v);
         ColorField first = ColorOf("Color", one => one.ColorA, (one, v) =>
@@ -97,12 +123,29 @@ internal sealed class EmitterSettings : UIElement
             one => one.Turbulence > 0);
 
         Heading("Look");
-        BuildMaterial();
-        Choice("Facing", "Camera: always toward it. Along: the way it moves. Flat: up, like a ring on the ground", one => one.Facing, (one, v) => one.Facing = v);
+        if (_is2D)
+        {
+            AssetOf("Texture", "The picture each particle shows; none is a white square", "Change Texture", ".crtexture", one => one.Texture, (one, v) => one.Texture = v);
+            AssetOf("Material", "What a particle is drawn with: a sprite material, or none for plain sprites", "Change Material", ".crmat", one => one.Material, (one, v) => one.Material = v);
+            Choice("Facing", "Camera: as the picture is. Along: turned to the way it moves", one => one.Facing2D, (one, v) => one.Facing2D = v);
+        }
+        else
+        {
+            AssetOf("Material", "What a particle is drawn with: one that blends, as ParticleUnlit or ParticleToon", "Change Material", ".crmat", one => one.Material, (one, v) => one.Material = v);
+            Choice("Facing", "Camera: always toward it. Along: the way it moves. Flat: up, like a ring on the ground", one => one.Facing, (one, v) => one.Facing = v);
+        }
         When(Number("Stretch", "Seconds of its movement added to its length", 0, 100, 0.01, one => one.Stretch, (one, v) => one.Stretch = v),
-            one => one.Facing == EmitterFacing.Along);
-        Flag("Sorted", "Farthest first, so see-through ones cover each other right; not needed for ones that add light", one => one.Sorted, (one, v) => one.Sorted = v);
-        Number("Columns", "The flipbook's frames across, in the material's texture", 1, 256, 1, one => one.Columns, (one, v) => one.Columns = (int)MathF.Round(v));
+            one => _is2D ? one.Facing2D == EmitterFacing2D.Along : one.Facing == EmitterFacing.Along);
+        if (_is2D)
+        {
+            Choice("In Front", "Which of its particles cover the others: the newest or the oldest", one => one.InFront, (one, v) => one.InFront = v);
+            Flag("Unlit", "Left as drawn by 2D lights", one => one.Unlit, (one, v) => one.Unlit = v);
+        }
+        else
+        {
+            Flag("Sorted", "Farthest first, so see-through ones cover each other right; not needed for ones that add light", one => one.Sorted, (one, v) => one.Sorted = v);
+        }
+        Number("Columns", _is2D ? "The flipbook's frames across, in its texture" : "The flipbook's frames across, in the material's texture", 1, 256, 1, one => one.Columns, (one, v) => one.Columns = (int)MathF.Round(v));
         Number("Rows", "The flipbook's frames down", 1, 256, 1, one => one.Rows, (one, v) => one.Rows = (int)MathF.Round(v));
         When(Number("Frame Rate", "Frames a second; 0 plays them once over each particle's life", 0, 1000, 1, one => one.FrameRate, (one, v) => one.FrameRate = v),
             one => one.Columns * one.Rows > 1);
@@ -201,10 +244,10 @@ internal sealed class EmitterSettings : UIElement
         return both;
     }
 
-    private UIElement Vector(string label, string tip, Func<EmitterData, Vector3> get, Action<EmitterData, Vector3> set)
+    private UIElement Vector(string label, string tip, int axes, Func<EmitterData, Vector3> get, Action<EmitterData, Vector3> set)
     {
-        Grid three = new() { ColumnSpacing = 4 };
-        for (int i = 0; i < 3; ++i)
+        Grid all = new() { ColumnSpacing = 4 };
+        for (int i = 0; i < axes; ++i)
         {
             int axis = i;
             NumberField field = NumberOf(label, $"Change {label}", 0, 1000, 0.05, one => get(one)[axis], (one, v) =>
@@ -214,12 +257,12 @@ internal sealed class EmitterSettings : UIElement
                 set(one, changed);
             });
             field.ToolTip = $"{"XYZ"[axis]}, in meters";
-            three.Columns.Add(GridLength.Star());
+            all.Columns.Add(GridLength.Star());
             Grid.SetColumn(field, axis);
-            three.Add(field);
+            all.Add(field);
             Fields[$"{label} {"XYZ"[axis]}"] = field;
         }
-        return Value(label, tip, three);
+        return Value(label, tip, all);
     }
 
     private UIElement Flag(string label, string tip, Func<EmitterData, bool> get, Action<EmitterData, bool> set)
@@ -267,7 +310,7 @@ internal sealed class EmitterSettings : UIElement
     private static float Srgb(float linear) => MathF.Round(Math.Clamp(ColorPicker.ToSrgb(linear), 0, 1), 3);
 
     // -----------------------------------------------------------------------
-    // Bursts and the material
+    // Bursts, and the material and texture
     // -----------------------------------------------------------------------
 
     private void BuildBursts()
@@ -326,7 +369,8 @@ internal sealed class EmitterSettings : UIElement
         };
     }
 
-    private void BuildMaterial()
+    // An asset of a kind, by its name; "None" is there to choose where it's allowed.
+    private void AssetOf(string label, string tip, string title, string kind, Func<EmitterData, AssetId> get, Action<EmitterData, AssetId> set)
     {
         ComboBox box = new() { MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
         List<AssetId> ids = [];
@@ -334,11 +378,15 @@ internal sealed class EmitterSettings : UIElement
         {
             AssetDatabase? database = _tab.Editor.Assets.Database;
             List<(string Label, AssetId Id)> choices = database is null ? []
-                : [.. database.Assets.Where(asset => database.KindOf(asset.Id) == ".crmat").Select(asset => (Path.GetFileNameWithoutExtension(asset.Path), asset.Id))
+                : [.. database.Assets.Where(asset => database.KindOf(asset.Id) == kind).Select(asset => (Path.GetFileNameWithoutExtension(asset.Path), asset.Id))
                     .OrderBy(choice => choice.Item1, StringComparer.OrdinalIgnoreCase)];
-            if (choices.All(choice => choice.Id != held))
+            if (!held.IsNone && choices.All(choice => choice.Id != held))
             {
-                choices.Insert(0, (held.IsNone ? "None" : "Missing", held));
+                choices.Insert(0, ("Missing", held));
+            }
+            if (_is2D || held.IsNone)
+            {
+                choices.Insert(0, ("None", AssetId.None));
             }
             ids = [.. choices.Select(choice => choice.Id)];
             box.Options = [.. choices.Select(choice => choice.Label)];
@@ -351,22 +399,22 @@ internal sealed class EmitterSettings : UIElement
             List(held);
             _showing = showing;
         }
-        box.Opening += _ => Refill(_shown?.Material ?? AssetId.None);
+        box.Opening += _ => Refill(_shown is null ? AssetId.None : get(_shown));
         box.SelectionChanged += b =>
         {
             if (!_showing && b.SelectedIndex >= 0)
             {
                 AssetId chosen = ids[b.SelectedIndex];
-                Edit("", one => one.Material = chosen, "Change Material");
+                Edit("", one => set(one, chosen), title);
             }
         };
         _show.Add(one =>
         {
-            if (box.SelectedIndex < 0 || ids[box.SelectedIndex] != one.Material)
+            if (box.SelectedIndex < 0 || ids[box.SelectedIndex] != get(one))
             {
-                Refill(one.Material);
+                Refill(get(one));
             }
         });
-        Value("Material", "What a particle is drawn with: one that blends, as ParticleUnlit or ParticleToon", box);
+        Value(label, tip, box);
     }
 }
