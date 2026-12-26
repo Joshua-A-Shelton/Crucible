@@ -10,7 +10,7 @@ namespace Crucible.Editor;
 /// <summary>
 /// Plugins (ADR 0118): what's wrong with the project's, its compiled ones
 /// loaded once (their extensions started) and kept across the game's
-/// reloads, compiled plugins' assets kept as they are, and Build Plugin.
+/// reloads, compiled plugins' assets kept as they are, and Build Plugins.
 /// Source plugins build and reload with the game (GameBuilder, Shell.Play).
 /// </summary>
 internal sealed partial class Shell
@@ -25,8 +25,8 @@ internal sealed partial class Shell
     // tell when Plugins/ changed under them.
     private string _compiledLoaded = "";
     private AssetWatcher? _pluginsWatcher;
-    // The plugin File > Build Plugin… is choosing a folder for.
-    private Plugin? _buildingPlugin;
+    // The plugins File > Build Plugins… is choosing a folder for.
+    private IReadOnlyList<Plugin>? _buildingPlugins;
 
     /// <summary>The compiled plugins loaded now, for the game's context and theirs to share (Dependencies).</summary>
     internal static LoadedPlugins? CompiledPlugins { get; private set; }
@@ -340,58 +340,78 @@ internal sealed partial class Shell
         }
     }
 
-    private static string CompiledSignature(Project project) =>
+    internal static string CompiledSignature(Project project) =>
         string.Join("\n", project.Plugins.Where(plugin => plugin.IsCompiled && !plugin.IsOfficial).Select(plugin =>
             $"{plugin.Name} {(File.Exists(plugin.Assembly) ? ContentHash.OfFile(plugin.Assembly) : "")} " +
-            (File.Exists(plugin.EditorAssembly) ? ContentHash.OfFile(plugin.EditorAssembly) : "")));
+            (File.Exists(plugin.EditorAssembly) ? ContentHash.OfFile(plugin.EditorAssembly) : "") +
+            string.Concat(plugin.HasNative
+                ? Directory.EnumerateFiles(plugin.NativeFolder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)
+                    .Select(file => $" {Path.GetRelativePath(plugin.NativeFolder, file)} {ContentHash.OfFile(file)}")
+                : [])));
 
     // -----------------------------------------------------------------------
-    // Build Plugin
+    // Build Plugins
     // -----------------------------------------------------------------------
 
     private void RegisterPluginCommands()
     {
-        Commands.Add(new Command("File.BuildPlugin", "Build Plugin…", ChooseBuiltPlugin,
+        Commands.Add(new Command("File.BuildPlugins", "Build Plugins…", () => ShowBuildPlugins(),
             () => Project?.Plugins.Any(plugin => !plugin.IsCompiled) == true && !(_builder?.IsBuilding ?? false)));
     }
 
-    // Which source plugin, if there's more than one; then where.
-    private void ChooseBuiltPlugin()
+    /// <summary>The Build Plugins window while it's open, for the checks.</summary>
+    internal BuildPluginsDialog? BuildPluginsDialog { get; private set; }
+
+    // Which source plugins, if there's more than one; then where (ADR 0191).
+    internal BuildPluginsDialog? ShowBuildPlugins()
     {
         Plugin[] sources = [.. Project?.Plugins.Where(plugin => !plugin.IsCompiled) ?? []];
-        if (sources.Length == 1)
+        if (sources.Length < 2 || BuildPluginsDialog is { IsOpen: true })
         {
-            ChoosePluginFolder(sources[0]);
-            return;
+            if (sources.Length == 1)
+            {
+                ChoosePluginFolder(sources);
+            }
+            return BuildPluginsDialog;
         }
-        if (sources.Length > 1)
-        {
-            AskDrop("Which plugin?", [.. sources.Select(plugin => plugin.Name)], 0, offerRest: false,
-                (choice, _) =>
-                {
-                    if (choice >= 0 && choice < sources.Length)
-                    {
-                        ChoosePluginFolder(sources[choice]);
-                    }
-                });
-        }
+        BuildPluginsDialog dialog = new(this, sources);
+        dialog.Closed += _ => BuildPluginsDialog = null;
+        BuildPluginsDialog = dialog;
+        dialog.Open(Main.Root);
+        return dialog;
     }
 
-    private void ChoosePluginFolder(Plugin plugin)
+    internal void ChoosePluginFolder(IReadOnlyList<Plugin> plugins)
     {
-        _buildingPlugin = plugin;
+        _buildingPlugins = plugins;
         Platform.Api.ShowOpenFolderDialog(Main.Window, Project?.Root ?? "");
     }
 
-    // The folder dialog's answer: the plugin built into it, or nothing if cancelled.
-    private void PluginFolderChosen(string? folder)
+    // The folder dialog's answer: the plugins built into it. Cancelled, the
+    // Build Plugins window is still there, its ticks kept.
+    internal void PluginFolderChosen(string? folder)
     {
-        Plugin? plugin = _buildingPlugin;
-        _buildingPlugin = null;
-        if (plugin is not null && folder is not null)
+        IReadOnlyList<Plugin>? plugins = _buildingPlugins;
+        _buildingPlugins = null;
+        if (plugins is not null && folder is not null)
         {
-            BuildPlugin(plugin, folder);
+            BuildPluginsDialog?.Close();
+            BuildPlugins(plugins, folder);
         }
+    }
+
+    // Each in turn, one that fails not stopping the rest.
+    private void BuildPlugins(IReadOnlyList<Plugin> plugins, string folder)
+    {
+        string[] failed = [.. plugins.Where(plugin => !BuildPlugin(plugin, folder)).Select(plugin => plugin.Name)];
+        if (plugins.Count < 2)
+        {
+            return; // said already
+        }
+        int built = plugins.Count - failed.Length;
+        string count = $"Built {built} plugin{(built == 1 ? "" : "s")}";
+        string without = $"{FoundCppTools.And(failed)} didn't build";
+        Status(failed.Length == 0 ? count : built == 0 ? without : $"{count}, {without}");
     }
 
     /// <summary>
@@ -411,12 +431,12 @@ internal sealed partial class Shell
         {
             foreach (BuildError error in built.Errors)
             {
-                LogError($"Build Plugin: {Relative(error)}");
+                LogError($"Build Plugins: {Relative(error)}");
             }
             Status($"{plugin.Name} didn't build");
             return false;
         }
-        Log($"Built {plugin.Name} into {built.Folder}");
+        Log($"Built {plugin.Name} into {built.Folder}{(plugin.HasNative ? ", with its C++ as source" : "")}");
         Status($"Built {plugin.Name}");
         return true;
     }

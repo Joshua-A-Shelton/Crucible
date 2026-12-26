@@ -148,12 +148,6 @@ plugin should cost what it cost in the core. The editor may pay a little
 
 ## Revisit (owner's notes)
 
-- **Next** (the owner, 2026-12-24):
-  - **Build Plugin with C++ code.** From reading it, it neither refuses nor
-    includes the native module, so it likely says it worked and makes a
-    broken plugin; it also drops the manifest's description. Not tried yet:
-    test it first, then bring options.
-
 - The Profiler (ADR 0180) shows only in the editor: none in Development
   packages, no saved captures. Collecting crash reports from players (ADR
   0178 writes them on the player's machine; Linux has no minidump) and

@@ -274,13 +274,31 @@ public sealed partial class GameBuilder
             return Failed($"{destination} isn't empty, and isn't a build of {plugin.Name}");
         }
 
+        // Its C++ goes as source, for each project to build (ADR 0191); built
+        // here too, as its C# needs the bindings.
+        NativeBuilder? native = null;
+        if (plugin.HasNative)
+        {
+            CppTools.InUse.Forget();
+            native = new NativeBuilder(_project, NativeBuilder.ToolkitBeside(Environment.ProcessPath ?? ""), "",
+                NativeBuilder.PluginModule(_project, plugin, plugin.Manifest.Uses.Select(_project.PluginNamed).OfType<Plugin>()));
+            if (native.ToolProblem is { } problem)
+            {
+                return Failed($"{problem}, and {plugin.Name} has C++ code");
+            }
+            if (native.BuildNow() is { Succeeded: false } failed)
+            {
+                return new PluginBuild(false, null, failed.Errors);
+            }
+        }
+
         string build = PluginBuildFolder(plugin);
         string runtimeProject = Path.Combine(build, plugin.Name + ".csproj");
         string editorProject = Path.Combine(build, EditorFolder, plugin.Name + ".Editor.csproj");
         string runtimeOutput = Path.Combine(build, "bin", plugin.Name + ".dll");
         string editorOutput = Path.Combine(build, EditorFolder, "bin", plugin.Name + ".Editor.dll");
         bool editor = HasPluginEditorCode(plugin);
-        Write(runtimeProject, SharedPluginProjectText(plugin));
+        Write(runtimeProject, SharedPluginProjectText(plugin, native?.BindingsPath));
         if (editor)
         {
             Write(editorProject, SharedPluginEditorProjectText(plugin, runtimeProject));
@@ -312,10 +330,15 @@ public sealed partial class GameBuilder
             {
                 CopyAssets(plugin.AssetsFolder, Path.Combine(destination, "Assets"));
             }
+            if (native is not null)
+            {
+                CopyAssets(plugin.NativeFolder, Path.Combine(destination, "Native"));
+            }
             PluginManifest manifest = new()
             {
                 Name = plugin.Name,
                 Version = plugin.Manifest.Version,
+                Description = plugin.Manifest.Description,
                 Uses = [.. plugin.Manifest.Uses],
                 SharedAssets = [.. plugin.Manifest.SharedAssets],
                 Crucible = CrucibleVersion.Text,
@@ -331,12 +354,16 @@ public sealed partial class GameBuilder
 
     // The shared build's runtime project: as a package's (no editor symbol,
     // optimized), the plugins it uses compiled ones.
-    private string SharedPluginProjectText(Plugin plugin)
+    private string SharedPluginProjectText(Plugin plugin, string? bindings)
     {
         StringBuilder text = new(Header(plugin.Name, plugin.Name, "bin/", editorSymbol: false));
         text.Append("  </PropertyGroup>\n  <ItemGroup>\n");
         text.Append($"    <Compile Include=\"{Escape(Path.Combine(plugin.CodeFolder, "**", "*.cs"))}\" " +
                     $"Exclude=\"{Escape(Path.Combine(plugin.CodeFolder, "**", EditorFolder, "**", "*.cs"))}\" />\n");
+        if (File.Exists(bindings))
+        {
+            text.Append($"    <Compile Include=\"{Escape(bindings)}\" />\n");
+        }
         text.Append($"    <Reference Include=\"Crucible.Engine\" HintPath=\"{Escape(_engine ?? EngineAssembly())}\" Private=\"false\" />\n");
         if (Generators() is { } generators)
         {

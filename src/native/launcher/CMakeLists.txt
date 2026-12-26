@@ -1404,6 +1404,18 @@ if(CRUCIBLE_BUILD_TESTS)
         set_property(TEST samples.native-plugin-package-aot APPEND PROPERTY FIXTURES_REQUIRED native-project)
     endif()
 
+    # The same game with those plugins built to share (ADR 0191): their C#
+    # compiled, their C++ source, built by the project; the C# calls it.
+    set(nativeCompiledProject "${CMAKE_CURRENT_BINARY_DIR}/native-compiled-project/Diorama.crproject")
+    crucible_add_package_test(samples.native-compiled-package "${nativeCompiledProject}" Diorama
+        6ea19c76-2e22-4a7a-be4d-df460ee6ee56 8 25 Jit Development EXPECT "Chimes: 12 strikes")
+    set_property(TEST samples.native-compiled-package APPEND PROPERTY FIXTURES_REQUIRED native-project)
+    if(CRUCIBLE_BUILD_AOT)
+        crucible_add_package_test(samples.native-compiled-package-aot "${nativeCompiledProject}" Diorama
+            6ea19c76-2e22-4a7a-be4d-df460ee6ee56 8 25 NativeAot Development EXPECT "Chimes: 12 strikes")
+        set_property(TEST samples.native-compiled-package-aot APPEND PROPERTY FIXTURES_REQUIRED native-project)
+    endif()
+
     # The M7 demonstration (ADR 0077): the "done when" as one session from a
     # brand-new project, on Vulkan; on Windows on D3D12 too, the captures
     # compared.

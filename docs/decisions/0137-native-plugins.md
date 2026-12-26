@@ -80,7 +80,8 @@ approved as drafted.
   package with the game either way.
 - Not yet:
   - a plugin built for sharing (Build Plugin…) carrying its module, as it
-    can't be built where it's used;
+    can't be built where it's used (ADR 0191: it's shared as source, and
+    built there);
   - calling another plugin's functions (as opposed to its headers' types
     and inline code), which would need each plugin's own export macro;
   - official plugins' modules (step B).

@@ -127,9 +127,20 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 - Native 2D sources can draw strips: `SpriteRun::strip`, with
   `spriteStripPoint`, and `SpriteRun::behindSprite`. `animatorOf2D` finds whose
   animation windows a 2D entity listens to (ADR 0189).
+- Plugins with C++ can be shared built: their C# compiled, their C++ as
+  source, built by each project using them (ADR 0191).
+- File > Editor Settings…, with where the C++ tools are (ADR 0191).
 
 ### Changed
 
+- File > Build Plugin… is File > Build Plugins…, and builds several at once;
+  its command is `File.BuildPlugins`, not `File.BuildPlugin`. A built plugin
+  keeps its description (ADR 0191).
+- The editor builds C++ with the tools it finds on your machine, not where
+  they were when the engine was built, and a project opens without them
+  (ADR 0191).
+- A menu bar's menu gives focus back as it closes, to what had it before the
+  menu's title was clicked (ADR 0191).
 - Plugins no longer show in the editor's Assets panel. Show in Assets, in
   File > Plugins…, shows one of the project's own, only for you. A plugin made
   for others to use its assets lists the folders in its `.crplugin`:

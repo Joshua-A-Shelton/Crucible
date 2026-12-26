@@ -1,4 +1,5 @@
 using Crucible.Assets;
+using Crucible.UI;
 
 namespace Crucible.Editor;
 
@@ -32,19 +33,65 @@ internal sealed partial class Shell
         {
             watcher?.Dispose();
         }
+        CppTools.InUse.Forget(); // one may have been installed since
         string toolkit = NativeBuilder.ToolkitBeside(Environment.ProcessPath ?? "");
         _native = new NativeBuilder(project, toolkit);
         // The game's is watched even before it has code, so its first .cpp builds.
         List<NativeBuilder> modules = [.. NativeBuilder.ModulesOf(project, toolkit).Where(module => module.LibraryName != _native.LibraryName), _native];
-        _modules = [.. modules.Select(module => (module, Watch(module.Module.SourceFolder)))];
+        // A compiled plugin's C++ goes with its C#, compiled already: a change
+        // to it waits for the project to open again (ADR 0191).
+        _modules = [.. modules.Select(module => (module,
+            project.PluginNamed(module.Module.Plugin ?? "") is { IsCompiled: true } ? null : Watch(module.Module.SourceFolder)))];
+        List<string> without = [];
+        bool withClang = false;
         foreach (NativeBuilder module in modules.Where(module => module.HasCode))
         {
+            if (ToolsMissing(module))
+            {
+                without.Add(module.Module.Plugin ?? "the game's own C++");
+                withClang |= module.Module.ExposedHeaders().Any();
+                continue;
+            }
             if (module.Module.Prebuilt is null)
             {
                 Log($"Building {module.LibraryName}…");
             }
             NativeBuilt(module, module.BuildNow());
         }
+        if (without.Count > 0)
+        {
+            AskForTools(CppTools.InUse.Find().Message(withClang, without));
+        }
+    }
+
+    // Whether a module can't be built for want of a tool, saying so in the Log.
+    private bool ToolsMissing(NativeBuilder module)
+    {
+        if (module.ToolProblem is not { } problem)
+        {
+            return false;
+        }
+        LogError($"Can't build {module.LibraryName}: {problem}");
+        return true;
+    }
+
+    private Dialog? _toolsDialog;
+
+    /// <summary>The window saying which C++ tools are missing (ADR 0191) while it's open, for the checks.</summary>
+    internal Dialog? ToolsDialog => _toolsDialog?.IsOpen == true ? _toolsDialog : null;
+
+    private void AskForTools(string message)
+    {
+        _toolsDialog?.Close();
+        _toolsDialog = new Dialog(message, "Editor Settings…", "OK");
+        _toolsDialog.Chosen += (_, choice) =>
+        {
+            if (choice == 0)
+            {
+                ShowEditorSettings();
+            }
+        };
+        _toolsDialog.Open(Main.Root);
     }
 
     private AssetWatcher? Watch(string folder)
@@ -69,7 +116,7 @@ internal sealed partial class Shell
     {
         foreach ((NativeBuilder module, AssetWatcher? watcher) in _modules)
         {
-            if (watcher is not null && watcher.TakeSettled(out _, out _) && module.HasCode && module.Start())
+            if (watcher is not null && watcher.TakeSettled(out _, out _) && module.HasCode && !ToolsMissing(module) && module.Start())
             {
                 Status($"Building {module.LibraryName}…");
             }
@@ -90,7 +137,7 @@ internal sealed partial class Shell
         bool built = true;
         foreach (NativeBuilder module in NativeModules.Where(module => module.HasCode))
         {
-            built &= NativeBuilt(module, module.BuildNow());
+            built &= !ToolsMissing(module) && NativeBuilt(module, module.BuildNow());
         }
         return built && NativeModules.Any(module => module.HasCode);
     }

@@ -604,6 +604,11 @@ public sealed partial class UIRoot
     // Focus and navigation
     // -----------------------------------------------------------------------
 
+    // What had focus before a menu bar's title took it (OpenPopup).
+    private UIElement? _focusBeforeBar;
+
+    private static bool IsBarItem(UIElement? element) => element is MenuItem { InBar: true };
+
     internal bool SetFocus(UIElement element, bool scroll = true)
     {
         if (element.Root != this || !element.IsFocusable || !element.IsEnabled || !element.IsShown)
@@ -613,6 +618,10 @@ public sealed partial class UIRoot
         if (_focused == element)
         {
             return true;
+        }
+        if (IsBarItem(element) && !IsBarItem(_focused))
+        {
+            _focusBeforeBar = _focused;
         }
         ClearFocus();
         _focused = element;

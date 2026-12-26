@@ -62,6 +62,24 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
     /// <summary>Steam Input's in-game actions file for an app (ADR 0145), as Steam names it.</summary>
     public static string SteamInputActionsFile(uint app) => $"game_actions_{app}.vdf";
 
+    // Why there's no building it for want of a C++ tool (ADR 0191), or null.
+    private string? ToolProblem(bool aot)
+    {
+        CppTools.InUse.Forget();
+        FoundCppTools tools = CppTools.InUse.Find();
+        NativeModule[] lacking = [.. _modules.Where(module => module.ToolProblem is not null).Select(module => module.Module)];
+        if (lacking.Length > 0)
+        {
+            return $"{tools.Problem(lacking.Any(module => module.ExposedHeaders().Any()))}, and " +
+                   $"{FoundCppTools.And([.. lacking.Select(module => module.Plugin ?? "the game")])} {(lacking.Length > 1 ? "have" : "has")} C++ code";
+        }
+        if (!aot || tools.Ready(withClang: false))
+        {
+            return null;
+        }
+        return $"{tools.Problem(withClang: false)}, and NativeAOT packages need {(tools.Count(withClang: false) > 1 ? "them" : "it")}";
+    }
+
     public PackageResult Package(string folder)
     {
         List<string> errors = [];
@@ -99,6 +117,10 @@ internal sealed class Packager(Project project, GameBuilder editorBuilder, Nativ
             _builder = new GameBuilder(project, Path.Combine(toolkit.EngineDirectory, "Crucible.Engine.dll"));
         }
         bool aot = project.Build.Runtime == PackageRuntime.NativeAot;
+        if (ToolProblem(aot) is { } tools)
+        {
+            return Failed(tools);
+        }
         string launcher = toolkit.Launcher;
         string core = toolkit.CoreRuntime;
         if (!aot && (!File.Exists(launcher) || !File.Exists(core)))

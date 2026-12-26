@@ -147,9 +147,9 @@ internal sealed class PluginChecks : GameSystem
         Plugin source = first.PluginNamed("Waypoints")!;
         _logged.Clear();
         Check(!shell.BuildPlugin(source, first.PluginsFolder) &&
-              _logged.Contains("Build Plugin: Waypoints can't be built into its own folder"), "not into its own folder", Logged());
+              _logged.Contains("Build Plugins: Waypoints can't be built into its own folder"), "not into its own folder", Logged());
         string shared = Path.Combine(folder, "plugins-shared");
-        Check(shell.BuildPlugin(source, shared), "Build Plugin builds it", Logged());
+        Check(shell.BuildPlugin(source, shared), "Build Plugins builds it", Logged());
         string built = Path.Combine(shared, "Waypoints");
         Check(File.Exists(Path.Combine(built, "Waypoints.dll")) && File.Exists(Path.Combine(built, "Waypoints.Editor.dll")) &&
               File.Exists(Path.Combine(built, "Assets", "Paths", "Loop.crchain")) && !Directory.Exists(Path.Combine(built, "Code")),

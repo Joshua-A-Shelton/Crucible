@@ -57,6 +57,48 @@ public class NativeBuildTests
         }
     }
 
+    private const string Again = ", then open the project again.";
+
+    // What's said of tools that aren't there (ADR 0191), as the owner worded it.
+    [Test]
+    public async Task MissingToolsAreSaid()
+    {
+        bool windows = OperatingSystem.IsWindows();
+        FoundTool here = new("/usr/bin/tool"), missing = new("", ToolProblem.Missing), cmakeSet = new("/opt/cmake", ToolProblem.NotThere),
+            ninjaSet = new("/opt/ninja", ToolProblem.NotThere), clangAlone = new("/usr/bin/clang", ToolProblem.NoLibclang);
+
+        FoundCppTools all = new(here, here, here, here, "", "");
+        await Assert.That(all.Ready(withClang: true)).IsTrue();
+        FoundCppTools noClang = all with { Clang = missing };
+        await Assert.That(noClang.Ready(withClang: false)).IsTrue();
+        await Assert.That(noClang.Problem(withClang: true)).IsEqualTo("Clang wasn't found");
+        await Assert.That((all with { CMake = missing }).Message(true, ["Glow", "the game's own C++"])).IsEqualTo(
+            "CMake wasn't found, so this project's C++ can't be built.\nWithout it, Glow and the game's own C++ won't run.\n\n" +
+            "Install CMake, or set where it is in Editor Settings" + Again);
+        await Assert.That((all with { CMake = missing, Ninja = missing, Clang = missing }).Message(true, ["Glow"])).IsEqualTo(
+            "CMake, Ninja and Clang weren't found, so this project's C++ can't be built.\nWithout it, Glow won't run.\n\n" +
+            "Install them, or set where they are in Editor Settings" + Again);
+        FoundCppTools noCompiler = all with { Compiler = missing };
+        await Assert.That(noCompiler.Problem(false)).IsEqualTo(windows ? "Visual Studio's C++ build tools weren't found" : "a C++ compiler wasn't found");
+        await Assert.That(noCompiler.Message(false, ["Glow"])).EndsWith(windows
+            ? "Install them, or set where the compiler is in Editor Settings" + Again
+            : "Install one, or set where it is in Editor Settings" + Again);
+        await Assert.That((all with { CMake = cmakeSet, Clang = missing }).Message(true, ["Glow"])).IsEqualTo(
+            "Clang wasn't found, and CMake isn't at /opt/cmake, where Editor Settings says it is, so this project's C++ can't be built.\n" +
+            "Without it, Glow won't run.\n\nInstall Clang, or set where it is, and correct CMake in Editor Settings" + Again);
+        await Assert.That((all with { CMake = cmakeSet, Ninja = ninjaSet }).Message(true, ["Glow"])).IsEqualTo(
+            "CMake isn't at /opt/cmake and Ninja isn't at /opt/ninja, where Editor Settings says they are, so this project's C++ can't be built.\n" +
+            "Without it, Glow won't run.\n\nCorrect them in Editor Settings" + Again);
+        await Assert.That((all with { Clang = clangAlone }).Message(true, ["Glow"])).IsEqualTo(
+            "libclang wasn't found beside /usr/bin/clang, so this project's C++ can't be built.\nWithout it, Glow won't run.\n\n" +
+            "Install libclang" + Again);
+        FoundCppTools notCl = all with { Compiler = new("C:/LLVM/bin/clang++.exe", ToolProblem.NotCl) };
+        await Assert.That(notCl.Problem(false)).IsEqualTo("the compiler in Editor Settings isn't Visual Studio's cl.exe");
+        await Assert.That(notCl.Message(false, ["Glow"])).IsEqualTo(
+            "The compiler in Editor Settings, C:/LLVM/bin/clang++.exe, isn't Visual Studio's cl.exe, so this project's C++ can't be built.\n" +
+            "Without it, Glow won't run.\n\nCorrect it in Editor Settings" + Again);
+    }
+
     [Test]
     public async Task ErrorsAreReadFromEachCompiler()
     {

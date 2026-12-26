@@ -325,6 +325,21 @@ public class DockingTests
     }
 
     [Test]
+    public async Task SettingsKeepTheCppTools()
+    {
+        using Rig rig = new();
+        EditorSettings settings = new();
+        string path = Path.Combine(rig.Folder, "tools.json");
+        settings.Save(path);
+        await Assert.That(File.ReadAllText(path)).DoesNotContain("CppTools");
+        settings.CppTools.CMake = "/opt/cmake/bin/cmake";
+        settings.Save(path);
+        EditorSettings loaded = EditorSettings.Load(path);
+        await Assert.That(loaded.CppTools.CMake).IsEqualTo("/opt/cmake/bin/cmake");
+        await Assert.That(loaded.CppTools.Compiler).IsNull();
+    }
+
+    [Test]
     public async Task StrippingAPluginsComponentsLeavesTheRest()
     {
         // ADR 0153: an entity's, an override's, and an override's removals; nested children too.

@@ -23,7 +23,9 @@ public sealed partial class UIRoot
         {
             throw new InvalidOperationException("The popup is already in a tree");
         }
-        _focusBefore[popup] = _focused;
+        // A menu bar's menu gives focus back to what had it before its title
+        // did (a click on it, say), not to the title.
+        _focusBefore[popup] = popup is MenuPopup && IsBarItem(_focused) ? _focusBeforeBar : _focused;
         if (popup.IsModal)
         {
             LeaveHover(); // what's behind it no longer has the pointer

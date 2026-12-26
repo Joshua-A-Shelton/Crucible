@@ -214,11 +214,10 @@ public partial struct Turret
 How it works:
 
 - **The build.** The editor generates a CMake project for `Native/` and
-  builds it with CMake, Ninja, and the same compiler the engine was built
-  with, which the engine's build recorded in `CrucibleModule.json` beside
-  the launchers (with the compiler's environment script on Windows). The
-  module uses the engine's C++ headers directly; there's no stable ABI,
-  so a module is rebuilt for each engine version.
+  builds it with the C++ tools on your machine (below), as the engine itself
+  was built, which its build recorded in `CrucibleModule.json` beside the
+  launchers. The module uses the engine's C++ headers directly; there's no
+  stable ABI, so a module is rebuilt for each engine version.
 - **The bindings.** Headers with `CRUCIBLE_EXPOSE` declarations go
   through the engine's binding generator (chapter 1, §1.8); the C# it
   writes is compiled into the game's assembly. So `turretsAimed()` is
@@ -238,6 +237,35 @@ How it works:
   unloaded safely while its components are in a world.
 - **Packaging.** A JIT package copies the module and lists it to load; a
   NativeAOT package links it statically into the executable.
+
+### The C++ tools
+
+Building C++ takes four programs. A project with no C++, its own or a
+plugin's, needs none of them.
+
+| Tool | What it's for |
+|---|---|
+| Compiler | Compiles the C++. On Windows it has to be Visual Studio's `cl.exe`, because the engine is built with it and there's no stable ABI between compilers |
+| CMake | Works out what to build |
+| Ninja | Runs the build |
+| Clang | Reads the headers with `CRUCIBLE_EXPOSE` for the binding generator, through its library, libclang. Needed only if there are any |
+
+The editor finds them itself: first on the `PATH`, then where they're usually
+installed. On Windows it takes the newest Visual Studio that has the C++
+tools, and uses the CMake and Ninja that come with it if there are no others.
+
+**File > Editor Settings…**, under C++ Tools, shows what it found, in grey, and
+is where to say otherwise: type a path, or choose one with `…`. Clear the field
+to go back to what's found. These are your own settings, kept with the editor
+and not in the project, since tools are in different places on different
+machines. A change is used by the next build.
+
+If one is missing, the project still opens. A window says which, and what
+won't run without it. A path you set that isn't there counts as missing: the
+editor doesn't quietly use another. Packages can't be made until it's put
+right, as a game without its C++ wouldn't work. NativeAOT packages need the
+compiler, CMake, and Ninja even with no C++ in the project, since the whole
+game is linked into one program.
 
 ## 6.7 Logging and arguments
 

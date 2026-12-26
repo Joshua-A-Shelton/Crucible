@@ -82,6 +82,8 @@
     { "Selector": "Button.primary", "Set": { "Background": "@accent" } },
     { "Selector": "Button.primary:hover", "Set": { "Background": "@accent/85%" } },
     { "Selector": "Button.primary > Label", "Set": { "Foreground": "@on-accent" } },
+    { "Selector": "Button.primary:disabled", "Set": { "Background": "@control" } },
+    { "Selector": "Button.primary:disabled > Label", "Set": { "Foreground": "@muted" } },
     // A button standing for what's chosen in a list (the Sprite Sheet Editor's clips), as a selected row (ADR 0133).
     { "Selector": "Button.selected", "Set": { "Background": "@selection", "BorderColor": "@selection-edge", "BorderWidth": [2, 0, 0, 0] } },
 

@@ -54,6 +54,7 @@ internal sealed partial class Shell
         // Crucible's official plugins (ADR 0123), built beside the editor.
         Crucible.Assets.OfficialPlugins.Folder = Path.Combine(Path.GetDirectoryName(GameBuilder.EditorAssembly())!, "Plugins");
         Settings = EditorSettings.Load(settingsPath);
+        CppTools.InUse = Settings.CppTools;
         _font = LoadFont();
         EditorIcons.Font = LoadFont("lucide.ttf");
         CodeEditor.MonoFont = LoadFont("NotoSansMono-Regular.ttf"); // text assets edited as text (ADR 0174)
@@ -236,7 +237,7 @@ internal sealed partial class Shell
                         _unpackingSave = false;
                         UnpackSave(answer);
                     }
-                    else if (_buildingPlugin is not null)
+                    else if (_buildingPlugins is not null)
                     {
                         PluginFolderChosen(answer);
                     }
@@ -910,13 +911,14 @@ internal sealed partial class Shell
         file.Add(Commands.Find("File.NewModProject")!);
         file.Add(Commands.Find("File.Plugins")!);
         file.Add(Commands.Find("File.ProjectSettings")!);
+        file.Add(Commands.Find("File.EditorSettings")!);
         file.AddSeparator();
         file.Add(Commands.Find("File.NewScene")!);
         file.Add(Commands.Find("File.OpenScene")!);
         file.Add(Commands.Find("File.SaveScene")!);
         file.Add(Commands.Find("File.SaveSceneAs")!);
         file.AddSeparator();
-        file.Add(Commands.Find("File.BuildPlugin")!);
+        file.Add(Commands.Find("File.BuildPlugins")!);
         file.AddSeparator();
         file.Add(Commands.Find("File.Quit")!);
 
@@ -1071,6 +1073,7 @@ internal sealed partial class Shell
         Panels.Register("Profiler", "Profiler", () => new ProfilerPanel());
         Panels.Register("BuildSettings", "Build Settings", () => new BuildSettingsPanel(this));
         Panels.Register("ProjectSettings", "Project Settings", () => new ProjectSettingsPanel(this));
+        Panels.Register("EditorSettings", "Editor Settings", () => new EditorSettingsPanel(this));
     }
 
     // The open panel of an ID, made if it isn't open.

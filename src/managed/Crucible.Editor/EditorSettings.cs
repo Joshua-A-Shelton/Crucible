@@ -66,6 +66,9 @@ public sealed class EditorSettings
     /// </summary>
     public string? SteamworksSdk { get; set; }
 
+    /// <summary>The C++ tools' paths the person set (ADR 0191), in Editor Settings; those left null are searched for.</summary>
+    public CppTools CppTools { get; } = new();
+
     /// <summary>
     /// The other machines (ADR 0146, 0181), each building its platform's
     /// packages: this machine's way to each, by platform. One isn't there
@@ -164,6 +167,15 @@ public sealed class EditorSettings
                 Enum.TryParse(pivotName, out PivotMode pivotMode) && Enum.IsDefined(pivotMode))
             {
                 settings.Pivot = pivotMode;
+            }
+            if (root["CppTools"] is JsonObject tools)
+            {
+                string? PathOf(string tool) =>
+                    tools[tool] is JsonValue value && value.TryGetValue(out string? set) && set.Length > 0 ? set : null;
+                settings.CppTools.Compiler = PathOf("Compiler");
+                settings.CppTools.CMake = PathOf("CMake");
+                settings.CppTools.Ninja = PathOf("Ninja");
+                settings.CppTools.Clang = PathOf("Clang");
             }
             if (root["SteamworksSdk"] is JsonValue sdk && sdk.TryGetValue(out string? sdkFolder) && sdkFolder.Length > 0)
             {
@@ -273,6 +285,19 @@ public sealed class EditorSettings
         if (Pivot != PivotMode.Center)
         {
             root["Pivot"] = Pivot.ToString();
+        }
+        JsonObject tools = [];
+        foreach ((string tool, string? set) in (IEnumerable<(string, string?)>)[("Compiler", CppTools.Compiler), ("CMake", CppTools.CMake),
+                     ("Ninja", CppTools.Ninja), ("Clang", CppTools.Clang)])
+        {
+            if (set is not null)
+            {
+                tools[tool] = set;
+            }
+        }
+        if (tools.Count > 0)
+        {
+            root["CppTools"] = tools;
         }
         if (SteamworksSdk is { Length: > 0 } sdk)
         {

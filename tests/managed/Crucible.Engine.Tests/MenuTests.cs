@@ -184,6 +184,65 @@ public class MenuTests
         await Assert.That(toggle.IsChecked).IsFalse();
     }
 
+    // However a bar's menu closes, focus goes back to what had it before its
+    // title was clicked: a title that kept it would look pressed, and keep the keys.
+    [Test]
+    public async Task MenuBarsGiveFocusBack()
+    {
+        using Rig rig = new();
+        Button work = new("Work") { HorizontalAlignment = HorizontalAlignment.Start };
+        DockPanel.SetDock(work, Dock.Bottom);
+        rig.Page.Insert(0, work);
+        Popup dialog = new() { IsModal = true, Content = new Button("Cancel") };
+        Menu file = rig.Bar.Add("File");
+        MenuItem open = file.Add("Open…", () => dialog.Open(rig.Root));
+        Menu edit = rig.Bar.Add("Edit");
+        MenuItem undo = edit.Add("Undo", () => { });
+        rig.Layout();
+        MenuItem title = BarItem(rig, 0);
+
+        // An item opening a window, then the window closed.
+        work.Focus();
+        rig.Click(Center(title));
+        await Assert.That(open.IsFocused).IsTrue();
+        rig.Click(Center(open));
+        await Assert.That(dialog.IsOpen).IsTrue();
+        await Assert.That(title.IsFocused).IsFalse();
+        dialog.Close();
+        await Assert.That(work.IsFocused).IsTrue();
+
+        // Escape, a click elsewhere, and the title again.
+        rig.Click(Center(title));
+        rig.Send(Key(Escape));
+        await Assert.That(file.IsOpen).IsFalse();
+        await Assert.That(work.IsFocused).IsTrue();
+        rig.Click(Center(title));
+        rig.Click(new Vector2(400, 300));
+        await Assert.That(file.IsOpen).IsFalse();
+        await Assert.That(work.IsFocused).IsTrue();
+        rig.Click(Center(title));
+        rig.Click(Center(title));
+        await Assert.That(file.IsOpen).IsFalse();
+        await Assert.That(work.IsFocused).IsTrue();
+
+        // Switched to the next menu along the way, by the pointer and by keys.
+        rig.Click(Center(title));
+        rig.Send(Motion(Center(BarItem(rig, 1))));
+        rig.Click(Center(undo));
+        await Assert.That(work.IsFocused).IsTrue();
+        rig.Click(Center(title));
+        rig.Send(Key(Right));
+        await Assert.That(edit.IsOpen).IsTrue();
+        rig.Send(Key(Return));
+        await Assert.That(work.IsFocused).IsTrue();
+
+        // Nothing had it: nothing gets it.
+        rig.Root.ClearFocus();
+        rig.Click(Center(title));
+        rig.Send(Key(Escape));
+        await Assert.That(title.IsFocused || work.IsFocused).IsFalse();
+    }
+
     [Test]
     public async Task KeysMoveThroughMenusAndSubmenus()
     {

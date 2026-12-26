@@ -10,8 +10,7 @@ While official plugins had none it hardly showed. Once Particles, Foliage, and
 SpriteEffects had some, every project got their folders, though most plugins'
 assets are their own business. Some plugins are made of assets for others to
 use, though, and someone working on a plugin needs to see all of it. Whether a
-plugin is source or compiled doesn't say which: ones with C++ are always shared
-as source.
+plugin is source or compiled doesn't say which.
 
 ## Decision
 

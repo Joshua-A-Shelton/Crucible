@@ -670,7 +670,7 @@ public sealed partial class GameBuilder
             .Distinct();
 
     // The dotnet the editor runs on, if its SDK is there; else DOTNET_ROOT, then PATH.
-    private static string? DotnetPath()
+    internal static string? DotnetPath()
     {
         string exe = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "dotnet.exe" : "dotnet";
         List<string> roots = [];

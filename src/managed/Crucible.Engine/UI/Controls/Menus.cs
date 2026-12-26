@@ -255,7 +255,7 @@ public class MenuItem : UIElement
 
     public event Action<MenuItem>? Clicked;
 
-    private bool InBar => Parent?.Parent is MenuBar;
+    internal bool InBar => Parent?.Parent is MenuBar;
 
     // The menu it's in: up through its list and the menu's scroll view.
     private Menu? OwnMenu

@@ -10,8 +10,8 @@ namespace Crucible.Editor;
 /// Builds a project's native module (ADR 0074): every .cpp file under its
 /// Native folder, as a shared library linking the engine's shared core,
 /// through a CMake project the editor writes (Cache/Build/Native/CMakeLists.txt)
-/// and builds with the tools the engine was built with (CrucibleModule.json,
-/// beside the launchers). Headers marked CRUCIBLE_EXPOSE go through the
+/// and builds with this machine's tools (<see cref="CppTools"/>, ADR 0191)
+/// as the engine was built (CrucibleModule.json, beside the launchers). Headers marked CRUCIBLE_EXPOSE go through the
 /// engine's binding generator; the C# lands beside it for the game assembly.
 /// </summary>
 public sealed partial class NativeBuilder
@@ -54,7 +54,8 @@ public sealed partial class NativeBuilder
         string name = plugin.Name;
         return new NativeModule($"{name}.Native", plugin.NativeFolder,
             Path.Combine(project.CacheFolder, "Build", "NativePlugins" + variant, name),
-            char.ToLowerInvariant(name[0]) + name[1..], $"{name}.Interop", [.. uses.Select(used => used.NativeFolder).Where(Directory.Exists)]);
+            char.ToLowerInvariant(name[0]) + name[1..], $"{name}.Interop", [.. uses.Select(used => used.NativeFolder).Where(Directory.Exists)],
+            Plugin: name);
     }
 
     /// <summary>
@@ -157,6 +158,15 @@ public sealed partial class NativeBuilder
     /// <summary>The toolkit the engine's build wrote; null if it's missing or unreadable.</summary>
     public ModuleToolkit? ReadToolkit() => ReadToolkit(_toolkitPath);
 
+    /// <summary>
+    /// What's wrong with the C++ tools this module needs ("CMake wasn't
+    /// found"), or null (ADR 0191). Clang is only needed when it exposes
+    /// something to C#.
+    /// </summary>
+    internal string? ToolProblem =>
+        !HasCode || Module.Prebuilt is not null || CppTools.InUse.Find().Ready(ExposedHeaders().Any())
+            ? null : CppTools.InUse.Find().Problem(ExposedHeaders().Any());
+
     private static ModuleToolkit? ReadToolkit(string path)
     {
         try
@@ -179,8 +189,17 @@ public sealed partial class NativeBuilder
     {
         string At(string path) => path.Length == 0 || Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(folder, path));
         List<string>? All(IReadOnlyList<string>? paths) => paths?.Select(At).ToList();
+        // The C++ tools are this machine's, not where the engine's build had them (ADR 0191).
+        FoundCppTools tools = CppTools.InUse.Find();
         return toolkit with
         {
+            Cmake = tools.CMake.Path,
+            Ninja = tools.Ninja.Path,
+            CxxCompiler = tools.Compiler.Path,
+            Environment = tools.Environment,
+            Clang = tools.Clang.Path,
+            Libclang = tools.Libclang,
+            Dotnet = File.Exists(toolkit.Dotnet) ? toolkit.Dotnet : GameBuilder.DotnetPath() ?? toolkit.Dotnet,
             IncludeDirectories = All(toolkit.IncludeDirectories)!,
             CoreLibrary = At(toolkit.CoreLibrary),
             CoreHeaders = At(toolkit.CoreHeaders),
@@ -395,6 +414,10 @@ public sealed partial class NativeBuilder
     public GameBuild LinkAot(string executable, string gameLibrary, string linkInputs, IReadOnlyList<NativeModule>? modules = null)
     {
         NativeModule[] linkedModules = [.. (modules ?? (HasCode ? [Module] : [])).Where(module => module.HasCode)];
+        if (!CppTools.InUse.Find().Ready(withClang: false))
+        {
+            return new GameBuild(false, null, [new BuildError("", 0, 0, CppTools.InUse.Find().Problem(withClang: false))], "");
+        }
         if (ReadToolkit() is not { AotObjects.Count: > 0 } toolkit)
         {
             return new GameBuild(false, null,
@@ -443,6 +466,7 @@ public sealed partial class NativeBuilder
         StringBuilder log = new();
         int code = 0;
         ClearIfMoved(build);
+        ClearIfRetooled(build, toolkit);
         if (!File.Exists(Path.Combine(build, "CMakeCache.txt")))
         {
             code = Run(toolkit, log, toolkit.Cmake, "-S", AotFolder, "-B", build, "-G", "Ninja",
@@ -488,6 +512,24 @@ public sealed partial class NativeBuilder
         }
     }
 
+    // A build folder keeps the tools it was configured with: with others it
+    // configures afresh (ADR 0191).
+    private static void ClearIfRetooled(string build, ModuleToolkit toolkit)
+    {
+        string file = Path.Combine(build, "Tools.txt");
+        string tools = string.Join('\n', toolkit.Cmake, toolkit.Ninja, toolkit.CxxCompiler);
+        if (File.Exists(file) && File.ReadAllText(file) == tools)
+        {
+            return;
+        }
+        if (Directory.Exists(build))
+        {
+            Directory.Delete(build, recursive: true);
+        }
+        Directory.CreateDirectory(build);
+        File.WriteAllText(file, tools);
+    }
+
     private IEnumerable<string> ExposedHeaders() => Module.ExposedHeaders();
 
     private GameBuild Build()
@@ -504,6 +546,10 @@ public sealed partial class NativeBuilder
             return new GameBuild(false, null,
                 [new BuildError("", 0, 0, $"no module toolkit at {_toolkitPath}: the engine's build writes it")], "");
         }
+        if (ToolProblem is { } problem)
+        {
+            return new GameBuild(false, null, [new BuildError("", 0, 0, problem)], "");
+        }
         Directory.CreateDirectory(Folder);
         string text = ProjectText(toolkit);
         // Unchanged, it's left alone, so the build stays incremental.
@@ -519,6 +565,7 @@ public sealed partial class NativeBuilder
         StringBuilder output = new();
         int code = 0;
         ClearIfMoved(build);
+        ClearIfRetooled(build, toolkit);
         if (!File.Exists(Path.Combine(build, "CMakeCache.txt")))
         {
             code = Run(toolkit, output, toolkit.Cmake, "-S", Folder, "-B", build, "-G", "Ninja",
@@ -550,7 +597,7 @@ public sealed partial class NativeBuilder
             // As one string: cmd doesn't read the escaping ArgumentList would add.
             start = new ProcessStartInfo("cmd.exe")
             {
-                Arguments = $"/d /s /c \"call \"{toolkit.Environment}\" >nul && \"{program}\" {command}\"",
+                Arguments = $"/d /s /c \"call \"{toolkit.Environment}\" -vcvars_ver={CppTools.VersionOf(toolkit.CxxCompiler)} >nul && \"{program}\" {command}\"",
             };
         }
         else
@@ -637,11 +684,11 @@ internal sealed partial class ModuleToolkitJson : System.Text.Json.Serialization
 /// built with the engine (<c>Prebuilt</c>, <c>PrebuiltStatic</c>; ADR 0138). Its library's name, its
 /// sources, where it's built, its exposed declarations' C++ namespace and
 /// their C# bindings', and the folders of the plugins it uses, whose headers
-/// it may include.
+/// it may include; and the plugin's name, for one's.
 /// </summary>
 public sealed record NativeModule(
     string LibraryName, string SourceFolder, string Folder, string RootNamespace, string InteropNamespace, IReadOnlyList<string> Includes,
-    string? Prebuilt = null, string? PrebuiltStatic = null)
+    string? Prebuilt = null, string? PrebuiltStatic = null, string? Plugin = null)
 {
     /// <summary>Whether it has code: .cpp files in its source folder, or an official module's library (ADR 0138).</summary>
     public bool HasCode => Prebuilt is not null

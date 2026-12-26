@@ -43,6 +43,7 @@ public sealed class NoGpuBuild : INoGpuEntry
         // What a remote build sent (ADR 0146): its deletions done, its list kept.
         RemoteBuild.Apply(Path.GetDirectoryName(Path.GetFullPath(projectFile))!);
         EditorSettings settings = EditorSettings.Load(arguments.GetValueOrDefault("settings") ?? EditorSettings.DefaultPath);
+        CppTools.InUse = settings.CppTools;
         Project project;
         try
         {

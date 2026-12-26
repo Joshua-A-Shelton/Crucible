@@ -103,11 +103,15 @@ public sealed class Plugin
         ? File.Exists(Assembly)
         : Directory.Exists(CodeFolder) && Directory.EnumerateFiles(CodeFolder, "*.cs", SearchOption.AllDirectories).Any() || HasNative;
 
-    /// <summary>A source plugin's C++ (ADR 0137), as a game's Project/Native.</summary>
+    /// <summary>Its C++ (ADR 0137), as a game's Project/Native: source, in a compiled plugin too (ADR 0191).</summary>
     public string NativeFolder => Path.Combine(Folder, "Native");
 
-    /// <summary>Whether it has native code: .cpp files under Native, in a source plugin (a compiled one's can't be built).</summary>
-    public bool HasNative => !IsCompiled && Directory.Exists(NativeFolder) &&
+    /// <summary>
+    /// Whether it has native code the project builds: .cpp files under
+    /// Native, compiled plugin or not (ADR 0191). An official one's is built
+    /// with the engine.
+    /// </summary>
+    public bool HasNative => !IsOfficial && Directory.Exists(NativeFolder) &&
                              Directory.EnumerateFiles(NativeFolder, "*.cpp", SearchOption.AllDirectories).Any();
 
     /// <summary>

@@ -1661,7 +1661,7 @@ drafted after the owner tried it by hand (2026-11-23):
 | `<Name>.crplugin`: `"Name"`, `"Version"`, `"Uses"`, `"Crucible"` | Manifest file, JSON keys | What a plugin is; `"Crucible"` stamped when it's built |
 | `<Name>.dll`, `<Name>.Editor.dll` | Assemblies | A plugin's runtime and editor code |
 | `Dialogue:Icons/Talk.png` | Asset path | A plugin's asset: its name, a colon, its path in the plugin's `Assets/` |
-| **File > Build Plugin…** (`File.BuildPlugin`), "Which plugin?" | Command, question | Builds a source plugin into a chosen folder |
+| **File > Build Plugins…** (`File.BuildPlugins`; Build Plugin… until ADR 0191) | Command | Builds source plugins into a chosen folder |
 | "Plugins: Waypoints 1.0.0 (source)" | Log message | The project's plugins, as it opens |
 | "Old was built for Crucible 0.0; this is 0.1. Rebuild it for 0.1" | Log warning | The version check refusing a plugin |
 | "Quests uses Inventory, which isn't in Plugins/", "Journal uses Quests, which can't be used" | Log warnings | A plugin it uses is missing, or left out |
@@ -1670,7 +1670,7 @@ drafted after the owner tried it by hand (2026-11-23):
 | "Plugins/Loose has no Loose.crplugin, so it isn't a plugin", "Renamed.crplugin names the plugin "Other": a plugin's name is its folder's", "Game can't be a plugin's name: it's the game's" | Log warnings | Folders that aren't plugins |
 | "Waypoints is a compiled plugin; its assets can't be changed here" | Log warning | Changing a compiled plugin's assets |
 | "The compiled plugins changed: open the project again to load them" | Log warning | Plugins/ changed under compiled plugins |
-| "Waypoints can't be built into its own folder", "Built Waypoints into …" | Build Plugin's messages | Where it builds |
+| "Waypoints can't be built into its own folder", "Built Waypoints into …" | Build Plugins' messages | Where it builds |
 | `CrucibleVersion`: `Major`, `Minor`, `Patch`, `Text`, `Line`, `LineOf`, `Accepts` | Class (`Crucible.Engine`), members | The version, generated from CMake; which compiled plugins it accepts |
 | `GamePluginsAttribute` (`[assembly: GamePlugins(...)]`), `Plugins.g.cs` | Attribute, generated file | The game's plugins in load order, for the game loader |
 | `GameFiles`, `LoadedPlugins`, `GameLoader.LoadPlugins`, `PluginNamesOf`; `LoadedGame.Plugins`, `PluginEditorAssemblies` | Engine types and members | Loading source plugins with the game and compiled ones on their own |
@@ -3217,3 +3217,23 @@ ADR 0190. Settled by the owner.
 | `ShownPlugins`; `EditorSettings.ShownPlugins`, `SetShownPlugins` | Editor settings | The plugins ticked, by project |
 | `Plugin.Shares` | C# API | Whether it shares a folder |
 | `AssetsPanel.CanMakeIn`, `Shell.ShowsAll` | Internal | Whether something can be made in a folder; whether a plugin is ticked |
+
+## Sharing plugins with C++, and the C++ tools (2026-12-26)
+
+ADR 0191. Settled by the owner.
+
+| Name | What it names | What it is |
+|---|---|---|
+| Build Plugins…, `File.BuildPlugins` | Command, window | Builds the plugins ticked into a folder |
+| "Built Glow into …, with its C++ as source" | Log message | What Build Plugins did |
+| "Built 3 plugins", "Built 2 plugins, Glow didn't build" | Status bar | Several built at once |
+| Editor Settings…, `File.EditorSettings` | Command, tab | The person's own settings |
+| C++ Tools: Compiler, CMake, Ninja, Clang | Editor Settings | The tools C++ is built with |
+| "There's no file here", "This isn't Visual Studio's cl.exe", "There's no libclang beside it" | Editor Settings | What's wrong with a path |
+| "CppTools": "Compiler", "CMake", "Ninja", "Clang" | Editor settings file | The paths set |
+| `EditorSettings.CppTools`, `CppTools` | C# | The paths set, and finding the tools |
+| `EditorSettingsPanel` | Internal | The tab |
+| "CMake wasn't found, so this project's C++ can't be built. …" | Window | What's missing, as a project opens |
+| "Can't build Glow.Native: CMake wasn't found", "Build Plugins: …, and Glow has C++ code", "Can't build: …, and the game has C++ code", "…, and NativeAOT packages need it" (or "them") | Log messages | The same, as something can't be built |
+| `BuildPluginsDialog`, `FoundCppTools`, `FoundTool`, `ToolProblem` | Internal | The Build Plugins window; what the search found, and what's wrong with one |
+| `samples.native-compiled-package`, `samples.native-compiled-package-aot` | Tests | A game packaged with built plugins that have C++ |

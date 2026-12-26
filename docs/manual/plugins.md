@@ -270,14 +270,19 @@ boundary (§7.1), never about what's possible.
 
 ## 7.6 Compiled plugins: sharing without source
 
-**File > Build Plugin…** builds a source plugin into a chosen folder's
-`<Name>/`:
+**File > Build Plugins…** lists the project's source plugins. Tick those to
+build, press Build…, and choose a folder: each is built into its own
+`<Name>/` there. One that doesn't build doesn't stop the others, and the Log
+says what's wrong with it. (With only one plugin there's nothing to tick, so
+it goes straight to the folder.) A built plugin is:
 
 - its runtime assembly, in Release, **without `CRUCIBLE_EDITOR`** (code
   under that symbol in it is gone; editor code belongs in `Editor`
   folders);
 - its editor assembly;
 - its assets with their sidecars;
+- its C++, if it has any, **as source**: everything in `Native/` but hidden
+  files (below);
 - its manifest, stamped with this Crucible's version in `Crucible`.
 
 Put that folder in another project's `Plugins/` and it's used as it is.
@@ -296,6 +301,27 @@ Differences from a source plugin:
 - Its `Log.Info` messages stay in Shipping packages, because information
   messages are removed when the calling code is compiled, and it was
   compiled before the package.
+
+### Plugins with C++
+
+A built plugin's C# is compiled, but its C++ goes along as source, and each
+project using the plugin builds it with the rest of its own. The reason is
+that the two aren't alike. A C# assembly runs anywhere .NET does. A compiled
+native module fits only one operating system, one kind of processor, and the
+exact engine it was built with (§6.6), so a plugin carrying one would work for
+some of its users and stop working at the next engine version. As source it
+works wherever the game does, and it's compiled and linked as the game's own
+C++ is.
+
+What that means in practice:
+
+- **Its users need the C++ tools** (chapter 6, §6.6). Without them the project
+  still opens, and a window says what's missing and which plugins won't run.
+- **They can read its C++.**
+- **The C++ is part of what's built.** Build Plugins compiles it too, because
+  the C# is compiled against its bindings, so an error in it fails the plugin.
+- **It's read-only like the rest.** If its C++ is changed in a project using
+  it, nothing happens until the project is opened again; then it's built.
 
 ## 7.7 Official plugins
 

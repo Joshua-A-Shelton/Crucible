@@ -57,11 +57,15 @@ internal sealed partial class Shell
         return _open.GetValueOrDefault("ProjectSettings") as ProjectSettingsPanel;
     }
 
-    private void ShowProjectSettings()
+    private void ShowProjectSettings() => ShowTab("ProjectSettings");
+
+    private void ShowEditorSettings() => ShowTab("EditorSettings");
+
+    private void ShowTab(string id)
     {
-        if (!_open.TryGetValue("ProjectSettings", out EditorPanel? panel))
+        if (!_open.TryGetValue(id, out EditorPanel? panel))
         {
-            TogglePanel("ProjectSettings");
+            TogglePanel(id);
         }
         else
         {

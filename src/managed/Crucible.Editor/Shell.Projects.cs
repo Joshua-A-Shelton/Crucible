@@ -61,6 +61,7 @@ internal sealed partial class Shell
         // A mod project uses the official plugins its game does (ADR 0144).
         Commands.Add(new Command("File.Plugins", "Plugins…", () => ShowPlugins(), () => Project is not null));
         Commands.Add(new Command("File.ProjectSettings", "Project Settings…", ShowProjectSettings, () => Project is { IsMod: false }));
+        Commands.Add(new Command("File.EditorSettings", "Editor Settings…", ShowEditorSettings));
     }
 
     /// <summary>Every official plugin beside the editor, by name.</summary>
@@ -686,4 +687,49 @@ internal sealed class PluginsDialog : Popup
         }
         return list;
     }
+}
+
+/// <summary>
+/// File > Build Plugins… (ADR 0191), when the project has more than one to
+/// build: a box for each, then the folder they're built into.
+/// </summary>
+internal sealed class BuildPluginsDialog : Popup
+{
+    internal BuildPluginsDialog(Shell shell, IReadOnlyList<Plugin> plugins)
+    {
+        IsModal = true;
+        Build = new Button("Build…") { State = UIState.Disabled };
+        Build.Classes.Add("primary");
+        Build.Clicked += _ => shell.ChoosePluginFolder([.. plugins.Where(plugin => Toggles[plugin.Name].IsOn)]);
+        Button cancel = new("Cancel");
+        cancel.Clicked += _ => Close();
+
+        StackPanel list = new() { Spacing = 4 };
+        foreach (Plugin plugin in plugins)
+        {
+            Toggle toggle = new(plugin.Name);
+            toggle.Changed += _ => Build.State = Toggles.Values.Any(each => each.IsOn) ? Build.State & ~UIState.Disabled : Build.State | UIState.Disabled;
+            Toggles[plugin.Name] = toggle;
+            Label version = new(plugin.Manifest.Version) { Classes = { "hint" }, VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(version, Dock.Right);
+            DockPanel row = new() { Margin = new Thickness(0, 0, 12, 0) };
+            row.Add(version);
+            row.Add(toggle);
+            list.Add(row);
+        }
+        StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.End };
+        buttons.Add(Build);
+        buttons.Add(cancel);
+        StackPanel body = new() { Spacing = 10, MinWidth = 320 };
+        body.Classes.Add("dialog");
+        body.Add(new Label("Build Plugins") { Classes = { "heading" } });
+        body.Add(new ScrollView { Content = list, MaxHeight = 200 });
+        body.Add(buttons);
+        Content = body;
+    }
+
+    internal Button Build { get; }
+
+    /// <summary>Each plugin's box, by name.</summary>
+    internal Dictionary<string, Toggle> Toggles { get; } = new(StringComparer.Ordinal);
 }
