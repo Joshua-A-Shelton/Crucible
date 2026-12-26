@@ -157,7 +157,31 @@ internal sealed class SpriteSheetChecks : OfficialPluginChecks
         Check(panel.SelectedClip == 0 && panel.Edited.Clips[0].Frames.Select(f => f.Frame).SequenceEqual([1, 6]),
             "frames are added to the selected clip");
         Check(MathF.Abs(panel.Edited.Clips[0].Frames[0].Duration - 1 / 12f) < 1e-5f, "at the clip's frame rate");
+        // Windows (ADR 0189): over every frame to begin with, and staying on
+        // their frames as those are moved and removed.
+        panel.AddWindow();
+        panel.AddFrameToClip(2);
+        panel.AddFrameToClip(3);
+        panel.AddWindow();
+        Check(Ranges() == "Animation Window 0-1, Animation Window 2 0-3", "a new window is over every frame there is", Ranges());
+        panel.SwapClipFrames(1);
+        Check(Ranges() == "Animation Window 0-2, Animation Window 2 0-3", "a window's end moves with its frame", Ranges());
+        panel.RemoveClipFrame(0);
+        Check(Ranges() == "Animation Window 0-1, Animation Window 2 0-2", "removing a frame leaves windows on the others", Ranges());
+        panel.RemoveClipFrame(0);
+        panel.RemoveClipFrame(0);
+        Check(Ranges() == "Animation Window 2 0-0", "a window goes with the last of its frames", Ranges());
+        string Ranges() => string.Join(", ", panel.Edited.Clips[0].AnimationWindows.Select(w => $"{w.Name} {w.First}-{w.Last}"));
+        panel.Edit(s =>
+        {
+            s.Clips[0].Frames = [.. new[] { 1, 6 }.Select(f => new SpriteClipFrameSettings { Frame = f, Duration = 1 / 12f })];
+            s.Clips[0].AnimationWindows = [new() { Name = "Swing", First = 0, Last = 1 }, new() { Name = "Parry", First = 1, Last = 1 }];
+        });
         yield return 5;
+        Check(panel.ActiveAnimationWindows.StartsWith("Swing", StringComparison.Ordinal), "the preview names the windows open", panel.ActiveAnimationWindows);
+        panel.AddWindowButton.Focus(); // which scrolls to it
+        yield return 2;
+        ViewportChecks.Save(shell.Main.Surface, Path.Combine(_folder, "sprite-sheet-windows.png"));
         Check(panel.Preview.FrameShown >= 0, "the preview plays the clip");
         ViewportChecks.Save(shell.Main.Surface, Path.Combine(_folder, "sprite-sheet.png"));
         Check(panel.HasChanges && panel.ApplyButton.IsEnabled, "edits enable Apply");
@@ -167,6 +191,8 @@ internal sealed class SpriteSheetChecks : OfficialPluginChecks
         Check(clips.Length == 1 && clips[0].SubAssetName == "Clip" && database.ImportedFile(clips[0].Id) is not null,
             "Apply imports the clip as a sub-asset", string.Join(", ", clips.Select(c => c.SubAssetName)));
         Check(!panel.HasChanges, "after Apply there's nothing left to apply");
+        Check(database.AnimationWindowNames().Contains("Swing") && database.AnimationWindowNames().Contains("Kick"),
+            "an Animation Window field offers sprites' windows and models'", string.Join(", ", database.AnimationWindowNames()));
 
         // Drawing a rectangle switches to rectangles; Revert drops it.
         panel.AddRectangle(2, 3, 5, 4);

@@ -28,7 +28,7 @@ struct SpriteInstance
     Vector2 axisX;
     Vector2 axisY;
     Vector3 origin;
-    float pad0;
+    uint32_t strip; // set by the Sprites step: 0 a quad, 1 a strip's point joined to the next, 2 its last
     Vector2 localMin;
     Vector2 localMax;
     Vector2 uvMin;
@@ -41,6 +41,38 @@ struct SpriteInstance
     Vector4 data;      // the material's per-instance value (Sprite::materialData)
 };
 static_assert(sizeof(SpriteInstance) == 112);
+
+// A point of a strip (SpriteRun::strip), such as a 2D ribbon (ADR 0189).
+struct SpriteStripDesc
+{
+    Vector3 position{};        // the middle of its width, in world space
+    Vector2 along{1, 0};       // normalized: which way the strip runs, toward the next point
+    Vector2 across{0, 1};      // normalized: which way its width lies; the texture's top is on this side
+    float width = 1;           // in meters
+    float texture = 0;         // where across the texture, 0 to 1 from its left edge, and on for repeats
+    bool repeats = false;      // past 1 the texture begins again; else its edge goes on
+    Vector4 color{1, 1, 1, 1}; // as a sprite's tint
+    Vector4 data{};            // the material's value (Sprite::materialData)
+    uint32_t descriptor = 0;   // the texture's (SpriteTexture::descriptor); the same at every point
+};
+
+inline SpriteInstance spriteStripPoint(const SpriteStripDesc& desc)
+{
+    return {.axisX = desc.along,
+            .axisY = desc.across,
+            .origin = desc.position,
+            .strip = 0,
+            .localMin = {0, desc.width * -0.5f},
+            .localMax = {0, desc.width * 0.5f},
+            .uvMin = {desc.texture, 0},
+            .uvMax = {desc.repeats ? 1.0f : 0.0f, 1},
+            .tint = desc.color,
+            .texture = desc.descriptor,
+            .entity = 0,
+            .lit = 0,
+            .material = 0,
+            .data = desc.data};
+}
 
 // One sortable item of quads. `placing` gives every quad its axes, origin,
 // tint, lit, and material data; each instance keeps only its local
@@ -61,6 +93,12 @@ struct SpriteRun
     // says whether it's lit: particles (ADR 0185). Each is snapped to a pixel
     // camera's grid as a sprite is, and the editor doesn't pick them.
     bool ownPlacing = false;
+    // `instances` are the points of one strip, in order: spriteStripPoint()'s,
+    // two or more. `placing` only says whether it's lit. It keeps its exact
+    // path through a pixel camera, and the editor doesn't pick it.
+    bool strip = false;
+    // Where it would tie with its entity's own sprite, behind it, not over it.
+    bool behindSprite = false;
 };
 
 // The frame being gathered, as a source sees it.

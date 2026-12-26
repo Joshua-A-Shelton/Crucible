@@ -266,7 +266,7 @@ internal sealed class PrefabEditingChecks : GameSystem
         shell.OpenPanel("Assets");
         yield return 2;
         AssetsPanel assets = shell.Main.DockSpace.Panels.OfType<AssetsPanel>().Single();
-        Vector2 from = V.Center(H.RowItem(tree, barrel.Value)), to = V.Center(assets);
+        Vector2 from = V.Center(H.RowItem(tree, barrel.Value)), to = V.Center(assets) + new Vector2(assets.ActualSize.X / 2 - 24, assets.ActualSize.Y / 2 - 12); // clear of the tiles
         H.Send(root, V.Motion(from), V.Button(from, true), V.Motion(from + new Vector2(0, 12)), V.Motion(to));
         H.Send(root, V.Motion(to + new Vector2(1, 1)));
         Check(assets.DropLabel.Visibility == Visibility.Visible && assets.DropLabel.Text == $"Add to {Shown(assets.Folder)}",

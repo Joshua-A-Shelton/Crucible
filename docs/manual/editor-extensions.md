@@ -371,6 +371,7 @@ editor.Inspector.AddComponentDrawer(() => new CharacterDrawer());
 | `BeginChange(title)`, `EndChange()` | Several sets (a drag) as one step |
 | `Default(field)` | The generated editor for one field, to place in your UI; it edits that field as it would anywhere |
 | `Curves((field, name), …)` | One graph for several `SmallCurve` fields, with a strip under it for each `SmallColorRamp`; each called `name` there |
+| `Section(name, content, …)` | A section that folds, closed at first, holding what you give it |
 | `IsOverridden(field)` | Whether a field (or, with null, the whole value) differs from the prefab's, on an instance |
 | `Entity` | The entity it's on (none for an asset's import settings) |
 | `Label` | Its name in the Inspector |

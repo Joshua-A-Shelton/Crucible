@@ -8,7 +8,7 @@
           { "Name": "RightFoot", "Time": 0 },
           { "Name": "LeftFoot", "Time": 0.5 }
         ],
-        "Windows": [
+        "AnimationWindows": [
           { "Name": "Kick", "Start": 0.6, "End": 0.95 }
         ]
       },
@@ -17,12 +17,12 @@
           { "Name": "RightFoot", "Time": 0 },
           { "Name": "LeftFoot", "Time": 0.5 }
         ],
-        "Windows": [
+        "AnimationWindows": [
           { "Name": "Kick", "Start": 0.6, "End": 0.95 }
         ]
       },
       "Swing": {
-        "Windows": [
+        "AnimationWindows": [
           { "Name": "Strike", "Start": 0.3, "End": 0.55 }
         ]
       }

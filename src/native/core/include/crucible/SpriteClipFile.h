@@ -8,8 +8,10 @@
 //   INFO  SpriteClipInfo
 //   FRMS  SpriteClipFrame, one per frame, in playing order
 //   EVNT  ClipEvent, by time (optional), as 3D clips have them (ClipFile.h)
+//   WNDW  ClipAnimationWindow, by start (optional), as 3D clips have them (ADR 0189)
 // Each frame is baked to its region of the sheet, so the runtime never
-// slices; a frame's events are at its start.
+// slices; a frame's events are at its start, and a window goes from its
+// first frame's start to its last one's end.
 
 #include <crucible/AssetSource.h>
 #include <crucible/BinaryFile.h>

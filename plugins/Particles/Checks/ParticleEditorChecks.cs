@@ -606,6 +606,129 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
         Check(AliveInScene(shell) > 20, "and Play Effects plays it", $"{AliveInScene(shell)}");
         shell.Commands.Find("Particles.PlayEffects")!.Execute();
         yield return 3;
+        foreach (int frame in Ribbons2D(shell, editing, view))
+        {
+            yield return frame;
+        }
+    }
+
+    // A 2D ribbon (ADR 0189): its sample, its card, and its path in Play.
+    private IEnumerable<int> Ribbons2D(Shell shell, EffectsEditing editing, SceneView view)
+    {
+        Entity arrow = editing.Editor.Scene.Create("Arrow", Entity.Null);
+        editing.Editor.Scene.Add(arrow, Crucible.Scenes.LocalTransform.Identity with { Position = new Vector3(0, 6, 0) }, "Add");
+        editing.Editor.Scene.Add(arrow, new Ribbon2D(), "Add Ribbon2D");
+        view.Camera.Pivot = new Vector3(0, 6, 0);
+        view.Camera.Distance = 5;
+        shell.Selection.Selected = Entity.Null;
+        yield return 5;
+        (byte[] Pixels, int Width, int Height) without = V.ReadView(view);
+        shell.Selection.Selected = arrow;
+        yield return 5;
+        int small = Changed(without, V.ReadView(view));
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-ribbon2d.png"));
+        shell.World.Set(arrow, new Ribbon2D { Width = 12, Color = new Vector4(1, 0.4f, 0.05f, 1), WidthOverLife = default });
+        yield return 3;
+        int large = Changed(without, V.ReadView(view));
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-ribbon2d-wide.png"));
+        Check(small > 100 && large > small * 2, "a selected 2D ribbon shows a sample, which its settings change", $"{small}, then {large} pixels");
+        InspectorPanel inspector = shell.Main.DockSpace.Panels.OfType<InspectorPanel>().Single();
+        ComponentSection card = inspector.Sections.Single(section => section.Component == typeof(Ribbon2D).FullName);
+        CurveGraph graph = Find<CurveGraph>(card, _ => true)!;
+        Check(card.HasDrawer && graph.Lines.Select(line => line.Name).SequenceEqual(["Width", "Opacity", "Material Data"]), "its card has its curves on one graph");
+        ScrollTo(card, card);
+        yield return 3;
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-ribbon2d-closed.png"));
+        // The Inspector's column of names fits the longest here.
+        string[] cut = [.. card.Editors.Select(editor => Find<Label>(editor, label => label.Classes.Contains("field-name"))!).Where(name =>
+        {
+            float width = name.Width;
+            name.Width = float.NaN;
+            name.Measure(new Vector2(1000, 100));
+            float needs = name.DesiredSize.X;
+            name.Width = width;
+            Console.WriteLine($"name {name.Text} {needs}");
+            return needs > width;
+        }).Select(name => name.Text)];
+        Check(cut.Length == 0, "with every field's name in full", string.Join(", ", cut));
+        FieldEditor length = card.Editors.Single(editor => editor.Field.Name == nameof(Ribbon2D.TextureLength));
+        bool without2 = length.Visibility != Visibility.Visible;
+        shell.World.Set(arrow, shell.World.Read<Ribbon2D>(arrow) with { Material = new Ribbon().Material });
+        yield return 3;
+        Check(card.Folds.Select(fold => fold.SectionName).SequenceEqual(["Over life", "Look", "Sorting"]) && without2 && length.Visibility == Visibility.Visible,
+            "its card has its sections, and Texture Length once there's a picture to repeat");
+        shell.World.Set(arrow, shell.World.Read<Ribbon2D>(arrow) with { Material = default });
+        foreach (InspectorSection fold in card.Folds)
+        {
+            fold.IsOpen = true;
+        }
+        yield return 3;
+        ScrollTo(card, card);
+        yield return 2;
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-ribbon2d-open.png"));
+        ScrollTo(card, graph);
+        yield return 3;
+        Button last = Find<Button>(graph, button => button.ToolTip?.ToString() == "Edit Material Data")!;
+        Check(last.Bounds.X >= graph.Bounds.X && last.Bounds.X + last.Bounds.Width <= graph.Bounds.X + graph.Bounds.Width, "with every name in reach",
+            $"{last.Bounds} in {graph.Bounds}");
+        V.Click(shell.Main.Root, V.Center(last));
+        yield return 1;
+        Check(graph.ActiveLine == 2, "which a click chooses", $"{graph.ActiveLine}");
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-ribbon2d-card.png"));
+
+        // Its Sorting Layer field shows only while it counts.
+        editing.Editor.Scene.Add(arrow, new ParticleEffect2D(), "Add ParticleEffect2D");
+        yield return 5;
+        bool[] shown = [LayerShown<Ribbon2D>(inspector), LayerShown<ParticleEffect2D>(inspector)];
+        Entity holder = editing.Editor.Scene.Create("Archer", Entity.Null);
+        editing.Editor.Scene.Add(holder, new Crucible.Render2D.Sprite(), "Add Sprite");
+        shell.World.SetParent(arrow, holder);
+        yield return 5;
+        bool[] followed = [LayerShown<Ribbon2D>(inspector), LayerShown<ParticleEffect2D>(inspector)];
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-sprite-layer.png"));
+        shell.World.Set(arrow, shell.World.Read<Ribbon2D>(arrow) with { UseSpriteLayer = false });
+        shell.World.Set(arrow, new ParticleEffect2D { UseSpriteLayer = false });
+        yield return 5;
+        bool[] chosen = [LayerShown<Ribbon2D>(inspector), LayerShown<ParticleEffect2D>(inspector)];
+        Check(shown is [true, true] && followed is [false, false] && chosen is [true, true],
+            "Sorting Layer is hidden while a sprite's is used, and shown without a sprite or unticked",
+            $"{string.Join(' ', shown)} | {string.Join(' ', followed)} | {string.Join(' ', chosen)}");
+        shell.World.SetParent(arrow, Entity.Null);
+        shell.Delete(holder);
+        editing.Editor.Scene.Remove<ParticleEffect2D>(arrow, "Remove");
+        shell.Selection.Selected = arrow;
+        yield return 3;
+
+        shell.Commands.Find("Play.Toggle")!.Execute();
+        yield return 5;
+        World playing = shell.World;
+        Entity swung = SceneIds.Of(playing).Entities.First(one => playing.Has(one, Components.Of<Ribbon2D>()));
+        long since = Environment.TickCount64;
+        while (Environment.TickCount64 - since < 1000)
+        {
+            float angle = (Environment.TickCount64 - since) * 0.008f;
+            playing.Set(swung, playing.Read<Crucible.Scenes.LocalTransform>(swung) with { Position = new Vector3(MathF.Cos(angle) * 1.5f, 3 + MathF.Sin(angle) * 1.5f, 0) });
+            yield return 0;
+        }
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-ribbon2d-play.png"));
+        shell.Commands.Find("Play.Toggle")!.Execute();
+        yield return 5;
+    }
+
+    // Its field, whether or not its section is open.
+    private static bool LayerShown<T>(InspectorPanel inspector) =>
+        inspector.Sections.Single(section => section.Component == typeof(T).FullName).Editors.Single(editor => editor.Field.Name == "SortingLayer").Visibility == Visibility.Visible;
+
+    private static bool Visible(UIElement element)
+    {
+        for (UIElement? at = element; at is not null; at = at.Parent)
+        {
+            if (at.Visibility != Visibility.Visible)
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static int Changed((byte[] Pixels, int Width, int Height) before, (byte[] Pixels, int Width, int Height) after)
@@ -688,6 +811,17 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
         ComponentSection card = inspector.Sections.Single(section => section.Component == typeof(Ribbon).FullName);
         CurveGraph graph = Find<CurveGraph>(card, _ => true)!;
         ColorRampEditor colors = Find<ColorRampEditor>(card, _ => true)!;
+        ScrollTo(card, card);
+        yield return 3;
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-ribbon-closed.png"));
+        Check(card.Folds.Select(fold => fold.SectionName).SequenceEqual(["Over life", "Look"]) && card.Folds.All(fold => !fold.IsOpen) && !Visible(graph) &&
+              Visible(card.Editors.Single(editor => editor.Field.Name == nameof(Ribbon.Material))),
+            "a Ribbon's card starts with its sections closed, its material over them");
+        // Its row's far end, not the arrow.
+        InspectorSection life = card.Folds[0];
+        V.Click(ui, new Vector2(life.Row.Bounds.X + life.Row.Bounds.Width - 4, V.Center(life.Row).Y));
+        yield return 3;
+        Check(life.IsOpen && Visible(graph) && !card.Folds[1].IsOpen, "and a click anywhere on a section's row opens it");
         ScrollTo(card, graph);
         yield return 3;
         Check(card.HasDrawer && graph.Lines.Select(line => line.Name).SequenceEqual(["Width", "Opacity"]), "a Ribbon's card has its curves on one graph");
@@ -730,9 +864,9 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
 
         // What it needs to show.
         Check(!Says(card, "A Ribbon"), "with a material, nothing's wrong with it");
-        shell.World.Set(blade, new Ribbon { Material = AssetId.None, Window = 7 });
+        shell.World.Set(blade, new Ribbon { Material = AssetId.None, AnimationWindow = 7 });
         yield return 3;
-        Check(Says(card, "A Ribbon needs a Material to show") && Says(card, "A Ribbon with a Window needs an Animator on its entity or above it"), "without a material, or an Animator for its window, the card says so");
+        Check(Says(card, "A Ribbon needs a Material to show") && Says(card, "A Ribbon with an Animation Window needs an Animator on its entity or above it"), "without a material, or an Animator for its window, the card says so");
         shell.World.Set(blade, new Ribbon());
 
         // With several selected, a graph for each curve, changed on them all.
@@ -742,6 +876,9 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
         yield return 5;
         card = inspector.Sections.Single(section => section.Component == typeof(Ribbon).FullName);
         FieldEditor field = card.Editors.Single(editor => editor.Field.Name == nameof(Ribbon.WidthOverLife));
+        Check(card.Folds.Select(fold => fold.SectionName).SequenceEqual(["Over life", "Look"]) && !Visible(field), "several ribbons' card has the sections too");
+        card.Folds[0].IsOpen = true;
+        yield return 2;
         CurveGraph own = Find<CurveGraph>(field, _ => true)!;
         own.AddPoint(0.5f, 2);
         yield return 3;
@@ -766,6 +903,18 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
         yield return 5;
         card = inspector.Sections.Single(section => section.Component == typeof(Ribbon).FullName);
         graph = Find<CurveGraph>(card, _ => true)!;
+        life = card.Folds[0];
+        bool unmarked = !life.IsMarked;
+        shell.World.Set(other, new Ribbon { TextureLength = 3, Tint = new Vector4(1, 0, 0, 1) });
+        yield return 3;
+        Check(unmarked && !life.IsMarked && card.Folds[1].IsMarked, "a prefab's closed section is marked for a change in it");
+        V.Save(shell.Main.Surface, Path.Combine(Folder, "particle-editor-ribbon-marked.png"));
+        card.Folds[1].IsOpen = true;
+        yield return 2;
+        Check(!card.Folds[1].IsMarked, "and not once it's open, where the field is");
+        shell.World.Set(other, new Ribbon());
+        life.IsOpen = true;
+        yield return 3;
         ScrollTo(card, graph);
         Label name = Find<Label>(graph, label => label.Text == "Width")!, second = Find<Label>(graph, label => label.Text == "Opacity")!;
         bool plain = !name.Classes.Contains("overridden");

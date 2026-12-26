@@ -219,7 +219,8 @@ void sweepWorld2D(ecs::World& world, float deltaSeconds, uint64_t frameStartNs)
         const ecs::Entity owner = ownerOf(world, entity);
         Stretch stretches[maxStretches];
         const uint32_t count =
-            stretchesOf(world, events.span(), owner, hitbox.window, hitbox.enabled, frame, kept, stretches);
+            stretchesOf(world, events.span(), hitbox.animationWindow != 0 ? animatorOf2D(world, entity) : owner,
+                        hitbox.animationWindow, hitbox.enabled, frame, kept, stretches);
         const Vector2 from = kept.placed ? Vector2{kept.position.x, kept.position.y} : now.position;
         const float fromAngle = kept.placed ? kept.angle : now.angle;
         const Sweep2D sweep{entity,

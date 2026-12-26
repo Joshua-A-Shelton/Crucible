@@ -18,5 +18,6 @@ public partial struct ParticleEffect2D
     public ParticleEffect2D()
     {
         PlayOnStart = true;
+        UseSpriteLayer = true;
     }
 }

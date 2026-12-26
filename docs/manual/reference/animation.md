@@ -70,10 +70,10 @@ Matrix4x4 hand = Animator.BoneModelTransform(world, hero, Animator.FindBone(worl
 what the editor's animation preview does. `Animator.DrawSkeletons` draws
 every skeleton as debug lines.
 
-## Events and windows
+## Events and animation windows
 
 A clip can carry **events** (an instant: a footstep, a muzzle flash) and
-**windows** (a span: "Swing" from wind-up to follow-through, "Parry",
+**animation windows** (a span: "Swing" from wind-up to follow-through, "Parry",
 "Invulnerable"), authored per clip in the model's import settings. Each
 frame, `Animation.Update` reports what was passed:
 
@@ -91,11 +91,16 @@ for (int i = 0; i < n; ++i)
 
 Each carries a **timestamp** on the input clock: the frame's update
 covers the time since the last one, and an event part way along gets the
-time part way between. So an input's timestamp can be compared with a
-window's opening exactly ("was the parry pressed within 80 ms of the
-swing's start?"), however long the frame. `Animator.OpenWindows` lists
-a character's open windows, with when each opened and will close.
-`Hitbox` components use windows to decide when they strike (Physics).
+time part way between. So an input's timestamp can be compared with an
+animation window's opening exactly ("was the parry pressed within 80 ms of the
+swing's start?"), however long the frame. An animation window's opening and closing come as
+events too, of the kinds `AnimationWindowOpen` and `AnimationWindowClose`.
+`Animator.ActiveAnimationWindows` lists those a character has open, with when
+each opened and will close. A `Hitbox` strikes, and a `Ribbon` leaves its
+trail, while the one its `AnimationWindow` names is open (Physics, Particles).
+
+Sprite clips have both as well, made in the Sprite Sheet Editor (*2D rendering
+components*).
 
 ## Curves in your components
 

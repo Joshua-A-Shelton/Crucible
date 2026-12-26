@@ -1,6 +1,7 @@
 using Crucible.Animation;
 using Crucible.Ecs;
 using Crucible.Editor;
+using Crucible.Render2D;
 using Crucible.UI;
 
 namespace Crucible.Particles.Editor;
@@ -47,8 +48,13 @@ public sealed class ParticlesExtension : EditorExtension
         editor.Inspector.AddComponentDrawer(() => new RibbonDrawer());
         editor.Inspector.AddWarning<Ribbon>((world, entity) =>
             world.Read<Ribbon>(entity).Material.IsNone ? "A Ribbon needs a Material to show" : null);
-        editor.Inspector.AddWarning<Ribbon>((world, entity) => world.Read<Ribbon>(entity).Window != 0 && !HasAnimator(world, entity)
-            ? "A Ribbon with a Window needs an Animator on its entity or above it" : null);
+        editor.Inspector.AddWarning<Ribbon>((world, entity) => world.Read<Ribbon>(entity).AnimationWindow != 0 && !HasAnimator(world, entity)
+            ? "A Ribbon with an Animation Window needs an Animator on its entity or above it" : null);
+        editor.Inspector.AddComponentDrawer(() => new Ribbon2DDrawer());
+        editor.Inspector.AddComponentDrawer(() => new ParticleEffect2DDrawer());
+        editor.Inspector.AddWarning<Ribbon2D>((world, entity) =>
+            world.Read<Ribbon2D>(entity).AnimationWindow != 0 && !HasAnimator(world, entity) && !HasOnOrAbove(world, entity, Components.Of<SpriteAnimator>())
+                ? "A Ribbon2D with an Animation Window needs a SpriteAnimator or Animator on its entity or above it" : null);
         editor.Commands.Add(new Command("Particles.PlayEffects", "Play Effects", () => editing.PlaysAll = !editing.PlaysAll)
         {
             IsChecked = () => editing.PlaysAll,
@@ -58,11 +64,13 @@ public sealed class ParticlesExtension : EditorExtension
     public override void Stop() => Current = null;
 
     // On it or above it, where a ribbon's window is looked for.
-    private static bool HasAnimator(World world, Entity entity)
+    private static bool HasAnimator(World world, Entity entity) => HasOnOrAbove(world, entity, Components.Of<Animator>());
+
+    private static bool HasOnOrAbove(World world, Entity entity, ComponentId component)
     {
         for (Entity at = entity; !at.IsNull; at = world.ParentOf(at))
         {
-            if (world.Has(at, Components.Of<Animator>()))
+            if (world.Has(at, component))
             {
                 return true;
             }

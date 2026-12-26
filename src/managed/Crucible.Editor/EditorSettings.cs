@@ -43,7 +43,7 @@ public sealed class EditorSettings
     /// </summary>
     public Dictionary<string, string> OpenWith { get; } = new(StringComparer.Ordinal);
 
-    public const float DefaultInspectorNameWidth = 92;
+    public const float DefaultInspectorNameWidth = 120;
 
     public const float DefaultAssetTileSize = 64;
 

@@ -225,6 +225,34 @@ public class TextureImporterTests
     }
 
     [Test]
+    public async Task AClipsWindowsGoFromTheirFirstFrameToTheEndOfTheirLast()
+    {
+        using Scratch scratch = new();
+        SpriteClipSettings Walk(int first, int last) => new()
+        {
+            Name = "Walk",
+            Frames = [new() { Frame = 0, Duration = 0.1f }, new() { Frame = 1, Duration = 0.2f }, new() { Frame = 2, Duration = 0.3f }],
+            AnimationWindows = [new() { Name = "Swing", First = first, Last = last }, new() { Name = "Parry", First = 0, Last = 0 }],
+        };
+        (AssetDatabase database, AssetEntry sheet) = SpriteSheet(scratch, settings => settings.Clips = [Walk(1, 2)]);
+        ImportResult result = database.ImportAll().Single();
+        await Assert.That(result.Outcome).IsEqualTo(ImportOutcome.Imported).Because(result.Error ?? "");
+        await Assert.That(string.Join(" ", database.AnimationWindowNames())).IsEqualTo("Parry Swing");
+        AssetEntry walk = database.SubAssetsOf(sheet.Id).Single();
+        using ImportedFile file = ImportedFile.Open(database.ImportedFile(walk.Id)!, TextureImporter.ClipKind, TextureImporter.ClipVersion);
+        ClipAnimationWindow[] windows = MemoryMarshal.Cast<byte, ClipAnimationWindow>(file.Read(file.Find(TextureImporter.ClipAnimationWindowSection))).ToArray();
+        await Assert.That(windows.Length).IsEqualTo(2);
+        await Assert.That((windows[0].Start, windows[0].End, windows[0].Name)).IsEqualTo((0f, 0.1f, Crucible.Animation.AnimationEvent.NameOf("Parry")));
+        await Assert.That((windows[1].Start, windows[1].Name)).IsEqualTo((0.1f, Crucible.Animation.AnimationEvent.NameOf("Swing")));
+        await Assert.That(windows[1].End).IsEqualTo(0.6f).Within(1e-6f);
+
+        using Scratch other = new();
+        (database, _) = SpriteSheet(other, settings => settings.Clips = [Walk(1, 3)]);
+        await Assert.That(database.ImportAll().Single().Error)
+            .Contains("clip Walk: animation window Swing (1 to 3) must end on or after its first frame, within the clip (frames 0 to 2)");
+    }
+
+    [Test]
     public async Task ClipsNamingFramesTheSheetHasntFailTheImport()
     {
         using Scratch scratch = new();

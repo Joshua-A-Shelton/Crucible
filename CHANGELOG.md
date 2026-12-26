@@ -112,9 +112,37 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
   the materials that work: `[MaterialFor(MaterialUse.Sprite)]`, or
   `CRUCIBLE_HINT_MATERIAL_FOR(Sprite)` in C++. `EditorAssets.IsMaterialFor`
   asks the same for an extension's own list (ADR 0089).
+- `Ribbon2D`: a trail among the sprites, with a texture, a sprite material, or
+  neither, lit by 2D lights, and sorted with them (ADR 0189).
+- Sprite clips have animation windows, made in the Sprite Sheet Editor.
+  `Hitbox2D` and `Ribbon2D` listen to a `SpriteAnimator`'s (ADR 0189).
+- `ParticleEffect2D` and `Ribbon2D` can be drawn in the sorting layer of the
+  sprite they belong to, `UseSpriteLayer`, on by default, in scenes already
+  saved as well (ADR 0189).
+- A component's fields can be grouped into sections that fold in the Inspector:
+  `[Section]`, `CRUCIBLE_HINT_SECTION`, and `DrawerContext.Section`
+  (ADR 0189).
+- C++ components' fields can be renamed without losing what's saved:
+  `CRUCIBLE_FORMERLY_NAMED` (ADR 0189).
+- Native 2D sources can draw strips: `SpriteRun::strip`, with
+  `spriteStripPoint`, and `SpriteRun::behindSprite`. `animatorOf2D` finds whose
+  animation windows a 2D entity listens to (ADR 0189).
 
 ### Changed
 
+- An animation's windows are called animation windows (ADR 0189). Scenes,
+  prefabs, and models' import settings with the old names are still read. Code
+  has to change: `Window` of `Hitbox`, `Hitbox2D`, and `Ribbon` is
+  `AnimationWindow`; `Animator.OpenWindows` and `OpenWindow` are
+  `ActiveAnimationWindows` and `ActiveAnimationWindow`;
+  `AnimationEventKind.WindowOpen` and `WindowClose` are `AnimationWindowOpen`
+  and `AnimationWindowClose`; `[WindowName]` is `[AnimationWindowName]`;
+  `ClipImportSettings.Windows` and `ClipWindowSettings` are `AnimationWindows`
+  and `ClipAnimationWindowSettings`. In C++, `openWindows` is
+  `activeAnimationWindows`, `CRUCIBLE_HINT_WINDOW` is
+  `CRUCIBLE_HINT_ANIMATION_WINDOW`, and `ClipWindow` is `ClipAnimationWindow`.
+- The ribbon's Inspector is folded into sections, and the column of names is
+  wider (ADR 0189).
 - What the Assets panel's Create menu makes is named before it's made, and
   Escape makes nothing (ADR 0188).
 - Every list of materials has only the ones that work there: sprite materials

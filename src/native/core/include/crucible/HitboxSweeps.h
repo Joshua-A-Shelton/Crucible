@@ -90,6 +90,9 @@ CRUCIBLE_EXPORT void endRun(const ecs::World& world, HitboxSet set, uint64_t run
 
 // The nearest Animator at or above the entity, or the top of its hierarchy.
 CRUCIBLE_EXPORT ecs::Entity ownerOf(const ecs::World& world, ecs::Entity entity);
+// Whose animation windows a 2D hitbox or ribbon listens to (ADR 0189): the nearest
+// SpriteAnimator or Animator at or above it, or the top of its hierarchy.
+CRUCIBLE_EXPORT ecs::Entity animatorOf2D(const ecs::World& world, ecs::Entity entity);
 // Whether the entity is the owner or under it.
 CRUCIBLE_EXPORT bool ownedBy(const ecs::World& world, ecs::Entity entity, ecs::Entity owner);
 
@@ -99,9 +102,10 @@ inline bool struck(const Kept& kept, ecs::Entity target)
 }
 
 // When in the frame the hitbox was active, as stretches into `out`;
-// updates `kept`'s open and active. `window` none: whenever enabled.
+// updates `kept`'s open and active. `window` none: whenever enabled;
+// `animated` is whose it is.
 CRUCIBLE_EXPORT uint32_t stretchesOf(const ecs::World& world, std::span<const animation::AnimationEvent> events,
-                                     ecs::Entity owner, uint32_t window, bool enabled, const FrameSpan& frame,
+                                     ecs::Entity animated, uint32_t window, bool enabled, const FrameSpan& frame,
                                      Kept& kept, std::span<Stretch, maxStretches> out);
 
 // The frame's animation events, for stretchesOf.

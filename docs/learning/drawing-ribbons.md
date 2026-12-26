@@ -58,7 +58,7 @@ the repeats grow with it and none moves when it grows again.
 
 ## Between frames
 
-An animation's window opens at 0.225 seconds, and the frames are at 0.2 and
+An animation window opens at 0.225 seconds, and the frames are at 0.2 and
 0.233. Begin at the next frame and the start of the trail moves with the frame
 rate, which shows on something as fast as a sword. Every place has a time, so
 the trail can keep the places on both sides of the moment, draw the curve

@@ -161,6 +161,7 @@ struct Gathered
     bool behind; // through a pixel camera, in a layer behind the 3D
     SpriteInstance instance;
     uint32_t run = UINT32_MAX; // into State::runs; the instance is its placing
+    bool behindSprite = false; // a run's, against its entity's sprite
     // Its material's pipelines (ADR 0171); null for the engine's look.
     const MaterialPipelines* pipelines = nullptr;
     assets::SpriteBlendMode blendMode = assets::SpriteBlendMode::Alpha;
@@ -184,6 +185,7 @@ struct Run
     const SpriteInstance* instances;
     uint32_t count;
     bool ownPlacing;
+    bool strip;
 };
 
 // sprite.slang's SpriteConstants and pixelComposite.slang's CompositeConstants.
@@ -623,7 +625,8 @@ const FrameSprites& frameSprites(const RenderStepContext& context)
     // Behind the 3D first, then layer, then order in layer, then (where the
     // layer y-sorts) higher first, so lower on screen draws on top; the
     // entity breaks ties, so equal sprites keep their order frame to frame;
-    // an entity's runs are over its sprite, in the order they were added.
+    // an entity's runs are over its sprite, in the order they were added, but
+    // for those that go behind it.
     const uint32_t ySort = render2d::ySortLayers();
     std::sort(state.gathered.begin(), state.gathered.end(), [ySort](const Gathered& a, const Gathered& b) {
         if (a.behind != b.behind)
@@ -642,8 +645,15 @@ const FrameSprites& frameSprites(const RenderStepContext& context)
         {
             return a.height > b.height;
         }
-        // UINT32_MAX, no run, becomes 0.
-        return a.entity != b.entity ? a.entity < b.entity : a.run + 1 < b.run + 1;
+        if (a.entity != b.entity)
+        {
+            return a.entity < b.entity;
+        }
+        if (a.behindSprite != b.behindSprite)
+        {
+            return a.behindSprite;
+        }
+        return a.run + 1 < b.run + 1; // UINT32_MAX, no run, becomes 0
     });
     // A draw per run of one material type and blend mode, split where the
     // sprites behind the 3D end (ADR 0171).
@@ -671,8 +681,21 @@ const FrameSprites& frameSprites(const RenderStepContext& context)
         }
         // A run's quads, each placed as the run is.
         const Run& run = state.runs[gathered.run];
-        drawOf(gathered, run.count, !run.ownPlacing);
+        drawOf(gathered, run.count, !run.ownPlacing && !run.strip);
         frame.behind += gathered.behind ? run.count : 0;
+        if (run.strip)
+        {
+            for (uint32_t i = 0; i < run.count; ++i)
+            {
+                SpriteInstance point = run.instances[i];
+                point.strip = i + 1 < run.count ? 1 : 2;
+                point.entity = 0;
+                point.lit = gathered.instance.lit;
+                point.material = gathered.instance.material;
+                sorted.pushBack(point);
+            }
+            continue;
+        }
         if (run.ownPlacing)
         {
             for (uint32_t i = 0; i < run.count; ++i)
@@ -1320,7 +1343,7 @@ namespace crucible::render2d {
 
 void addSpriteRun(SpriteGather& gather, const SpriteRun& run)
 {
-    if (run.count == 0 || run.instances == nullptr)
+    if (run.count < (run.strip ? 2u : 1u) || run.instances == nullptr)
     {
         return;
     }
@@ -1335,7 +1358,7 @@ void addSpriteRun(SpriteGather& gather, const SpriteRun& run)
     render::applyMaterial(gathered, run.material, run.placing.data);
     SpriteInstance& placing = gathered.instance;
     placing.entity = run.entity + 1;
-    if (gather.pixel && !run.ownPlacing)
+    if (gather.pixel && !run.ownPlacing && !run.strip)
     {
         // The run's origin on the grid, so every quad on whole cells is.
         const float ppu = gather.pixelsPerUnit;
@@ -1343,7 +1366,8 @@ void addSpriteRun(SpriteGather& gather, const SpriteRun& run)
         placing.origin.y = std::round(placing.origin.y * ppu) / ppu;
     }
     gathered.run = static_cast<uint32_t>(render::state.runs.size());
-    render::state.runs.pushBack({run.instances, run.count, run.ownPlacing});
+    gathered.behindSprite = run.behindSprite;
+    render::state.runs.pushBack({run.instances, run.count, run.ownPlacing, run.strip});
     render::state.gathered.pushBack(gathered);
 }
 

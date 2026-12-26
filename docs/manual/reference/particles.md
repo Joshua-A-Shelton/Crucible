@@ -406,10 +406,18 @@ Data.
 
 ### What's in front of what
 
-An effect **sorts as one**, among the sprites, by its `SortingLayer`, then its
-`OrderInLayer`, and in a layer that sorts by height, its entity's height. So a
+An effect **sorts as one**, among the sprites, by its sorting layer, then its
+order in the layer, and in a layer that sorts by height, its height. So a
 torch's flames pass behind a character with the torch, however far the flames
-rise. Within the effect, emitters higher in its list are in front.
+rise.
+
+With **`UseSpriteLayer`**, on to begin with, those are the nearest sprite's, on
+its entity or above it: its layer, its height, and its order with the effect's
+own `OrderInLayer` added. When the game moves a character to the layer under a
+bridge, what burns on them goes along. Without it, or with no such sprite, they
+are the component's own `SortingLayer` and `OrderInLayer` and its entity's
+height. The Inspector shows `SortingLayer` only when it counts.
+ Within the effect, emitters higher in its list are in front.
 
 Where nothing else decides, an entity's effect is in front of its own
 `Sprite`, one played from code is in front of any sprite, and the later played
@@ -428,8 +436,9 @@ Works as `ParticleEffect` does, with a `Transform2D`.
 |---|---|---|---|---|
 | `Effect` | Effect | asset (.crpar2d) | — | What it plays |
 | `PlayOnStart` | Play On Start | bool | `true` | From when the entity is first seen; else Effects.Play starts it |
+| `UseSpriteLayer` | Use Sprite Layer | bool | `true` | Drawn in the sorting layer of the nearest sprite, on its entity or above it |
 | `SortingLayer` | Sorting Layer | uint | `0` | a sorting layer; Which of the project's sorting layers it's in |
-| `OrderInLayer` | Order In Layer | int | `0` | Within the layer, higher draws on top |
+| `OrderInLayer` | Order In Layer | int | `0` | Within the layer, higher draws on top; counted from the sprite's while its layer is used |
 <!-- /reference -->
 
 ### From code
@@ -537,22 +546,22 @@ fades; turn it on and it begins where the entity is:
 world.Get<Ribbon>(blade).Emitting = false;
 ```
 
-**`Window` ties it to an animation**, with no code. Choose one of the
-windows marked in the model's animations (*Animation components*, *Events and
-windows*), and the ribbon leaves a trail only while the nearest `Animator`, on
-its entity or above it, has that window open. It begins and ends where the
-entity was at the very moment the window opened and closed, though that falls
-between frames. A `Hitbox` can name the same window, so the trail is there
+**`AnimationWindow` ties it to an animation**, with no code. Choose one of the
+animation windows marked in the model's clips (*Animation components*, *Events
+and animation windows*), and the ribbon leaves a trail only while the nearest `Animator`, on
+its entity or above it, has it open. It begins and ends where the
+entity was at the very moment it opened and closed, though that falls
+between frames. A `Hitbox` can name the same one, so the trail is there
 exactly while the sword can hit.
 
-| `Emitting` | `Window` | Leaves a trail |
+| `Emitting` | `AnimationWindow` | Leaves a trail |
 |---|---|---|
 | On | None | Always |
 | On | `Swing` | While `Swing` is open |
 | Off | Any | Never |
 
-The Inspector warns about a ribbon with a `Window` but no `Animator`, and about
-one without a `Material`, which can't show.
+The Inspector warns about a ribbon with an `AnimationWindow` but no `Animator`, and
+about one without a `Material`, which can't show.
 
 **Moving an entity somewhere else at once** would draw a streak across the
 whole way. Move it with `Transforms.Teleport` (*Scenes and transforms*) and it
@@ -579,17 +588,76 @@ in the game. The path isn't. Selecting an entity above it doesn't show it.
 | Property | Inspector | Type | Default | Notes |
 |---|---|---|---|---|
 | `Material` | Material | asset (.crmat, `MaterialUse.Particle`) | `9a871c1e-0185-4000-8000-000000000002` | What it's drawn with; one that particles can use |
-| `Duration` | Duration | float | `0.3` | How long each part of the trail lasts, in seconds |
-| `Width` | Width | float | `0.2` | How wide it is, in meters, times the entity's scale |
 | `Color` | Color | colour (RGBA) | `[1,1,1,1]` | Its color and opacity; each part keeps the one it was laid with |
-| `Tint` | Tint | colour (RGBA) | `[1,1,1,1]` | Times the color of the whole trail at once |
-| `Facing` | Facing | enum: Camera, AxisX, AxisY, AxisZ | `Camera` | Turned to the camera, or its width along one of the entity's own axes |
-| `TextureLength` | Texture Length | float | `0` | Meters of trail to each repeat of the texture, times the entity's scale; 0 stretches it once over the whole trail |
+| `Width` | Width | float | `0.2` | How wide it is, in meters, times the entity's scale |
+| `Duration` | Duration | float | `0.3` | How long each part of the trail lasts, in seconds |
 | `Emitting` | Emitting | bool | `true` | Whether it leaves a trail now; off, what's there fades |
-| `Window` | Window | uint | `0` | an animation window's name; The animation window it leaves a trail in; none: whenever emitting |
+| `AnimationWindow` | Animation Window | uint | `0` | an animation window's name; The animation window it leaves a trail in; none: whenever emitting |
 | `WidthOverLife` | Width Over Life | curve, up to 8 points | `[[0,1],[1,0]]` | under "Over life"; 0 to 1000; Times Width, from the entity to the tail |
 | `OpacityOverLife` | Opacity Over Life | curve, up to 8 points | `[[0,1],[1,0]]` | 0 to 1; Times Color's opacity, from the entity to the tail |
 | `ColorOverLife` | Color Over Life | color ramp, up to 8 stops | empty | Times Color, from the entity to the tail |
+| `Tint` | Tint | colour (RGBA) | `[1,1,1,1]` | under "Look"; Times the color of the whole trail at once |
+| `Facing` | Facing | enum: Camera, AxisX, AxisY, AxisZ | `Camera` | Turned to the camera, or its width along one of the entity's own axes |
+| `TextureLength` | Texture Length | float | `0` | Meters of trail to each repeat of the texture, times the entity's scale; 0 stretches it once over the whole trail |
+<!-- /reference -->
+
+## Ribbon2D
+
+A trail among the sprites. It works as `Ribbon` does, `Emitting`, `Duration`,
+teleports, `Ribbons.Clear`, and the sample in the editor included. This is what
+differs:
+
+- **Its look is a `Texture`**, or a solid band without one. It needs no
+  material. `Material` takes a sprite material, for one that glows or dissolves.
+- **`Width` is in pixels of its texture**, times the entity's scale, and
+  `TextureLength` too. Without a texture, a pixel is the pixel camera's, or a
+  16th of a meter with no pixel camera.
+- **`Facing`** is `Path`, its width across the way it moves, or `AxisX` or
+  `AxisY`, along that axis of the entity. A sword swung in a circle wants the
+  axis along its blade, with `Width` its length and the entity halfway up it.
+- **2D lights fall on it** unless it's `Unlit`.
+- **`MaterialDataOverLife`** is the number a sprite material reads as its
+  `input.data.x`, from the entity to the tail. `input.data.y` is a random
+  one for each ribbon.
+- **`AnimationWindow`** listens to the nearest `SpriteAnimator` or `Animator`,
+  on its entity or above it.
+
+A pixel camera draws it along its exact path, not moved to whole pixels as
+sprites are.
+
+**It sorts** as a 2D effect does (above), its sprite's layer to begin with, but
+where nothing else decides it's *behind* its own entity's sprite. Each part
+stays in the layer it was laid in: when a character comes out from under a
+bridge, the trail still under it stays under it.
+
+In the Inspector, what's used most is on top. The curves, the look, and the
+sorting are in sections under it, closed until you click them.
+
+<!-- reference: Crucible.Particles.Ribbon2D -->
+**`Crucible.Particles.Ribbon2D`** · 2D · from `Particles`
+
+> Leaves a trail among the sprites where its entity has been: sword swings, arrows, dashes.
+
+| Property | Inspector | Type | Default | Notes |
+|---|---|---|---|---|
+| `Texture` | Texture | asset (.crtexture) | — | Its picture; none is a solid band |
+| `Color` | Color | colour (RGBA) | `[1,1,1,1]` | Its color and opacity; each part keeps the one it was laid with |
+| `Width` | Width | float | `4` | How wide it is, in pixels of its texture, times the entity's scale |
+| `Duration` | Duration | float | `0.3` | How long each part of the trail lasts, in seconds |
+| `Emitting` | Emitting | bool | `true` | Whether it leaves a trail now; off, what's there fades |
+| `AnimationWindow` | Animation Window | uint | `0` | an animation window's name; The animation window it leaves a trail in; none: whenever emitting |
+| `WidthOverLife` | Width Over Life | curve, up to 8 points | `[[0,1],[1,0]]` | under "Over life"; 0 to 1000; Times Width, from the entity to the tail |
+| `OpacityOverLife` | Opacity Over Life | curve, up to 8 points | `[[0,1],[1,0]]` | 0 to 1; Times Color's opacity, from the entity to the tail |
+| `MaterialDataOverLife` | Material Data Over Life | curve, up to 8 points | `[[0,0],[1,1]]` | 0 to 1; The material's own value, from the entity to the tail |
+| `ColorOverLife` | Color Over Life | color ramp, up to 8 stops | empty | Times Color, from the entity to the tail |
+| `Material` | Material | asset (.crmat, `MaterialUse.Sprite`) | — | under "Look"; A sprite material, or none for a plain one |
+| `Tint` | Tint | colour (RGBA) | `[1,1,1,1]` | Times the color of the whole trail at once |
+| `Facing` | Facing | enum: Path, AxisX, AxisY | `Path` | Its width across the way it moves, or along one of the entity's own axes |
+| `TextureLength` | Texture Length | float | `0` | Pixels of trail to each repeat of the texture, times the entity's scale; 0 stretches it once over the whole trail |
+| `Unlit` | Unlit | bool | `false` | Left as drawn by 2D lights |
+| `UseSpriteLayer` | Use Sprite Layer | bool | `true` | under "Sorting"; Drawn in the sorting layer of the nearest sprite, on its entity or above it |
+| `SortingLayer` | Sorting Layer | uint | `0` | a sorting layer; Which of the project's sorting layers it's in |
+| `OrderInLayer` | Order In Layer | int | `0` | Within the layer, higher draws on top; counted from the sprite's while its layer is used |
 <!-- /reference -->
 
 ## What particles cost

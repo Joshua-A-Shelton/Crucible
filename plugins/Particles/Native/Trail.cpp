@@ -138,7 +138,56 @@ Vector3 colorAt(const animation::SmallColorRamp& ramp, float time)
     return lerp(a.color, b.color, (time - a.time) / (b.time - a.time));
 }
 
+// Within 0.003, and exact at 0 and 1.
+float toLinear(float c)
+{
+    return c * (c * (c * 0.305306011f + 0.682171111f) + 0.012522878f);
+}
+
+Vector2 flatOr(Vector3 v, Vector2 other)
+{
+    const float size = std::sqrt(v.x * v.x + v.y * v.y);
+    return size > 1.0e-6f ? Vector2{v.x / size, v.y / size} : other;
+}
+
 } // namespace
+
+RibbonSettings::RibbonSettings(const Ribbon& ribbon)
+    : axis(static_cast<int>(ribbon.facing) - 1)
+    , duration(ribbon.duration)
+    , width(ribbon.width)
+    , textureLength(ribbon.textureLength)
+    , color(ribbon.color)
+    , tint(ribbon.tint)
+    , emitting(ribbon.emitting)
+    , window(ribbon.animationWindow)
+    , widthOverLife(ribbon.widthOverLife)
+    , opacityOverLife(ribbon.opacityOverLife)
+    , colorOverLife(ribbon.colorOverLife)
+    , material(ribbon.material)
+{}
+
+RibbonSettings::RibbonSettings(const Ribbon2D& ribbon)
+    : is2D(true)
+    , axis(static_cast<int>(ribbon.facing) - 1)
+    , duration(ribbon.duration)
+    , width(ribbon.width)
+    , textureLength(ribbon.textureLength)
+    , color(ribbon.color)
+    , tint(ribbon.tint)
+    , emitting(ribbon.emitting)
+    , window(ribbon.animationWindow)
+    , widthOverLife(ribbon.widthOverLife)
+    , opacityOverLife(ribbon.opacityOverLife)
+    , colorOverLife(ribbon.colorOverLife)
+    , material(ribbon.material)
+    , materialDataOverLife(ribbon.materialDataOverLife)
+    , texture(ribbon.texture)
+    , useSpriteLayer(ribbon.useSpriteLayer)
+    , sortingLayer(ribbon.sortingLayer)
+    , orderInLayer(ribbon.orderInLayer)
+    , unlit(ribbon.unlit)
+{}
 
 void Trail::begin(double from, const TrailPoint* before)
 {
@@ -168,7 +217,7 @@ void Trail::add(const TrailPoint& point, double duration)
         const bool rested = reach <= still;
         const bool replace =
             rests ? rested
-                  : !rested && point.time - kept.time <= duration / pointsATrail &&
+                  : !rested && point.layer == last.layer && point.time - kept.time <= duration / pointsATrail &&
                         dot(point.position - last.position, last.position - kept.position) >= bend * moved * reach &&
                         (dot(point.across, point.across) == 0 || dot(point.across, kept.across) >= bend);
         if (replace)
@@ -235,20 +284,26 @@ void Trail::clear()
     pieces.clear();
     built.clear();
     made.clear();
+    made2D.clear();
 }
 
-void Trail::build(const Ribbon& ribbon, double now, float random)
+void Trail::build(const RibbonSettings& ribbon, double now, float random, float pixel)
 {
     built.clear();
     made.clear();
+    made2D.clear();
     if (!(ribbon.duration > 0))
     {
         return;
     }
     const double duration = ribbon.duration;
-    const Life widths(ribbon.widthOverLife), opacities(ribbon.opacityOverLife);
+    const Life widths(ribbon.widthOverLife), opacities(ribbon.opacityOverLife), data(ribbon.materialDataOverLife);
     // Drawn straight from point to point, so enough of them for the curves.
-    const bool fine = widths.bends() || opacities.bends() || ribbon.colorOverLife.count > 1;
+    const bool fine =
+        widths.bends() || opacities.bends() || ribbon.colorOverLife.count > 1 || (ribbon.is2D && data.bends());
+    auto pointsMade = [&] {
+        return static_cast<uint32_t>(ribbon.is2D ? made2D.size() : made.size());
+    };
     for (const TrailPiece& piece : pieces)
     {
         const std::span<const TrailPoint> points = piece.points.span();
@@ -296,10 +351,10 @@ void Trail::build(const Ribbon& ribbon, double now, float random)
             return span > 0 ? std::clamp((time - points[i].time) / span, 0.0, 1.0) : 1.0;
         };
 
-        const auto first = static_cast<uint32_t>(made.size());
-        Strip strip{first, 0, flat, points.front().position, points.front().position};
+        uint32_t first = pointsMade();
+        Strip strip{first, 0, flat, points[1].layer, points.front().position, points.front().position};
         float widest = 0;
-        const double repeat = ribbon.textureLength;
+        const double repeat = ribbon.textureLength * pixel;
         auto along = [&](const TrailPoint& point) {
             return repeat > 0 ? point.scaled : point.distance;
         };
@@ -368,7 +423,18 @@ void Trail::build(const Ribbon& ribbon, double now, float random)
                     parts = std::max(parts, static_cast<float>((b - a) * (q.time - p.time) / duration * pointsATrail));
                 }
                 const int steps = std::clamp(static_cast<int>(std::ceil(parts)), 1, 32);
-                for (int step = made.size() == first ? 0 : 1; step <= steps; ++step)
+                if (q.layer != strip.layer)
+                {
+                    // Another strip from here, its texture going on.
+                    if (pointsMade() > first)
+                    {
+                        strip.count = pointsMade() - first;
+                        built.pushBack(strip);
+                        first = strip.first = pointsMade();
+                    }
+                    strip.layer = q.layer;
+                }
+                for (int step = pointsMade() == first ? 0 : 1; step <= steps; ++step)
                 {
                     const double share = a + (b - a) * step / steps;
                     const auto t = static_cast<float>(share);
@@ -385,8 +451,25 @@ void Trail::build(const Ribbon& ribbon, double now, float random)
                     const Vector4 tint = ribbon.tint;
                     const Vector3 ramp = colorAt(ribbon.colorOverLife, age);
                     const float width =
-                        std::max((p.width * p.scale * (1 - t) + q.width * q.scale * t) * widths.at(age), 0.0f);
+                        std::max((p.width * p.scale * (1 - t) + q.width * q.scale * t) * widths.at(age), 0.0f) * pixel;
                     widest = std::max(widest, width);
+                    if (ribbon.is2D)
+                    {
+                        const Vector2 forward = flatOr(slope, flatOr(here, {1, 0}));
+                        made2D.pushBack(render2d::spriteStripPoint(
+                            {.position = position,
+                             .along = forward,
+                             .across = flat ? flatOr(lerp(p.across, q.across, t), flatOr(q.across, {0, 1}))
+                                            : Vector2{-forward.y, forward.x},
+                             .width = width,
+                             .texture = textureAt(along(p) + (along(q) - along(p)) * share),
+                             .repeats = repeat > 0,
+                             // A sprite's tint is linear, as the ribbon's are; the ramp isn't.
+                             .color = {color.x * tint.x * toLinear(ramp.x), color.y * tint.y * toLinear(ramp.y),
+                                       color.z * tint.z * toLinear(ramp.z), color.w * tint.w * opacities.at(age)},
+                             .data = {data.at(age), random, 0, 0}}));
+                        continue;
+                    }
                     made.pushBack(render::particleStripPoint(
                         {.position = position,
                          .along = normalizedOr(slope, here),
@@ -410,13 +493,17 @@ void Trail::build(const Ribbon& ribbon, double now, float random)
             behindLength = reach;
             leaving = arriving;
         }
-        strip.count = static_cast<uint32_t>(made.size()) - first;
+        strip.count = pointsMade() - first;
         const float reach = widest * 0.5f;
         strip.boundsMin = strip.boundsMin - Vector3{reach, reach, reach};
         strip.boundsMax = strip.boundsMax + Vector3{reach, reach, reach};
         if (strip.count > 1)
         {
             built.pushBack(strip);
+        }
+        else if (ribbon.is2D)
+        {
+            made2D.resize(first);
         }
         else
         {
@@ -425,30 +512,31 @@ void Trail::build(const Ribbon& ribbon, double now, float random)
     }
 }
 
-Vector3 ribbonAcross(const Ribbon& ribbon, const Matrix4x4& place)
+Vector3 ribbonAcross(const RibbonSettings& ribbon, const Matrix4x4& place)
 {
-    if (ribbon.facing == RibbonFacing::Camera)
+    const int axis = ribbon.axis;
+    if (axis < 0)
     {
         return {};
     }
-    const int axis = ribbon.facing == RibbonFacing::AxisX ? 0 : ribbon.facing == RibbonFacing::AxisY ? 1 : 2;
     const Vector4 row = place.rows[axis];
     return normalizedOr({row.x, row.y, row.z}, axis == 0   ? Vector3{1, 0, 0}
                                                : axis == 1 ? Vector3{0, 1, 0}
                                                            : Vector3{0, 0, 1});
 }
 
-TrailPoint ribbonPoint(const Ribbon& ribbon, const Matrix4x4& place, double time)
+TrailPoint ribbonPoint(const RibbonSettings& ribbon, const Matrix4x4& place, double time)
 {
     return {.position = {place.rows[3].x, place.rows[3].y, place.rows[3].z},
             .across = ribbonAcross(ribbon, place),
             .time = time,
-            .scale = scaleOf(place),
+            .scale = ribbon.is2D ? scaleOf2D(place) : scaleOf(place),
             .width = ribbon.width,
-            .color = ribbon.color};
+            .color = ribbon.color,
+            .layer = ribbon.sortingLayer};
 }
 
-void layRibbonSample(Trail& trail, const Ribbon& ribbon, const Matrix4x4& place)
+void layRibbonSample(Trail& trail, const RibbonSettings& ribbon, const Matrix4x4& place)
 {
     constexpr float speed = 5;
     constexpr int pieces = 16;
@@ -463,9 +551,11 @@ void layRibbonSample(Trail& trail, const Ribbon& ribbon, const Matrix4x4& place)
     };
     // Away behind it, or to its side where its width lies that way, bending
     // so that the width stays across it.
-    const Vector3 back = ribbon.facing == RibbonFacing::AxisZ ? -axis(0) : -axis(2);
-    const Vector3 aside =
-        ribbon.facing == RibbonFacing::AxisX || ribbon.facing == RibbonFacing::AxisZ ? axis(1) : axis(0);
+    // A 2D one's goes to its left, or down where its width lies that way.
+    const Vector3 back =
+        ribbon.is2D ? (ribbon.axis == 0 ? -axis(1) : -axis(0)) : (ribbon.axis == 2 ? -axis(0) : -axis(2));
+    const Vector3 aside = ribbon.is2D ? (ribbon.axis == 0 ? -axis(0) : -axis(1))
+                                      : (ribbon.axis == 0 || ribbon.axis == 2 ? axis(1) : axis(0));
     const TrailPoint here = ribbonPoint(ribbon, place, 0);
     const float reach = ribbon.duration * speed;
     trail.begin(-static_cast<double>(ribbon.duration), nullptr);

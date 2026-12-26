@@ -29,6 +29,7 @@ public sealed class SerializerGenerator : IIncrementalGenerator
     private const string YawPitchRollName = "Crucible.Serialization.YawPitchRollAttribute";
     private const string TooltipName = "Crucible.Serialization.TooltipAttribute";
     private const string HeaderName = "Crucible.Serialization.HeaderAttribute";
+    private const string SectionName = "Crucible.Serialization.SectionAttribute";
     private const string LabelName = "Crucible.Serialization.LabelAttribute";
     private const string DrawerName = "Crucible.Serialization.DrawerAttribute";
     private const string AssetKindName = "Crucible.Serialization.AssetKindAttribute";
@@ -39,7 +40,7 @@ public sealed class SerializerGenerator : IIncrementalGenerator
     private const string ColorName = "Crucible.Serialization.ColorAttribute";
     private const string LayersName = "Crucible.Serialization.LayersAttribute";
     private const string BoneNameName = "Crucible.Serialization.BoneNameAttribute";
-    private const string WindowNameName = "Crucible.Serialization.WindowNameAttribute";
+    private const string AnimationWindowNameName = "Crucible.Serialization.AnimationWindowNameAttribute";
     private const string SortingLayerName = "Crucible.Serialization.SortingLayerAttribute";
     private const string ShownWhenName = "Crucible.Serialization.ShownWhenAttribute";
     private const string InterfaceName = "Crucible.Serialization.IJsonSerialized`1";
@@ -265,7 +266,7 @@ public sealed class SerializerGenerator : IIncrementalGenerator
         Action<DiagnosticDescriptor, LocationInfo?, string[]> report)
     {
         float min = float.NaN, max = float.NaN;
-        string? tooltip = null, header = null, label = null, meshOf = null, drawer = null;
+        string? tooltip = null, header = null, section = null, label = null, meshOf = null, drawer = null;
         bool color = false, layers = false, skinned = false, boneName = false, windowName = false, sortingLayer = false;
         bool limits = false, yawPitchRoll = false;
         string[] assetKinds = [], entityWith = [], shownWhenValues = [];
@@ -298,6 +299,9 @@ public sealed class SerializerGenerator : IIncrementalGenerator
                     break;
                 case HeaderName when attribute.ConstructorArguments.Length == 1:
                     header = attribute.ConstructorArguments[0].Value as string;
+                    break;
+                case SectionName when attribute.ConstructorArguments.Length == 1:
+                    section = attribute.ConstructorArguments[0].Value as string;
                     break;
                 case LabelName when attribute.ConstructorArguments.Length == 1:
                     label = attribute.ConstructorArguments[0].Value as string;
@@ -345,11 +349,11 @@ public sealed class SerializerGenerator : IIncrementalGenerator
                         report(Diagnostics.MisplacedAttribute, location, [display, "[BoneName] applies to a uint"]);
                     }
                     break;
-                case WindowNameName:
+                case AnimationWindowNameName:
                     windowName = true;
                     if (shape.Kind is not ShapeKind.UInt32)
                     {
-                        report(Diagnostics.MisplacedAttribute, location, [display, "[WindowName] applies to a uint"]);
+                        report(Diagnostics.MisplacedAttribute, location, [display, "[AnimationWindowName] applies to a uint"]);
                     }
                     break;
                 case YawPitchRollName:
@@ -370,13 +374,14 @@ public sealed class SerializerGenerator : IIncrementalGenerator
         }
         return new HintModel(min, max, tooltip, header, color, layers, label)
         {
+            Section = section,
             AssetKinds = new EquatableArray<string>(assetKinds),
             Skinned = skinned,
             MaterialFor = materialFor,
             EntityWith = new EquatableArray<string>(entityWith),
             MeshOf = meshOf,
             IsBoneName = boneName,
-            IsWindowName = windowName,
+            IsAnimationWindowName = windowName,
             IsSortingLayer = sortingLayer,
             IsLimits = limits,
             IsYawPitchRoll = yawPitchRoll,
@@ -713,6 +718,10 @@ public sealed class SerializerGenerator : IIncrementalGenerator
             {
                 arguments.Add($"header: {Literal(header)}");
             }
+            if (hints.Section is { } section)
+            {
+                arguments.Add($"section: {Literal(section)}");
+            }
             if (hints.IsColor)
             {
                 arguments.Add("isColor: true");
@@ -749,9 +758,9 @@ public sealed class SerializerGenerator : IIncrementalGenerator
             {
                 arguments.Add("isBoneName: true");
             }
-            if (hints.IsWindowName)
+            if (hints.IsAnimationWindowName)
             {
-                arguments.Add("isWindowName: true");
+                arguments.Add("isAnimationWindowName: true");
             }
             if (hints.IsSortingLayer)
             {
@@ -890,15 +899,15 @@ public sealed class SerializerGenerator : IIncrementalGenerator
                 code.Line($"{target} = {Values}.ReadString(ref reader)!;");
                 break;
             case ShapeKind.Enum when shape.EnumFormerNames.Length > 0:
-            {
-                string cases = string.Join(", ", shape.EnumFormerNames.Select(pair =>
                 {
-                    int split = pair.IndexOf('=');
-                    return $"{Literal(pair.Substring(0, split))} => {shape.Type}.{pair.Substring(split + 1)}";
-                }));
-                code.Line($"{target} = {Values}.ReadEnum<{shape.Type}>(ref reader, static name => name switch {{ {cases}, _ => ({shape.Type}?)null }});");
-                break;
-            }
+                    string cases = string.Join(", ", shape.EnumFormerNames.Select(pair =>
+                    {
+                        int split = pair.IndexOf('=');
+                        return $"{Literal(pair.Substring(0, split))} => {shape.Type}.{pair.Substring(split + 1)}";
+                    }));
+                    code.Line($"{target} = {Values}.ReadEnum<{shape.Type}>(ref reader, static name => name switch {{ {cases}, _ => ({shape.Type}?)null }});");
+                    break;
+                }
             case ShapeKind.Enum:
                 code.Line($"{target} = {Values}.ReadEnum<{shape.Type}>(ref reader);");
                 break;
@@ -1044,13 +1053,14 @@ internal sealed record TypeShape(ShapeKind Kind, string Type, TypeShape? Element
 internal sealed record HintModel(float Min, float Max, string? Tooltip, string? Header, bool IsColor, bool IsLayers = false,
     string? Label = null)
 {
+    public string? Section { get; init; }
     public EquatableArray<string> AssetKinds { get; init; } = new([]);
     public bool Skinned { get; init; }
     public int? MaterialFor { get; init; } // MaterialUse's value
     public EquatableArray<string> EntityWith { get; init; } = new([]);
     public string? MeshOf { get; init; }
     public bool IsBoneName { get; init; }
-    public bool IsWindowName { get; init; }
+    public bool IsAnimationWindowName { get; init; }
     public bool IsSortingLayer { get; init; }
     public bool IsLimits { get; init; }
     public bool IsYawPitchRoll { get; init; }

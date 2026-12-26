@@ -39,7 +39,7 @@ public static class Ribbons
     /// <summary>
     /// Removes an entity's trail at once, and begins it again from where the
     /// entity is: for a teleport, which would otherwise draw a streak across
-    /// the way it jumped. Without a <see cref="Ribbon"/>, nothing.
+    /// the way it jumped. Without a <see cref="Ribbon"/> or <see cref="Ribbon2D"/>, nothing.
     /// </summary>
     public static void Clear(World world, Entity entity) =>
         Api.ClearRibbon(world.Handle.IsNull ? throw new ObjectDisposedException(nameof(World)) : world.Handle, entity);

@@ -380,6 +380,7 @@ public sealed class ComponentSection : UIElement, IFieldOwner
     private readonly IconButton _fold = new("chevron-down", "Fold");
     private readonly Label _name;
     private readonly List<FieldEditor> _editors = [];
+    private readonly List<InspectorSection> _sections = [];
     // A custom inspector (ADR 0126) drawing its body, if one is registered.
     private readonly DrawerHost? _host;
     private readonly IDrawerInstance? _drawer;
@@ -476,27 +477,46 @@ public sealed class ComponentSection : UIElement, IFieldOwner
                 return;
             }
         }
+        InspectorSection? section = null; // the one fields go in now (ADR 0189)
         foreach (SerializedField field in saved.Fields)
         {
+            if (field.Section is { } name)
+            {
+                section = new InspectorSection(name);
+                _sections.Add(section);
+                _fields.Add(section);
+            }
             if (field.Header is { } heading)
             {
                 Label label = new(heading);
                 label.Classes.Add("field-header");
-                _fields.Add(label);
+                Place(label);
             }
             FieldEditor editor = new(this, field, field.Label ?? InspectorPanel.Pretty(field.Name), [field.Name]);
             _editors.Add(editor);
-            _fields.Add(editor);
+            Place(editor);
             Label held = new("") { Visibility = Visibility.Collapsed, Margin = new Thickness(12, 0, 0, 2) };
             held.Classes.Add("placeholder");
             _heldNotes[field.Name] = held;
-            _fields.Add(held);
+            Place(held);
         }
         if (saved.Fields.Count == 0)
         {
             Label tag = new("No fields");
             tag.Classes.Add("placeholder");
             _fields.Add(tag);
+        }
+
+        void Place(UIElement element)
+        {
+            if (section is null)
+            {
+                _fields.Add(element);
+            }
+            else
+            {
+                section.Add(element);
+            }
         }
     }
 
@@ -511,6 +531,9 @@ public sealed class ComponentSection : UIElement, IFieldOwner
 
     /// <summary>Whether a custom inspector (ADR 0126) draws it.</summary>
     public bool HasDrawer => _drawer is not null;
+
+    /// <summary>Its folding sections (ADR 0189).</summary>
+    internal IReadOnlyList<InspectorSection> Folds => _host?.Sections ?? _sections;
 
     // A field (or, with null, the whole component) differing from the prefab's, on an instance.
     private bool Overridden(string? field)
@@ -570,8 +593,8 @@ public sealed class ComponentSection : UIElement, IFieldOwner
 
     // What's required of it and what it requires (ADR 0157), as of now: who
     // requires it (it can't be removed then), the fields they hold (not
-    // editable while they hold their value), the card's warnings, and the
-    // fields shown only while another holds some value.
+    // editable while they hold their value), the card's warnings, the fields
+    // shown only while another holds some value, and the sections with any.
     private void UpdateRequirements()
     {
         Entity entity = Entity;
@@ -621,6 +644,10 @@ public sealed class ComponentSection : UIElement, IFieldOwner
                 bool visible = editor.Field.ShownFor((_value as JsonObject)?[when]);
                 editor.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             }
+        }
+        foreach (InspectorSection fold in Folds)
+        {
+            fold.Update();
         }
     }
 
@@ -1478,8 +1505,8 @@ public sealed class FieldEditor : UIElement
             case FieldKind.UInt32 when Field.IsBoneName:
                 NameChoice(BoneNames, "No Animator above it");
                 break;
-            case FieldKind.UInt32 when Field.IsWindowName:
-                NameChoice(() => _section.Shell.Database?.WindowNames() ?? [], null);
+            case FieldKind.UInt32 when Field.IsAnimationWindowName:
+                NameChoice(() => _section.Shell.Database?.AnimationWindowNames() ?? [], null);
                 break;
             case FieldKind.UInt32 when Field.IsSortingLayer:
                 SortingLayerChoice();

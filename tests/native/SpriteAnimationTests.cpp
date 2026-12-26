@@ -24,7 +24,8 @@ struct Frame
 
 // A clip of 16x16 frames along the top of a sheet, laid out as the texture
 // importer lays it out.
-void installClip(uint8_t id, const std::vector<Frame>& frames, bool loop)
+void installClip(uint8_t id, const std::vector<Frame>& frames, bool loop,
+                 const std::vector<assets::ClipAnimationWindow>& windows = {})
 {
     WalkerAssets::install();
     std::vector<assets::SpriteClipFrame> baked;
@@ -49,6 +50,11 @@ void installClip(uint8_t id, const std::vector<Frame>& frames, bool loop)
     {
         infos.push_back({binary::tag("EVNT"), 1, events.size() * sizeof(assets::ClipEvent)});
         sections.push_back(bytesOf(events));
+    }
+    if (!windows.empty())
+    {
+        infos.push_back({binary::tag("WNDW"), 1, windows.size() * sizeof(assets::ClipAnimationWindow)});
+        sections.push_back(bytesOf(windows));
     }
     WalkerAssets::files[id] =
         WalkerAssets::file(assets::spriteClipFileKind, assets::spriteClipFileVersion, infos, sections);
@@ -268,4 +274,80 @@ TEST_CASE("A sprite's state machine playback has no transition")
     CHECK(playback.transition == -1);
     CHECK(parameterValue(*hero.world, hero.entity, "Jump").value() == 0.0f);
     CHECK(parameterValue(*hero.world, hero.entity, "Fly").status() == Status::NotFound);
+}
+
+TEST_CASE("A sprite clip's windows open and close at their times and are listed while open")
+{
+    const uint32_t swing = eventName("Swing");
+    Hero hero(walkId);
+    installClip(walkId, {{0, 0.1f, {}}, {16, 0.1f, {}}, {32, 0.1f, {}}, {48, 0.1f, {}}}, true, {{0.1f, 0.3f, swing}});
+    const uint64_t began = hero.clock;
+    std::vector<AnimationEvent> seen;
+    ActiveAnimationWindow open[4];
+    auto run = [&](int frames) {
+        for (int i = 0; i < frames; ++i)
+        {
+            hero.step(0.03f);
+            for (const AnimationEvent& event : hero.passed())
+            {
+                seen.push_back(event);
+            }
+        }
+    };
+    run(3); // 0.09 s
+    CHECK(seen.empty());
+    CHECK(activeAnimationWindows(*hero.world, hero.entity, open) == 0);
+    run(1); // 0.12 s
+    REQUIRE(seen.size() == 1);
+    CHECK(seen[0].kind == AnimationEventKind::AnimationWindowOpen);
+    CHECK(seen[0].name == swing);
+    CHECK(static_cast<double>(seen[0].timestamp - began) * 1e-9 == doctest::Approx(0.1).epsilon(0.001));
+    REQUIRE(activeAnimationWindows(*hero.world, hero.entity, open) == 1);
+    CHECK(open[0].opened == seen[0].timestamp);
+    CHECK(static_cast<double>(open[0].closes - began) * 1e-9 == doctest::Approx(0.3).epsilon(0.001));
+    run(7); // 0.33 s
+    REQUIRE(seen.size() == 2);
+    CHECK(seen[1].kind == AnimationEventKind::AnimationWindowClose);
+    CHECK(static_cast<double>(seen[1].timestamp - began) * 1e-9 == doctest::Approx(0.3).epsilon(0.001));
+    CHECK(activeAnimationWindows(*hero.world, hero.entity, open) == 0);
+    run(6); // round again, 0.51 s
+    REQUIRE(seen.size() == 3);
+    CHECK(static_cast<double>(seen[2].timestamp - began) * 1e-9 == doctest::Approx(0.5).epsilon(0.001));
+
+    // Another clip in its place closes it.
+    ecs::get<render2d::ClipAnimationSource2D>(*hero.world, hero.entity)->clip = idOf(jumpId);
+    seen.clear();
+    run(1);
+    CHECK(std::count_if(seen.begin(), seen.end(), [](const AnimationEvent& event) {
+              return event.kind == AnimationEventKind::AnimationWindowClose;
+          }) == 1);
+    CHECK(activeAnimationWindows(*hero.world, hero.entity, open) == 0);
+}
+
+TEST_CASE("A state machine's sprite windows close when it leaves the state")
+{
+    MachineBuilder machine;
+    const uint32_t jump = machine.parameter("Jump", assets::ParameterType::Trigger);
+    const uint32_t walk = machine.state("Walk", walkId);
+    const uint32_t leap = machine.state("Jump", jumpId, 1, false);
+    machine.transition(static_cast<int32_t>(walk), leap, 0, -1, {{jump, assets::ConditionOp::Set, 0}});
+    machine.install(machineId);
+    Hero hero(0, machineId);
+    const uint32_t stride = eventName("Stride"), air = eventName("Air");
+    installClip(walkId, {{0, 0.1f, {}}, {16, 0.1f, {}}, {32, 0.1f, {}}, {48, 0.1f, {}}}, true, {{0, 0.4f, stride}});
+    installClip(jumpId, {{64, 0.2f, {}}, {80, 0.3f, {}}}, false, {{0, 0.5f, air}});
+    ActiveAnimationWindow open[4];
+    hero.step(0.05f);
+    REQUIRE(activeAnimationWindows(*hero.world, hero.entity, open) == 1);
+    CHECK(open[0].name == stride);
+    for (int i = 0; i < 20; ++i) // open all round, it never closes
+    {
+        hero.step(0.05f);
+        CHECK(hero.passed().empty());
+    }
+    REQUIRE(trigger(*hero.world, hero.entity, "Jump"));
+    hero.step(0.05f);
+    REQUIRE(activeAnimationWindows(*hero.world, hero.entity, open) == 1);
+    CHECK(open[0].name == air);
+    CHECK(hero.passed().size() == 2); // one closed, one opened
 }

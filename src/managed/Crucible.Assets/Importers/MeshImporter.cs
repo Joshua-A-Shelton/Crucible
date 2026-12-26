@@ -89,7 +89,8 @@ public partial class MeshImportSettings
 public partial class ClipImportSettings
 {
     public List<ClipEventSettings> Events = [];
-    public List<ClipWindowSettings> Windows = [];
+    [FormerlyNamed("Windows")]
+    public List<ClipAnimationWindowSettings> AnimationWindows = [];
 }
 
 /// <summary>A named moment on a clip, in seconds from its start (a footstep).</summary>
@@ -102,7 +103,7 @@ public partial class ClipEventSettings
 
 /// <summary>A named range on a clip, open from <see cref="Start"/> until <see cref="End"/> (a parry window).</summary>
 [Serialized]
-public partial class ClipWindowSettings
+public partial class ClipAnimationWindowSettings
 {
     public string Name = "";
     public float Start;
@@ -327,7 +328,7 @@ public sealed class MeshImporter : Importer<MeshImportSettings>
 
     public static readonly uint ClipInfoSection = Tag.Of("INFO");
     public static readonly uint ClipEventSection = Tag.Of("EVNT");
-    public static readonly uint ClipWindowSection = Tag.Of("WNDW");
+    public static readonly uint ClipAnimationWindowSection = Tag.Of("WNDW");
 
     // A clip's events (by time) and windows (by start), as ClipFile.h lays
     // them out; each named by its hash, as the runtime reports it.
@@ -337,10 +338,10 @@ public sealed class MeshImporter : Importer<MeshImportSettings>
         {
             throw new InvalidDataException($"{name}: event {mark.Name} at {mark.Time} s is outside the clip (0 to {duration} s)");
         }
-        foreach (ClipWindowSettings window in marks.Windows.Where(w => w.Start < 0 || w.End > duration || w.End <= w.Start))
+        foreach (ClipAnimationWindowSettings window in marks.AnimationWindows.Where(w => w.Start < 0 || w.End > duration || w.End <= w.Start))
         {
             throw new InvalidDataException(
-                $"{name}: window {window.Name} ({window.Start} to {window.End} s) must end after it starts, within the clip (0 to {duration} s)");
+                $"{name}: animation window {window.Name} ({window.Start} to {window.End} s) must end after it starts, within the clip (0 to {duration} s)");
         }
         if (marks.Events.Count > 0)
         {
@@ -349,15 +350,17 @@ public sealed class MeshImporter : Importer<MeshImportSettings>
                 .ToArray();
             clip.Add(ClipEventSection, 1, MemoryMarshal.AsBytes(events.AsSpan()));
         }
-        if (marks.Windows.Count > 0)
+        if (marks.AnimationWindows.Count > 0)
         {
-            ClipWindow[] windows = marks.Windows.OrderBy(window => window.Start)
-                .Select(window => new ClipWindow
+            ClipAnimationWindow[] windows = marks.AnimationWindows.OrderBy(window => window.Start)
+                .Select(window => new ClipAnimationWindow
                 {
-                    Start = window.Start, End = window.End, Name = Animation.AnimationEvent.NameOf(window.Name),
+                    Start = window.Start,
+                    End = window.End,
+                    Name = Animation.AnimationEvent.NameOf(window.Name),
                 })
                 .ToArray();
-            clip.Add(ClipWindowSection, 1, MemoryMarshal.AsBytes(windows.AsSpan()));
+            clip.Add(ClipAnimationWindowSection, 1, MemoryMarshal.AsBytes(windows.AsSpan()));
         }
     }
 

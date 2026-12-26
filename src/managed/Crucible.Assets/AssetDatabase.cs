@@ -267,30 +267,34 @@ public sealed class AssetDatabase
     }
 
     /// <summary>
-    /// The windows named on the project's clips (ADR 0081), each once, in order of name:
-    /// what a hitbox's Window picks from (ADR 0096).
+    /// The windows named on the project's clips, models' (ADR 0081) and sprite sheets' (ADR 0189), each once,
+    /// in order of name: what a hitbox's Animation Window picks from (ADR 0096).
     /// </summary>
-    public IReadOnlyList<string> WindowNames()
+    public IReadOnlyList<string> AnimationWindowNames()
     {
         SortedSet<string> names = new(StringComparer.Ordinal);
         foreach (AssetEntry entry in _byId.Values.Where(entry =>
-                     _importersByName.TryGetValue(entry.Importer, out Importer? importer) && importer is Importers.MeshImporter))
+                     _importersByName.TryGetValue(entry.Importer, out Importer? importer) &&
+                     importer is Importers.MeshImporter or Importers.TextureImporter))
         {
-            if (SettingsOf(entry.Id)?["Clips"] is not JsonObject clips)
+            // A model's by name, a sheet's in a list.
+            IEnumerable<JsonNode?> clips = SettingsOf(entry.Id)?["Clips"] switch
             {
-                continue;
-            }
-            foreach ((string _, JsonNode? clip) in clips)
+                JsonObject named => named.Select(clip => clip.Value),
+                JsonArray listed => listed,
+                _ => [],
+            };
+            foreach (JsonNode? clip in clips)
             {
-                if (clip?["Windows"] is not JsonArray windows)
+                if ((clip?["AnimationWindows"] ?? clip?["Windows"]) is not JsonArray windows)
                 {
                     continue;
                 }
                 foreach (JsonNode? window in windows)
                 {
-                    if (window?["Name"] is JsonValue name && name.TryGetValue(out string? text) && text.Length > 0)
+                    if (window?["Name"] is JsonValue name && name.TryGetValue(out string? text) && text.Trim().Length > 0)
                     {
-                        names.Add(text);
+                        names.Add(entry.Importer == "Texture" ? text.Trim() : text);
                     }
                 }
             }

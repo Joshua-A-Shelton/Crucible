@@ -11,6 +11,7 @@
 #include <crucible/HitboxSweeps.h>
 #include <crucible/Memory.h>
 #include <crucible/Physics.h>
+#include <crucible/Sprite.h>
 #include <crucible/Systems.h>
 #include <crucible/Transform.h>
 #include <crucible/Vector.h>
@@ -123,6 +124,25 @@ ecs::Entity ownerOf(const ecs::World& world, ecs::Entity entity)
     return top;
 }
 
+ecs::Entity animatorOf2D(const ecs::World& world, ecs::Entity entity)
+{
+    const ecs::ComponentId animators[] = {ecs::componentIdOf<render2d::SpriteAnimator>,
+                                          ecs::componentIdOf<animation::Animator>};
+    ecs::Entity top = entity;
+    for (ecs::Entity at = entity; at.value != 0; at = ecs::parentOf(world, at))
+    {
+        for (const ecs::ComponentId animator : animators)
+        {
+            if (animator != ecs::invalidComponent && ecs::hasComponent(world, at, animator))
+            {
+                return at;
+            }
+        }
+        top = at;
+    }
+    return top;
+}
+
 bool ownedBy(const ecs::World& world, ecs::Entity entity, ecs::Entity owner)
 {
     for (ecs::Entity at = entity; at.value != 0; at = ecs::parentOf(world, at))
@@ -135,7 +155,7 @@ bool ownedBy(const ecs::World& world, ecs::Entity entity, ecs::Entity owner)
     return false;
 }
 
-uint32_t stretchesOf(const ecs::World& world, std::span<const animation::AnimationEvent> events, ecs::Entity owner,
+uint32_t stretchesOf(const ecs::World& world, std::span<const animation::AnimationEvent> events, ecs::Entity animated,
                      uint32_t window, bool enabled, const FrameSpan& frame, Kept& kept,
                      std::span<Stretch, maxStretches> out)
 {
@@ -168,17 +188,17 @@ uint32_t stretchesOf(const ecs::World& world, std::span<const animation::Animati
     bool fresh = false;
     for (const animation::AnimationEvent& event : events)
     {
-        if (event.entity.value != owner.value || event.name != window)
+        if (event.entity.value != animated.value || event.name != window)
         {
             continue;
         }
-        if (event.kind == animation::AnimationEventKind::WindowOpen && !open)
+        if (event.kind == animation::AnimationEventKind::AnimationWindowOpen && !open)
         {
             open = true;
             openedAt = frame.shareOf(event.timestamp);
             fresh = true;
         }
-        else if (event.kind == animation::AnimationEventKind::WindowClose && open)
+        else if (event.kind == animation::AnimationEventKind::AnimationWindowClose && open)
         {
             add(openedAt, frame.shareOf(event.timestamp), fresh);
             open = false;
@@ -186,8 +206,8 @@ uint32_t stretchesOf(const ecs::World& world, std::span<const animation::Animati
     }
     // What the pose says now settles it (a window its clip left without an
     // event, a pose started over).
-    animation::OpenWindow windows[16];
-    const uint32_t listed = std::min<uint32_t>(animation::openWindows(world, owner, windows), 16);
+    animation::ActiveAnimationWindow windows[16];
+    const uint32_t listed = std::min<uint32_t>(animation::activeAnimationWindows(world, animated, windows), 16);
     bool openNow = false;
     for (uint32_t i = 0; i < listed; ++i)
     {

@@ -532,6 +532,243 @@ TEST_SUITE("gpu")
         platform::shutdown();
     }
 
+    TEST_CASE("A 2D ribbon draws its texture along its path behind its own sprite on every backend")
+    {
+        constexpr uint32_t size = 64;
+        REQUIRE(platform::initialize());
+        for (slag::Backend backend : {slag::Backend::D3D12, slag::Backend::Vulkan})
+        {
+            if (!slag::isBackendAvailable(backend) || !render::initialize(backend))
+            {
+                continue;
+            }
+            CAPTURE(static_cast<int>(backend));
+            {
+                Plugin plugin;
+                // Red then green over blue then white, a pixel a meter.
+                test::library[40] =
+                    texture(2, 2, {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255}, 1);
+                test::library[41] = texture(1, 1, {255, 255, 0, 255}, 0.5f); // yellow, 2 m
+                Result<render::SurfaceHandle> surface = render::createOffscreenSurface(size, size);
+                REQUIRE(surface);
+                // 8 m over 64 pixels, the middle at (32, 32).
+                const render::Camera camera{.projection = render::CameraProjection::Orthographic,
+                                            .orthographicHeight = 8,
+                                            .nearPlane = 0.1f,
+                                            .farPlane = 100};
+                REQUIRE(render::setSurfaceCamera(surface.value(), {0, 0, -10}, {0, 0, 0, 1}, camera));
+                Game game;
+                const ecs::ComponentId set[] = {ecs::componentIdOf<Ribbon2D>, ecs::componentIdOf<render2d::Sprite>,
+                                                ecs::componentIdOf<scenes::Transform2D>,
+                                                ecs::componentIdOf<scenes::WorldTransform>};
+                const ecs::Entity arrow = ecs::createEntity(game.world(), set);
+                *ecs::get<render2d::Sprite>(game.world(), arrow) = {
+                    .texture = test::idOf(41), .pivot = {0.5f, 0.5f}, .tint = {1, 1, 1, 1}};
+                Ribbon2D ribbon{};
+                ribbon.texture = test::idOf(40);
+                ribbon.duration = 100;
+                ribbon.width = ribbon.textureLength = 2;
+                ribbon.color = ribbon.tint = {1, 1, 1, 1};
+                ribbon.emitting = true;
+                *ecs::get<Ribbon2D>(game.world(), arrow) = ribbon;
+                // From -2 to 2 m, to the right.
+                for (int frame = 0; frame <= 8; ++frame)
+                {
+                    *ecs::get<scenes::Transform2D>(game.world(),
+                                                   arrow) = {{-2 + 0.5f * static_cast<float>(frame), 0}, 0, {1, 1}, 0};
+                    game.step(0.01);
+                    game.scene.render(surface.value());
+                }
+                using Color = std::array<int, 3>;
+                std::vector<uint8_t> pixels;
+                auto draw = [&] {
+                    for (int frame = 0; frame < 4; ++frame)
+                    {
+                        game.step(0.01);
+                        game.scene.render(surface.value());
+                    }
+                    pixels = test::readPixels(surface.value(), size, size);
+                };
+                auto at = [&](uint32_t x, uint32_t y) {
+                    const size_t i = (size_t{y} * size + x) * 4;
+                    return Color{pixels[i + 2], pixels[i + 1], pixels[i]};
+                };
+                const Color red{255, 0, 0}, green{0, 255, 0}, blue{0, 0, 255}, white{255, 255, 255},
+                    yellow{255, 255, 0};
+                draw();
+                // Its top on the left of its way, and again after 2 m.
+                CHECK(at(20, 28) == red);
+                CHECK(at(28, 28) == green);
+                CHECK(at(20, 36) == blue);
+                CHECK(at(28, 36) == white);
+                CHECK(at(36, 28) == red);
+                CHECK(at(36, 36) == blue);
+                CHECK(at(20, 20) != red); // a meter to each side
+                CHECK(at(12, 28) != red);
+                CHECK(at(44, 28) == yellow); // the sprite over it
+                ecs::get<Ribbon2D>(game.world(), arrow)->orderInLayer = 1;
+                draw();
+                CHECK(at(44, 28) == green);
+                CHECK(at(44, 36) == white);
+                CHECK(at(50, 32) == yellow);
+
+                // Stretched once over it all, and tinted.
+                ecs::get<Ribbon2D>(game.world(), arrow)->textureLength = 0;
+                ecs::get<Ribbon2D>(game.world(), arrow)->tint = {1, 0, 0, 1};
+                draw();
+                CHECK(at(20, 28) == red);
+                CHECK(at(30, 28) == red);
+                CHECK(at(36, 28) == Color{0, 0, 0});
+                CHECK(at(44, 36) == red);
+
+                // In its sprite's layer, each part in the one it was laid in: laid
+                // on under a bridge, only what came before is over it.
+                const ecs::ComponentId bridgeSet[] = {ecs::componentIdOf<render2d::Sprite>,
+                                                      ecs::componentIdOf<scenes::Transform2D>,
+                                                      ecs::componentIdOf<scenes::WorldTransform>};
+                const ecs::Entity bridge = ecs::createEntity(game.world(), bridgeSet);
+                *ecs::get<scenes::Transform2D>(game.world(), bridge) = {{0, 0}, 0, {4, 1}, 0};
+                *ecs::get<render2d::Sprite>(game.world(), bridge) = {
+                    .texture = test::idOf(41), .pivot = {0.5f, 0.5f}, .tint = {0, 1, 0, 1}, .sortingLayer = 1};
+                clearRibbon(game.world(), arrow);
+                Ribbon2D plain = ribbon;
+                plain.texture = {};
+                plain.width = 16;
+                plain.useSpriteLayer = true;
+                *ecs::get<Ribbon2D>(game.world(), arrow) = plain;
+                for (int frame = 0; frame <= 24; ++frame)
+                {
+                    ecs::get<render2d::Sprite>(game.world(), arrow)->sortingLayer = frame <= 12 ? 0 : 2;
+                    *ecs::get<scenes::Transform2D>(game.world(),
+                                                   arrow) = {{-3 + 0.25f * static_cast<float>(frame), 0}, 0, {1, 1}, 0};
+                    game.step(0.01);
+                    game.scene.render(surface.value());
+                }
+                draw();
+                CHECK(at(16, 32) == green); // -2 m, laid under it
+                CHECK(at(28, 32) == green);
+                CHECK(at(36, 32) == white); // 0.5 m, after it came out
+                CHECK(at(44, 32) == white);
+
+                render::destroySurface(surface.value());
+                render::shutdown();
+            }
+        }
+        platform::shutdown();
+    }
+
+    TEST_CASE("A 2D ribbon draws with a sprite material and through a pixel camera on every backend")
+    {
+        constexpr uint32_t size = 64;
+        const std::vector<uint8_t> shader = test::readFile(CRUCIBLE_SHADER_DIR "/TestSpriteMaterials.crshader");
+        const test::TypeLayout paint = test::typeNamed(shader, "Paint");
+        const test::TypeLayout shift = test::typeNamed(shader, "Shift");
+        REQUIRE(platform::initialize());
+        for (slag::Backend backend : {slag::Backend::D3D12, slag::Backend::Vulkan})
+        {
+            if (!slag::isBackendAvailable(backend) || !render::initialize(backend))
+            {
+                continue;
+            }
+            CAPTURE(static_cast<int>(backend));
+            {
+                Plugin plugin;
+                test::library[70] = shader;
+                test::library[71] = test::materialFile(test::idOf(70), paint.index, paint.defaults);
+                test::library[72] = test::materialFile(test::idOf(70), shift.index, shift.defaults);
+                Result<render::SurfaceHandle> surface = render::createOffscreenSurface(size, size);
+                REQUIRE(surface);
+                // 8 m over 64 pixels, the middle at (32, 32).
+                const render::Camera view{.projection = render::CameraProjection::Orthographic,
+                                          .orthographicHeight = 8,
+                                          .nearPlane = 0.1f,
+                                          .farPlane = 100};
+                REQUIRE(render::setSurfaceCamera(surface.value(), {0, 0, -10}, {0, 0, 0, 1}, view));
+                Game game;
+                const ecs::ComponentId set[] = {ecs::componentIdOf<Ribbon2D>, ecs::componentIdOf<scenes::Transform2D>,
+                                                ecs::componentIdOf<scenes::WorldTransform>};
+                const ecs::Entity arrow = ecs::createEntity(game.world(), set);
+                std::vector<uint8_t> pixels;
+                // Lays a trail between two places, and draws it.
+                auto lay = [&](const Ribbon2D& ribbon, Vector2 from, Vector2 to) {
+                    clearRibbon(game.world(), arrow);
+                    *ecs::get<Ribbon2D>(game.world(), arrow) = ribbon;
+                    for (int frame = 0; frame <= 12; ++frame)
+                    {
+                        const float share = std::min(static_cast<float>(frame) / 8, 1.0f);
+                        *ecs::get<scenes::Transform2D>(game.world(), arrow) = {
+                            {from.x + (to.x - from.x) * share, from.y + (to.y - from.y) * share}, 0, {1, 1}, 0};
+                        game.step(0.01);
+                        game.scene.render(surface.value());
+                    }
+                    pixels = test::readPixels(surface.value(), size, size);
+                };
+                auto at = [&](uint32_t x, uint32_t y) {
+                    const size_t i = (size_t{y} * size + x) * 4;
+                    return std::array<int, 3>{pixels[i + 2], pixels[i + 1], pixels[i]};
+                };
+                Ribbon2D ribbon{};
+                ribbon.duration = 100;
+                ribbon.width = 16; // a meter
+                ribbon.color = ribbon.tint = {1, 1, 1, 1};
+                ribbon.emitting = true;
+                ribbon.materialDataOverLife = {.points = {{0, 0}, {1, 1}}, .count = 2};
+
+                // Its data is its curve's: green toward the tail, black at the entity.
+                ribbon.material = test::idOf(71);
+                lay(ribbon, {-2, 0}, {2, 0});
+                CHECK(at(17, 32)[0] == 0);
+                CHECK(at(17, 32)[1] >= at(32, 32)[1]);
+                CHECK(at(32, 32)[1] >= at(46, 32)[1]);
+                // Moved a meter right, 8 pixels, by its material's offset().
+                ribbon.material = test::idOf(72);
+                lay(ribbon, {-2, 0}, {2, 0});
+                CHECK(at(20, 32) == std::array<int, 3>{0, 0, 0});
+                CHECK(at(28, 32) == std::array<int, 3>{255, 255, 255});
+                CHECK(at(52, 32) == std::array<int, 3>{255, 255, 255});
+                CHECK(at(60, 32) == std::array<int, 3>{0, 0, 0});
+
+                // On a surface of the game's, not the editor's with a camera of its own.
+                render::destroySurface(surface.value());
+                surface = render::createOffscreenSurface(size, size);
+                REQUIRE(surface);
+                // On a slope through a pixel camera, 16 pixels across: whole ones, in steps.
+                const ecs::ComponentId cameraSet[] = {ecs::componentIdOf<render2d::PixelCamera>,
+                                                      ecs::componentIdOf<scenes::Transform2D>,
+                                                      ecs::componentIdOf<scenes::WorldTransform>};
+                const ecs::Entity camera = ecs::createEntity(game.world(), cameraSet);
+                *ecs::get<scenes::Transform2D>(game.world(), camera) = {{0, 0}, 0, {1, 1}, 0};
+                *ecs::get<render2d::PixelCamera>(game.world(), camera) = {16, 16, 4, render2d::PixelFit::Exact};
+                ribbon.material = {};
+                ribbon.width = 2; // of the camera's pixels, 4 a meter
+                lay(ribbon, {-1.5f, -0.8f}, {1.5f, 0.7f});
+                int lit = 0, broken = 0, rows = 0;
+                for (uint32_t y = 0; y < size; y += 4)
+                {
+                    const int before = lit;
+                    for (uint32_t x = 0; x < size; x += 4)
+                    {
+                        int count = 0;
+                        for (uint32_t i = 0; i < 16; ++i)
+                        {
+                            count += at(x + i % 4, y + i / 4)[0] == 255 ? 1 : 0;
+                        }
+                        lit += count == 16 ? 1 : 0;
+                        broken += count != 0 && count != 16 ? 1 : 0;
+                    }
+                    rows += lit > before ? 1 : 0;
+                }
+                CHECK(broken == 0);
+                CHECK(lit > 18); // 13 long, 2 wide
+                CHECK(lit < 36);
+                CHECK(rows >= 6);
+                render::destroySurface(surface.value());
+                render::shutdown();
+            }
+        }
+        platform::shutdown();
+    }
+
     TEST_CASE("2D particles are snapped to a pixel camera's grid on every backend")
     {
         constexpr uint32_t size = 64;

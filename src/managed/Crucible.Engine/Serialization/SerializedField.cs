@@ -52,9 +52,9 @@ public sealed class SerializedField
         string? tooltip = null, string? header = null, bool isColor = false, bool isLayers = false,
         string? label = null, string[]? assetKinds = null, bool needsSkeleton = false,
         string[]? entityComponents = null, string? meshOf = null, int fixedLength = 0, bool isBoneName = false,
-        bool isWindowName = false, bool isSortingLayer = false, string? drawer = null, string? shownWhen = null,
+        bool isAnimationWindowName = false, bool isSortingLayer = false, string? drawer = null, string? shownWhen = null,
         string[]? shownWhenValues = null, bool isLimits = false, bool isYawPitchRoll = false,
-        MaterialUse? materialFor = null)
+        MaterialUse? materialFor = null, string? section = null)
     {
         Name = name;
         Kind = kind;
@@ -65,6 +65,7 @@ public sealed class SerializedField
         Max = max;
         Tooltip = tooltip;
         Header = header;
+        Section = section;
         IsColor = isColor;
         IsLayers = isLayers;
         Label = label;
@@ -76,7 +77,7 @@ public sealed class SerializedField
         MeshOf = meshOf;
         FixedLength = fixedLength;
         IsBoneName = isBoneName;
-        IsWindowName = isWindowName;
+        IsAnimationWindowName = isAnimationWindowName;
         IsSortingLayer = isSortingLayer;
         Drawer = drawer;
         ShownWhen = shownWhen;
@@ -118,6 +119,9 @@ public sealed class SerializedField
     /// <summary>From <see cref="HeaderAttribute"/>: a heading shown above it.</summary>
     public string? Header { get; }
 
+    /// <summary>From <see cref="SectionAttribute"/>: the folding section it starts.</summary>
+    public string? Section { get; }
+
     /// <summary>From <see cref="ColorAttribute"/>: a Vector3 (RGB) or Vector4 (RGBA) shown as a color.</summary>
     public bool IsColor { get; }
 
@@ -148,8 +152,8 @@ public sealed class SerializedField
     /// <summary>From <see cref="BoneNameAttribute"/>: a uint picked as a bone's name.</summary>
     public bool IsBoneName { get; }
 
-    /// <summary>From <see cref="WindowNameAttribute"/>: a uint picked as an animation window's name.</summary>
-    public bool IsWindowName { get; }
+    /// <summary>From <see cref="AnimationWindowNameAttribute"/>: a uint picked as an animation window's name.</summary>
+    public bool IsAnimationWindowName { get; }
 
     /// <summary>From <see cref="SortingLayerAttribute"/>: a uint picked as a sorting layer, by name (ADR 0104).</summary>
     public bool IsSortingLayer { get; }

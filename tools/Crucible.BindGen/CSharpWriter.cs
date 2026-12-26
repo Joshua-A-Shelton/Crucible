@@ -475,9 +475,14 @@ internal static class CSharpWriter
     private static string Attributes(FieldHints hints)
     {
         List<string> attributes = [];
+        attributes.AddRange(hints.FormerNames.Select(name => $"global::Crucible.Serialization.FormerlyNamed({Literal(name)})"));
         if (hints.Header is { } header)
         {
             attributes.Add($"global::Crucible.Serialization.Header({Literal(header)})");
+        }
+        if (hints.Section is { } section)
+        {
+            attributes.Add($"global::Crucible.Serialization.Section({Literal(section)})");
         }
         if (hints.Color)
         {
@@ -529,7 +534,7 @@ internal static class CSharpWriter
         }
         if (hints.Window)
         {
-            attributes.Add("global::Crucible.Serialization.WindowName");
+            attributes.Add("global::Crucible.Serialization.AnimationWindowName");
         }
         if (hints.SortingLayer)
         {

@@ -40,7 +40,7 @@ public sealed class KickSystem : GameSystem
         int passed = Math.Min(Animator.Events(world, _events), _events.Length);
         for (int i = 0; i < passed; ++i)
         {
-            if (_events[i].Kind == AnimationEventKind.WindowOpen)
+            if (_events[i].Kind == AnimationEventKind.AnimationWindowOpen)
             {
                 _opened[_events[i].Entity] = _events[i].Timestamp;
             }

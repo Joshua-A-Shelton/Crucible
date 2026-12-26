@@ -110,8 +110,8 @@ struct Clip
     Vector<uint16_t> translations{tag};
     Vector<uint16_t> scales{tag};
     Vector<char> names{tag};
-    Vector<assets::ClipEvent> events{tag};   // by time
-    Vector<assets::ClipWindow> windows{tag}; // by start
+    Vector<assets::ClipEvent> events{tag};            // by time
+    Vector<assets::ClipAnimationWindow> windows{tag}; // by start
     std::string_view trackName(const assets::ClipTrack& track) const
     {
         return {names.data() + track.nameOffset, track.nameLength};
@@ -708,7 +708,7 @@ struct WindowState
     uint32_t source = 0;
     uint32_t window = 0;
     float end = 0;
-    OpenWindow open{};
+    ActiveAnimationWindow open{};
     bool seen = false;
 };
 
@@ -1463,7 +1463,7 @@ void passEvents(const ecs::World& world, Pose& pose, uint32_t source, const Cont
         const bool atEnd = !one->loop && now >= one->duration;
         for (uint32_t w = 0; w < clip->windows.size(); ++w)
         {
-            const assets::ClipWindow& window = clip->windows[w];
+            const assets::ClipAnimationWindow& window = clip->windows[w];
             if (!(window.start <= now && (now < window.end || (atEnd && window.end >= one->duration))))
             {
                 continue;
@@ -1487,7 +1487,7 @@ void passEvents(const ecs::World& world, Pose& pose, uint32_t source, const Cont
             }
             const uint64_t opened = passes(*one, window.start, share) ? clock.at(share) : clock.start;
             pose.windows.pushBack({one->clip, source, w, window.end, {window.name, opened, closes}, true});
-            record(world, pose, AnimationEventKind::WindowOpen, window.name, window.start, opened);
+            record(world, pose, AnimationEventKind::AnimationWindowOpen, window.name, window.start, opened);
         }
     }
     // What's no longer open closed: when its clip passed its end, or now.
@@ -1500,7 +1500,7 @@ void passEvents(const ecs::World& world, Pose& pose, uint32_t source, const Cont
         }
         float share = 0;
         const bool passed = one != nullptr && state.clip == one->clip && passes(*one, state.end, share);
-        record(world, pose, AnimationEventKind::WindowClose, state.open.name, state.end,
+        record(world, pose, AnimationEventKind::AnimationWindowClose, state.open.name, state.end,
                passed ? clock.at(share) : clock.start);
         pose.windows.removeSwap(i);
     }
@@ -2567,12 +2567,12 @@ uint32_t events(const ecs::World& world, std::span<AnimationEvent> into)
     return count;
 }
 
-uint32_t openWindows(const ecs::World& world, ecs::Entity entity, std::span<OpenWindow> into)
+uint32_t activeAnimationWindows(const ecs::World& world, ecs::Entity entity, std::span<ActiveAnimationWindow> into)
 {
     const Pose* pose = findPose(world, entity);
     if (pose == nullptr)
     {
-        return 0;
+        return render2d::spriteActiveAnimationWindows(world, entity, into);
     }
     for (size_t i = 0; i < pose->windows.size() && i < into.size(); ++i)
     {

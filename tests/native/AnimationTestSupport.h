@@ -105,7 +105,7 @@ std::vector<uint8_t> bytesOf(const std::vector<T>& items)
 // Gives a clip events and windows (or takes them away), as the importer
 // would from the sidecar, and makes the runtime read it again.
 inline void markClip(uint8_t clip, const std::vector<assets::ClipEvent>& events,
-                     const std::vector<assets::ClipWindow>& windows)
+                     const std::vector<assets::ClipAnimationWindow>& windows)
 {
     WalkerAssets::install();
     auto [infos, sections] = WalkerAssets::clips.at(clip);
@@ -116,7 +116,8 @@ inline void markClip(uint8_t clip, const std::vector<assets::ClipEvent>& events,
     }
     if (!windows.empty())
     {
-        infos.push_back({binary::tag("WNDW"), 1, static_cast<uint64_t>(windows.size() * sizeof(assets::ClipWindow))});
+        infos.push_back(
+            {binary::tag("WNDW"), 1, static_cast<uint64_t>(windows.size() * sizeof(assets::ClipAnimationWindow))});
         sections.push_back(bytesOf(windows));
     }
     WalkerAssets::files[clip] = WalkerAssets::file(assets::clipFileKind, assets::clipFileVersion, infos, sections);

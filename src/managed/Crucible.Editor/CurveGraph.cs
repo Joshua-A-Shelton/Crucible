@@ -43,7 +43,7 @@ public sealed class CurveGraph : UIElement
     internal const float RightMargin = 12;
 
     private readonly DockPanel _page = new();
-    private readonly StackPanel _names = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+    private readonly WrappedRow _names = new();
     private readonly NumberField _time = new() { Minimum = 0, Maximum = 1, Step = 0.01, Width = 64, ToolTip = "The point's time: 0 at the start, 1 at the end" };
     private readonly NumberField _value = new() { Step = 0.01, Width = 72, ToolTip = "The point's value" };
     private readonly StackPanel _point = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
@@ -87,6 +87,9 @@ public sealed class CurveGraph : UIElement
         get => _names.Visibility == Visibility.Visible;
         init => _names.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    // How much taller its names are for not fitting one row.
+    internal float WrappedHeight => _names.Wrapped;
 
     // A line's name over the graph, for a component's drawer to mark.
     internal (Button Button, Label Label) NameOf(int line) => (_rows[line].Name, _labels[line]);
@@ -553,6 +556,49 @@ internal sealed class DrawnTexts(UIElement element)
         }
         _used.Add(text);
         return shaped.Shape(element, GlyphRendering.Exact, text, 0);
+    }
+}
+
+/// <summary>Its children side by side, going on in another row where they don't fit.</summary>
+internal sealed class WrappedRow : Panel
+{
+    private const float Apart = 4, RowsApart = 2;
+
+    /// <summary>What the rows after the first add to its height.</summary>
+    public float Wrapped { get; private set; }
+
+    protected override Vector2 MeasureCore(Vector2 available)
+    {
+        foreach (UIElement child in Children)
+        {
+            child.Measure(available);
+        }
+        (Vector2 size, float first) = Place(available.X, null);
+        Wrapped = size.Y - first;
+        return size;
+    }
+
+    protected override void ArrangeCore(RectangleF content) =>
+        // As wide as it was measured for, however that was rounded.
+        Place(content.Width + 0.5f, (child, at) =>
+            child.Arrange(new RectangleF(content.X + at.X, content.Y + at.Y, child.DesiredSize.X, child.DesiredSize.Y)));
+
+    private (Vector2 Size, float FirstRow) Place(float width, Action<UIElement, Vector2>? put)
+    {
+        float x = 0, y = 0, tall = 0, wide = 0, first = -1;
+        foreach (UIElement child in Children)
+        {
+            if (x > 0 && x + child.DesiredSize.X > width)
+            {
+                first = first < 0 ? tall : first;
+                (x, y, tall) = (0, y + tall + RowsApart, 0);
+            }
+            put?.Invoke(child, new Vector2(x, y));
+            wide = MathF.Max(wide, x + child.DesiredSize.X);
+            tall = MathF.Max(tall, child.DesiredSize.Y);
+            x += child.DesiredSize.X + Apart;
+        }
+        return (new Vector2(wide, y + tall), first < 0 ? tall : first);
     }
 }
 

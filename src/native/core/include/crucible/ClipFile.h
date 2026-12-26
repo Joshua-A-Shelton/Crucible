@@ -12,7 +12,7 @@
 //   SCLS  uint16 x3 per sample: a scale, within its track's range
 //   NAME  UTF-8 names, referenced by offset and length
 //   EVNT  ClipEvent, by time (optional; from the model's sidecar, ADR 0081)
-//   WNDW  ClipWindow, by start (optional; likewise)
+//   WNDW  ClipAnimationWindow, by start (optional; likewise)
 // Every track is resampled at the clip's sample rate: sample i at time
 // i / sampleRate, the last at or just past the duration; a channel that
 // never changes is stored as one sample (ClipTrack::constant). Times are seconds; transforms are relative to
@@ -73,7 +73,7 @@ struct CRUCIBLE_EXPOSE ClipEvent
 
 // A named range on the clip's timeline (a parry window): open from start
 // until end.
-struct CRUCIBLE_EXPOSE ClipWindow
+struct CRUCIBLE_EXPOSE ClipAnimationWindow
 {
     float start; // seconds
     float end;

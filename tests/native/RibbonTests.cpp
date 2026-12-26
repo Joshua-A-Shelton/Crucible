@@ -6,7 +6,9 @@
 #include "Ribbons.h"
 
 #include <crucible/AssetLoads.h>
+#include <crucible/HitboxSweeps.h>
 #include <crucible/Jobs.h>
+#include <crucible/Sprite.h>
 
 #include <chrono>
 #include <cstdio>
@@ -116,6 +118,26 @@ struct Game
             REQUIRE(ecs::setParent(*world, made, parent));
         }
         return made;
+    }
+    ecs::Entity add(const Ribbon2D& ribbon, Vector3 at = {}, ecs::Entity parent = ecs::nullEntity) const
+    {
+        const ecs::ComponentId set[] = {ecs::componentIdOf<Ribbon2D>, ecs::componentIdOf<scenes::LocalTransform>,
+                                        ecs::componentIdOf<scenes::WorldTransform>};
+        const ecs::Entity made = ecs::createEntity(*world, set);
+        *ecs::get<Ribbon2D>(*world, made) = ribbon;
+        *ecs::get<scenes::LocalTransform>(*world, made) = {at, Quaternion::identity(), {1, 1, 1}};
+        if (parent.value != 0)
+        {
+            REQUIRE(ecs::setParent(*world, made, parent));
+        }
+        return made;
+    }
+    std::span<const render2d::SpriteInstance> points2D(ecs::Entity entity, size_t strip = 0) const
+    {
+        Trail* trail = trailOf(*world, entity);
+        REQUIRE(trail != nullptr);
+        REQUIRE(trail->strips().size() > strip);
+        return trail->pointsOf2D(trail->strips()[strip]);
     }
     void place(ecs::Entity entity, Vector3 at) const
     {
@@ -530,7 +552,7 @@ TEST_CASE("A ribbon with a window begins and ends when it does")
         *ecs::get<scenes::LocalTransform>(*game.world, walker) = {{0, 0, 0}, Quaternion::identity(), {1, 1, 1}};
         Ribbon ribbon = plain();
         ribbon.duration = 10;
-        ribbon.window = swing;
+        ribbon.animationWindow = swing;
         const ecs::Entity blade = game.add(ribbon, {}, walker);
         const ecs::Entity free = game.add(ribbon); // no Animator: no window either
 
@@ -566,6 +588,70 @@ TEST_CASE("A ribbon with a window begins and ends when it does")
         releasePoses(*game.world);
     }
     animation::testing::markClip(2, {}, {});
+}
+
+namespace {
+
+Ribbon2D plain2D()
+{
+    Ribbon2D ribbon{};
+    ribbon.duration = 0.5f;
+    ribbon.width = 8;
+    ribbon.color = ribbon.tint = {1, 1, 1, 1};
+    ribbon.widthOverLife = ribbon.opacityOverLife = {{{0, 1}, {1, 0}}, 2};
+    ribbon.materialDataOverLife = {{{0, 0}, {1, 1}}, 2};
+    ribbon.emitting = true;
+    return ribbon;
+}
+
+} // namespace
+
+TEST_CASE("A 2D ribbon is as wide as its pixels and lies across its path or along an axis")
+{
+    Game game;
+    const ecs::Entity arrow = game.add(plain2D());
+    Ribbon2D along = plain2D();
+    along.facing = RibbonFacing2D::AxisX;
+    const ecs::Entity blade = game.add(along);
+    ecs::get<scenes::LocalTransform>(*game.world, blade)->scale = {2, 2, 2};
+    for (int i = 1; i <= 30; ++i)
+    {
+        const float x = 0.1f * static_cast<float>(i);
+        game.place(arrow, {x, 0, 0}); // to the right
+        game.place(blade, {0, x, 0}); // up
+        game.step(0.01);
+    }
+    const std::span<const render2d::SpriteInstance> points = game.points2D(arrow);
+    const render2d::SpriteInstance& head = points.back();
+    CHECK(head.localMax.y - head.localMin.y == doctest::Approx(0.5)); // 8 of 16 a meter
+    CHECK(head.axisY.x == doctest::Approx(0));
+    CHECK(head.axisY.y == doctest::Approx(1)); // the way's left
+    CHECK(head.uvMin.x == doctest::Approx(1));
+    CHECK(head.data.x == doctest::Approx(0));
+    CHECK(head.data.y == points.front().data.y);
+    CHECK(points.front().data.x == doctest::Approx(0.58f).epsilon(0.01));
+    CHECK(points.front().uvMin.x == doctest::Approx(0));
+    const render2d::SpriteInstance& wide = game.points2D(blade).back();
+    CHECK(wide.localMax.y - wide.localMin.y == doctest::Approx(1)); // twice as large
+    CHECK(wide.axisY.x == doctest::Approx(1));
+
+    clearRibbon(*game.world, arrow);
+    CHECK(game.strips(arrow) == 0);
+}
+
+TEST_CASE("A 2D ribbon listens to the nearest sprite animator's windows")
+{
+    using namespace crucible::animation;
+    render2d::registerSprite();
+    Game game;
+    const ecs::ComponentId animated[] = {ecs::componentIdOf<render2d::SpriteAnimator>};
+    const ecs::Entity hero = ecs::createEntity(*game.world, animated);
+    const ecs::Entity slash = ecs::createEntity(*game.world, animated);
+    REQUIRE(ecs::setParent(*game.world, slash, hero));
+    const ecs::Entity under = game.add(plain2D(), {}, slash);
+    CHECK(hitboxes::animatorOf2D(*game.world, under) == slash);
+    CHECK(hitboxes::animatorOf2D(*game.world, hero) == hero);
+    CHECK(hitboxes::ownerOf(*game.world, under) == hero); // whose hits they are doesn't change
 }
 
 // Run by hand: what ribbons cost, a frame.
@@ -606,7 +692,7 @@ TEST_SUITE("benchmark" * doctest::skip())
                     {
                         Ribbon ribbon = plain();
                         ribbon.duration = 0.3f;
-                        ribbon.window = row.window ? swing : 0;
+                        ribbon.animationWindow = row.window ? swing : 0;
                         made.push_back(game.add(ribbon, {}, walker));
                     }
                 }

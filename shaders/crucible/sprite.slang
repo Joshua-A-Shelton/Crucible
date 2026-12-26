@@ -24,7 +24,7 @@ public struct SpriteInstance
     public float2 axisX;    // world-space direction and length of a local meter along x
     public float2 axisY;    // and along y
     public float3 origin;   // world position of the entity
-    public float pad0;
+    public uint strip;      // 0: a quad; 1: a strip's point, joined to the next; 2: a strip's last (ADR 0189)
     public float2 localMin; // the quad in local meters, pivot applied
     public float2 localMax;
     public float2 uvMin;    // the region's top-left texture coordinate (swapped when flipped)
@@ -165,6 +165,37 @@ public SpriteInput spriteInput(SpriteInstance sprite, float2 atlasUv, float2 wor
     return input;
 }
 
+// Makes a point of a strip a sprite to a material, one of the whole texture,
+// which begins again at each repeat. `along` in it: the texture coordinate.
+float2 stripTexture(inout SpriteInstance point, float2 along)
+{
+    const float2 uv = float2(point.uvMax.x > 0 ? frac(along.x) : saturate(along.x), along.y);
+    point.uvMin = float2(0, 0);
+    point.uvMax = float2(1, 1);
+    return uv;
+}
+
+// A corner of the piece of a strip between one point and the next: its left
+// and right are the points, and its height their widths.
+SpriteVaryings stripVertex<M : ISpriteMaterial>(uint index, float2 corner)
+{
+    SpriteVaryings output;
+    output.instance = index;
+    SpriteInstance point = spriteInstance(index + uint(corner.x));
+    float2 local = float2(0, lerp(point.localMin.y, point.localMax.y, corner.y));
+    const float2 along = float2(point.uvMin.x, 1 - corner.y);
+    float2 world = point.origin.xy + local.y * point.axisY;
+    const M material = loadSpriteMaterial<M>(point);
+    // Asked of the point, so the pieces on both sides of it stay joined.
+    const float2 uv = stripTexture(point, along);
+    local += material.offset(spriteInput(point, uv, world, float2(0, 0)));
+    world = point.origin.xy + local.x * point.axisX + local.y * point.axisY;
+    output.position = mul(float4(world, point.origin.z, 1.0), spriteConstants.viewProjection);
+    output.atlasUv = along;
+    output.world = world;
+    return output;
+}
+
 public SpriteVaryings spriteVertexMain<M : ISpriteMaterial>(uint vertex, uint instance)
 {
     const uint index = spriteConstants.first + instance;
@@ -173,6 +204,19 @@ public SpriteVaryings spriteVertexMain<M : ISpriteMaterial>(uint vertex, uint in
     // bottom-right, top-right.
     const uint corners[6] = { 0, 1, 2, 2, 1, 3 };
     const float2 corner = float2(corners[vertex] & 1, corners[vertex] >> 1);
+    if (sprite.strip != 0)
+    {
+        if (sprite.strip == 1)
+        {
+            return stripVertex<M>(index, corner);
+        }
+        SpriteVaryings none; // the last point joins to nothing: no area
+        none.position = float4(0, 0, 0, 1);
+        none.atlasUv = float2(0, 0);
+        none.world = float2(0, 0);
+        none.instance = index;
+        return none;
+    }
     float2 local = lerp(sprite.localMin, sprite.localMax, corner);
     // Texture rows run down, local y up.
     const float2 atlasUv =
@@ -191,8 +235,20 @@ public SpriteVaryings spriteVertexMain<M : ISpriteMaterial>(uint vertex, uint in
 
 public float4 spriteColor<M : ISpriteMaterial>(SpriteVaryings v, out SpriteInput input)
 {
-    const SpriteInstance sprite = spriteInstance(v.instance);
-    input = spriteInput(sprite, v.atlasUv, v.world, v.position.xy);
+    SpriteInstance sprite = spriteInstance(v.instance);
+    float2 uv = v.atlasUv;
+    if (sprite.strip != 0)
+    {
+        // Between its two points, by how far across the texture it is. The
+        // rest is shared: a second copy here slowed every sprite's pixels.
+        const SpriteInstance next = spriteInstance(v.instance + 1);
+        const float width = next.uvMin.x - sprite.uvMin.x;
+        const float share = width > 0 ? saturate((uv.x - sprite.uvMin.x) / width) : 0;
+        sprite.tint = lerp(sprite.tint, next.tint, share);
+        sprite.data = lerp(sprite.data, next.data, share);
+        uv = stripTexture(sprite, uv);
+    }
+    input = spriteInput(sprite, uv, v.world, v.position.xy);
     return loadSpriteMaterial<M>(sprite).color(input);
 }
 

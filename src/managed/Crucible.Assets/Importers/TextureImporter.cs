@@ -86,6 +86,9 @@ public partial class SpriteClipSettings
 
     public List<SpriteClipFrameSettings> Frames = [];
 
+    /// <summary>Named ranges of its frames, open while any of them shows (a swing, a parry).</summary>
+    public List<SpriteClipAnimationWindowSettings> AnimationWindows = [];
+
     /// <summary>Start over at the end, played alone (a state machine's state says, in one).</summary>
     public bool Loop = true;
 }
@@ -100,6 +103,15 @@ public partial class SpriteClipFrameSettings
     public float Duration = 0.1f;
 
     public List<string> Events = [];
+}
+
+/// <summary>A named range of a clip's frames, by their place in the clip from 0, both ends in it (ADR 0189).</summary>
+[Serialized]
+public partial class SpriteClipAnimationWindowSettings
+{
+    public string Name = "";
+    public int First;
+    public int Last;
 }
 
 /// <summary>
@@ -223,6 +235,7 @@ public sealed class TextureImporter : Importer<TextureImportSettings>
     public static readonly uint ClipInfoSection = Tag.Of("INFO");
     public static readonly uint ClipFrameSection = Tag.Of("FRMS");
     public static readonly uint ClipEventSection = Tag.Of("EVNT");
+    public static readonly uint ClipAnimationWindowSection = Tag.Of("WNDW");
 
     // Each clip baked to its frames' regions, so the runtime never slices.
     private static void AddClips(ImportContext context, TextureImportSettings settings, int width, int height)
@@ -282,6 +295,19 @@ public sealed class TextureImporter : Importer<TextureImportSettings>
                     .Select(e => new ClipEvent { Time = start, Name = Animation.AnimationEvent.NameOf(e.Trim()) }));
                 start += frame.Duration;
             }
+            foreach (SpriteClipAnimationWindowSettings window in clip.AnimationWindows.Where(w => w.First < 0 || w.Last < w.First || w.Last >= baked.Length))
+            {
+                throw new InvalidDataException(
+                    $"clip {name}: animation window {window.Name} ({window.First} to {window.Last}) must end on or after its first frame, within the clip (frames 0 to {baked.Length - 1})");
+            }
+            // Each ends exactly where the next frame starts, so two side by
+            // side never are both open.
+            ClipAnimationWindow[] windows = [.. clip.AnimationWindows.Where(w => w.Name.Trim().Length > 0).OrderBy(w => w.First).Select(w => new ClipAnimationWindow
+            {
+                Start = baked[w.First].Start,
+                End = w.Last + 1 < baked.Length ? baked[w.Last + 1].Start : start,
+                Name = Animation.AnimationEvent.NameOf(w.Name.Trim()),
+            })];
             SpriteClipInfo info = new()
             {
                 Texture = context.Asset,
@@ -295,6 +321,10 @@ public sealed class TextureImporter : Importer<TextureImportSettings>
             if (events.Count > 0)
             {
                 output.Add(ClipEventSection, 1, MemoryMarshal.AsBytes(events.ToArray().AsSpan()));
+            }
+            if (windows.Length > 0)
+            {
+                output.Add(ClipAnimationWindowSection, 1, MemoryMarshal.AsBytes(windows.AsSpan()));
             }
         }
     }

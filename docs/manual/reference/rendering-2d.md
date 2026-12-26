@@ -130,6 +130,25 @@ The same calls drive it as 3D characters: `Animator.SetFloat`,
 `SetBool`, `Trigger` for its state machine's parameters, and
 `Animator.Events` for its clips' events (a footstep on frame 3).
 
+### Events and animation windows on sprite clips
+
+Both are part of a clip, and made in the Sprite Sheet Editor. An **event** is
+typed on its frame, in the Events column, and comes when that frame begins.
+
+An **animation window** is a name for some of the clip's frames: "Swing" for
+those a sword strikes on. Press **Add Animation Window**, name it, and set its
+**First** and **Last** frame, counted from 0 as the list of frames is. It opens
+as the first begins and closes as the last ends. While the clip's preview
+plays, the names of those open show at its bottom left.
+
+It stays on its frames: move them, add some before them, or remove others, and
+its ends follow. Remove all of its own and it goes too.
+
+A `Hitbox2D` or a `Ribbon2D` whose `AnimationWindow` names it is on only while
+it's open, with no code: put the hitbox on an entity under the character's. In
+code, it's as for 3D clips: `Animator.Events` has its opening and closing, and
+`Animator.ActiveAnimationWindows` lists those open now (*Animation components*).
+
 <!-- reference: Crucible.Render2D.SpriteAnimator -->
 **`Crucible.Render2D.SpriteAnimator`** · 2D · from `Crucible.Engine`
 

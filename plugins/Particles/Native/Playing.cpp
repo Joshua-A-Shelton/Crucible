@@ -73,6 +73,8 @@ struct Playing
     bool flat = false; // played as a 2D effect
     uint32_t sortingLayer = 0;
     int32_t orderInLayer = 0;
+    bool useSpriteLayer = false;
+    SortPlace sorted{}; // as it was last drawn
     uint64_t seed = 0;
     double time = 0;
     bool placed = false; // `from` is a place it has been
@@ -122,9 +124,9 @@ struct State
     Vector<jobs::Job> jobs{memoryTag};
     uint64_t loads = 0;
     uint64_t seeds = 0;
-    double passed = 0;                          // since the last step, in seconds
-    render::TextureHandle white{};              // what a 2D emitter without a texture shows
-    Vector<const Playing*> gathered{memoryTag}; // 2D's, in the order they were played
+    double passed = 0;                    // since the last step, in seconds
+    render::TextureHandle white{};        // what a 2D emitter without a texture shows
+    Vector<Playing*> gathered{memoryTag}; // 2D's, in the order they were played
     ParticleStats stats{};
 };
 
@@ -287,6 +289,8 @@ Playing& start(const assets::AssetId& effect, const ecs::World* world, const Mat
     playing->flat = false;
     playing->sortingLayer = 0;
     playing->orderInLayer = 0;
+    playing->useSpriteLayer = false;
+    playing->sorted = {};
     playing->seed = seed != 0 ? seed : (++state.seeds << 32 | 0x5eed);
     playing->time = 0;
     playing->placed = playing->stopped = playing->ended = false;
@@ -388,7 +392,11 @@ struct Seen
 
 ParticleEffect2D seenAs(const ParticleEffect& effect)
 {
-    return {.effect = effect.effect, .playOnStart = effect.playOnStart, .sortingLayer = 0, .orderInLayer = 0};
+    return {.effect = effect.effect,
+            .playOnStart = effect.playOnStart,
+            .useSpriteLayer = false,
+            .sortingLayer = 0,
+            .orderInLayer = 0};
 }
 
 ParticleEffect2D seenAs(const ParticleEffect2D& effect)
@@ -463,6 +471,7 @@ PlayingEffect startEntity(ecs::World& world, const Seen& one)
     playing.flat = one.flat;
     playing.sortingLayer = one.effect.sortingLayer;
     playing.orderInLayer = one.effect.orderInLayer;
+    playing.useSpriteLayer = one.effect.useSpriteLayer;
     return handleOf(playing);
 }
 
@@ -473,6 +482,7 @@ void sortAs(PlayingEffect effect, const Seen& one)
     {
         playing->sortingLayer = one.effect.sortingLayer;
         playing->orderInLayer = one.effect.orderInLayer;
+        playing->useSpriteLayer = one.effect.useSpriteLayer;
     }
 }
 
@@ -551,7 +561,10 @@ void stepEditedEntities(ecs::World& world, WorldEffects& here, std::span<const e
     forgetUnseen(here, true);
 }
 
-// A white pixel, made the first time a 2D emitter has no texture of its own.
+} // namespace
+
+// A white pixel, made the first time a 2D emitter or ribbon has no texture of
+// its own.
 uint32_t whiteDescriptor()
 {
     if (state.white.generation == 0)
@@ -574,6 +587,8 @@ uint32_t whiteDescriptor()
     return render::textureDescriptor(state.white);
 }
 
+namespace {
+
 // The size of one frame of a 2D emitter's picture, in meters; zero until its
 // texture has loaded.
 Vector2 pictureOf(const EmitterInfo& info, const Emitter2DInfo& flat, float artPixel)
@@ -589,6 +604,40 @@ Vector2 pictureOf(const EmitterInfo& info, const Emitter2DInfo& flat, float artP
     }
     return {static_cast<float>(texture.width) / (static_cast<float>(info.columns) * texture.pixelsPerUnit),
             static_cast<float>(texture.height) / (static_cast<float>(info.rows) * texture.pixelsPerUnit)};
+}
+
+} // namespace
+
+ecs::Entity spriteFor(const ecs::World& world, ecs::Entity entity)
+{
+    const ecs::ComponentId sprite = ecs::componentIdOf<render2d::Sprite>;
+    if (sprite == ecs::invalidComponent)
+    {
+        return ecs::nullEntity;
+    }
+    while (entity.value != 0 && !ecs::hasComponent(world, entity, sprite))
+    {
+        entity = ecs::parentOf(world, entity);
+    }
+    return entity;
+}
+
+SortPlace sortPlaceOf(const ecs::World& world, ecs::Entity entity, bool useSprite, uint32_t layer, int32_t order)
+{
+    const ecs::Entity sprite = useSprite ? spriteFor(world, entity) : ecs::nullEntity;
+    const ecs::Entity with = sprite.value != 0 ? sprite : entity;
+    // As the Sprites step reads a sprite's, to tie with it exactly.
+    const scenes::WorldTransform* place = ecs::read<scenes::WorldTransform>(world, with);
+    SortPlace found{layer, order,
+                    place != nullptr ? place->matrix.rows[3].y : scenes::computeWorldTransform(world, with).rows[3].y,
+                    ecs::indexOf(with)};
+    if (sprite.value != 0)
+    {
+        const render2d::Sprite* its = ecs::read<render2d::Sprite>(world, sprite);
+        found.layer = its->sortingLayer;
+        found.order = its->orderInLayer + order;
+    }
+    return found;
 }
 
 // One pixel of the world's art, in meters: its pixel camera's (the one the
@@ -625,6 +674,8 @@ float artPixelOf(ecs::World& world)
     ecs::destroyQuery(query);
     return 1 / found.pixelsPerUnit;
 }
+
+namespace {
 
 void addWork(Playing& playing, const Effect& effect, const EmitterStep& common, float artPixel)
 {
@@ -805,7 +856,7 @@ void gatherParticles(render::ParticleBatchGather& gather, void*)
 void gatherSprites(render2d::SpriteGather& gather, void*)
 {
     state.gathered.clear();
-    for (const Playing* playing : state.playing)
+    for (Playing* playing : state.playing)
     {
         if (playing->generation != 0 && playing->world == gather.world && playing->flat && !playing->emitters.empty())
         {
@@ -820,8 +871,17 @@ void gatherSprites(render2d::SpriteGather& gather, void*)
     // Those played by call sort after every entity, the later the further.
     std::sort(state.gathered.begin(), state.gathered.end(),
               [](const Playing* a, const Playing* b) { return a->generation < b->generation; });
-    for (const Playing* playing : state.gathered)
+    for (Playing* playing : state.gathered)
     {
+        if (playing->entity.value == 0)
+        {
+            playing->sorted = {playing->sortingLayer, playing->orderInLayer, playing->to.rows[3].y, UINT32_MAX};
+        }
+        else if (ecs::isAlive(*gather.world, playing->entity)) // else as it was
+        {
+            playing->sorted = sortPlaceOf(*gather.world, playing->entity, playing->useSpriteLayer,
+                                          playing->sortingLayer, playing->orderInLayer);
+        }
         const Effect** found = const_cast<const Effect**>(state.effects.find(playing->effect));
         if (found == nullptr || !(*found)->good || (*found)->data.flat.size() != playing->emitters.size())
         {
@@ -845,17 +905,16 @@ void gatherSprites(render2d::SpriteGather& gather, void*)
             }
             emitter.showing(texture);
             render2d::SpriteInstance placing{};
-            placing.lit = render2d::isLit(playing->sortingLayer, info.unlit != 0) ? 1 : 0;
-            render2d::addSpriteRun(gather,
-                                   {.sortingLayer = playing->sortingLayer,
-                                    .orderInLayer = playing->orderInLayer,
-                                    .height = playing->to.rows[3].y,
-                                    .entity = playing->entity.value != 0 ? ecs::indexOf(playing->entity) : UINT32_MAX,
-                                    .placing = placing,
-                                    .instances = emitter.sprites().data(),
-                                    .count = static_cast<uint32_t>(emitter.sprites().size()),
-                                    .material = data.emitters[i].material,
-                                    .ownPlacing = true});
+            placing.lit = render2d::isLit(playing->sorted.layer, info.unlit != 0) ? 1 : 0;
+            render2d::addSpriteRun(gather, {.sortingLayer = playing->sorted.layer,
+                                            .orderInLayer = playing->sorted.order,
+                                            .height = playing->sorted.height,
+                                            .entity = playing->sorted.index,
+                                            .placing = placing,
+                                            .instances = emitter.sprites().data(),
+                                            .count = static_cast<uint32_t>(emitter.sprites().size()),
+                                            .material = data.emitters[i].material,
+                                            .ownPlacing = true});
             ++state.stats.batches;
         }
     }

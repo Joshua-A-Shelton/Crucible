@@ -185,9 +185,9 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE Result<float> parameterValue(const ecs::World& w
 
 enum class CRUCIBLE_EXPOSE AnimationEventKind : uint32_t
 {
-    Event,       // a clip's event was passed
-    WindowOpen,  // a clip's window opened
-    WindowClose, // and closed
+    Event,                // a clip's event was passed
+    AnimationWindowOpen,  // a clip's window opened
+    AnimationWindowClose, // and closed
 };
 
 // Something the last "Animation.Update" passed. The timestamp is when, on
@@ -206,7 +206,7 @@ struct CRUCIBLE_EXPOSE AnimationEvent
 
 // A window open on a character: when it opened, and when it will close if
 // its clip plays on at its speed (both on the input clock).
-struct CRUCIBLE_EXPOSE OpenWindow
+struct CRUCIBLE_EXPOSE ActiveAnimationWindow
 {
     uint32_t name;
     uint64_t opened;
@@ -220,8 +220,8 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE uint32_t eventName(std::string_view name);
 // weight in the base and in each layer.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE uint32_t events(const ecs::World& world, std::span<AnimationEvent> into);
 // The entity's open windows, as many as fit; returns how many there are.
-CRUCIBLE_EXPORT CRUCIBLE_EXPOSE uint32_t openWindows(const ecs::World& world, ecs::Entity entity,
-                                                     std::span<OpenWindow> into);
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE uint32_t activeAnimationWindows(const ecs::World& world, ecs::Entity entity,
+                                                                std::span<ActiveAnimationWindow> into);
 
 // --- Root motion (ADR 0081) -------------------------------------------------
 

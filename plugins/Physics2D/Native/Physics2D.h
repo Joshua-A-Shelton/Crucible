@@ -75,7 +75,7 @@ struct CRUCIBLE_EXPOSE RigidBody2D
 {
     physics::BodyKind kind;
     CRUCIBLE_HINT_SHOWN_WHEN(kind, Dynamic) CRUCIBLE_HINT_LIMITS(0, 10000) float mass; // kilograms
-    Vector2 linearVelocity;                                                           // meters per second
+    Vector2 linearVelocity;                                                            // meters per second
     float angularVelocity; // radians per second, +X toward +Y
     CRUCIBLE_HINT_SHOWN_WHEN(kind, Dynamic) CRUCIBLE_HINT_RANGE(-2, 2) float gravityScale;
     CRUCIBLE_HINT_LAYERS uint32_t layers; // the layers it's on
@@ -210,10 +210,12 @@ struct CRUCIBLE_EXPOSE ContactEvent2D
 // most 15 degrees.
 struct CRUCIBLE_EXPOSE Hitbox2D
 {
-    ShapeKind2D shape;                    // Box, Circle, or Capsule
-    Vector2 size;                         // as its collider's, scaled the same way
-    CRUCIBLE_HINT_LAYERS uint32_t mask;   // the layers it hits
-    CRUCIBLE_HINT_WINDOW uint32_t window; // the animation window it's active in; none: whenever enabled
+    ShapeKind2D shape;                  // Box, Circle, or Capsule
+    Vector2 size;                       // as its collider's, scaled the same way
+    CRUCIBLE_HINT_LAYERS uint32_t mask; // the layers it hits
+    CRUCIBLE_FORMERLY_NAMED("Window")
+    CRUCIBLE_HINT_ANIMATION_WINDOW uint32_t
+        animationWindow; // the animation window it's active in; none: whenever enabled
     bool enabled;
 };
 

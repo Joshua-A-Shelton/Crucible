@@ -213,8 +213,8 @@ public class SubAssetTests
                 await Assert.That(string.Join(" ", events.Select(e => e.Time))).IsEqualTo("0 0.5");
                 await Assert.That(events[0].Name).IsEqualTo(Animation.AnimationEvent.NameOf("RightFoot"));
                 await Assert.That(events[1].Name).IsEqualTo(Animation.AnimationEvent.NameOf("LeftFoot"));
-                ClipWindow[] windows = MemoryMarshal.Cast<byte, ClipWindow>(
-                    file.Read(file.Find(MeshImporter.ClipWindowSection))).ToArray();
+                ClipAnimationWindow[] windows = MemoryMarshal.Cast<byte, ClipAnimationWindow>(
+                    file.Read(file.Find(MeshImporter.ClipAnimationWindowSection))).ToArray();
                 await Assert.That(windows.Length).IsEqualTo(1);
                 await Assert.That(windows[0].Name).IsEqualTo(Animation.AnimationEvent.NameOf("Kick"));
                 await Assert.That(windows[0].Start).IsEqualTo(0.6f);
@@ -226,6 +226,14 @@ public class SubAssetTests
             {
                 await Assert.That(file.Find(MeshImporter.ClipEventSection)).IsLessThan(0);
             }
+
+            // One saved when they were called Windows (ADR 0189) is read as if it weren't.
+            await Assert.That(before).Contains("\"AnimationWindows\"");
+            File.WriteAllText(sidecar, before.Replace("\"AnimationWindows\"", "\"Windows\"", StringComparison.Ordinal));
+            AssetDatabase old = AssetDatabase.Open(project, [new MeshImporter()]);
+            await Assert.That(old.SettingsOf(model.Id)!.ToJsonString()).IsEqualTo(database.SettingsOf(model.Id)!.ToJsonString());
+            await Assert.That(string.Join(" ", old.AnimationWindowNames())).IsEqualTo(string.Join(" ", database.AnimationWindowNames()));
+            await Assert.That(old.AnimationWindowNames()).Contains("Kick");
         }
         finally
         {

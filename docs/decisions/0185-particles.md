@@ -200,7 +200,7 @@ materials. Settled by the owner (2026-12-25), all before building:
 - **Emptied, `Material Data` is the rising line again.** With no `FrameRate`, a
   2D flipbook's frames each show for an equal share of the particle's life:
   sprites don't blend between frames, so 3D's last would hardly be seen.
-- **2D ribbons** come after.
+- **2D ribbons** came after: ADR 0189.
 
 This section first said one effect would play in both. The owner hadn't been
 asked about that; D3 only settled that there'd be 2D.

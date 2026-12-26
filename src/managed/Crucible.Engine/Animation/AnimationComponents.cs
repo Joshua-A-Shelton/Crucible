@@ -110,8 +110,8 @@ public partial struct Animator
     public static int Events(World world, Span<AnimationEvent> into) => (int)Api.Events(world.Live, into);
 
     /// <summary>The entity's open windows, into <paramref name="into"/> as far as it holds; returns how many there are.</summary>
-    public static int OpenWindows(World world, Entity entity, Span<OpenWindow> into) =>
-        (int)Api.OpenWindows(world.Live, entity, into);
+    public static int ActiveAnimationWindows(World world, Entity entity, Span<ActiveAnimationWindow> into) =>
+        (int)Api.ActiveAnimationWindows(world.Live, entity, into);
 
     /// <summary>How far root motion moved the entity in the last update (zero without <see cref="RootMotion"/>).</summary>
     public static RootMotion LastRootMotion(World world, Entity entity) => Api.RootMotion(world.Live, entity);

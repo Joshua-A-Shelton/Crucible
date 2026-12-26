@@ -76,7 +76,7 @@ struct CRUCIBLE_EXPOSE RigidBody
 {
     BodyKind kind;
     CRUCIBLE_HINT_SHOWN_WHEN(kind, Dynamic) CRUCIBLE_HINT_LIMITS(0, 10000) float mass; // kilograms
-    Vector3 linearVelocity;                                                           // meters per second
+    Vector3 linearVelocity;                                                            // meters per second
     Vector3 angularVelocity; // radians per second, around each axis
     CRUCIBLE_HINT_SHOWN_WHEN(kind, Dynamic) CRUCIBLE_HINT_RANGE(-2, 2) float gravityScale;
     CRUCIBLE_HINT_LAYERS uint32_t layers; // the layers it's on
@@ -224,10 +224,12 @@ struct CRUCIBLE_EXPOSE ContactEvent
 // without one the top of its hierarchy) or anything under the owner.
 struct CRUCIBLE_EXPOSE Hitbox
 {
-    ShapeKind shape;                      // Box, Sphere, or Capsule
-    Vector3 size;                         // as a QueryShape's, scaled as a collider is
-    CRUCIBLE_HINT_LAYERS uint32_t mask;   // the layers it hits
-    CRUCIBLE_HINT_WINDOW uint32_t window; // the animation window it's active in; none: whenever enabled
+    ShapeKind shape;                    // Box, Sphere, or Capsule
+    Vector3 size;                       // as a QueryShape's, scaled as a collider is
+    CRUCIBLE_HINT_LAYERS uint32_t mask; // the layers it hits
+    CRUCIBLE_FORMERLY_NAMED("Window")
+    CRUCIBLE_HINT_ANIMATION_WINDOW uint32_t
+        animationWindow; // the animation window it's active in; none: whenever enabled
     bool enabled;
 };
 

@@ -36,6 +36,15 @@ public sealed class SpriteSheetPanel : EditorPanel
     private readonly StackPanel _rectangleFields = new() { Spacing = 3 };
     private readonly StackPanel _clips = new() { Spacing = 3 };
     private readonly StackPanel _clipFrames = new() { Spacing = 3 };
+    private readonly StackPanel _clipWindows = new() { Spacing = 3 };
+    private readonly Label _openWindows = new()
+    {
+        Margin = new Thickness(6, 4, 6, 4),
+        HorizontalAlignment = HorizontalAlignment.Start,
+        VerticalAlignment = VerticalAlignment.End,
+        IsHitTestVisible = false,
+    };
+    private readonly Button _addWindow = new("Add Animation Window");
     private readonly StackPanel _clipEditor = new() { Spacing = 4 };
     private readonly TextField _clipName = new() { MinWidth = 0 };
     private readonly NumberField _framesPerSecond = new() { MinWidth = 0, Width = 64, Minimum = 0.1, Step = 1 };
@@ -139,12 +148,19 @@ public sealed class SpriteSheetPanel : EditorPanel
         _clipEditor.Add(Row("Name", _clipName));
         _clipEditor.Add(Row("Frames/Second", _framesPerSecond));
         _clipEditor.Add(_loop);
-        _clipEditor.Add(Preview);
+        Grid preview = new();
+        preview.Add(Preview);
+        preview.Add(_openWindows);
+        _clipEditor.Add(preview);
         _clipEditor.Add(_clipFrames);
         StackPanel adders = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
         adders.Add(addSelected);
         adders.Add(addEvery);
         _clipEditor.Add(adders);
+        _addWindow.Clicked += _ => AddWindow();
+        _clipEditor.Add(Heading("Animation Windows"));
+        _clipEditor.Add(_clipWindows);
+        _clipEditor.Add(_addWindow);
         _clipEditor.Add(removeClip);
 
         _apply.Classes.Add("primary");
@@ -154,7 +170,7 @@ public sealed class SpriteSheetPanel : EditorPanel
         buttons.Add(_revert);
         buttons.Add(_apply);
 
-        StackPanel side = new() { Spacing = 8, Width = 300 };
+        StackPanel side = new() { Spacing = 8, Width = 322 };
         side.Add(_title);
         side.Add(Heading("Slicing"));
         side.Add(_slicing);
@@ -262,6 +278,11 @@ public sealed class SpriteSheetPanel : EditorPanel
     {
         double now = _clock.Elapsed.TotalSeconds;
         Preview.Advance(now - _lastTick);
+        string open = ActiveAnimationWindows;
+        if (_openWindows.Text != open)
+        {
+            _openWindows.Text = open;
+        }
         _lastTick = now;
         if (Asset.IsNone || _editor.Assets.Database is not { } database)
         {
@@ -288,6 +309,16 @@ public sealed class SpriteSheetPanel : EditorPanel
     protected override void OnDetached(UIRoot root) => ReleaseTexture();
 
     internal TextureHandle Texture => _texture;
+
+    /// <summary>Under the selected clip's windows (the checks).</summary>
+    internal Button AddWindowButton => _addWindow;
+
+    /// <summary>The names of the windows open on the frame the preview shows.</summary>
+    internal string ActiveAnimationWindows =>
+        SelectedClip >= 0 && SelectedClip < _edited.Clips.Count
+            ? string.Join(", ", _edited.Clips[SelectedClip].AnimationWindows
+                .Where(w => w.First <= Preview.FrameShown && Preview.FrameShown <= w.Last).Select(w => w.Name))
+            : "";
 
     // --- Edits -------------------------------------------------------------
 
@@ -364,6 +395,45 @@ public sealed class SpriteSheetPanel : EditorPanel
             }
         });
     }
+
+    /// <summary>A window over all the selected clip's frames, to narrow.</summary>
+    public void AddWindow() => EditClip(c =>
+    {
+        if (c.Frames.Count == 0)
+        {
+            return;
+        }
+        string name = "Animation Window";
+        for (int n = 2; c.AnimationWindows.Any(w => w.Name == name); ++n)
+        {
+            name = $"Animation Window {n}";
+        }
+        c.AnimationWindows.Add(new SpriteClipAnimationWindowSettings { Name = name, First = 0, Last = c.Frames.Count - 1 });
+    });
+
+    /// <summary>Takes a frame out of the selected clip. Windows stay on the frames they were on.</summary>
+    public void RemoveClipFrame(int index) => EditClip(c =>
+    {
+        c.Frames.RemoveAt(index);
+        foreach (SpriteClipAnimationWindowSettings window in c.AnimationWindows)
+        {
+            window.First -= window.First > index ? 1 : 0;
+            window.Last -= window.Last >= index ? 1 : 0;
+        }
+        c.AnimationWindows.RemoveAll(w => w.Last < w.First); // its last frame went
+    });
+
+    /// <summary>Swaps a frame of the selected clip with the next. A window's ends go with their frames.</summary>
+    public void SwapClipFrames(int index) => EditClip(c =>
+    {
+        (c.Frames[index], c.Frames[index + 1]) = (c.Frames[index + 1], c.Frames[index]);
+        int Moved(int frame) => frame == index ? index + 1 : frame == index + 1 ? index : frame;
+        foreach (SpriteClipAnimationWindowSettings window in c.AnimationWindows)
+        {
+            (int first, int last) = (Moved(window.First), Moved(window.Last));
+            (window.First, window.Last) = (Math.Min(first, last), Math.Max(first, last));
+        }
+    });
 
     private void RemoveClip()
     {
@@ -454,11 +524,17 @@ public sealed class SpriteSheetPanel : EditorPanel
         SpriteClipSettings? selected = SelectedClip >= 0 && SelectedClip < _edited.Clips.Count ? _edited.Clips[SelectedClip] : null;
         _clipEditor.Visibility = selected is not null ? Visibility.Visible : Visibility.Collapsed;
         _clipFrames.Clear();
+        _clipWindows.Clear();
+        _addWindow.State = (_addWindow.State & ~UIState.Disabled) | (selected?.Frames.Count > 0 ? 0 : UIState.Disabled);
         if (selected is not null)
         {
             _clipName.Text = selected.Name;
             _framesPerSecond.Value = selected.FramesPerSecond;
             _loop.IsOn = selected.Loop;
+            if (selected.Frames.Count > 0)
+            {
+                _clipFrames.Add(Columns(("", NumberColumn), ("Picture", 48), ("Seconds", 64), ("Events", 0)));
+            }
             for (int i = 0; i < selected.Frames.Count; ++i)
             {
                 _clipFrames.Add(FrameRow(selected, i));
@@ -466,6 +542,14 @@ public sealed class SpriteSheetPanel : EditorPanel
             if (selected.Frames.Count == 0)
             {
                 _clipFrames.Add(Hint("Select a frame on the sheet and add it, or double-click one."));
+            }
+        }
+        if (selected?.AnimationWindows.Count > 0)
+        {
+            _clipWindows.Add(Columns(("Name", WindowNameWidth), ("First", 48), ("Last", 0)));
+            for (int i = 0; i < selected.AnimationWindows.Count; ++i)
+            {
+                _clipWindows.Add(WindowRow(selected, i));
             }
         }
         _refreshing = false;
@@ -512,19 +596,82 @@ public sealed class SpriteSheetPanel : EditorPanel
         events.Committed += field => EditClip(c => c.Frames[index].Events =
             [.. field.Text.Split(',').Select(e => e.Trim()).Where(e => e.Length > 0)]);
         IconButton up = new("arrow-up", "Move Up");
-        up.Clicked += _ => EditClip(c => (c.Frames[index - 1], c.Frames[index]) = (c.Frames[index], c.Frames[index - 1]));
+        up.Clicked += _ => SwapClipFrames(index - 1);
         up.State |= index == 0 ? UIState.Disabled : 0;
         IconButton down = new("arrow-down", "Move Down");
-        down.Clicked += _ => EditClip(c => (c.Frames[index], c.Frames[index + 1]) = (c.Frames[index + 1], c.Frames[index]));
+        down.Clicked += _ => SwapClipFrames(index);
         down.State |= index + 1 == clip.Frames.Count ? UIState.Disabled : 0;
         IconButton remove = new("x", "Remove");
-        remove.Clicked += _ => EditClip(c => c.Frames.RemoveAt(index));
+        remove.Clicked += _ => RemoveClipFrame(index);
         StackPanel row = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+        row.Add(new Label(index.ToString(System.Globalization.CultureInfo.InvariantCulture)) { Width = NumberColumn, VerticalAlignment = VerticalAlignment.Center });
         row.Add(which);
         row.Add(duration);
         row.Add(events);
         row.Add(up);
         row.Add(down);
+        row.Add(remove);
+        return row;
+    }
+
+    private const float NumberColumn = 18, WindowNameWidth = 110;
+
+    // The names over a list's fields; a width of 0 is as wide as it needs.
+    private static StackPanel Columns(params ReadOnlySpan<(string Name, float Width)> columns)
+    {
+        StackPanel row = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+        foreach ((string name, float width) in columns)
+        {
+            Label label = new(name);
+            if (width > 0)
+            {
+                label.Width = width;
+            }
+            label.Classes.Add("hint");
+            row.Add(label);
+        }
+        return row;
+    }
+
+    // A clip's window: its name, and the first and last of the clip's frames
+    // it's open in (ADR 0189).
+    private UIElement WindowRow(SpriteClipSettings clip, int index)
+    {
+        SpriteClipAnimationWindowSettings window = clip.AnimationWindows[index];
+        int end = Math.Max(clip.Frames.Count - 1, 0);
+        TextField name = new(window.Name) { MinWidth = 0, Width = WindowNameWidth };
+        name.Committed += field =>
+        {
+            string typed = field.Text.Trim();
+            if (typed.Length == 0)
+            {
+                field.Text = window.Name; // it always has one
+                return;
+            }
+            EditClip(c => c.AnimationWindows[index].Name = typed);
+        };
+        NumberField first = Whole(), last = Whole();
+        (first.Width, first.Maximum, first.Value) = (48, end, window.First);
+        (last.Width, last.Maximum, last.Value) = (48, end, window.Last);
+        // Either pushes the other along, so they're typed in any order.
+        first.ValueChanged += field => EditClip(c =>
+        {
+            SpriteClipAnimationWindowSettings changed = c.AnimationWindows[index];
+            changed.First = (int)field.Value;
+            changed.Last = Math.Max(changed.Last, changed.First);
+        });
+        last.ValueChanged += field => EditClip(c =>
+        {
+            SpriteClipAnimationWindowSettings changed = c.AnimationWindows[index];
+            changed.Last = (int)field.Value;
+            changed.First = Math.Min(changed.First, changed.Last);
+        });
+        IconButton remove = new("x", "Remove");
+        remove.Clicked += _ => EditClip(c => c.AnimationWindows.RemoveAt(index));
+        StackPanel row = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+        row.Add(name);
+        row.Add(first);
+        row.Add(last);
         row.Add(remove);
         return row;
     }

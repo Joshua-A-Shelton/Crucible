@@ -340,6 +340,10 @@ internal sealed partial class ManualReference : GameSystem
         {
             notes.Add($"under \"{header}\"");
         }
+        if (field.Section is { Length: > 0 } section)
+        {
+            notes.Add($"under \"{section}\"");
+        }
         // Left out when the field's own comment starts with its range ("-1 to 1, around mid-gray").
         string range = $"{Number(field.Min)} to {Number(field.Max)}";
         if (field.HasRange && !(field.Tooltip ?? "").StartsWith(range, StringComparison.OrdinalIgnoreCase))
@@ -354,7 +358,7 @@ internal sealed partial class ManualReference : GameSystem
         {
             notes.Add("a bone's name (picked from the skeleton)");
         }
-        if (field.IsWindowName)
+        if (field.IsAnimationWindowName)
         {
             notes.Add("an animation window's name");
         }

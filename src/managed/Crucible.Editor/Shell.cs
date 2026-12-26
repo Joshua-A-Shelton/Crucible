@@ -1550,8 +1550,8 @@ internal sealed partial class Shell
         middle.Add(Group("Assets", "Log"), 0.32f);
         DockSplit columns = new(Orientation.Horizontal);
         columns.Add(Group("Hierarchy"), 0.2f);
-        columns.Add(middle, 0.58f);
-        columns.Add(Group("Inspector"), 0.22f);
+        columns.Add(middle, 0.558f);
+        columns.Add(Group("Inspector"), 0.242f);
         return columns;
     }
 

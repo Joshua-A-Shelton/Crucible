@@ -21,14 +21,16 @@ internal sealed class Parser
     private const string HintLimitsPrefix = "crucible_hint_limits:";
     private const string HintYawPitchRoll = "crucible_hint_yaw_pitch_roll";
     private const string HintTooltipPrefix = "crucible_hint_tooltip:";
+    private const string FormerlyNamedPrefix = "crucible_formerly_named:";
     private const string HintHeaderPrefix = "crucible_hint_header:";
+    private const string HintSectionPrefix = "crucible_hint_section:";
     private const string HintAssetPrefix = "crucible_hint_asset:";
     private const string HintAssetSkinned = "crucible_hint_asset_skinned";
     private const string HintMaterialForPrefix = "crucible_hint_material_for:";
     private const string HintEntityWithPrefix = "crucible_hint_entity_with:";
     private const string HintMeshOfPrefix = "crucible_hint_mesh_of:";
     private const string HintBone = "crucible_hint_bone";
-    private const string HintWindow = "crucible_hint_window";
+    private const string HintAnimationWindow = "crucible_hint_animation_window";
     private const string HintSortingLayer = "crucible_hint_sorting_layer";
     private const string HintIconPrefix = "crucible_hint_icon:";
     private const string HintShownWhenPrefix = "crucible_hint_shown_when:";
@@ -313,8 +315,9 @@ internal sealed class Parser
     // or the comment lines just above it.
     private FieldHints? HintsOf(CXCursor field, string display)
     {
-        string? tooltip = null, header = null, min = null, max = null, meshOf = null, shownWhen = null, materialFor = null;
+        string? tooltip = null, header = null, section = null, min = null, max = null, meshOf = null, shownWhen = null, materialFor = null;
         string[] shownWhenValues = [];
+        List<string> formerNames = [];
         bool color = false, layers = false, skinned = false, bone = false, window = false, sortingLayer = false;
         bool limits = false, yawPitchRoll = false;
         List<string> assetKinds = [], entityWith = [];
@@ -333,7 +336,7 @@ internal sealed class Parser
             {
                 bone = true;
             }
-            else if (annotation == HintWindow)
+            else if (annotation == HintAnimationWindow)
             {
                 window = true;
             }
@@ -360,9 +363,17 @@ internal sealed class Parser
             {
                 tooltip = annotation[HintTooltipPrefix.Length..];
             }
+            else if (annotation.StartsWith(FormerlyNamedPrefix, StringComparison.Ordinal))
+            {
+                formerNames.Add(annotation[FormerlyNamedPrefix.Length..]);
+            }
             else if (annotation.StartsWith(HintHeaderPrefix, StringComparison.Ordinal))
             {
                 header = annotation[HintHeaderPrefix.Length..];
+            }
+            else if (annotation.StartsWith(HintSectionPrefix, StringComparison.Ordinal))
+            {
+                section = annotation[HintSectionPrefix.Length..];
             }
             else if (annotation == HintAssetSkinned)
             {
@@ -415,12 +426,14 @@ internal sealed class Parser
             }
         }
         tooltip ??= CommentOf(field);
-        return tooltip is null && header is null && min is null && !color && !layers && !skinned &&
+        return tooltip is null && header is null && section is null && formerNames.Count == 0 && min is null && !color && !layers && !skinned &&
                assetKinds.Count == 0 && entityWith.Count == 0 && meshOf is null && !bone && !window &&
                !sortingLayer && !yawPitchRoll && shownWhen is null && materialFor is null
             ? null
             : new FieldHints(tooltip, header, min, max, color, layers)
             {
+                Section = section,
+                FormerNames = formerNames,
                 AssetKinds = assetKinds,
                 Skinned = skinned,
                 MaterialFor = materialFor,

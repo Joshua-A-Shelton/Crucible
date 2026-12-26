@@ -91,6 +91,14 @@ public sealed class DrawerContext<T>
     /// <exception cref="ArgumentException">A name isn't a curve's or a ramp's.</exception>
     public UIElement Curves(params ReadOnlySpan<(string Field, string Name)> fields) => _host.Curves(fields);
 
+    /// <summary>
+    /// A folding section (ADR 0189) holding <paramref name="content"/> (nulls
+    /// skipped): closed until its name is clicked, and gone while nothing in
+    /// it shows. As a field's <see cref="Crucible.Serialization.SectionAttribute"/>
+    /// makes on a card without a drawer.
+    /// </summary>
+    public UIElement Section(string name, params ReadOnlySpan<UIElement?> content) => _host.Section(name, content);
+
     /// <summary>Whether a field (or, with null, the whole value) differs from its prefab's, on a prefab instance.</summary>
     public bool IsOverridden(string? field = null) => _host.IsOverridden(field);
 
@@ -235,6 +243,22 @@ internal sealed class DrawerHost
 
     /// <summary>The generated editors it placed (the checks).</summary>
     public IReadOnlyList<FieldEditor> Defaults => _defaults;
+
+    public List<InspectorSection> Sections { get; } = [];
+
+    public UIElement Section(string name, ReadOnlySpan<UIElement?> content)
+    {
+        InspectorSection section = new(name);
+        foreach (UIElement? element in content)
+        {
+            if (element is not null)
+            {
+                section.Add(element);
+            }
+        }
+        Sections.Add(section);
+        return section;
+    }
 
     public JsonNode? Read() => _read();
 

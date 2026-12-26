@@ -88,6 +88,12 @@ internal sealed record Field(string Name, TypeRef Type, long Offset, FieldHints?
 /// </summary>
 internal sealed record FieldHints(string? Tooltip, string? Header, string? Min, string? Max, bool Color, bool Layers = false)
 {
+    /// <summary>CRUCIBLE_FORMERLY_NAMED's names (ADR 0189).</summary>
+    public IReadOnlyList<string> FormerNames { get; init; } = [];
+
+    /// <summary>CRUCIBLE_HINT_SECTION's name (ADR 0189).</summary>
+    public string? Section { get; init; }
+
     /// <summary>CRUCIBLE_HINT_ASSET's extensions (ADR 0089).</summary>
     public IReadOnlyList<string> AssetKinds { get; init; } = [];
 
@@ -105,7 +111,7 @@ internal sealed record FieldHints(string? Tooltip, string? Header, string? Min, 
     /// <summary>CRUCIBLE_HINT_BONE: a bone's name hash (ADR 0096).</summary>
     public bool Bone { get; init; }
 
-    /// <summary>CRUCIBLE_HINT_WINDOW: a window's name hash (ADR 0096).</summary>
+    /// <summary>CRUCIBLE_HINT_ANIMATION_WINDOW: a window's name hash (ADR 0096).</summary>
     public bool Window { get; init; }
 
     /// <summary>CRUCIBLE_HINT_SORTING_LAYER: a sorting layer's index (ADR 0104).</summary>

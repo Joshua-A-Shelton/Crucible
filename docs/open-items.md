@@ -250,9 +250,6 @@ plugin should cost what it cost in the core. The editor may pay a little
   layer's Tilemap collider can't be a trigger (water). It needs shapes
   that can: the merged outlines cut into convex pieces, or a tile's boxes.
   When a game needs it. → 0112
-- Windows on sprite clips (M11 step 3): frame events are there; named
-  ranges (a hitbox's active frames) as 3D clips have them come when a game
-  needs them. → 0107
 
 ## From the engine review (findings noted 2026-11-25)
 

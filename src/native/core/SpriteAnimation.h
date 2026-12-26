@@ -13,6 +13,7 @@
 #include <crucible/Vector.h>
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 namespace crucible::render2d {
@@ -24,6 +25,9 @@ void advanceSpriteAnimators(ecs::World& world, float delta, uint64_t frameStart,
 
 Result<void> setSpriteParameter(ecs::World& world, ecs::Entity entity, std::string_view name,
                                 assets::ParameterType type, float value);
+// Behind animation::activeAnimationWindows (ADR 0189).
+uint32_t spriteActiveAnimationWindows(const ecs::World& world, ecs::Entity entity,
+                                      std::span<animation::ActiveAnimationWindow> into);
 // -1 when the entity has no SpriteAnimator playing a state machine.
 int32_t spriteCurrentState(const ecs::World& world, ecs::Entity entity);
 int32_t spriteFindState(ecs::World& world, ecs::Entity entity, std::string_view name);

@@ -246,8 +246,13 @@ Holds `RigidBody2D.Kind` at `Kinematic` while it's on the entity.
 
 The 2D hitbox: a box, circle, or capsule swept each frame while active,
 reporting each entity it touches once per activation through
-`Physics2D.HitboxHits`, with the same windows, owner rule, and
-timestamps as the 3D `Hitbox`.
+`Physics2D.HitboxHits`, with the same owner rule and timestamps as the 3D
+`Hitbox`.
+
+With an `AnimationWindow` it's active only while the nearest `SpriteAnimator`
+or `Animator`, on its entity or above it, has that animation window open. A
+sprite clip's are made in the Sprite Sheet Editor (*2D rendering components*,
+*Events and animation windows on sprite clips*).
 
 <!-- reference: Crucible.Physics2D.Hitbox2D -->
 **`Crucible.Physics2D.Hitbox2D`** · Physics/2D · from `Physics2D`
@@ -259,6 +264,6 @@ timestamps as the 3D `Hitbox`.
 | `Shape` | Shape | enum: Box, Circle, Capsule, Polygon, Chain | `Circle` | Box, Circle, or Capsule |
 | `Size` | Size | Vector2 | `[0.25,0]` | As its collider's, scaled the same way |
 | `Mask` | Mask | layer mask | all layers | The layers it hits |
-| `Window` | Window | uint | `0` | an animation window's name; The animation window it's active in; none: whenever enabled |
+| `AnimationWindow` | Animation Window | uint | `0` | an animation window's name; The animation window it's active in; none: whenever enabled |
 | `Enabled` | Enabled | bool | `true` |  |
 <!-- /reference -->

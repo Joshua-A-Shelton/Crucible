@@ -1,6 +1,6 @@
 // Ribbons (ADR 0185): what each entity with one has left behind it, added to
 // once everything has moved, its strips built on jobs and drawn as particle
-// batches. Nothing here does more than look for one while there are none.
+// batches, or a 2D one's (ADR 0189) among the sprites. Nothing here does more than look for one while there are none.
 
 #include "Ribbons.h"
 #include "Emitter.h"
@@ -11,10 +11,13 @@
 #include <crucible/Jobs.h>
 #include <crucible/Memory.h>
 #include <crucible/Profiler.h>
+#include <crucible/Sprite.h>
+#include <crucible/SpriteRuns.h>
 #include <crucible/Transform.h>
 
 #include <algorithm>
 #include <cstring>
+#include <type_traits>
 
 namespace crucible::particles {
 
@@ -25,9 +28,11 @@ constexpr size_t trailsAJob = 32;
 
 struct Left
 {
-    ecs::Entity entity; // none once it's gone; what it left still fades
-    Ribbon ribbon;      // as it last was
-    TrailPoint last{};  // where it was at the last step
+    ecs::Entity entity;    // none once it's gone; what it left still fades
+    RibbonSettings ribbon; // as it last was
+    SortPlace sorted{};    // in 2D, as it was last drawn
+    float pixel = 1;       // one of a 2D one's texture's, in meters; 0 until that has loaded
+    TrailPoint last{};     // where it was at the last step
     bool placed = false;
     bool open = false; // its window
     bool active = false;
@@ -39,7 +44,7 @@ struct Left
 struct WorldRibbons
 {
     const ecs::World* world;
-    HashMap<uint64_t, Left*> entities{tag};
+    HashMap<uint64_t, Left*> entities[2]{HashMap<uint64_t, Left*>{tag}, HashMap<uint64_t, Left*>{tag}}; // 3D's, 2D's
     Vector<Left*> all{tag}; // those, and the ones whose entity is gone
     double clock = 0;
     uint64_t steps = 0;
@@ -63,8 +68,9 @@ struct BuildJob
 struct Seen
 {
     ecs::Entity entity;
-    const Ribbon* ribbon;
-    bool changed; // since the last step, or one beside it was
+    const Ribbon* ribbon;     // one of these
+    const Ribbon2D* ribbon2D; // is null
+    bool changed;             // since the last step, or one beside it was
 };
 
 struct State
@@ -81,6 +87,7 @@ struct State
     const ecs::World* sampled = nullptr;
     Vector<ecs::Entity> samples{tag};
     Vector<Trail*> sampleTrails{tag};
+    Vector<Trail*> sampleTrails2D{tag};
 };
 
 State state;
@@ -143,10 +150,25 @@ void forgetWorld(const ecs::World* world)
     }
 }
 
-void findRibbons(ecs::World& world, uint32_t since, Vector<Seen>& found)
+bool emits(const Seen& one)
 {
-    found.clear();
-    if (ecs::componentIdOf<Ribbon> == ecs::invalidComponent)
+    return one.ribbon != nullptr ? one.ribbon->emitting : one.ribbon2D->emitting;
+}
+
+uint32_t windowOf(const Seen& one)
+{
+    return one.ribbon != nullptr ? one.ribbon->animationWindow : one.ribbon2D->animationWindow;
+}
+
+RibbonSettings settingsOf(const Seen& one)
+{
+    return one.ribbon != nullptr ? RibbonSettings(*one.ribbon) : RibbonSettings(*one.ribbon2D);
+}
+
+template <class R>
+void findKind(ecs::World& world, uint32_t since, Vector<Seen>& found)
+{
+    if (ecs::componentIdOf<R> == ecs::invalidComponent)
     {
         return;
     }
@@ -155,22 +177,50 @@ void findRibbons(ecs::World& world, uint32_t since, Vector<Seen>& found)
         Vector<Seen>& found;
         uint32_t since;
     } search{found, since};
-    const ecs::ComponentId required[] = {ecs::componentIdOf<Ribbon>};
+    const ecs::ComponentId required[] = {ecs::componentIdOf<R>};
     ecs::Query* query = ecs::createQuery(world, {.required = required});
     ecs::forEachChunk(
         *query,
         [](const ecs::ChunkView& view, void* data) {
-            const std::span<const Ribbon> ribbons = ecs::readColumn<Ribbon>(view);
+            const std::span<const R> ribbons = ecs::readColumn<R>(view);
             const ecs::Entity* entities = ecs::entitiesOf(view);
             const auto& [found, since] = *static_cast<Search*>(data);
-            const bool changed = ecs::changedSince(view, ecs::componentIdOf<Ribbon>, since);
+            const bool changed = ecs::changedSince(view, ecs::componentIdOf<R>, since);
             for (size_t i = 0; i < ribbons.size(); ++i)
             {
-                found.pushBack({entities[i], &ribbons[i], changed});
+                if constexpr (std::is_same_v<R, Ribbon>)
+                {
+                    found.pushBack({entities[i], &ribbons[i], nullptr, changed});
+                }
+                else
+                {
+                    found.pushBack({entities[i], nullptr, &ribbons[i], changed});
+                }
             }
         },
         &search);
     ecs::destroyQuery(query);
+}
+
+void findRibbons(ecs::World& world, uint32_t since, Vector<Seen>& found)
+{
+    found.clear();
+    findKind<Ribbon>(world, since, found);
+    findKind<Ribbon2D>(world, since, found);
+}
+
+// Where the entity is, and in 2D which sorting layer.
+TrailPoint pointAt(const ecs::World& world, ecs::Entity entity, const RibbonSettings& ribbon, double time)
+{
+    TrailPoint point = ribbonPoint(ribbon, scenes::computeWorldTransform(world, entity), time);
+    if (ribbon.is2D && ribbon.useSpriteLayer)
+    {
+        if (const ecs::Entity sprite = spriteFor(world, entity); sprite.value != 0)
+        {
+            point.layer = ecs::read<render2d::Sprite>(world, sprite)->sortingLayer;
+        }
+    }
+    return point;
 }
 
 // The step a trail is given: which part of the frame it's laid in.
@@ -186,7 +236,7 @@ struct Frame
 
 void addTo(Left& left, const Frame& frame)
 {
-    const Ribbon& ribbon = left.ribbon;
+    const RibbonSettings& ribbon = left.ribbon;
     hitboxes::Stretch stretches[hitboxes::maxStretches];
     uint32_t count = 0;
     if (ribbon.window == 0)
@@ -202,8 +252,10 @@ void addTo(Left& left, const Frame& frame)
         hitboxes::Kept kept;
         kept.open = left.open;
         kept.active = left.active;
-        count = hitboxes::stretchesOf(frame.world, frame.events, hitboxes::ownerOf(frame.world, left.entity),
-                                      ribbon.window, true, frame.span, kept, stretches);
+        const ecs::Entity animated = ribbon.is2D ? hitboxes::animatorOf2D(frame.world, left.entity)
+                                                 : hitboxes::ownerOf(frame.world, left.entity);
+        count = hitboxes::stretchesOf(frame.world, frame.events, animated, ribbon.window, true, frame.span, kept,
+                                      stretches);
         left.open = kept.open;
         left.active = kept.active;
     }
@@ -220,8 +272,7 @@ void addTo(Left& left, const Frame& frame)
     }
     // With a window it's followed while that's closed too, to begin where it
     // was as it opened.
-    const Matrix4x4 place = scenes::computeWorldTransform(frame.world, left.entity);
-    const TrailPoint here = ribbonPoint(ribbon, place, frame.now);
+    const TrailPoint here = pointAt(frame.world, left.entity, ribbon, frame.now);
     auto at = [&](float share) {
         return frame.before + (frame.now - frame.before) * static_cast<double>(share);
     };
@@ -268,7 +319,7 @@ void addToAll(ecs::World& world, WorldRibbons& here, const loop::SystemContext& 
     bool windows = false;
     for (const Seen& one : state.seen)
     {
-        windows |= one.ribbon->window != 0 && one.ribbon->emitting;
+        windows |= windowOf(one) != 0 && emits(one);
     }
     Vector<animation::AnimationEvent> events(tag);
     if (windows)
@@ -280,36 +331,37 @@ void addToAll(ecs::World& world, WorldRibbons& here, const loop::SystemContext& 
     here.teleports = scenes::teleportCount(world);
     for (const Seen& one : state.seen)
     {
-        const Ribbon& ribbon = *one.ribbon;
-        Left** known = here.entities.find(one.entity.value);
+        HashMap<uint64_t, Left*>& entities = here.entities[one.ribbon2D != nullptr ? 1 : 0];
+        Left** known = entities.find(one.entity.value);
         if (known == nullptr)
         {
-            if (!ribbon.emitting)
+            if (!emits(one))
             {
                 continue;
             }
             auto* left = create<Left>(tag);
             left->entity = one.entity;
-            left->ribbon = ribbon;
+            left->ribbon = settingsOf(one);
             // Its own number, spread over 0 to 1.
             left->random = static_cast<float>((++state.made * 2654435769u) >> 8) / 16777216.0f;
-            here.entities.insertOrAssign(one.entity.value, left);
+            entities.insertOrAssign(one.entity.value, left);
             here.all.pushBack(left);
-            known = here.entities.find(one.entity.value);
+            known = entities.find(one.entity.value);
         }
         Left& left = **known;
-        if (left.ribbon.facing != ribbon.facing && left.placed)
-        {
-            // What's laid fades as it was; the rest goes on from there, turned
-            // the new way.
-            left.last.across = ribbonAcross(ribbon, scenes::computeWorldTransform(world, one.entity));
-            if (left.trail.grows())
-            {
-                left.trail.begin(left.last.time, &left.last);
-            }
-        }
         if (one.changed) // it's large, for its curves
         {
+            const RibbonSettings ribbon = settingsOf(one);
+            if (left.ribbon.axis != ribbon.axis && left.placed)
+            {
+                // What's laid fades as it was; the rest goes on from there,
+                // turned the new way.
+                left.last.across = ribbonAcross(ribbon, scenes::computeWorldTransform(world, one.entity));
+                if (left.trail.grows())
+                {
+                    left.trail.begin(left.last.time, &left.last);
+                }
+            }
             left.ribbon = ribbon;
         }
         left.seen = here.steps;
@@ -317,9 +369,27 @@ void addToAll(ecs::World& world, WorldRibbons& here, const loop::SystemContext& 
     }
 }
 
-// Lets go of what has faded, and starts building the rest.
-void buildAll(WorldRibbons& here)
+// One pixel of its texture, in meters; 0 until that has loaded. `artPixel`:
+// the world's, once it's been asked for.
+float pixelOf(ecs::World& world, const RibbonSettings& ribbon, float& artPixel)
 {
+    if (!ribbon.is2D)
+    {
+        return 1;
+    }
+    if (ribbon.texture == assets::AssetId{})
+    {
+        artPixel = artPixel > 0 ? artPixel : artPixelOf(world);
+        return artPixel;
+    }
+    const render2d::SpriteTexture texture = render2d::spriteTexture(ribbon.texture);
+    return texture.ready && texture.pixelsPerUnit > 0 ? 1 / texture.pixelsPerUnit : 0;
+}
+
+// Lets go of what has faded, and starts building the rest.
+void buildAll(ecs::World& world, WorldRibbons& here)
+{
+    float artPixel = 0;
     size_t kept = 0;
     for (Left* left : here.all)
     {
@@ -327,7 +397,7 @@ void buildAll(WorldRibbons& here)
         if (gone && left->entity.value != 0)
         {
             left->trail.end(left->last.time);
-            here.entities.erase(left->entity.value);
+            here.entities[left->ribbon.is2D ? 1 : 0].erase(left->entity.value);
             left->entity = {};
         }
         if (!left->trail.expire(here.clock, left->ribbon.duration) && gone)
@@ -335,6 +405,7 @@ void buildAll(WorldRibbons& here)
             destroy(tag, left);
             continue;
         }
+        left->pixel = pixelOf(world, left->ribbon, artPixel);
         here.all[kept++] = left;
     }
     here.all.resize(kept);
@@ -351,7 +422,7 @@ void buildAll(WorldRibbons& here)
                                  const auto& job = *static_cast<BuildJob*>(data);
                                  for (Left* left : job.trails)
                                  {
-                                     left->trail.build(left->ribbon, job.clock, left->random);
+                                     left->trail.build(left->ribbon, job.clock, left->random, left->pixel);
                                  }
                              },
                              &one});
@@ -362,7 +433,7 @@ void buildAll(WorldRibbons& here)
     }
 }
 
-void addStrips(render::ParticleBatchGather& gather, const Ribbon& ribbon, const Trail& trail, Vector3 at)
+void addStrips(render::ParticleBatchGather& gather, const RibbonSettings& ribbon, const Trail& trail, Vector3 at)
 {
     if (trail.strips().empty())
     {
@@ -386,12 +457,17 @@ void addStrips(render::ParticleBatchGather& gather, const Ribbon& ribbon, const 
     }
 }
 
+Trail& sampleTrail(Vector<Trail*>& trails, size_t i)
+{
+    while (trails.size() <= i)
+    {
+        trails.pushBack(create<Trail>(tag));
+    }
+    return *trails[i];
+}
+
 void gatherSamples(render::ParticleBatchGather& gather)
 {
-    while (state.sampleTrails.size() < state.samples.size())
-    {
-        state.sampleTrails.pushBack(create<Trail>(tag));
-    }
     for (size_t i = 0; i < state.samples.size(); ++i)
     {
         const ecs::Entity entity = state.samples[i];
@@ -401,10 +477,95 @@ void gatherSamples(render::ParticleBatchGather& gather)
             continue;
         }
         const Matrix4x4 place = scenes::computeWorldTransform(*gather.world, entity);
-        Trail& trail = *state.sampleTrails[i];
+        Trail& trail = sampleTrail(state.sampleTrails, i);
         layRibbonSample(trail, *ribbon, place);
         trail.build(*ribbon, 0, 0.5f);
         addStrips(gather, *ribbon, trail, {place.rows[3].x, place.rows[3].y, place.rows[3].z});
+    }
+}
+
+void addStrips2D(render2d::SpriteGather& gather, const RibbonSettings& ribbon, Trail& trail, const SortPlace& place,
+                 float pixel)
+{
+    if (trail.strips().empty() || !(pixel > 0))
+    {
+        return;
+    }
+    const uint32_t texture =
+        ribbon.texture == assets::AssetId{} ? whiteDescriptor() : render2d::spriteTexture(ribbon.texture).descriptor;
+    if (texture == 0)
+    {
+        return;
+    }
+    for (const Trail::Strip& strip : trail.strips())
+    {
+        // Each part in the layer it was laid in: out from under a bridge, the
+        // rest of the trail is still under it.
+        render2d::SpriteInstance placing{};
+        placing.lit = render2d::isLit(strip.layer, ribbon.unlit) ? 1 : 0;
+        const std::span<render2d::SpriteInstance> points = trail.pointsOf2D(strip);
+        for (render2d::SpriteInstance& point : points)
+        {
+            point.texture = texture;
+        }
+        render2d::addSpriteRun(gather, {.sortingLayer = strip.layer,
+                                        .orderInLayer = place.order,
+                                        .height = place.height,
+                                        .entity = place.index,
+                                        .placing = placing,
+                                        .instances = points.data(),
+                                        .count = static_cast<uint32_t>(points.size()),
+                                        .material = ribbon.material,
+                                        .strip = true,
+                                        .behindSprite = true});
+    }
+}
+
+// 2D's, among the sprites.
+void gatherRibbons2D(render2d::SpriteGather& gather, void*)
+{
+    if (state.sampled == gather.world && state.sampled != state.game)
+    {
+        float artPixel = 0;
+        for (size_t i = 0; i < state.samples.size(); ++i)
+        {
+            const ecs::Entity entity = state.samples[i];
+            const Ribbon2D* found =
+                ecs::isAlive(*gather.world, entity) ? ecs::read<Ribbon2D>(*gather.world, entity) : nullptr;
+            if (found == nullptr)
+            {
+                continue;
+            }
+            RibbonSettings ribbon(*found);
+            const SortPlace sorted =
+                sortPlaceOf(*gather.world, entity, ribbon.useSpriteLayer, ribbon.sortingLayer, ribbon.orderInLayer);
+            ribbon.sortingLayer = sorted.layer;
+            const Matrix4x4 place = scenes::computeWorldTransform(*gather.world, entity);
+            const float pixel = pixelOf(*gather.world, ribbon, artPixel);
+            Trail& trail = sampleTrail(state.sampleTrails2D, i);
+            layRibbonSample(trail, ribbon, place);
+            trail.build(ribbon, 0, 0.5f, pixel);
+            addStrips2D(gather, ribbon, trail, sorted, pixel);
+        }
+    }
+    const WorldRibbons* here = find(gather.world);
+    if (here == nullptr)
+    {
+        return;
+    }
+    finishBuilding();
+    for (Left* left : here->all)
+    {
+        const RibbonSettings& ribbon = left->ribbon;
+        if (ribbon.is2D)
+        {
+            if (left->entity.value != 0 && ecs::isAlive(*gather.world, left->entity)) // else as it was
+            {
+                left->sorted = sortPlaceOf(*gather.world, left->entity, ribbon.useSpriteLayer, ribbon.sortingLayer,
+                                           ribbon.orderInLayer);
+            }
+            addStrips2D(gather, ribbon, left->trail, left->sorted, left->pixel);
+        }
     }
 }
 
@@ -422,7 +583,10 @@ void gatherRibbons(render::ParticleBatchGather& gather, void*)
     finishBuilding();
     for (const Left* left : here->all)
     {
-        addStrips(gather, left->ribbon, left->trail, left->last.position);
+        if (!left->ribbon.is2D)
+        {
+            addStrips(gather, left->ribbon, left->trail, left->last.position);
+        }
     }
 }
 
@@ -443,20 +607,34 @@ void worldReleased(const ecs::World& world)
     }
 }
 
-// The load starter (ADR 0099): every ribbon's material.
+// The load starter (ADR 0099): every ribbon's material, and a 2D one's texture.
 uint32_t startRibbonLoads(ecs::World& world)
 {
     findRibbons(world, 0, state.seen);
     uint32_t waiting = 0;
     for (const Seen& one : state.seen)
     {
-        const render::MaterialHandle material = materialOf(one.ribbon->material);
+        if (one.ribbon2D != nullptr && !(one.ribbon2D->texture == assets::AssetId{}))
+        {
+            waiting += render2d::spriteTexture(one.ribbon2D->texture).loading ? 1 : 0;
+        }
+        const render::MaterialHandle material =
+            materialOf(one.ribbon != nullptr ? one.ribbon->material : one.ribbon2D->material);
         waiting += material.generation != 0 && assets::pendingLoads() > 0 && !render::isMaterialReady(material) ? 1 : 0;
     }
     return waiting;
 }
 
 constexpr render::ParticleBatchSource source{.gather = gatherRibbons, .release = forgetMaterials, .user = nullptr};
+constexpr render2d::SpriteRunSource sprites{.gather = gatherRibbons2D, .release = nullptr, .user = nullptr};
+
+// The entity's, of either kind, 3D's first.
+Left* leftOf(const ecs::World& world, ecs::Entity entity, size_t kind)
+{
+    WorldRibbons* here = find(&world);
+    Left** left = here != nullptr ? here->entities[kind].find(entity.value) : nullptr;
+    return left != nullptr ? *left : nullptr;
+}
 
 } // namespace
 
@@ -479,7 +657,7 @@ void stepRibbons(const loop::SystemContext& context, float seconds)
     }
     addToAll(world, *here, context, seconds);
     here->version = ecs::currentVersion(world) - 1; // what's written after this at the same one counts
-    buildAll(*here);
+    buildAll(world, *here);
     if (here->all.empty())
     {
         forgetWorld(&world);
@@ -495,13 +673,14 @@ void endRibbons()
 
 void clearRibbon(ecs::World& world, ecs::Entity entity)
 {
-    WorldRibbons* here = find(&world);
-    Left** left = here != nullptr ? here->entities.find(entity.value) : nullptr;
-    if (left != nullptr)
+    for (size_t kind = 0; kind < 2; ++kind)
     {
-        finishBuilding();
-        (*left)->trail.clear();
-        (*left)->placed = false;
+        if (Left* left = leftOf(world, entity, kind))
+        {
+            finishBuilding();
+            left->trail.clear();
+            left->placed = false;
+        }
     }
 }
 
@@ -524,12 +703,12 @@ void retryRibbonMaterials()
     state.materials.resize(kept);
 }
 
-const Trail* trailOf(const ecs::World& world, ecs::Entity entity)
+Trail* trailOf(const ecs::World& world, ecs::Entity entity)
 {
     finishBuilding();
-    WorldRibbons* here = find(&world);
-    Left** left = here != nullptr ? here->entities.find(entity.value) : nullptr;
-    return left != nullptr ? &(*left)->trail : nullptr;
+    Left* left = leftOf(world, entity, 0);
+    left = left != nullptr ? left : leftOf(world, entity, 1);
+    return left != nullptr ? &left->trail : nullptr;
 }
 
 size_t ribbonsLeft(const ecs::World& world)
@@ -541,7 +720,9 @@ size_t ribbonsLeft(const ecs::World& world)
 void startRibbons()
 {
     ecs::registerComponent<Ribbon>("Crucible.Particles.Ribbon");
+    ecs::registerComponent<Ribbon2D>("Crucible.Particles.Ribbon2D");
     render::addParticleBatchSource(source);
+    render2d::addSpriteRunSource(sprites);
     assets::registerLoadStarter(startRibbonLoads);
     ecs::addWorldReleased(worldReleased);
 }
@@ -550,6 +731,7 @@ void stopRibbons()
 {
     ecs::removeWorldReleased(worldReleased);
     render::removeParticleBatchSource(source);
+    render2d::removeSpriteRunSource(sprites);
     finishBuilding();
     while (!state.worlds.empty())
     {
@@ -563,11 +745,14 @@ void stopRibbons()
         }
     }
     state.materials.clear();
-    for (Trail* trail : state.sampleTrails)
+    for (Vector<Trail*>* trails : {&state.sampleTrails, &state.sampleTrails2D})
     {
-        destroy(tag, trail);
+        for (Trail* trail : *trails)
+        {
+            destroy(tag, trail);
+        }
+        trails->clear();
     }
-    state.sampleTrails.clear();
     state.samples.clear();
     state.sampled = state.game = nullptr;
 }

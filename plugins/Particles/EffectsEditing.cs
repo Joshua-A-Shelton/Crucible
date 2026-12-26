@@ -76,11 +76,11 @@ internal sealed class EffectsEditing(EditorContext editor)
         _ribbons.Clear();
         try
         {
-            (ComponentId effect, ComponentId flat, ComponentId ribbon) = (Components.Of<ParticleEffect>(), Components.Of<ParticleEffect2D>(), Components.Of<Ribbon>());
+            (ComponentId effect, ComponentId flat, ComponentId ribbon, ComponentId ribbon2D) = (Components.Of<ParticleEffect>(), Components.Of<ParticleEffect2D>(), Components.Of<Ribbon>(), Components.Of<Ribbon2D>());
             foreach (Entity entity in editor.Selection.All)
             {
                 Find(world, entity, effect, flat);
-                if (world.IsAlive(entity) && world.Has(entity, ribbon))
+                if (world.IsAlive(entity) && (world.Has(entity, ribbon) || world.Has(entity, ribbon2D)))
                 {
                     _ribbons.Add(entity);
                 }

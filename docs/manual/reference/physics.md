@@ -410,9 +410,9 @@ followed at any frame rate instead of skipping through targets between
 frames. This runs in `Physics.Hitboxes`, in the `Animation` phase after
 bone attachments are placed, while the game plays.
 
-- It's **active** while `Enabled` and, if it names a `Window`, while the
-  nearest `Animator` at or above it has that animation window open (a
-  clip's "Swing" window from its wind-up to its follow-through). So
+- It's **active** while `Enabled` and, if it names an `AnimationWindow`, while the
+  nearest `Animator` at or above it has it open (a
+  clip's "Swing", from its wind-up to its follow-through). So
   animators decide when attacks hit, at the exact moment within the frame.
 - Each entity is hit **once per activation**, triggers included.
 - Moved with `Transforms.Teleport` (*Scenes and transforms*), it or what it's
@@ -445,6 +445,6 @@ timestamps precisely, not to the nearest frame.
 | `Shape` | Shape | enum: Box, Sphere, Capsule, Mesh, Convex | `Sphere` | Box, Sphere, or Capsule |
 | `Size` | Size | Vector3 | `[0.15,0,0]` | As a QueryShape's, scaled as a collider is |
 | `Mask` | Mask | layer mask | all layers | The layers it hits |
-| `Window` | Window | uint | `0` | an animation window's name; The animation window it's active in; none: whenever enabled |
+| `AnimationWindow` | Animation Window | uint | `0` | an animation window's name; The animation window it's active in; none: whenever enabled |
 | `Enabled` | Enabled | bool | `true` |  |
 <!-- /reference -->

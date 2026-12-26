@@ -32,9 +32,11 @@ struct CRUCIBLE_EXPOSE alignas(4) ParticleEffect
 struct CRUCIBLE_EXPOSE alignas(4) ParticleEffect2D
 {
     CRUCIBLE_HINT_ASSET(".crpar2d") assets::AssetId effect; // what it plays
-    bool playOnStart; // from when the entity is first seen; else Effects.Play starts it
+    bool playOnStart;    // from when the entity is first seen; else Effects.Play starts it
+    bool useSpriteLayer; // drawn in the sorting layer of the nearest sprite, on its entity or above it
     CRUCIBLE_HINT_SORTING_LAYER uint32_t sortingLayer; // which of the project's sorting layers it's in
-    int32_t orderInLayer;                              // within the layer, higher draws on top
+    // within the layer, higher draws on top; counted from the sprite's while its layer is used
+    int32_t orderInLayer;
 };
 
 // An effect that was played; zero for none. Once it has finished, everything
@@ -58,20 +60,62 @@ enum class CRUCIBLE_EXPOSE RibbonFacing : uint32_t
 struct CRUCIBLE_EXPOSE Ribbon
 {
     CRUCIBLE_HINT_MATERIAL_FOR(Particle) assets::AssetId material; // what it's drawn with; one that particles can use
-    float duration;                                                // how long each part of the trail lasts, in seconds
-    float width;                       // how wide it is, in meters, times the entity's scale
     CRUCIBLE_HINT_COLOR Vector4 color; // its color and opacity; each part keeps the one it was laid with
-    CRUCIBLE_HINT_COLOR Vector4 tint;  // times the color of the whole trail at once
-    RibbonFacing facing;               // turned to the camera, or its width along one of the entity's own axes
-    // meters of trail to each repeat of the texture, times the entity's scale; 0 stretches it once over the whole trail
-    float textureLength;
-    bool emitting;                        // whether it leaves a trail now; off, what's there fades
-    CRUCIBLE_HINT_WINDOW uint32_t window; // the animation window it leaves a trail in; none: whenever emitting
-    CRUCIBLE_HINT_HEADER("Over life")
+    float width;                       // how wide it is, in meters, times the entity's scale
+    float duration;                    // how long each part of the trail lasts, in seconds
+    bool emitting;                     // whether it leaves a trail now; off, what's there fades
+    CRUCIBLE_FORMERLY_NAMED("Window")
+    CRUCIBLE_HINT_ANIMATION_WINDOW uint32_t
+        animationWindow; // the animation window it leaves a trail in; none: whenever emitting
+    CRUCIBLE_HINT_SECTION("Over life")
     CRUCIBLE_HINT_RANGE(0, 1000) animation::SmallCurve widthOverLife; // times Width, from the entity to the tail
     CRUCIBLE_HINT_RANGE(0, 1)
     animation::SmallCurve opacityOverLife;   // times Color's opacity, from the entity to the tail
     animation::SmallColorRamp colorOverLife; // times Color, from the entity to the tail
+    CRUCIBLE_HINT_SECTION("Look")
+    CRUCIBLE_HINT_COLOR Vector4 tint; // times the color of the whole trail at once
+    RibbonFacing facing;              // turned to the camera, or its width along one of the entity's own axes
+    // meters of trail to each repeat of the texture, times the entity's scale; 0 stretches it once over the whole trail
+    float textureLength;
+};
+
+// How a 2D ribbon's width lies.
+enum class CRUCIBLE_EXPOSE RibbonFacing2D : uint32_t
+{
+    Path,  // across the way it moves
+    AxisX, // along the entity's own X axis
+    AxisY,
+};
+
+// A trail through where its entity has been, drawn among the sprites (ADR 0189).
+struct CRUCIBLE_EXPOSE alignas(4) Ribbon2D
+{
+    CRUCIBLE_HINT_ASSET(".crtexture") assets::AssetId texture; // its picture; none is a solid band
+    CRUCIBLE_HINT_COLOR Vector4 color; // its color and opacity; each part keeps the one it was laid with
+    float width;                       // how wide it is, in pixels of its texture, times the entity's scale
+    float duration;                    // how long each part of the trail lasts, in seconds
+    bool emitting;                     // whether it leaves a trail now; off, what's there fades
+    CRUCIBLE_HINT_ANIMATION_WINDOW uint32_t
+        animationWindow; // the animation window it leaves a trail in; none: whenever emitting
+    CRUCIBLE_HINT_SECTION("Over life")
+    CRUCIBLE_HINT_RANGE(0, 1000) animation::SmallCurve widthOverLife; // times Width, from the entity to the tail
+    CRUCIBLE_HINT_RANGE(0, 1)
+    animation::SmallCurve opacityOverLife; // times Color's opacity, from the entity to the tail
+    CRUCIBLE_HINT_RANGE(0, 1)
+    animation::SmallCurve materialDataOverLife; // the material's own value, from the entity to the tail
+    animation::SmallColorRamp colorOverLife;    // times Color, from the entity to the tail
+    CRUCIBLE_HINT_SECTION("Look")
+    CRUCIBLE_HINT_MATERIAL_FOR(Sprite) assets::AssetId material; // a sprite material, or none for a plain one
+    CRUCIBLE_HINT_COLOR Vector4 tint;                            // times the color of the whole trail at once
+    RibbonFacing2D facing; // its width across the way it moves, or along one of the entity's own axes
+    // pixels of trail to each repeat of the texture, times the entity's scale; 0 stretches it once over the whole trail
+    float textureLength;
+    bool unlit; // left as drawn by 2D lights
+    CRUCIBLE_HINT_SECTION("Sorting")
+    bool useSpriteLayer; // drawn in the sorting layer of the nearest sprite, on its entity or above it
+    CRUCIBLE_HINT_SORTING_LAYER uint32_t sortingLayer; // which of the project's sorting layers it's in
+    // within the layer, higher draws on top; counted from the sprite's while its layer is used
+    int32_t orderInLayer;
 };
 
 // Everything here is for the main thread, between systems' jobs.
@@ -98,7 +142,7 @@ CRUCIBLE_EXPOSE_INTERNAL void playEntityEffect(ecs::World& world, ecs::Entity en
 CRUCIBLE_EXPOSE_INTERNAL void stopEntityEffect(ecs::World& world, ecs::Entity entity, bool clear);
 CRUCIBLE_EXPOSE_INTERNAL bool isEntityEffectPlaying(ecs::World& world, ecs::Entity entity);
 
-// An entity's trail, gone at once: it begins again from where the entity is.
+// An entity's trail, of either kind, gone at once: it begins again from where the entity is.
 CRUCIBLE_EXPOSE_INTERNAL void clearRibbon(ecs::World& world, ecs::Entity entity);
 
 // Reads an effect again, starting those playing it over: the editor's, once

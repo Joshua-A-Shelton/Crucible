@@ -171,6 +171,7 @@ yaw, pitch, and roll. These attributes shape it:
 | `[YawPitchRoll]` | `CRUCIBLE_HINT_YAW_PITCH_ROLL` | A `Quaternion`'s angles labelled P, Y, R (pitch, yaw, roll) instead of X, Y, Z, a tooltip saying which way each turns. Only for rotations in an entity's own space, where those names are true |
 | `[Tooltip("…")]` | `CRUCIBLE_HINT_TOOLTIP("…")` | Shown on hover |
 | `[Header("…")]` | `CRUCIBLE_HINT_HEADER("…")` | A heading above the field, grouping those after it |
+| `[Section("…")]` | `CRUCIBLE_HINT_SECTION("…")` | A section that folds, holding the fields from this one to the next section. It starts closed; click its row to open it. On a component's own fields only |
 | `[Label("…")]` | — | Replaces the shown name (normally the field's name spaced out: `FieldOfViewY` shows as "Field Of View Y") |
 | `[Color]` | `CRUCIBLE_HINT_COLOR` | A `Vector3`/`Vector4` edited as a colour |
 | `[Layers]` | `CRUCIBLE_HINT_LAYERS` | An integer edited as a set of layer checkboxes |
@@ -181,11 +182,11 @@ yaw, pitch, and roll. These attributes shape it:
 | `[MeshOf("Model")]` | `CRUCIBLE_HINT_MESH_OF(model)` | An index picked from the meshes in another field's model |
 | `[EntityWith(typeof(Camera))]` | `CRUCIBLE_HINT_ENTITY_WITH(Camera)` | An `Entity` field that only accepts entities with those components |
 | `[BoneName]` | `CRUCIBLE_HINT_BONE` | A bone's name, picked from the entity's skeleton |
-| `[WindowName]` | `CRUCIBLE_HINT_WINDOW` | An animation window's name |
+| `[AnimationWindowName]` | `CRUCIBLE_HINT_ANIMATION_WINDOW` | An animation window's name |
 | `[ShownWhen("Kind", BodyKind.Dynamic)]` | `CRUCIBLE_HINT_SHOWN_WHEN(kind, Dynamic)` | Shown only while another field holds one of the values |
 | `[Drawer("name")]` | — | Drawn by a custom field drawer an editor extension registered (chapter 8) |
 | `[NotSerialized]` | — | Not saved, not shown |
-| `[FormerlyNamed("Old")]` | — | On a type or field: old scenes using the old name still load (chapter 4) |
+| `[FormerlyNamed("Old")]` | `CRUCIBLE_FORMERLY_NAMED("Old")` | On a field (in C#, a type too): old scenes using the old name still load (chapter 4) |
 
 On the component type itself:
 

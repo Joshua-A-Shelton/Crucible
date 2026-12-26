@@ -168,6 +168,17 @@ public sealed class HeaderAttribute(string text) : Attribute
 }
 
 /// <summary>
+/// Editor hint (ADR 0189): a folding section of the component's card in the
+/// Inspector, closed until it's clicked, holding the members from this one to
+/// the next with a section. Those that always show come before the first.
+/// </summary>
+[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, Inherited = false)]
+public sealed class SectionAttribute(string name) : Attribute
+{
+    public string Name { get; } = name;
+}
+
+/// <summary>
 /// Editor hint (ADR 0069): a <c>Vector3</c> (RGB) or <c>Vector4</c> (RGBA) is a
 /// color, shown as a swatch with a picker. Components are linear, 0 to 1
 /// (above 1 for HDR).
@@ -195,7 +206,7 @@ public sealed class BoneNameAttribute : Attribute;
 /// (0 for none), picked by name from the windows on the project's clips.
 /// </summary>
 [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, Inherited = false)]
-public sealed class WindowNameAttribute : Attribute;
+public sealed class AnimationWindowNameAttribute : Attribute;
 
 /// <summary>
 /// Editor hint (ADR 0104): a <c>uint</c> is a sorting layer's index, picked by

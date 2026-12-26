@@ -3180,3 +3180,28 @@ ADRs 0188 and 0089. Settled by the owner: the first four before building, the re
 | `EditorAssets.IsMaterialFor(material, use)` | C# editor API | Whether a material works for one |
 | `MaterialForAttribute.Use`, `SerializedField.MaterialFor` | C# API | What the attribute was given, and the field's |
 | `NameNew`, `NewAsset`, `AssetTile.New`, `FreeAssetPath`, `NewNameProblem`, `ShaderNameProblem`, `ImporterNameFor`, `CreateFoliageAt` | Internal | A new tile, what it will make, and the names it can have |
+
+## 2D ribbons, animation windows, and sections (2026-12-26)
+
+ADR 0189. Settled by the owner. The older names in the tables above are
+history where this one replaces them.
+
+| Name | What it names | What it is |
+|---|---|---|
+| Animation Window (was Window) | The term, everywhere | A named span of a clip |
+| `AnimationWindow` (was `Window`) | Field of `Hitbox`, `Hitbox2D`, `Ribbon`, `Ribbon2D` | The one it's on in |
+| `Animator.ActiveAnimationWindows`, `ActiveAnimationWindow`; C++ `activeAnimationWindows` (were `OpenWindows`, `OpenWindow`, `openWindows`) | C# and C++ API | Those open now |
+| `AnimationWindowOpen`, `AnimationWindowClose` (were `WindowOpen`, `WindowClose`) | `AnimationEventKind` | One opening, one closing |
+| `[AnimationWindowName]`, `CRUCIBLE_HINT_ANIMATION_WINDOW` (were `[WindowName]`, `CRUCIBLE_HINT_WINDOW`) | C# and C++ API | A field holding one's name |
+| `AnimationWindows` (was `Windows`), `ClipAnimationWindowSettings`, `SpriteClipAnimationWindowSettings`, C++ `ClipAnimationWindow` | Import settings and clip files | A clip's |
+| Animation Windows, Add Animation Window; "Animation Window", "Animation Window 2" | Sprite Sheet Editor | The list, its button, and what new ones are called |
+| `CRUCIBLE_FORMERLY_NAMED("…")` | C++ API | C#'s `[FormerlyNamed]` |
+| `animatorOf2D` | C++ API | Whose animation windows a 2D entity listens to |
+| `Ribbon2D`; `RibbonFacing2D`: `Path`, `AxisX`, `AxisY` | Component and its enum | A 2D trail, and how its width lies |
+| `MaterialDataOverLife`, `Unlit` | Fields of `Ribbon2D` | The material's value along it; whether 2D lights leave it alone |
+| `UseSpriteLayer` | Field of `Ribbon2D`, `ParticleEffect2D` | Sorted as the nearest sprite is |
+| `[Section("…")]`, `CRUCIBLE_HINT_SECTION("…")`, `DrawerContext.Section` | C# and C++ API | A section that folds |
+| Over life, Look, Sorting | Inspector | The ribbons' sections |
+| `SpriteRun::strip`, `SpriteRun::behindSprite`, `spriteStripPoint`, `SpriteStripDesc` | C++ API | Strips among the sprites |
+| `AssetDatabase.AnimationWindowNames`, `SerializedField.Section`, `SerializedField.IsAnimationWindowName` | C# API | Every name in the project; what a field's marks said |
+| `InspectorSection`, `SectionRow`, `WrappedRow`, `Ribbon2DDrawer`, `ParticleEffect2DDrawer`, `RibbonSettings`, `SortPlace`, `sortPlaceOf`, `spriteFor`, `gatherRibbons2D`, `layRibbonSample`, `ribbonPoint`, `spriteActiveAnimationWindows`, `stripVertex`, `stripTexture` | Internal | |

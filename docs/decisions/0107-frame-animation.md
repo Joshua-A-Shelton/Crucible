@@ -100,8 +100,8 @@ kind of character it talks to.
 
 ## Known limitations
 
-- **Windows** (named ranges, ADR 0081) aren't on sprite clips yet; frame
-  events cover hits and footsteps.
+- **Windows** (named ranges, ADR 0081) weren't on sprite clips; they are since
+  ADR 0189, as animation windows.
 - **A new image doesn't open the editor** on import: images import as
   Color, so it opens when the usage becomes Sprite. Dropping files into
   the editor (after M11) can ask.

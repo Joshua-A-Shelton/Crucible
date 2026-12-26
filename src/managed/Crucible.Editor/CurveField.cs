@@ -22,6 +22,11 @@ internal sealed class CurveField : UIElement
         new(0.200f, 0.549f, 0.929f, 1), new(0.824f, 0.557f, 0.020f, 1), new(0.922f, 0.384f, 0.388f, 1), new(0, 0.659f, 0.533f, 1),
     ];
 
+    // The effect tab's Material Data (ADR 0189): violet there, and rising again once it's emptied.
+    private const string MaterialData = "Material Data";
+    private static readonly Vector4 _materialDataColor = new(0.941f, 0.651f, 1, 1);
+    private static readonly SmallCurve _rising = new(new(0, 0), new(1, 1));
+
     private static readonly DrawerCodec<SmallCurve> _curves = DrawerCodecs.For<SmallCurve>();
     private static readonly DrawerCodec<SmallColorRamp> _ramps = DrawerCodecs.For<SmallColorRamp>();
 
@@ -33,6 +38,7 @@ internal sealed class CurveField : UIElement
         public ColorRampEditor? Ramp;
         public Label? Name;
         public string Shown = "";
+        public bool Overridden;
     }
 
     private readonly Part[] _parts;
@@ -58,7 +64,8 @@ internal sealed class CurveField : UIElement
             }
             bool limited = !float.IsNaN(part.Field.Min);
             part.Index = _graph.Lines.Count;
-            part.Line = new CurveLine(fields[i].Name, _colors[part.Index % _colors.Length],
+            part.Line = new CurveLine(fields[i].Name,
+                fields[i].Name == MaterialData ? _materialDataColor : _colors[part.Index % _colors.Length],
                 limited ? part.Field.Min : float.MinValue, limited ? part.Field.Max : float.MaxValue);
             _graph.Add(part.Line);
             (Button button, part.Name) = _graph.NameOf(part.Index);
@@ -92,6 +99,9 @@ internal sealed class CurveField : UIElement
     /// <summary>Whether a point is being dragged: its changes are one edit until it's let go.</summary>
     public bool IsDragging => _graph?.IsDragging == true || _parts.Any(part => part.Ramp?.IsDragging == true);
 
+    /// <summary>Whether any of its fields differs from its prefab's.</summary>
+    public bool IsOverridden => _parts.Any(part => part.Overridden);
+
     public static bool IsCurve(SerializedField field) =>
         field.Kind == FieldKind.Serialized && ReferenceEquals(field.Fields, SmallCurve.SerializedFields);
 
@@ -108,8 +118,14 @@ internal sealed class CurveField : UIElement
             _dragged = false;
             LetGo?.Invoke();
         }
+        // The graph itself is as tall when its names need another row.
+        if (_graph is { ShowsNames: true } && _graph.Height != GraphHeight + _graph.WrappedHeight)
+        {
+            _graph.Height = GraphHeight + _graph.WrappedHeight;
+        }
         Part part = _parts[index];
         part.Name!.Classes.Set("overridden", overridden);
+        part.Overridden = overridden;
         string text = value?.ToJsonString() ?? "";
         if (text != part.Shown)
         {
@@ -147,6 +163,14 @@ internal sealed class CurveField : UIElement
             // One too many: as it was, with nothing chosen for the press to drag.
             Set(part, Before(part));
             _graph!.Select(part.Index);
+            return;
+        }
+        if (line.Name == MaterialData && line.Curve.Points.IsEmpty)
+        {
+            JsonNode? rising = _curves.Write(_rising);
+            Set(part, rising);
+            _graph!.Select(part.Index);
+            Change(part, rising);
             return;
         }
         Change(part, _curves.Write((SmallCurve)line.Curve));

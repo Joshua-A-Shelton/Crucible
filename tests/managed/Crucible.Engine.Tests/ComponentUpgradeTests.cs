@@ -15,7 +15,7 @@ namespace Crucible.Tests;
 [FormerlyNamed("Crucible.Tests.UpgradeHealthOld")]
 public partial struct UpgradeHealth
 {
-    public int Value;
+    [FormerlyNamed("Amount")] public int Value;
 }
 
 // Once saved with a Velocity and its own Layers; now a Speed, its layers on
@@ -103,5 +103,15 @@ public class ComponentUpgradeTests
         string saved = Encoding.UTF8.GetString(Scene.Save(world, load.Id));
         await Assert.That(saved).Contains("Crucible.Tests.UpgradeHealth\"");
         await Assert.That(saved).DoesNotContain("UpgradeHealthOld");
+    }
+
+    // A prefab instance's change, saved under a field's former name, still
+    // wins over the prefab's value under its new one.
+    [Test]
+    public async Task AnOverrideOfARenamedFieldStillApplies()
+    {
+        JsonNode? merged = ComponentDiff.Merge(JsonNode.Parse("""{"Value":1}"""), JsonNode.Parse("""{"Amount":7}"""));
+        UpgradeHealth read = Json.Deserialize<UpgradeHealth>(ComponentDiff.ToBytes(merged));
+        await Assert.That(read.Value).IsEqualTo(7);
     }
 }

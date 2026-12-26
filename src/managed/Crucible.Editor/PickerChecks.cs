@@ -222,17 +222,18 @@ internal sealed class PickerChecks : GameSystem
             shell.World.Read<BoneAttachment>(hand).Bone.ToString("x8"));
         Check(Box(inspector, typeof(BoneAttachment).FullName!, "Bone")?.SelectedOption == "RightFoot", "and shows its name");
 
-        // A hitbox's Window lists the windows on the project's clips.
-        foreach (int wait in Open(inspector, "Crucible.Physics.Hitbox", "Window", options => windows = options))
+        // A hitbox's Animation Window lists the windows on the project's clips.
+        foreach (int wait in Open(inspector, "Crucible.Physics.Hitbox", "AnimationWindow", options => windows = options))
         {
             yield return wait;
         }
-        Check(windows.SequenceEqual(["None", .. database.WindowNames()]) && windows.Contains("Kick"),
-            "a hitbox's Window lists the clips' windows", string.Join(", ", windows));
+        Check(windows.SequenceEqual(["None", .. database.AnimationWindowNames()]) && windows.Contains("Kick"),
+            "a hitbox's Animation Window lists the clips' windows", string.Join(", ", windows));
+        // Set by the name it had, which scenes saved before still have (ADR 0189).
         shell.SetComponent(hand, "Crucible.Physics.Hitbox", new JsonObject { ["Window"] = 12345u }, "Edit");
         yield return 2;
-        Check(Box(inspector, "Crucible.Physics.Hitbox", "Window")?.SelectedOption == "#00003039 (not found)",
-            "a hash no window has shows as not found", Box(inspector, "Crucible.Physics.Hitbox", "Window")?.SelectedOption ?? "");
+        Check(Box(inspector, "Crucible.Physics.Hitbox", "AnimationWindow")?.SelectedOption == "#00003039 (not found)",
+            "a hash no window has shows as not found", Box(inspector, "Crucible.Physics.Hitbox", "AnimationWindow")?.SelectedOption ?? "");
     }
 
     private static Entity Make(Shell shell, string name)

@@ -214,7 +214,7 @@ void sweepWorld(ecs::World& world, float deltaSeconds, uint64_t frameStartNs)
         const ecs::Entity owner = ownerOf(world, entity);
         Stretch stretches[maxStretches];
         const uint32_t count =
-            stretchesOf(world, events.span(), owner, hitbox.window, hitbox.enabled, frame, kept, stretches);
+            stretchesOf(world, events.span(), owner, hitbox.animationWindow, hitbox.enabled, frame, kept, stretches);
         const Sweep sweep{entity,
                           owner,
                           scaled(hitbox, now.scale),

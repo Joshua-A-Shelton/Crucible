@@ -21,7 +21,7 @@ public partial struct TableInner
 [Serialized]
 public partial class TableSample
 {
-    [Header("Looks"), Color, Tooltip("What it's tinted")]
+    [Section("Style"), Header("Looks"), Color, Tooltip("What it's tinted")]
     public Vector3 Tint;
 
     [Range(0, 10)]
@@ -88,12 +88,13 @@ public class FieldTableTests
         SerializedField tint = fields[0], speed = fields[1], mood = fields[2];
         await Assert.That(tint.IsColor).IsTrue();
         await Assert.That(tint.Header).IsEqualTo("Looks");
+        await Assert.That(tint.Section).IsEqualTo("Style");
         await Assert.That(tint.Tooltip).IsEqualTo("What it's tinted");
         await Assert.That(tint.HasRange).IsFalse();
         await Assert.That(speed.HasRange).IsTrue();
         await Assert.That(speed.Min).IsEqualTo(0f);
         await Assert.That(speed.Max).IsEqualTo(10f);
-        await Assert.That(mood.IsColor || mood.Header is not null || mood.Tooltip is not null).IsFalse();
+        await Assert.That(mood.IsColor || mood.Header is not null || mood.Section is not null || mood.Tooltip is not null).IsFalse();
     }
 
     [Test]

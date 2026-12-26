@@ -305,7 +305,7 @@ TEST_CASE("A window turns a hitbox on and off and each opening is an activation"
         const ecs::Entity target = scene.add(box({1, 1, 1}), {0, 0, 5});
         scene.step();
         Hitbox fist = ball(0.2f);
-        fist.window = strike;
+        fist.animationWindow = strike;
         hitboxAt(scene, fist, {0, 0, 4.6f}, walker); // touching the target throughout
 
         Clock clock;

@@ -295,7 +295,7 @@ render2d::SpriteInstance spriteOf(const Movement& m, const Particle& one, const 
     return {.axisX = {up.y * mirrored, -up.x * mirrored},
             .axisY = up,
             .origin = look.center,
-            .pad0 = 0,
+            .strip = 0,
             .localMin = {width * -0.5f, height * -0.5f},
             .localMax = {width * 0.5f, height * 0.5f},
             .uvMin = {column * across, row * down},

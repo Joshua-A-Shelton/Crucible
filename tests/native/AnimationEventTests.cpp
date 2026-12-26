@@ -23,7 +23,7 @@ std::vector<AnimationEvent> eventsOf(const Character& walker)
 // Walk with events and windows for one test, unmarked again after it.
 struct WalkMarks
 {
-    WalkMarks(const std::vector<assets::ClipEvent>& events, const std::vector<assets::ClipWindow>& windows)
+    WalkMarks(const std::vector<assets::ClipEvent>& events, const std::vector<assets::ClipAnimationWindow>& windows)
     {
         markClip(2, events, windows);
     }
@@ -120,15 +120,15 @@ TEST_CASE("Windows open and close at their clip times and can be asked about")
     Character walker;
     const uint64_t start = walker.clock;
     walker.step(0.1f);
-    OpenWindow open[2]{};
-    CHECK(openWindows(*walker.world, walker.entity, open) == 0);
+    ActiveAnimationWindow open[2]{};
+    CHECK(activeAnimationWindows(*walker.world, walker.entity, open) == 0);
     walker.step(0.15f); // 0.1 to 0.25: opened two thirds of the way through
     std::vector<AnimationEvent> passed = eventsOf(walker);
     REQUIRE(passed.size() == 1);
-    CHECK(passed[0].kind == AnimationEventKind::WindowOpen);
+    CHECK(passed[0].kind == AnimationEventKind::AnimationWindowOpen);
     CHECK(passed[0].name == parry);
     CHECK(static_cast<double>(passed[0].timestamp - start) == doctest::Approx(0.2e9).epsilon(1e-5));
-    REQUIRE(openWindows(*walker.world, walker.entity, open) == 1);
+    REQUIRE(activeAnimationWindows(*walker.world, walker.entity, open) == 1);
     CHECK(open[0].name == parry);
     CHECK(open[0].opened == passed[0].timestamp);
     // It will close 0.1 s after this frame, the clip playing at speed 1.
@@ -139,10 +139,10 @@ TEST_CASE("Windows open and close at their clip times and can be asked about")
     walker.step(0.1f); // 0.3 to 0.4
     passed = eventsOf(walker);
     REQUIRE(passed.size() == 1);
-    CHECK(passed[0].kind == AnimationEventKind::WindowClose);
+    CHECK(passed[0].kind == AnimationEventKind::AnimationWindowClose);
     CHECK(passed[0].clipTime == 0.35f);
     CHECK(static_cast<double>(passed[0].timestamp - start) == doctest::Approx(0.35e9).epsilon(1e-5));
-    CHECK(openWindows(*walker.world, walker.entity, open) == 0);
+    CHECK(activeAnimationWindows(*walker.world, walker.entity, open) == 0);
 }
 
 TEST_CASE("A window closes when its clip stops playing")
@@ -155,7 +155,7 @@ TEST_CASE("A window closes when its clip stops playing")
     walker.step(0.1f);
     const std::vector<AnimationEvent> passed = eventsOf(walker);
     REQUIRE(passed.size() == 1);
-    CHECK(passed[0].kind == AnimationEventKind::WindowClose);
+    CHECK(passed[0].kind == AnimationEventKind::AnimationWindowClose);
     CHECK(passed[0].timestamp == walker.clock); // at the frame's start: no clip time passed it
 }
 

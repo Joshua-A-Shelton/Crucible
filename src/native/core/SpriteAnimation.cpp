@@ -50,6 +50,7 @@ struct SpriteClip
     assets::SpriteClipInfo info{};
     Vector<assets::SpriteClipFrame> frames{tag};
     Vector<assets::ClipEvent> events{tag};
+    Vector<assets::ClipAnimationWindow> windows{tag}; // by start
 };
 
 SpriteClip* parseSpriteClip(std::span<const uint8_t> bytes)
@@ -63,7 +64,8 @@ SpriteClip* parseSpriteClip(std::span<const uint8_t> bytes)
     SpriteClip* clip = create<SpriteClip>(tag);
     Vector<assets::SpriteClipInfo> info(tag);
     const bool read = animation::readTable(*file, "INFO", info) && animation::readTable(*file, "FRMS", clip->frames);
-    (void)animation::readTable(*file, "EVNT", clip->events); // optional
+    (void)animation::readTable(*file, "EVNT", clip->events); // optional, as the windows are
+    (void)animation::readTable(*file, "WNDW", clip->windows);
     binary::closeFile(file);
     if (!read || info.empty() || clip->frames.empty() || info[0].frameCount != clip->frames.size())
     {
@@ -163,6 +165,16 @@ const StateMachine* machineOf(const AssetId& id)
 
 // --- Players ---------------------------------------------------------------
 
+// A window open on a player: which of which clip's, and when that ends.
+struct WindowState
+{
+    AssetId clip{};
+    uint32_t window = 0;
+    float end = 0; // seconds into the clip
+    animation::ActiveAnimationWindow open{};
+    bool seen = false; // by the update under way
+};
+
 // One SpriteAnimator's place: a clip's time, or a state machine's state and
 // how far through it (a share, so a blend space's clips keep in step).
 struct Player
@@ -177,6 +189,7 @@ struct Player
     float time = 0;  // seconds into the clip, without a machine
     float phase = 0; // 0 to 1 through the state, with one
     bool fresh = true;
+    Vector<WindowState> windows{tag}; // open now
     // The editor's preview (ADR 0161): a clip played in place of the
     // animator's own.
     bool overridden = false;
@@ -356,6 +369,73 @@ void passEvents(const Player& player, const SpriteClip& clip, const Stretch& str
     }
 }
 
+// Closes what the stretch passed the end of. `clip`: whose it is.
+void passWindowEnds(Player& player, const AssetId& clip, const Stretch& stretch, const Segment& segment,
+                    Vector<animation::AnimationEvent>& out)
+{
+    for (size_t i = player.windows.size(); i-- > 0;)
+    {
+        const WindowState& state = player.windows[i];
+        float share = 0;
+        if (!state.seen && state.clip == clip && passes(stretch, state.end, share))
+        {
+            out.pushBack({player.entity, animation::AnimationEventKind::AnimationWindowClose, state.open.name,
+                          state.end, segment.at(share)});
+            player.windows.removeSwap(i);
+        }
+    }
+}
+
+// The clip's windows as an update leaves them (ADR 0189), judged as the pose
+// runtime's passEvents does: open while the clip's time is in them. `clip`
+// null, it shows none. The stretch is the last played of it, and `rate` how
+// many of its seconds pass in one.
+void settleWindows(Player& player, const AssetId& id, const SpriteClip* clip, float time, float rate,
+                   const Stretch& stretch, const Segment& segment, Vector<animation::AnimationEvent>& out)
+{
+    for (WindowState& state : player.windows)
+    {
+        state.seen = false;
+    }
+    for (uint32_t w = 0; clip != nullptr && w < clip->windows.size(); ++w)
+    {
+        const assets::ClipAnimationWindow& window = clip->windows[w];
+        const bool atEnd = !stretch.loop && time >= stretch.duration;
+        if (!(window.start <= time && (time < window.end || (atEnd && window.end >= stretch.duration))))
+        {
+            continue;
+        }
+        const uint64_t closes =
+            rate > 0 ? segment.frameStart + static_cast<uint64_t>(std::max(window.end - time, 0.0f) / rate * 1e9)
+                     : UINT64_MAX;
+        const auto open = std::find_if(player.windows.begin(), player.windows.end(),
+                                       [&](const WindowState& state) { return state.window == w && state.clip == id; });
+        if (open != player.windows.end())
+        {
+            open->seen = true;
+            open->open.closes = closes;
+            continue;
+        }
+        float share = 0;
+        const uint64_t opened = passes(stretch, window.start, share) ? segment.at(share) : segment.frameStart;
+        player.windows.pushBack({id, w, window.end, {window.name, opened, closes}, true});
+        out.pushBack(
+            {player.entity, animation::AnimationEventKind::AnimationWindowOpen, window.name, window.start, opened});
+    }
+    passWindowEnds(player, id, stretch, segment, out);
+    // The rest were another clip's, or it isn't playing.
+    for (size_t i = player.windows.size(); i-- > 0;)
+    {
+        const WindowState& state = player.windows[i];
+        if (!state.seen)
+        {
+            out.pushBack({player.entity, animation::AnimationEventKind::AnimationWindowClose, state.open.name,
+                          state.end, segment.frameStart});
+            player.windows.removeSwap(i);
+        }
+    }
+}
+
 float advanceTime(float time, float amount, float duration, bool loop)
 {
     time += amount;
@@ -393,6 +473,14 @@ const SpriteClip* advanceMachine(Player& player, float delta, float speed, uint6
     float start = 0;
     float remaining = delta;
     const SpriteClip* clip = nullptr;
+    // The last played of the clip it ends on, for its windows.
+    Stretch played{};
+    Segment during{frameStart, delta, 0, 0};
+    float rate = 0;
+    for (WindowState& state : player.windows)
+    {
+        state.seen = false;
+    }
     for (uint32_t step = 0; step < 4; ++step)
     {
         clip = stateClip(player);
@@ -421,7 +509,11 @@ const SpriteClip* advanceMachine(Player& player, float delta, float speed, uint6
         progress.after = player.phase;
         const Stretch stretch{progress.before * duration, (progress.raw - progress.before) * duration, duration,
                               progress.loop, player.fresh};
-        passEvents(player, *clip, stretch, {frameStart, delta, start, remaining}, out);
+        const Segment segment{frameStart, delta, start, remaining};
+        passEvents(player, *clip, stretch, segment, out);
+        played = stretch;
+        during = segment;
+        rate = progress.rate * duration;
         player.fresh = false;
         const int32_t taken = animation::chooseTransition(*player.machine, static_cast<uint32_t>(player.state),
                                                           player.parameters.span(), progress);
@@ -430,12 +522,16 @@ const SpriteClip* advanceMachine(Player& player, float delta, float speed, uint6
             break;
         }
         animation::consumeTriggers(*player.machine, static_cast<uint32_t>(taken), player.parameters.span());
+        passWindowEnds(player, stateClipId(player), stretch, segment, out);
         const assets::StateTransition& transition = player.machine->transitions[static_cast<uint32_t>(taken)];
         const float leftover = std::min(animation::pastExit(transition, progress), remaining);
         player.state = static_cast<int32_t>(transition.to);
         player.phase = 0;
         player.fresh = true;
         clip = stateClip(player);
+        const assets::StateEntry& next = player.machine->states[static_cast<uint32_t>(player.state)];
+        played = {0, 0, clip != nullptr ? clip->info.duration : 0, next.loop != 0, true}; // none of it yet
+        rate = next.speed * speed;
         start += remaining - leftover;
         remaining = leftover;
         if (remaining <= 0)
@@ -444,6 +540,7 @@ const SpriteClip* advanceMachine(Player& player, float delta, float speed, uint6
         }
     }
     time = clip != nullptr ? player.phase * clip->info.duration : 0;
+    settleWindows(player, stateClipId(player), clip, time, rate, played, during, out);
     return clip;
 }
 
@@ -570,13 +667,16 @@ void advanceOne(ecs::World& world, ecs::Entity entity, float delta, uint64_t fra
     const SpriteClip* clip = clipOf(player.clipId);
     if (clip == nullptr)
     {
+        settleWindows(player, {}, nullptr, 0, 0, {}, {frameStart, delta, 0, delta}, events);
         return;
     }
     const bool loop = clip->info.loop != 0;
     const Stretch stretch{player.time, delta * animator.speed, clip->info.duration, loop, player.fresh};
-    passEvents(player, *clip, stretch, {frameStart, delta, 0, delta}, events);
+    const Segment segment{frameStart, delta, 0, delta};
+    passEvents(player, *clip, stretch, segment, events);
     player.time = advanceTime(player.time, stretch.amount, clip->info.duration, loop);
     player.fresh = false;
+    settleWindows(player, player.clipId, clip, player.time, animator.speed, stretch, segment, events);
     show(world, entity, *clip, player.time);
 }
 
@@ -729,6 +829,21 @@ Result<void> setSpriteParameter(ecs::World& world, ecs::Entity entity, std::stri
     }
     player->parameters[static_cast<uint32_t>(index)] = value;
     return {};
+}
+
+uint32_t spriteActiveAnimationWindows(const ecs::World& world, ecs::Entity entity,
+                                      std::span<animation::ActiveAnimationWindow> into)
+{
+    const Player* player = findPlayer(world, entity);
+    if (player == nullptr)
+    {
+        return 0;
+    }
+    for (size_t i = 0; i < player->windows.size() && i < into.size(); ++i)
+    {
+        into[i] = player->windows[i].open;
+    }
+    return static_cast<uint32_t>(player->windows.size());
 }
 
 int32_t spriteCurrentState(const ecs::World& world, ecs::Entity entity)

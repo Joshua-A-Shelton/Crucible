@@ -1886,5 +1886,6 @@ built (2026-12-23). Step 3, the Particles plugin's runtime: `.crparticles`,
 materials, `ParticleUnlit` and `ParticleToon`, built (2026-12-24). Step 5, the
 editor: an effect's tab, and effects playing in the scene, built (2026-12-24).
 Step 6, ribbons (`Ribbon`), built (2026-12-24). Step 7, 2D effects
-(`.crparticles2d`, `ParticleEffect2D`), built (2026-12-25). Left: 2D ribbons.
+(`.crparticles2d`, `ParticleEffect2D`), built (2026-12-25). 2D ribbons
+(`Ribbon2D`), with animation windows on sprite clips, built (2026-12-26, ADR 0189).
 Pathfinding follows (`docs/open-items.md`).
