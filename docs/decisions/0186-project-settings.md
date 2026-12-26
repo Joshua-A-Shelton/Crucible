@@ -47,8 +47,28 @@ have settings of its own that reach a shipped game.
    only what differs from the starting values, and a plugin that's turned off
    keeps its own.
 8. **Foliage's** are Trample Distance (32 m, from 8 to 128) and Trample
-   Patches (64, from 1 to 1024), under Trampling. A change shows at once, in
-   the scene view and while playing.
+   Patches (64, from 1 to 1024), under Trampling. A change shows at once in
+   the scene view.
+9. **While the game plays in the editor, the whole window is greyed out,**
+   chosen over tuning values during Play (which 8 once allowed).
+10. **The window's look:** a sorting layer's row has a grip, its name (a
+    double-click renames it), a checkbox under each of the Y Sort, Behind 3D,
+    and Unlit columns, and a bin; a line shows where a dragged row will go.
+    The last layer's bin, and + Add at 32, are greyed out. Physics layers are
+    numbered 0 to 31. The section open last is remembered.
+11. **A sorting layer can't take another's name** ("There's a layer named
+    Default already", in the status bar) or an empty one: the old one stays.
+12. **If a scene or prefab that needs rewriting can't be** (damaged,
+    read-only, a compiled plugin's), the move or delete doesn't happen, and
+    the Console names the file.
+13. **Editor code hears of a change** through `EditorContext`'s
+    `SettingsChanged`, undo and redo included. In a game nothing changes while
+    it runs.
+14. **`ProjectSettings` is in `Crucible.Assets`.** A value of the wrong kind
+    in the file is one error in the log, and its section runs on its starting
+    values.
+
+Still open: components the editor doesn't know when a layer is moved.
 
 The wording, as settled:
 
