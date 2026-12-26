@@ -17,6 +17,7 @@
 #include <crucible/MeshBatches.h>
 #include <crucible/MeshInstance.h>
 #include <crucible/Transform.h>
+#include <crucible/WorldTime.h>
 
 #include <algorithm>
 #include <chrono>
@@ -130,7 +131,9 @@ struct Ground
 struct WorldTrampling
 {
     const ecs::World* world;
-    std::chrono::steady_clock::time_point stepped;
+    double stepped = 0;                     // worldTime() then
+    uint64_t teleports = 0;                 // teleportCount() then
+    HashMap<uint64_t, Vector3> places{tag}; // each trampler's then
     Trampling trampling{tag};
 };
 
@@ -790,8 +793,12 @@ Ground& groundOf(ecs::World* world, const Found& found, const Sources& sources)
 // Tramplers
 // ---------------------------------------------------------------------------
 
+// In meters a second.
+constexpr float fastestTrampler = 300;
+
 struct Pressing
 {
+    ecs::Entity entity;
     Vector3 at;
     Trampler trampler;
 };
@@ -809,10 +816,11 @@ void findTramplers(ecs::World& world, Vector<Pressing>& found)
         [](const ecs::ChunkView& view, void* data) {
             const std::span<const Trampler> tramplers = ecs::readColumn<Trampler>(view);
             const std::span<const scenes::WorldTransform> transforms = ecs::readColumn<scenes::WorldTransform>(view);
+            const ecs::Entity* entities = ecs::entitiesOf(view);
             for (size_t i = 0; i < tramplers.size(); ++i)
             {
                 static_cast<Vector<Pressing>*>(data)->pushBack(
-                    {transformPoint({0, 0, 0}, transforms[i].matrix), tramplers[i]});
+                    {entities[i], transformPoint({0, 0, 0}, transforms[i].matrix), tramplers[i]});
             }
         },
         &found);
@@ -820,8 +828,8 @@ void findTramplers(ecs::World& world, Vector<Pressing>& found)
 }
 
 // Presses this world's plants, and adds what's near the camera for the
-// materials. By the clock, as the wind is: the editor's plants bend too, and
-// a paused game's stand up again. Several views of a world share it.
+// materials. By the world's time, as the wind is: the editor's plants bend
+// too, and a paused game's stay as they are. Several views of a world share it.
 void trample(render::MeshBatchGather& gather, TrampledView& view)
 {
     Vector<Pressing> found(tag);
@@ -831,7 +839,7 @@ void trample(render::MeshBatchGather& gather, TrampledView& view)
     {
         here = one->world == gather.world ? one : here;
     }
-    const auto now = std::chrono::steady_clock::now();
+    const double now = render::worldTime(*gather.world);
     if (here == nullptr)
     {
         if (found.empty())
@@ -843,12 +851,23 @@ void trample(render::MeshBatchGather& gather, TrampledView& view)
         here->stepped = now;
         state.trampled.pushBack(here);
     }
-    here->trampling.step(std::chrono::duration<float>(now - here->stepped).count());
+    const auto passed = static_cast<float>(now - here->stepped);
+    here->trampling.step(passed);
     here->stepped = now;
+    HashMap<uint64_t, Vector3> places(tag);
     for (const Pressing& one : found)
     {
-        here->trampling.press(one.at, one.trampler.radius, one.trampler.recovery);
+        // The whole way from where it was, unless it was put here: said so
+        // (ADR 0187), or too fast for anything that moved.
+        const Vector3* last = here->places.find(one.entity.value);
+        const bool moved = last != nullptr && length(one.at - *last) <= fastestTrampler * passed &&
+                           !scenes::teleportedSince(*gather.world, one.entity, here->teleports);
+        here->trampling.press(moved ? *last : one.at, one.at, one.trampler.radius, one.trampler.recovery,
+                              gather.camera);
+        places.insertOrAssign(one.entity.value, one.at);
     }
+    here->places = std::move(places);
+    here->teleports = scenes::teleportCount(*gather.world);
     Vector<uint32_t> words(tag);
     here->trampling.write(gather.camera, words, view.areas);
     if (!words.empty())

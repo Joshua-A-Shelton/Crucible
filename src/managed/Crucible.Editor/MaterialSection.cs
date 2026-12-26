@@ -381,6 +381,7 @@ public sealed class MaterialSection : UIElement
             MaterialParameterKind.Texture => FieldKind.AssetId,
             MaterialParameterKind.Int => FieldKind.Int32,
             MaterialParameterKind.Uint => FieldKind.UInt32,
+            MaterialParameterKind.Bool => FieldKind.Boolean,
             _ when parameter.Rows == 4 => FieldKind.Matrix4x4,
             _ => parameter.Columns switch
             {
@@ -425,6 +426,7 @@ public sealed class MaterialSection : UIElement
                 {
                     MaterialParameterKind.Int => JsonValue.Create(BitConverter.ToInt32(at)),
                     MaterialParameterKind.Uint => JsonValue.Create(BitConverter.ToUInt32(at)),
+                    MaterialParameterKind.Bool => JsonValue.Create(BitConverter.ToUInt32(at) != 0),
                     _ => JsonValue.Create(BitConverter.ToSingle(at)),
                 };
             }
@@ -574,9 +576,14 @@ public sealed class MaterialSection : UIElement
             {
                 return null;
             }
-            return section._document[PartOf(parameter)] is JsonObject part && part.TryGetPropertyValue(name, out JsonNode? held)
-                ? held?.DeepClone()
-                : DefaultOf(type, parameter);
+            if (section._document[PartOf(parameter)] is not JsonObject part || !part.TryGetPropertyValue(name, out JsonNode? held))
+            {
+                return DefaultOf(type, parameter);
+            }
+            // A bool that was a number when the file was saved.
+            return parameter.Kind == MaterialParameterKind.Bool && held is JsonValue old && old.TryGetValue(out double number)
+                ? JsonValue.Create(number != 0)
+                : held?.DeepClone();
         }
 
         Shell IFieldOwner.Shell => section.Shell;

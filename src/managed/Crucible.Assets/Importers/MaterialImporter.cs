@@ -252,6 +252,19 @@ public sealed class MaterialImporter : Importer<MaterialImportSettings>
             JsonElement[] numbers = components == 1 ? [elements[e]] : Elements(elements[e], components, parameter.Name);
             for (int c = 0; c < numbers.Length; ++c)
             {
+                if (parameter.Kind == MaterialParameterKind.Bool)
+                {
+                    // 0 and 1 are from when it was a number.
+                    uint on = numbers[c].ValueKind switch
+                    {
+                        JsonValueKind.True => 1,
+                        JsonValueKind.False => 0,
+                        JsonValueKind.Number when numbers[c].TryGetUInt32(out uint old) && old <= 1 => old,
+                        _ => throw new InvalidDataException($"{parameter.Name} takes true or false"),
+                    };
+                    MemoryMarshal.Write(parameters.Slice((int)(parameter.Offset + e * parameter.ArrayStride), 4), on);
+                    continue;
+                }
                 if (numbers[c].ValueKind != JsonValueKind.Number)
                 {
                     throw new InvalidDataException($"{parameter.Name} takes numbers");

@@ -210,6 +210,7 @@ void sweepWorld(ecs::World& world, float deltaSeconds, uint64_t frameStartNs)
         const Hitbox hitbox = *ecs::read<Hitbox>(world, entity);
         const TransformParts now = decompose(scenes::computeWorldTransform(world, entity));
         Kept& kept = keptFor(world, HitboxSet::Hitboxes3D, entity, run);
+        forgetTeleported(world, entity, kept);
         const ecs::Entity owner = ownerOf(world, entity);
         Stretch stretches[maxStretches];
         const uint32_t count =

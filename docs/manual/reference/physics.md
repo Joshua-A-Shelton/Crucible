@@ -415,6 +415,9 @@ bone attachments are placed, while the game plays.
   clip's "Swing" window from its wind-up to its follow-through). So
   animators decide when attacks hit, at the exact moment within the frame.
 - Each entity is hit **once per activation**, triggers included.
+- Moved with `Transforms.Teleport` (*Scenes and transforms*), it or what it's
+  attached to, it hits only where it lands: a blink in the middle of a swing
+  hits nobody in between, and the swing goes on from there.
 - It never hits its **owner** (that Animator's entity, or the top of its
   hierarchy) or anything under the owner.
 

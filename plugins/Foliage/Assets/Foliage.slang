@@ -152,10 +152,11 @@ float3 foliageOffset(VertexInput input, float bend, float flutter, float widen, 
 
 // The pixel's normal, tilted outward toward either side of the blade as if
 // it were round: `amount` 0 for flat, 1 for 45 degrees at its edges. It
-// always faces up, whichever side of the blade is seen.
-public float3 foliageRounding(SurfaceInput input, float amount)
+// always faces up, whichever side of the blade is seen, unless
+// `lightBySide`: then toward the side that is.
+public float3 foliageRounding(SurfaceInput input, float amount, bool lightBySide = false)
 {
-    const float3 normal = input.normal.y < 0.0 ? -input.normal : input.normal;
+    const float3 normal = input.normal.y < 0.0 && !lightBySide ? -input.normal : input.normal;
     if (!hasTangents())
     {
         return normal;
@@ -229,6 +230,7 @@ public struct FoliagePbrShading : IShadingModel
     {
         public PbrData pbr;
         public float translucency; // 0 to 1
+        public float glare; // 0 to 1
     }
 
     public struct Accumulator
@@ -245,9 +247,10 @@ public struct FoliagePbrShading : IShadingModel
         a.pbr = PbrShading.begin(s, d.pbr, input);
         // Its normal faces up though the blade stands: seen level that's the
         // glancing angle where anything is a mirror, and a field toward a low
-        // sun would be white. Its gloss is worked out as if seen from higher.
+        // sun would be white. Its gloss is worked out as if seen from higher,
+        // but for as much of that as `glare` lets through.
         a.view = input.view;
-        a.pbr.view = normalize(input.view + s.normal * 0.6);
+        a.pbr.view = normalize(input.view + s.normal * (0.6 * (1.0 - saturate(d.glare))));
         a.through = float3(0.0, 0.0, 0.0);
         a.translucency = d.translucency;
         return a;
@@ -281,13 +284,14 @@ float3 groundedNormal(VertexInput input, float farDistance)
 
 // Both materials' surface. The settled part loses what's smaller than a
 // pixel there: the rounding, and its own color as far as farColor's alpha.
-SurfaceData foliageSurface(SurfaceInput input, float4 base, float rounding, float4 farColor, float farDistance)
+SurfaceData foliageSurface(SurfaceInput input, float4 base, float rounding, float4 farColor, float farDistance,
+                           bool lightBySide)
 {
     const float settled = foliageSettle(input.position, farDistance);
     SurfaceData s = SurfaceData.defaults(input);
     s.albedo = lerp(base.rgb, farColor.rgb, farColor.a * settled);
     s.alpha = base.a;
-    s.normal = foliageRounding(input, rounding * (1.0 - settled));
+    s.normal = foliageRounding(input, rounding * (1.0 - settled), lightBySide);
     return s;
 }
 
@@ -308,6 +312,8 @@ public struct FoliageToon : IMaterial, IVertexMaterial
     public float rounding = 0.4;
     [Limits(0, 1)] [Tooltip("How much light comes through from behind")]
     public float translucency = 0.4;
+    [Tooltip("Lit by the side you see, so undersides are darker; otherwise both sides are lit as if facing up")]
+    public bool lightBySide = false;
     [Color] [Tooltip("What far plants' color settles to, usually the ground's; its alpha is how much")]
     public float4 farColor = float4(1, 1, 1, 0);
     [Tooltip("Meters by which it has settled: color to Far Color, and shaded as its ground")]
@@ -327,7 +333,7 @@ public struct FoliageToon : IMaterial, IVertexMaterial
     public SurfaceData surface(SurfaceInput input)
     {
         const float4 base = color * input.color * baseColor.sample(input.uv0, float4(1, 1, 1, 1));
-        SurfaceData s = foliageSurface(input, base, rounding, farColor, farDistance);
+        SurfaceData s = foliageSurface(input, base, rounding, farColor, farDistance, lightBySide);
         s.roughness = 0.85;
         return s;
     }
@@ -348,6 +354,8 @@ public struct FoliagePbr : IMaterial, IVertexMaterial
     public float4 color = float4(1, 1, 1, 1);
     public TextureSlot baseColor;
     [Limits(0, 1)] public float roughness = 0.7;
+    [Range(0, 1)] [Tooltip("How strongly it mirrors a low sun: at 1 a field can turn white toward it")]
+    public float glare = 0;
     [Tooltip("How far it leans: meters, at 1 m up, per meter per second of wind; it grows with the height squared")]
     public float bend = 0.08;
     [Tooltip("How far its leaves shake, in meters")]
@@ -360,6 +368,8 @@ public struct FoliagePbr : IMaterial, IVertexMaterial
     public float rounding = 0.4;
     [Limits(0, 1)] [Tooltip("How much light comes through from behind")]
     public float translucency = 0.4;
+    [Tooltip("Lit by the side you see, so undersides are darker; otherwise both sides are lit as if facing up")]
+    public bool lightBySide = false;
     [Color] [Tooltip("What far plants' color settles to, usually the ground's; its alpha is how much")]
     public float4 farColor = float4(1, 1, 1, 0);
     [Tooltip("Meters by which it has settled: color to Far Color, no gloss, and shaded as its ground")]
@@ -379,7 +389,7 @@ public struct FoliagePbr : IMaterial, IVertexMaterial
     public SurfaceData surface(SurfaceInput input)
     {
         const float4 base = color * input.color * baseColor.sample(input.uv0, float4(1, 1, 1, 1));
-        SurfaceData s = foliageSurface(input, base, rounding, farColor, farDistance);
+        SurfaceData s = foliageSurface(input, base, rounding, farColor, farDistance, lightBySide);
         s.roughness = lerp(roughness, 1.0, foliageSettle(input.position, farDistance));
         return s;
     }
@@ -388,6 +398,7 @@ public struct FoliagePbr : IMaterial, IVertexMaterial
     {
         FoliagePbrShading.Data d;
         d.pbr = PbrData.defaults();
+        d.glare = glare;
         d.translucency = translucency;
         return d;
     }

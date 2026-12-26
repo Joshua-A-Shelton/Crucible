@@ -402,6 +402,31 @@ Status describeStructs(CompiledShader& shader, slang::ISession* session, slang::
 // Entry points
 // ---------------------------------------------------------------------------
 
+// Slang's Metal output loads a bool from a buffer as as_type<bool>(uint),
+// which Apple's compiler rejects, their sizes differing. bool(uint) is what
+// it means (rechecked before every release).
+void fixBoolLoads(std::string_view source, Vector<char>& out)
+{
+    constexpr std::string_view wrong = "as_type<bool>(", right = "bool(";
+    while (true)
+    {
+        const size_t at = source.find(wrong);
+        for (const char c : source.substr(0, at))
+        {
+            out.pushBack(c);
+        }
+        if (at == std::string_view::npos)
+        {
+            return;
+        }
+        for (const char c : right)
+        {
+            out.pushBack(c);
+        }
+        source.remove_prefix(at + wrong.size());
+    }
+}
+
 Status compileEntry(CompiledShader& shader, slang::ISession* session, slang::IModule* module, SlangInt32 index)
 {
     ComPtr<slang::IEntryPoint> entryPoint;
@@ -470,10 +495,12 @@ Status compileEntry(CompiledShader& shader, slang::ISession* session, slang::IMo
         // Slang's Metal source, through Apple's compiler into a metallib
         // behind Slag's header (MetalLibrary.h), or the source as it is for
         // checks on machines without that compiler.
-        const std::string_view metalSource(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+        Vector<char> fixed(MemoryTag::Assets);
+        fixBoolLoads({reinterpret_cast<const char*>(bytes.data()), bytes.size()}, fixed);
+        const std::string_view metalSource(fixed.data(), fixed.size());
         if (shader.metalSourceOnly)
         {
-            blob->assign(bytes);
+            blob->assign({reinterpret_cast<const uint8_t*>(fixed.data()), fixed.size()});
             continue;
         }
         const bool compute = entry->stage == render::ShaderStageKind::Compute;
@@ -550,9 +577,16 @@ Status describeParameter(CompiledShader& shader, std::string_view typeName, slan
     case slang::TypeReflection::ScalarType::UInt32:
         out.kind = assets::MaterialParameterKind::Uint;
         break;
+    case slang::TypeReflection::ScalarType::Bool:
+        // 4 bytes in a structured buffer, as every target lays it out.
+        out.kind = assets::MaterialParameterKind::Bool;
+        if (layout->getSize() != 4 && type->getKind() == slang::TypeReflection::Kind::Scalar)
+        {
+            return refuse("a bool isn't 4 bytes here");
+        }
+        break;
     default:
-        // bool is 4 bytes in shaders but 1 in C#: uint says what it is.
-        return refuse("only float, int, and uint scalars are supported (bool: use uint)");
+        return refuse("only float, int, uint, and bool scalars are supported");
     }
     const bool vector = out.rows == 1 && out.columns > 1;
     const bool matrix = out.rows > 1;
@@ -647,8 +681,9 @@ Status describeHints(CompiledShader& shader, std::string_view typeName, Compiled
         return fail("%.*s.%.*s: [%s] %s", static_cast<int>(typeName.size()), typeName.data(),
                     static_cast<int>(name.size()), name.data(), attribute, why);
     };
-    const bool number =
-        parameter.kind != assets::MaterialParameterKind::Texture && parameter.rows == 1 && parameter.columns == 1;
+    const bool number = parameter.kind != assets::MaterialParameterKind::Texture &&
+                        parameter.kind != assets::MaterialParameterKind::Bool && parameter.rows == 1 &&
+                        parameter.columns == 1;
     for (unsigned int i = 0; i < variable->getUserAttributeCount(); ++i)
     {
         slang::UserAttribute* attribute = variable->getUserAttributeByIndex(i);
@@ -744,6 +779,14 @@ void placeDefault(uint8_t* parameters, const CompiledShader::Parameter& paramete
     const uint32_t elementBytes =
         parameter.kind == assets::MaterialParameterKind::Texture ? 4 : parameter.rows * parameter.columns * 4;
     const uint32_t count = parameter.arrayLength == 0 ? 1 : parameter.arrayLength;
+    if (parameter.kind == assets::MaterialParameterKind::Bool && parameter.arrayLength == 0)
+    {
+        // However many bytes Slang packs one in.
+        const auto* packed = static_cast<const uint8_t*>(value->getBufferPointer());
+        const uint32_t on = std::any_of(packed, packed + value->getBufferSize(), [](uint8_t b) { return b != 0; });
+        std::memcpy(parameters + parameter.offset, &on, sizeof(on));
+        return;
+    }
     if (value->getBufferSize() != uint64_t{elementBytes} * count)
     {
         return; // not a plain value (a struct initializer, say): left zero

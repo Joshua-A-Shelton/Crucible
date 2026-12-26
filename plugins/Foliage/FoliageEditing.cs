@@ -664,8 +664,18 @@ internal sealed class FoliageEditing(EditorContext editor)
         return name;
     }
 
-    /// <summary>A layer deleted. What was painted of it stays in the density maps, for a layer of that name.</summary>
-    public bool DeleteLayer(int layer) => layer >= 0 && layer < Layers.Count && Change("Delete Layer", layers =>
+    /// <summary>
+    /// A layer deleted, and what was painted of it in every density map of
+    /// the grounds growing it, whatever their scene. One undo step.
+    /// </summary>
+    public bool DeleteLayer(int layer)
+    {
+        if (layer < 0 || layer >= Layers.Count)
+        {
+            return false;
+        }
+        string name = Layers[layer].Name;
+        return ChangeWithMaps("Delete Layer", layers =>
         {
             // One without a name has its place's, which is about to change.
             for (int i = 0; i < layers.Count; ++i)
@@ -673,11 +683,12 @@ internal sealed class FoliageEditing(EditorContext editor)
                 layers[i]!["Name"] ??= Layers[i].Name;
             }
             layers.RemoveAt(layer);
-        });
+        }, name, null);
+    }
 
     /// <summary>
-    /// A layer renamed, in the maps of the scene's grounds growing it too:
-    /// they know it by its name. One undo step.
+    /// A layer renamed, in every density map of the grounds growing it too,
+    /// whatever their scene: they know it by its name. One undo step.
     /// </summary>
     public bool RenameLayer(int layer, string name)
     {
@@ -693,18 +704,29 @@ internal sealed class FoliageEditing(EditorContext editor)
         }
         string before = Layers[layer].Name;
         bool ticked = IsTicked(before);
+        if (!ChangeWithMaps("Rename Layer", layers => layers[layer]!["Name"] = name, before, name))
+        {
+            return false;
+        }
+        Tick(name, ticked);
+        return true;
+    }
+
+    // The layers' file changed, and a layer's painting with it: renamed, or
+    // gone if `after` is null.
+    private bool ChangeWithMaps(string title, Action<JsonArray> change, string before, string? after)
+    {
         AssetId foliage = Foliage;
-        editor.Undo.BeginGroup("Rename Layer");
+        editor.Undo.BeginGroup(title);
         try
         {
-            if (!Change("Rename Layer", layers => layers[layer]!["Name"] = name))
+            if (!Change(title, change))
             {
                 return false;
             }
-            Tick(name, ticked);
             foreach (AssetId map in MapsWith(foliage))
             {
-                RenameIn(map, before, name);
+                ChangeIn(map, before, after, title);
             }
             return true;
         }
@@ -714,22 +736,94 @@ internal sealed class FoliageEditing(EditorContext editor)
         }
     }
 
-    private List<AssetId> MapsWith(AssetId foliage) =>
-        _world is { } world
-            ? [.. Grounds(world).Select(ground => world.Read<GroundCover>(ground)).Where(cover => cover.Foliage == foliage && !cover.Density.IsNone)
-                  .Select(cover => cover.Density).Distinct()]
-            : [];
+    // The density maps of every ground growing it: the open scene's as they
+    // are, saved or not, and the project's other scenes' and prefabs'.
+    private HashSet<AssetId> MapsWith(AssetId foliage)
+    {
+        HashSet<AssetId> maps = [];
+        void Find(World world)
+        {
+            foreach (Entity ground in Grounds(world))
+            {
+                if (world.Read<GroundCover>(ground) is { Density.IsNone: false } cover && cover.Foliage == foliage)
+                {
+                    maps.Add(cover.Density);
+                }
+            }
+        }
+        if (_world is { } open)
+        {
+            Find(open);
+        }
+        if (editor.Assets.Database is not { } database)
+        {
+            return maps;
+        }
+        PrefabLibrary prefabs = database.Prefabs();
+        foreach ((AssetEntry entry, byte[] saved) in ScenesWith(foliage, database))
+        {
+            try
+            {
+                // Loaded, so a prefab's instances have what they change.
+                using World world = new();
+                Scene.Load(world, saved, prefabs: prefabs);
+                Find(world);
+            }
+            catch (Exception exception) when (exception is JsonException or InvalidDataException or CrucibleException)
+            {
+                editor.LogError($"{entry.Path} can't be read, so its density maps stay as they are: {exception.Message}");
+            }
+        }
+        return maps;
+    }
 
-    private void RenameIn(AssetId map, string before, string after)
+    // The scenes and prefabs that name an asset, or a prefab that does.
+    private List<(AssetEntry Entry, byte[] Saved)> ScenesWith(AssetId asset, AssetDatabase database)
+    {
+        List<(AssetEntry Entry, byte[] Saved)> others = [], found = [];
+        foreach (AssetEntry entry in database.Assets)
+        {
+            if ((entry.Path.EndsWith(Scene.Extension, StringComparison.OrdinalIgnoreCase) ||
+                 entry.Path.EndsWith(Prefab.Extension, StringComparison.OrdinalIgnoreCase)) && FileOf(entry.Id) is { } file)
+            {
+                try
+                {
+                    others.Add((entry, File.ReadAllBytes(file)));
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    editor.LogError($"{entry.Path} can't be read, so its density maps stay as they are: {exception.Message}");
+                }
+            }
+        }
+        Queue<AssetId> named = new([asset]);
+        while (named.TryDequeue(out AssetId id))
+        {
+            byte[] text = Encoding.UTF8.GetBytes(id.ToString());
+            for (int i = others.Count - 1; i >= 0; --i)
+            {
+                if (others[i].Saved.AsSpan().IndexOf(text) >= 0)
+                {
+                    named.Enqueue(others[i].Entry.Id);
+                    found.Add(others[i]);
+                    others.RemoveAt(i);
+                }
+            }
+        }
+        return found;
+    }
+
+    private void ChangeIn(AssetId map, string before, string? after, string title)
     {
         if (!CanWrite(map) || DataOf(map) is not { } data || data.Layer(before) is null || editor.Assets.Project is not { } project)
         {
             return;
         }
         // What a layer of the new name once painted gives way to it.
-        List<(string, byte[])> layers =
-            [.. data.Layers.Where(layer => layer.Name != after).Select(layer => (layer.Name == before ? after : layer.Name, layer.Texels))];
-        DensityData renamed = new()
+        List<(string, byte[])> layers = after is null
+            ? [.. data.Layers.Where(layer => layer.Name != before)]
+            : [.. data.Layers.Where(layer => layer.Name != after).Select(layer => (layer.Name == before ? after : layer.Name, layer.Texels))];
+        DensityData changed = new()
         {
             OriginX = data.OriginX,
             OriginZ = data.OriginZ,
@@ -738,6 +832,6 @@ internal sealed class FoliageEditing(EditorContext editor)
             Height = data.Height,
             Layers = layers,
         };
-        editor.Assets.Write(editor.Assets.Database!.Find(map)!.Path, renamed.ToFile(project.CacheFolder), "Rename Layer");
+        editor.Assets.Write(editor.Assets.Database!.Find(map)!.Path, changed.ToFile(project.CacheFolder), title);
     }
 }

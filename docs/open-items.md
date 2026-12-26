@@ -82,6 +82,12 @@ is, and record which version fixed it.
   arrays again (the rest of their path is kept) and lift the refusal in
   `ShaderCompiler.cpp`'s `describeParameter`. → 0181
 
+- **A `bool` material parameter's load is rewritten for Metal:** Slang
+  (2026.18.2) writes `as_type<bool>(uint)`, which Apple's compiler refuses
+  (shader-slang/slang#14157), so `ShaderCompiler.cpp`'s `fixBoolLoads` writes
+  `bool(uint)`. Remove it once Slang does. Not yet built by Apple's compiler:
+  to check on the owner's Mac mini. → 0183
+
 ## Measure as more moves into plugins (owner's goal, 2026-12-01)
 
 Official plugins (ADR 0123, 0137, 0138, 0139) are there to strip size and

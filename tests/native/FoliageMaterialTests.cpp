@@ -272,7 +272,7 @@ TEST_SUITE("gpu")
                 // Something walked by on its left: it lies to the right, as
                 // far as its material lets it, its foot where it was.
                 foliage::Trampling pressed{MemoryTag::General};
-                pressed.press({-0.3f, 0, 0}, 1, 1);
+                pressed.press({-0.3f, 0, 0}, 1, 1, {});
                 const Seen down = see(surface, type, {.across = 0.1f, .trample = 1, .trampling = &pressed});
                 const Seen yielding = see(surface, type, {.across = 0.1f, .trample = 0.4f, .trampling = &pressed});
                 const Seen stiff = see(surface, type, {.across = 0.1f, .trample = 0, .trampling = &pressed});
@@ -286,7 +286,7 @@ TEST_SUITE("gpu")
                 for (const float y : {3.0f, -3.0f})
                 {
                     foliage::Trampling elsewhere{MemoryTag::General};
-                    elsewhere.press({-0.3f, y, 0}, 1, 1);
+                    elsewhere.press({-0.3f, y, 0}, 1, 1, {});
                     CHECK(see(surface, type, {.across = 0.1f, .trample = 1, .trampling = &elsewhere}).top == still.top);
                 }
             }

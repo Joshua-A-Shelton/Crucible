@@ -120,12 +120,14 @@ answering something that goes wrong with grass:
 |---|---|---|
 | `color`, `baseColor` | white, none | Times each other, the vertex colors, and the layer's Color A to B |
 | `roughness` | 0.7 | FoliagePbr only |
+| `glare` | 0 | FoliagePbr only. How strongly it mirrors a low sun, 0 to 1. A blade's normal faces up though the blade stands, so looking toward a low sun every one is a mirror: at 1 a field can turn white |
 | `bend` | 0.08 | Meters it leans, at 1 m up, per meter per second of wind. It grows with the height squared, and stops short of lying flat |
 | `flutter` | 0.004 | Meters its leaves shake |
 | `trample` | 1 | How far it gives way to a Trampler: 0 for a stiff shrub that stands, 1 to lie almost flat |
 | `widen` | 0.01 | Meters added across a blade seen edge-on |
 | `rounding` | 0.4 | 0 flat, 1 round |
 | `translucency` | 0.4 | How much light shines through from behind: the glow of grass toward a low sun |
+| `lightBySide` | off | Lit by the side you see, so undersides are darker. Off, both sides are lit as if facing up, which suits grass; on suits broad leaves |
 | `farColor` | alpha 0 | What color it settles to; its alpha is how much |
 | `farDistance` | 40 | Meters by which it has settled |
 
@@ -145,7 +147,7 @@ material has if it doesn't say: three quarters of their height is enough.
 | `foliageSway(input, bend, flutter)` | `offset` | How far the wind moves the vertex |
 | `foliageTrample(input, amount)` | `offset` | How far what walks through it pushes it aside |
 | `foliageWiden(input, width)` | `offset` | How far to move it to widen the blade; add the three |
-| `foliageRounding(input, amount)` | `surface` | The pixel's normal |
+| `foliageRounding(input, amount, lightBySide)` | `surface` | The pixel's normal; `lightBySide` may be left out, for off |
 | `foliageSettle(position, distance)` | either | 0 near to 1 settled |
 
 `FoliageToonShading` and `FoliagePbrShading` are the shading models, with the
@@ -168,17 +170,19 @@ it leaves a trail that closes behind it, parted to the left and right.
   calls `foliageTrample`.
 - **It's only seen.** Nothing slows the walker down and no sound plays: a
   game does those itself.
-- **It follows the clock, not the game's time,** as the wind does. Plants
-  stand up while a game is paused, and don't slow down with it. They bend in
-  the editor too, without playing.
+- **It follows the game's time,** as the wind does: while the game is paused,
+  plants stay as they are. In the editor they bend without playing too, by the
+  clock.
+- **However fast it goes, it presses its whole path,** from where it was a
+  frame ago. To move it without that, use `Transforms.Teleport` (*Scenes and
+  transforms*). A jump of more than 300 m/s counts as a teleport by itself.
+- **It can be any size.** Of a very large one, only the plants near its middle
+  and near the camera are pressed; what's out of sight is once you get there.
 - **Each costs very little.** What's pressed is drawn once into a map of
   quarter-meter cells, and a plant reads its place there however many
   walkers there are. The map reaches about 30 m from the camera. With a
   whole crowd in the grass, only the 64 squares of 4 m nearest the camera
   are used.
-
-Something faster than its own width a frame leaves gaps in its trail. Give it
-a larger `Radius`.
 
 ## Where it grows: `.crdensity`
 
@@ -230,12 +234,10 @@ file, in every scene. **Add Layer…** asks for the plant's model. A ground
 with nothing growing on it has a **New Foliage** button; Create > Foliage in
 the Assets panel makes a file too.
 
-- **Renaming** a layer renames it in the density maps of this scene's grounds
-  as well, so the painting stays. Another scene's maps still have the old
-  name, and the layer grows nowhere there until it's painted again (or
-  renamed in that `.crdensity` by code, with the plugin's `DensityData`).
-- **Deleting** a layer leaves its painting in the maps, so a layer added with
-  the same name gets it back.
+- **Renaming** a layer renames it in the density maps of every ground that
+  uses the file, in every scene and prefab, so the painting stays.
+- **Deleting** a layer takes what was painted of it out of those maps too.
+  Undo brings both back. Both are one undo step.
 
 ## GroundCover
 

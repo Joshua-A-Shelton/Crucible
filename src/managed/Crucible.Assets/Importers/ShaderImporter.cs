@@ -28,7 +28,7 @@ public sealed class ShaderImporter : Importer<ShaderImportSettings>
 
     public override string Name => "Shader";
 
-    public override int Version => 7; // 7: particles, and light added by a surface
+    public override int Version => 8; // 8: bool parameters
 
     public override IReadOnlyList<string> Extensions => [".slang"];
 
@@ -174,6 +174,15 @@ public sealed class ShaderImporter : Importer<ShaderImportSettings>
                     .Append("public struct ").Append(fieldType).Append("\n{\n    private ").Append(element)
                     .Append(" _element0;\n}\n\n");
             }
+            if (parameter.Kind == MaterialParameterKind.Bool)
+            {
+                // 4 bytes to the shader, 1 to C#: all of them kept as a number.
+                string stored = "_" + parameter.Name;
+                text.Append("    [FieldOffset(").Append(parameter.Offset).Append(")] private uint ").Append(stored).Append(";\n")
+                    .Append("    public bool ").Append(field).Append(" { readonly get => ").Append(stored)
+                    .Append(" != 0; set => ").Append(stored).Append(" = value ? 1u : 0u; }\n");
+                continue;
+            }
             text.Append("    [FieldOffset(").Append(parameter.Offset).Append(")] public ").Append(fieldType).Append(' ')
                 .Append(field).Append(";\n");
         }
@@ -215,6 +224,7 @@ public sealed class ShaderImporter : Importer<ShaderImportSettings>
         MaterialParameterKind.Texture => "TextureSlot",
         MaterialParameterKind.Int => "int",
         MaterialParameterKind.Uint => "uint",
+        MaterialParameterKind.Bool => "bool",
         _ when parameter.Rows == 4 => "Matrix4x4",
         _ => parameter.Columns switch { 1 => "float", 2 => "Vector2", 3 => "Vector3", _ => "Vector4" },
     };
@@ -229,6 +239,8 @@ public sealed class ShaderImporter : Importer<ShaderImportSettings>
                 return MemoryMarshal.Read<int>(bytes).ToString(CultureInfo.InvariantCulture);
             case MaterialParameterKind.Uint:
                 return MemoryMarshal.Read<uint>(bytes).ToString(CultureInfo.InvariantCulture) + "u";
+            case MaterialParameterKind.Bool:
+                return "true";
         }
         ReadOnlySpan<float> values = MemoryMarshal.Cast<byte, float>(bytes);
         string list = string.Join(", ", values.ToArray().Select(v => v.ToString("R", CultureInfo.InvariantCulture) + "f"));

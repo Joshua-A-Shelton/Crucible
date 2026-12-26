@@ -43,7 +43,8 @@ struct WorldRibbons
     Vector<Left*> all{tag}; // those, and the ones whose entity is gone
     double clock = 0;
     uint64_t steps = 0;
-    uint32_t version = 0; // of the world, before the last step
+    uint32_t version = 0;   // of the world, before the last step
+    uint64_t teleports = 0; // teleportCount() at the last step
 };
 
 struct Material
@@ -180,6 +181,7 @@ struct Frame
     hitboxes::FrameSpan span;
     double before; // the clock at the last step
     double now;
+    uint64_t teleports; // teleportCount() at the last step
 };
 
 void addTo(Left& left, const Frame& frame)
@@ -224,6 +226,18 @@ void addTo(Left& left, const Frame& frame)
         return frame.before + (frame.now - frame.before) * static_cast<double>(share);
     };
     bool on = false;
+    if (scenes::teleportedSince(frame.world, left.entity, frame.teleports))
+    {
+        // What's laid fades where it is; a new piece starts where it landed.
+        left.trail.end(left.last.time);
+        on = count > 0 && stretches[count - 1].to >= 1;
+        if (on)
+        {
+            left.trail.begin(frame.now, nullptr);
+            left.trail.add(here, ribbon.duration);
+        }
+        count = 0;
+    }
     for (uint32_t i = 0; i < count; ++i)
     {
         const hitboxes::Stretch& stretch = stretches[i];
@@ -261,7 +275,9 @@ void addToAll(ecs::World& world, WorldRibbons& here, const loop::SystemContext& 
     {
         events = hitboxes::frameEvents(world);
     }
-    const Frame frame{world, events.span(), {context.frameStartNs, context.deltaSeconds}, before, here.clock};
+    const Frame frame{world,  events.span(), {context.frameStartNs, context.deltaSeconds},
+                      before, here.clock,    here.teleports};
+    here.teleports = scenes::teleportCount(world);
     for (const Seen& one : state.seen)
     {
         const Ribbon& ribbon = *one.ribbon;

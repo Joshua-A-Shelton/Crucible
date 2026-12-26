@@ -75,11 +75,31 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
   `DrawerContext.Curves` (ADR 0185).
 - `Curve` and `ColorRamp` (`Crucible.Animation`): a number, and a color, that
   change over time (ADR 0185).
+- `Transforms.Teleport`, and C++'s `scenes::teleport`: moves an entity
+  somewhere in the world at once, so ribbons break, effects make nothing on
+  the way, and tramplers and hitboxes press and hit only where they land
+  (ADR 0187).
+- A material's parameter can be a `bool`: a checkbox in the Inspector, `true`
+  or `false` in the file (ADR 0183).
+- `FoliagePbr` has `glare`, how strongly it mirrors a low sun, and both
+  foliage materials `lightBySide` (ADR 0183).
 - The Hierarchy has a search field, over names and components (ADR 0184).
 - A `Wind` component: the direction, speed, and gusts those materials sway
   by (ADR 0183).
 
 ### Changed
+
+- The time that material and sprite shaders read, the wind, and trampled
+  plants follow the game's time while it plays: they stop when it's paused.
+  They went by the clock (ADR 0183).
+- Several `Wind`s in a scene blow as one, blended; only one of them did. Effects
+  feel the same gusts as plants (ADR 0183).
+- A fast `Trampler` presses its whole path, and its `Radius` has no limit; it
+  was cut to 16 m (ADR 0183).
+- The particle materials' `smoothFrames` is a `bool`. Files with 0 or 1 still
+  load; C# code sets `true` or `false`.
+- Renaming or deleting a foliage layer changes the density maps of every
+  scene, and deleting one takes its painting too (ADR 0183).
 
 - Shaders, materials, and models are imported again the first time a
   project is opened: their imported files gained fields (ADRs 0183, 0185).

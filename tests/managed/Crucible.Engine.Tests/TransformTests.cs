@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text;
 using Crucible.Assets;
 using Crucible.Ecs;
+using Crucible.Loop;
 using Crucible.Render;
 using Crucible.Scenes;
 
@@ -35,6 +36,43 @@ public class TransformTests
         world.Get<LocalTransform>(parent).Position = new Vector3(0, 20, 0);
         await Assert.That(world.ComputeWorldTransform(child).Translation).IsEqualTo(new Vector3(2, 20, 0));
         await Assert.That(world.Read<WorldTransform>(child).Matrix.Translation).IsEqualTo(new Vector3(2, 10, 0));
+    }
+
+    [Test]
+    public async Task TeleportsPutEntitiesInTheWorld()
+    {
+        using World world = new();
+        Entity parent = world.CreateEntity(Components.Of<LocalTransform>(), Components.Of<WorldTransform>());
+        world.Set(parent, LocalTransform.Identity with { Position = new Vector3(0, 10, 0), Scale = new Vector3(2) });
+        Entity child = world.CreateEntity(Components.Of<LocalTransform>(), Components.Of<WorldTransform>());
+        world.Set(child, LocalTransform.Identity);
+        world.SetParent(child, parent);
+        Entity flat = world.CreateEntity(Components.Of<Transform2D>(), Components.Of<WorldTransform>());
+        world.Set(flat, new Transform2D { Scale = Vector2.One, Depth = 4, Angle = 1 });
+
+        Transforms.Teleport(world, child, new Vector3(4, 0, 0));
+        await Assert.That(world.Read<LocalTransform>(child).Position).IsEqualTo(new Vector3(2, -5, 0));
+        Quaternion back = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI);
+        Transforms.Teleport(world, child, Vector3.Zero, back);
+        await Assert.That(MathF.Abs(Quaternion.Dot(world.Read<LocalTransform>(child).Rotation, back))).IsGreaterThan(0.9999f);
+        Transforms.Teleport(world, flat, new Vector2(3, 5));
+        await Assert.That(world.Read<Transform2D>(flat)).IsEqualTo(new Transform2D { Position = new(3, 5), Scale = Vector2.One, Depth = 4, Angle = 1 });
+        Transforms.Teleport(world, flat, Vector2.Zero, 0.5f);
+        await Assert.That(world.Read<Transform2D>(flat).Angle).IsEqualTo(0.5f).Within(0.0001f);
+
+        await Assert.That(() => Transforms.Teleport(world, flat, Vector3.Zero)).Throws<InvalidOperationException>();
+        await Assert.That(() => Transforms.Teleport(world, child, Vector2.Zero)).Throws<InvalidOperationException>();
+    }
+
+    [Test]
+    public async Task WorldTimePassesOnlyWhileTheGamePlays()
+    {
+        // The wind and materials' time go by it (ADR 0183): the game's schedule has it, the editor's own hasn't.
+        EngineComponents.Register();
+        ScheduleBuilder game = ScheduleBuilder.CreateDefault(), editor = ScheduleBuilder.CreateDefault();
+        game.IncludeGameplaySystems = true;
+        await Assert.That(game.Build().Systems.Any(system => system.Name == "Render.WorldTime")).IsTrue();
+        await Assert.That(editor.Build().Systems.Any(system => system.Name == "Render.WorldTime")).IsFalse();
     }
 
     [Test]

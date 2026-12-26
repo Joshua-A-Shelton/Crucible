@@ -14,6 +14,7 @@
 #include <crucible/RenderCommands.h>
 #include <crucible/Transform.h>
 #include <crucible/Wind.h>
+#include <crucible/WorldTime.h>
 
 #include <doctest/doctest.h>
 #include <slag/Slag.h>
@@ -42,6 +43,8 @@ struct Moved
     Vector3 lean{};
     float spread = 0;
     float maxOffset = 0;
+    uint32_t dark = 0; // a bool to the shader
+    float brightness = 1;
     assets::AlphaMode alphaMode = assets::AlphaMode::Opaque;
     float outline = 0;
     Vector4 color{0.9f, 0.4f, 0.1f, 1};
@@ -59,6 +62,8 @@ std::vector<uint8_t> movedMaterial(const Moved& moved)
     set("sway", moved.sway);
     set("lean", moved.lean);
     set("spread", moved.spread);
+    set("dark", moved.dark);
+    set("brightness", moved.brightness);
     Vector4 color = moved.color;
     color.w = moved.alphaMode == assets::AlphaMode::Opaque ? 1.0f
               : moved.alphaMode == assets::AlphaMode::Mask ? 0.0f
@@ -262,6 +267,34 @@ TEST_SUITE("gpu")
             CHECK(matches({.sway = 1, .maxOffset = 2}, {0, 0, 2}, true));
             CHECK(matches({.sway = 1, .maxOffset = 2}, {0, 0, 0}, false)); // calm
             CHECK_FALSE(matches({.sway = 1, .maxOffset = 2}, {0, 0, 0}, true));
+            // Gusts, as simulated things feel them: windStrength() is the
+            // shader's windAt(), here with the time held.
+            {
+                useMaterials({}, {.sway = 1, .maxOffset = 4});
+                for (const Vector3 place : {Vector3{-1, 0.6f, 0}, Vector3{0.7f, 0.6f, 1.2f}})
+                {
+                    std::vector<uint8_t> images[2];
+                    float strength = 0;
+                    for (int i = 0; i < 2; ++i)
+                    {
+                        test::Scene scene;
+                        light(scene);
+                        const ecs::ComponentId set[] = {ecs::componentIdOf<render::Wind>};
+                        const ecs::Entity wind = ecs::createEntity(*scene.world, set);
+                        *ecs::get<render::Wind>(*scene.world, wind) = {
+                            .direction = {0, 0, 1}, .speed = 1, .gusts = 1, .gustLength = 3};
+                        render::advanceWorldTime(*scene.world, 0);
+                        const render::BlowingWind blowing = render::blowingWind(*scene.world);
+                        strength = render::windStrength(blowing, place);
+                        scene.quad(i == 0 ? stillModel : movedModel,
+                                   i == 0 ? place + blowing.velocity * strength : place);
+                        images[i] = frame(scene, surface);
+                    }
+                    render::stopDrawing();
+                    CHECK(std::abs(strength - 1) > 0.02f);
+                    CHECK(differing(images[0], images[1], 2) <= static_cast<int>(width * height / 2000));
+                }
+            }
             // Height above the origin: leaning by it turns a cube into a
             // sheared one, whose middle stays put.
             CHECK_FALSE(matches({.lean = {1, 0, 0}, .maxOffset = 1}, {0, 0, 0}, false));
@@ -312,6 +345,32 @@ TEST_SUITE("gpu")
         });
     }
 
+    TEST_CASE("A material reads its bools and what follows them on every backend")
+    {
+        onEveryBackend([](render::SurfaceHandle surface) {
+            std::vector<uint8_t> images[4];
+            const Vector4 color{0.8f, 0.8f, 0.8f, 1};
+            const Moved looks[4] = {{.color = color},
+                                    {.dark = 1, .color = color},
+                                    {.brightness = 0.25f, .color = color}, // as dark
+                                    {.brightness = 0.5f, .color = color}};
+            for (int i = 0; i < 4; ++i)
+            {
+                useMaterials({}, looks[i]);
+                {
+                    test::Scene scene;
+                    light(scene);
+                    scene.quad(movedModel, {0, 0.6f, 0});
+                    images[i] = frame(scene, surface);
+                }
+                render::stopDrawing();
+            }
+            CHECK(differing(images[0], images[1], 16) > 300);
+            CHECK(differing(images[1], images[2], 1) == 0);
+            CHECK(differing(images[1], images[3], 8) > 300);
+        });
+    }
+
     TEST_CASE("A lamp's shadow of a swaying mesh stays at rest")
     {
         onEveryBackend([](render::SurfaceHandle surface) {
@@ -349,6 +408,44 @@ TEST_SUITE("gpu")
             CHECK(beside.r > under.r + 40);
             render::stopDrawing();
         });
+    }
+
+    TEST_CASE("Several winds blow as one and a world's time can be held")
+    {
+        render::registerLights();
+        ecs::World* world = ecs::createWorld();
+        const ecs::ComponentId set[] = {ecs::componentIdOf<render::Wind>};
+        auto add = [&](const render::Wind& wind) {
+            const ecs::Entity entity = ecs::createEntity(*world, set);
+            *ecs::get<render::Wind>(*world, entity) = wind;
+            return entity;
+        };
+        CHECK(render::blowingWind(*world).velocity.x == 0);
+        // Together, at any length of direction: across each other, between.
+        add({.direction = {2, 0, 0}, .speed = 3, .gusts = 1, .gustLength = 10});
+        const ecs::Entity other = add({.direction = {0, 0, 1}, .speed = 1, .gusts = 0, .gustLength = 2});
+        render::BlowingWind wind = render::blowingWind(*world);
+        CHECK(wind.velocity.x == doctest::Approx(3));
+        CHECK(wind.velocity.z == doctest::Approx(1));
+        CHECK(wind.gusts == doctest::Approx(0.75)); // 3 parts to 1
+        CHECK(wind.gustLength == doctest::Approx(8));
+        // Against each other they cancel, a second later.
+        *ecs::get<render::Wind>(*world, other) = {.direction = {-1, 0, 0}, .speed = 3, .gusts = 1, .gustLength = 10};
+        render::advanceWorldTime(*world, 0);
+        const double then = render::worldTime(*world);
+        CHECK(render::worldTime(*world) == then); // held
+        for (int i = 0; i < 180; ++i)
+        {
+            render::advanceWorldTime(*world, 1.0 / 60);
+            wind = render::blowingWind(*world);
+        }
+        CHECK(render::worldTime(*world) == doctest::Approx(then + 3));
+        CHECK(std::abs(wind.velocity.x) < 0.01f);
+        // Held, the gusts are too.
+        CHECK(render::blowingWind(*world).travel.y == wind.travel.y);
+        render::releaseWorldTime(*world);
+        CHECK(render::worldTime(*world) >= then + 2.99); // on from there
+        ecs::destroyWorld(world);
     }
 
     TEST_CASE("The wind's gusts travel with it and don't jump when it changes")

@@ -11,8 +11,9 @@ namespace crucible::foliage {
 namespace {
 
 constexpr float patchSize = trampledCellSize * trampledPatchCells;
-// Reaching further than this would press down a tile at a time.
-constexpr float largestRadius = 16;
+// Further than this from what presses them, only plants the materials could
+// read about are, so a huge one costs no more than what's seen of it.
+constexpr float reachAnywhere = 16;
 // Heights are kept in 16 bits this far above and below the camera.
 constexpr float heightRange = 64;
 // Plants turn most of the way round in this many seconds: quick enough to
@@ -32,6 +33,14 @@ int32_t patchOf(int32_t cell)
 int32_t floorInt(float value)
 {
     return static_cast<int32_t>(std::floor(value));
+}
+
+// `reach` may be endless; what it's cut to is far past any furthest place.
+CellBox boxAround(Vector3 middle, float reach)
+{
+    const float cut = std::min(reach, 3.0e7f);
+    return {floorInt((middle.x - cut) / trampledCellSize), floorInt((middle.z - cut) / trampledCellSize),
+            floorInt((middle.x + cut) / trampledCellSize), floorInt((middle.z + cut) / trampledCellSize)};
 }
 
 // Turns the way a cell's plants lie toward (x, z), 1 long, by `amount` of
@@ -97,27 +106,65 @@ void Trampling::step(float seconds)
     }
 }
 
-void Trampling::press(Vector3 center, float radius, float recovery)
+void Trampling::press(Vector3 center, float radius, float recovery, Vector3 camera)
+{
+    press(center, center, radius, recovery, camera);
+}
+
+void Trampling::press(Vector3 from, Vector3 to, float radius, float recovery, Vector3 camera)
+{
+    if (!(radius > 0))
+    {
+        return;
+    }
+    // Close enough together that what's flat between them is one path.
+    const Vector3 way = to - from;
+    const float apart = std::max(radius, trampledCellSize * 0.75f) * 0.5f;
+    const float steps = std::ceil(length(way) / apart);
+    const int count = steps >= 1 && steps < 1.0e5f ? static_cast<int>(steps) : 1;
+    const float turning = 1 - std::exp(-stepped / static_cast<float>(count) / turningTime);
+    for (int i = 1; i <= count; ++i)
+    {
+        press(i == count ? to : from + way * (static_cast<float>(i) / static_cast<float>(count)), radius, recovery,
+              camera, turning);
+    }
+}
+
+void Trampling::press(Vector3 center, float radius, float recovery, Vector3 camera, float turning)
 {
     // Cells are whole numbers, so nothing out where those run out.
     constexpr float furthest = 1.0e7f;
-    if (!(radius > 0) || !(std::fabs(center.x) < furthest) || !(std::fabs(center.z) < furthest) ||
-        !std::isfinite(center.y))
+    if (!(std::fabs(center.x) < furthest) || !(std::fabs(center.z) < furthest) || !std::isfinite(center.y))
     {
         return;
     }
     // However small, it presses the cell it's in.
-    const float reach = std::clamp(radius, trampledCellSize * 0.75f, largestRadius);
+    const float reach = std::max(radius, trampledCellSize * 0.75f);
     const float rate = 1.0f / std::max(recovery, 1.0e-3f);
-    const float turning = 1 - std::exp(-stepped / turningTime);
-    const int32_t lowX = floorInt((center.x - reach) / trampledCellSize);
-    const int32_t highX = floorInt((center.x + reach) / trampledCellSize);
-    const int32_t lowZ = floorInt((center.z - reach) / trampledCellSize);
-    const int32_t highZ = floorInt((center.z + reach) / trampledCellSize);
-    for (int32_t z = lowZ; z <= highZ; ++z)
+    const CellBox close = boxAround(center, std::min(reach, reachAnywhere));
+    pressIn(close, {}, center, radius, reach, rate, turning);
+    if (reach > reachAnywhere && std::fabs(camera.x) < furthest && std::fabs(camera.z) < furthest)
     {
-        for (int32_t x = lowX; x <= highX; ++x)
+        const CellBox seen = boxAround(camera, (trampledWindow / 2 + 1) * patchSize), all = boxAround(center, reach);
+        pressIn({std::max(seen.lowX, all.lowX), std::max(seen.lowZ, all.lowZ), std::min(seen.highX, all.highX),
+                 std::min(seen.highZ, all.highZ)},
+                close, center, radius, reach, rate, turning);
+    }
+}
+
+// The cells of `box` that aren't in `done`.
+void Trampling::pressIn(const CellBox& box, const CellBox& done, Vector3 center, float radius, float reach, float rate,
+                        float turning)
+{
+    for (int32_t z = box.lowZ; z <= box.highZ; ++z)
+    {
+        for (int32_t x = box.lowX; x <= box.highX; ++x)
         {
+            if (x >= done.lowX && x <= done.highX && z >= done.lowZ && z <= done.highZ)
+            {
+                x = done.highX;
+                continue;
+            }
             const float awayX = (static_cast<float>(x) + 0.5f) * trampledCellSize - center.x;
             const float awayZ = (static_cast<float>(z) + 0.5f) * trampledCellSize - center.z;
             const float distance = std::sqrt(awayX * awayX + awayZ * awayZ);

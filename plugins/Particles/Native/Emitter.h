@@ -9,6 +9,7 @@
 #include <crucible/Math.h>
 #include <crucible/ParticleBatches.h>
 #include <crucible/Vector.h>
+#include <crucible/Wind.h>
 
 #include <cstdint>
 #include <span>
@@ -38,16 +39,6 @@ struct EffectData
     }
 };
 
-// The scene's Wind, as particles feel it. Gusts roll along with it.
-struct ParticleWind
-{
-    Vector3 velocity{};  // steady, in meters per second
-    Vector3 direction{}; // 1 long, or 0
-    float gusts = 0;
-    float gustLength = 1;
-    float travel = 0; // how far the gusts have rolled, in gust lengths
-};
-
 struct Particle
 {
     Vector3 position; // in the world, or the effect's space (EmitterSpace)
@@ -74,7 +65,7 @@ struct EmitterStep
     float seconds;
     uint64_t seed; // the effect's and the emitter's
     bool emitting; // until it's stopped
-    ParticleWind wind;
+    render::BlowingWind wind;
     Vector3 forward; // the last view's, to sort for
 };
 

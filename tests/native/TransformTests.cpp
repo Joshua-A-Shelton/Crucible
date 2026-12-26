@@ -303,6 +303,67 @@ TEST_CASE("computeWorldTransform is fresh without storing anything")
     CHECK(near(scenes::computeWorldTransform(*world, createEntity(*world)), Matrix4x4::identity()));
 }
 
+TEST_CASE("A teleport puts an entity somewhere in the world and marks what is under it")
+{
+    using namespace scenes;
+    registerTransforms();
+    ecs::World* world = ecs::createWorld();
+    const ecs::ComponentId solid[] = {ecs::componentIdOf<LocalTransform>, ecs::componentIdOf<WorldTransform>};
+    const ecs::ComponentId flat[] = {ecs::componentIdOf<Transform2D>, ecs::componentIdOf<WorldTransform>};
+    const ecs::Entity parent = ecs::createEntity(*world, solid), child = ecs::createEntity(*world, solid),
+                      under = ecs::createEntity(*world, solid), other = ecs::createEntity(*world, solid),
+                      flatParent = ecs::createEntity(*world, flat), flatChild = ecs::createEntity(*world, flat);
+    const Quaternion quarter = Quaternion::fromAxisAngle({0, 1, 0}, 1.5707963f);
+    *ecs::get<LocalTransform>(*world, parent) = {{10, 0, 0}, quarter, {2, 2, 2}};
+    *ecs::get<LocalTransform>(*world, child) = {{1, 2, 3}, Quaternion::identity(), {3, 1, 1}};
+    *ecs::get<LocalTransform>(*world, under) = {{0, 1, 0}, Quaternion::identity(), {1, 1, 1}};
+    *ecs::get<LocalTransform>(*world, other) = {{0, 0, 0}, Quaternion::identity(), {1, 1, 1}};
+    *ecs::get<Transform2D>(*world, flatParent) = {{5, 5}, 1, {2, 2}, 3};
+    *ecs::get<Transform2D>(*world, flatChild) = {{1, 0}, 0.25f, {1, 4}, 0.5f};
+    ecs::setParent(*world, child, parent);
+    ecs::setParent(*world, under, child);
+    ecs::setParent(*world, flatChild, flatParent);
+    auto at = [&](ecs::Entity entity) {
+        const Vector4 row = computeWorldTransform(*world, entity).rows[3];
+        return Vector3{row.x, row.y, row.z};
+    };
+    auto near = [](Vector3 a, Vector3 b) {
+        return length(a - b) < 1.0e-3f;
+    };
+
+    const uint64_t before = teleportCount(*world);
+    CHECK_FALSE(teleportedSince(*world, child, before));
+    REQUIRE(teleport(*world, child, Vector3{-4, 7, 8}));
+    CHECK(near(at(child), {-4, 7, 8}));
+    CHECK(ecs::read<LocalTransform>(*world, child)->rotation == Quaternion::identity());
+    CHECK(ecs::read<LocalTransform>(*world, child)->scale == Vector3{3, 1, 1});
+    CHECK(teleportedSince(*world, child, before));
+    CHECK(teleportedSince(*world, under, before));
+    CHECK_FALSE(teleportedSince(*world, parent, before));
+    CHECK_FALSE(teleportedSince(*world, other, before));
+    const uint64_t after = teleportCount(*world);
+    CHECK_FALSE(teleportedSince(*world, child, after));
+
+    // Facing the world's way, whatever way the parent is.
+    REQUIRE(teleport(*world, child, Vector3{1, 1, 1}, Quaternion::identity()));
+    const Matrix4x4 placed = computeWorldTransform(*world, child);
+    CHECK(near({placed.rows[0].x, placed.rows[0].y, placed.rows[0].z}, {6, 0, 0}));
+    CHECK(teleportedSince(*world, child, after));
+
+    REQUIRE(teleport(*world, flatChild, Vector2{-1, 2}));
+    CHECK(near(at(flatChild), {-1, 2, 3.5f}));
+    CHECK(ecs::read<Transform2D>(*world, flatChild)->angle == 0.25f);
+    REQUIRE(teleport(*world, flatChild, Vector2{0, 0}, 0.5f));
+    CHECK(ecs::read<Transform2D>(*world, flatChild)->angle == doctest::Approx(-0.5));
+    CHECK(ecs::read<Transform2D>(*world, flatChild)->depth == doctest::Approx(0.5));
+
+    CHECK_FALSE(teleport(*world, other, Vector2{0, 0}));
+    CHECK_FALSE(teleport(*world, flatChild, Vector3{0, 0, 0}));
+    ecs::destroyEntity(*world, other);
+    CHECK_FALSE(teleport(*world, other, Vector3{0, 0, 0}));
+    ecs::destroyWorld(world);
+}
+
 TEST_CASE("The renderer views from the camera with the highest priority")
 {
     scenes::registerTransforms();

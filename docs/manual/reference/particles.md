@@ -228,7 +228,7 @@ with. For a color or texture of your own, make a material with
 | `additive` | 1 | ParticleUnlit only: 1 adds its light to what's behind it, as fire does; 0 covers it |
 | `rounding` | 0.6 | ParticleToon only: 0 is shaded flat, 1 as a ball |
 | `translucency` | 0.4 | ParticleToon only: how much light glows through from behind |
-| `smoothFrames` | 0 | 1 blends a flipbook from frame to frame |
+| `smoothFrames` | off | Blends a flipbook from frame to frame |
 | `dissolve` | 0 | How a particle goes as its opacity falls: 0 turns see-through, 1 is eaten away |
 | `softDistance` | 0.25, toon 0.5 | Meters over which it fades where it meets something solid |
 | `nearDistance` | 0.5 | Meters from the camera within which it fades out |
@@ -436,7 +436,9 @@ The Inspector warns about a ribbon with a `Window` but no `Animator`, and about
 one without a `Material`, which can't show.
 
 **Moving an entity somewhere else at once** would draw a streak across the
-whole way. Clear the trail when you do:
+whole way. Move it with `Transforms.Teleport` (*Scenes and transforms*) and it
+doesn't: what's laid stays where it is and fades, and a new piece begins where
+the entity lands. To have no trail left behind at all, clear it:
 
 ```csharp
 Ribbons.Clear(world, player);

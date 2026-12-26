@@ -41,6 +41,7 @@ struct Kept
     bool open = false;                           // its window, at the end of the last run
     bool active = false;                         // the hitbox, likewise
     uint64_t run = 0;                            // the last run that saw it
+    uint64_t teleports = 0;                      // scenes::teleportCount() then
     Vector<uint64_t> struck{MemoryTag::Physics}; // its activation's targets
 };
 
@@ -81,6 +82,9 @@ struct Stretch
 CRUCIBLE_EXPORT uint64_t beginRun(const ecs::World& world, HitboxSet set);
 // What a hitbox kept (new: nothing yet), marked seen by the run.
 CRUCIBLE_EXPORT Kept& keptFor(const ecs::World& world, HitboxSet set, ecs::Entity hitbox, uint64_t run);
+// Forgets where it was if it has teleported since the last sweep (ADR 0187),
+// so it hits only where it landed.
+CRUCIBLE_EXPORT void forgetTeleported(const ecs::World& world, ecs::Entity hitbox, Kept& kept);
 // Forgets the set's hitboxes the run didn't see.
 CRUCIBLE_EXPORT void endRun(const ecs::World& world, HitboxSet set, uint64_t run);
 

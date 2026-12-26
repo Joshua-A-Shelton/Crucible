@@ -334,6 +334,21 @@ TEST_CASE("A ribbon follows its entity and fades without it")
     CHECK(game.points(missile).front().position.x > 100);
     CHECK(pathLength(game.points(missile)) == doctest::Approx(1).epsilon(0.02));
 
+    // Teleported, what's laid stays to fade and a new piece begins where it
+    // landed; so does the trail of what's under it.
+    game.step(0.6);
+    run(11);
+    REQUIRE(game.strips(missile) == 1);
+    const float left = game.points(missile).front().position.x;
+    x += 3;
+    REQUIRE(scenes::teleport(*game.world, missile, Vector3{x, 0, 0}));
+    game.step(0.01);
+    run(10);
+    REQUIRE(game.strips(missile) == 2);
+    CHECK(game.points(missile).front().position.x == doctest::Approx(left));
+    CHECK(game.points(missile, 1).back().position.x >= left + 2.9f);
+    CHECK(pathLength(game.points(missile, 1)) == doctest::Approx(1).epsilon(0.02));
+
     // The entity gone, what it left is drawn until it has faded.
     ecs::destroyEntity(*game.world, missile);
     game.step(0.1);

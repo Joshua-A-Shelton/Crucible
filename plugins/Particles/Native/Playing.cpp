@@ -16,6 +16,7 @@
 #include <crucible/Profiler.h>
 #include <crucible/Transform.h>
 #include <crucible/Wind.h>
+#include <crucible/WorldTime.h>
 
 #include <algorithm>
 #include <bit>
@@ -87,10 +88,10 @@ struct WorldEffects
 {
     const ecs::World* world;
     HashMap<uint64_t, EntityEffect> entities{memoryTag};
-    double windTravel = 0; // the gusts', in gust lengths
     uint64_t steps = 0;
-    Vector3 forward{};   // the last view's
-    bool edited = false; // stepEditedEffects()'s
+    Vector3 forward{};      // the last view's
+    bool edited = false;    // stepEditedEffects()'s
+    uint64_t teleports = 0; // teleportCount() at the last step
 };
 
 struct EmitterJob
@@ -478,50 +479,6 @@ void stepEditedEntities(ecs::World& world, WorldEffects& here, std::span<const e
     forgetUnseen(here, true);
 }
 
-ParticleWind windOf(ecs::World& world, WorldEffects& here, float seconds)
-{
-    struct Best
-    {
-        uint32_t entity = UINT32_MAX;
-        render::Wind wind{};
-    } best;
-    if (ecs::componentIdOf<render::Wind> != ecs::invalidComponent)
-    {
-        const ecs::ComponentId required[] = {ecs::componentIdOf<render::Wind>};
-        ecs::Query* query = ecs::createQuery(world, {.required = required});
-        ecs::forEachChunk(
-            *query,
-            [](const ecs::ChunkView& view, void* data) {
-                auto& lowest = *static_cast<Best*>(data);
-                const std::span<const render::Wind> winds = ecs::readColumn<render::Wind>(view);
-                const ecs::Entity* entities = ecs::entitiesOf(view);
-                for (size_t i = 0; i < winds.size(); ++i)
-                {
-                    if (ecs::indexOf(entities[i]) < lowest.entity)
-                    {
-                        lowest = {ecs::indexOf(entities[i]), winds[i]};
-                    }
-                }
-            },
-            &best);
-        ecs::destroyQuery(query);
-    }
-    const float reach = length(best.wind.direction);
-    if (best.entity == UINT32_MAX || !(reach > 0))
-    {
-        return {};
-    }
-    ParticleWind wind;
-    wind.direction = best.wind.direction / reach;
-    wind.velocity = wind.direction * best.wind.speed;
-    wind.gusts = std::clamp(best.wind.gusts, 0.0f, 1.0f);
-    wind.gustLength = std::max(best.wind.gustLength, 0.01f);
-    here.windTravel = std::fmod(here.windTravel + static_cast<double>(best.wind.speed * seconds / wind.gustLength),
-                                1000.0); // where both of its waves repeat
-    wind.travel = static_cast<float>(here.windTravel);
-    return wind;
-}
-
 void addWork(Playing& playing, const Effect& effect, const EmitterStep& common)
 {
     playing.emitters.resize(effect.data.emitters.size());
@@ -553,7 +510,7 @@ void stepPlaying(ecs::World& world, WorldEffects& here, float seconds)
 {
     EmitterStep common{};
     common.seconds = seconds;
-    common.wind = windOf(world, here, seconds);
+    common.wind = render::blowingWind(world);
     common.forward = here.forward;
     state.work.clear();
     for (Playing* playing : state.playing)
@@ -587,6 +544,10 @@ void stepPlaying(ecs::World& world, WorldEffects& here, float seconds)
         if (playing->entity.value != 0 && ecs::isAlive(world, playing->entity))
         {
             playing->to = scenes::computeWorldTransform(world, playing->entity);
+            if (scenes::teleportedSince(world, playing->entity, here.teleports))
+            {
+                playing->from = playing->to; // nothing made on the way
+            }
         }
         if (!playing->placed)
         {
@@ -595,6 +556,8 @@ void stepPlaying(ecs::World& world, WorldEffects& here, float seconds)
         }
         addWork(*playing, effect, common);
     }
+
+    here.teleports = scenes::teleportCount(world);
 
     // Large emitters split further, so the first job may as well be the
     // largest.
@@ -915,11 +878,16 @@ ParticleStats particleStats()
     return stats;
 }
 
-void stepEditedEffects(ecs::World& world, std::span<const ecs::Entity> playing, bool all, float seconds)
+void stepEditedEffects(ecs::World& world, std::span<const ecs::Entity> playing, bool all, float seconds,
+                       bool wholeWorld)
 {
     if (state.game == &world)
     {
         return;
+    }
+    if (wholeWorld)
+    {
+        render::advanceWorldTime(world, static_cast<double>(seconds));
     }
     finishStep();
     WorldEffects& here = worldOf(world);

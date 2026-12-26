@@ -204,10 +204,15 @@ chapter 11, "Materials that move their vertices").
 **Why it's on an entity.** A scene is only entities and their components,
 so anything saved with one is a component on some entity, `Sky` and
 `PostProcess` included. Where that entity stands doesn't matter, and `Wind`
-can sit on one that's there for something else, like the sun. No system
-runs it: each frame the renderer finds it, works out where the gusts have
-got to, and gives the result to every shader. Physics and game code don't
+can sit on one that's there for something else, like the sun. Each frame
+the engine finds it, works out where the gusts have got to, and gives the
+result to every shader, and to the Particles plugin's effects, so smoke
+bends in the same gust the grass under it does. Physics and game code don't
 feel it; a game that wants wind to push things reads the component.
+
+**It follows the game's time:** while the game is paused the gusts stop
+where they are, and what sways holds still. In the editor's Viewport, when
+the game isn't playing, it goes by the clock.
 
 `Direction` is where it blows **toward**, in world space. Its length
 doesn't matter, and zero is calm. Rotating the entity does nothing.
@@ -222,8 +227,11 @@ you set over about a second, so nothing jumps. A `Wind` that appears, as
 when a scene opens, blows at full strength at once, and one that's removed
 stops at once: to calm it smoothly, set `Speed` to 0.
 
-One per world: with several, the one with the lowest entity index is
-used. Without one, it's calm.
+**Several blow as one,** the same everywhere. They push together: a wind
+of 3 m/s to the east and one of 3 to the north make one of about 4 to the
+northeast, and two against each other cancel. Their `Gusts` and `GustLength`
+are averaged, a stronger wind's counting for more. That lets a storm's wind
+come up beside the scene's own and go again. Without any, it's calm.
 
 <!-- reference: Crucible.Render.Wind -->
 **`Crucible.Render.Wind`** · Rendering · from `Crucible.Engine`

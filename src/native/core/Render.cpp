@@ -7,6 +7,7 @@
 #include <crucible/Profiler.h>
 #include <crucible/Render.h>
 #include <crucible/Version.h>
+#include <crucible/WorldTime.h>
 
 #include <slag/Slag.h>
 #include <slag/rendergraph/RenderGraph.h>
@@ -99,7 +100,7 @@ struct Surface
 struct Renderer
 {
     PresentPreference presentPreference = PresentPreference::Default;
-    std::chrono::steady_clock::time_point started; // ViewConstants' time counts from here
+    std::chrono::steady_clock::time_point started; // a window without a world counts its time from here
     slag::Instance* instance = nullptr;
     slag::GraphicsDevice* device = nullptr;
     GraphicsFallback fallback = GraphicsFallback::None;
@@ -383,7 +384,10 @@ Result<void> renderWithGraph(Surface& surface, slag::Texture* texture, slag::Att
     // The graph's frame slot (Slag's PassContext::frameSlot) is free again.
     const auto frameSlot = static_cast<uint32_t>(surface.graphFrames++ % framesInFlight);
     slag::Buffer* viewBuffer = surface.viewBuffers[frameSlot];
-    const float time = std::chrono::duration<float>(std::chrono::steady_clock::now() - renderer.started).count();
+    // Its world's (ADR 0183); a window with none goes by the clock.
+    const auto time = static_cast<float>(
+        world != nullptr ? worldTime(*world)
+                         : std::chrono::duration<double>(std::chrono::steady_clock::now() - renderer.started).count());
     ViewConstants constants =
         viewConstants(world, surface.width, surface.height, time, surface.hasCamera ? &surface.camera : nullptr);
     ShadowRequests& requests = shadowRequests(*surface.shadows);

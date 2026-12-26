@@ -40,6 +40,12 @@ struct TrampledArea
     float minX, minZ, maxX, maxZ;
 };
 
+// Cells from low to high, both included; none as it starts.
+struct CellBox
+{
+    int32_t lowX = 0, lowZ = 0, highX = -1, highZ = -1;
+};
+
 class Trampling
 {
 public:
@@ -53,7 +59,10 @@ public:
     // Presses plants down within `radius` of `center`, to stand again
     // `recovery` seconds after it has gone. While it's there they turn to lie
     // away from it, as far as the last step() gives them time to.
-    void press(Vector3 center, float radius, float recovery);
+    // Far from its middle, only plants near the camera are pressed.
+    void press(Vector3 center, float radius, float recovery, Vector3 camera);
+    // The same all the way from where it was at the last step().
+    void press(Vector3 from, Vector3 to, float radius, float recovery, Vector3 camera);
     // What's pressed at a point: its cell, null for untouched ground.
     const TrampledCell* at(float x, float z) const;
     bool empty() const
@@ -65,6 +74,10 @@ public:
     void write(Vector3 camera, Vector<uint32_t>& words, Vector<TrampledArea>& areas) const;
 
 private:
+    void press(Vector3 center, float radius, float recovery, Vector3 camera, float turning);
+    void pressIn(const CellBox& box, const CellBox& done, Vector3 center, float radius, float reach, float rate,
+                 float turning);
+
     HashMap<uint64_t, TrampledPatch*> patches;
     float stepped = 0; // the last step's seconds
     MemoryTag memoryTag;

@@ -46,6 +46,8 @@ public struct Moved : IMaterial, IVertexMaterial
     public float sway = 0;
     public float3 lean = float3(0, 0, 0);
     public float spread = 0;
+    public bool dark = false;
+    public float brightness = 1;
     public typealias Shading = ShadowedShading;
 
     public float3 offset(VertexInput input)
@@ -57,7 +59,7 @@ public struct Moved : IMaterial, IVertexMaterial
     public SurfaceData surface(SurfaceInput input)
     {
         SurfaceData s = SurfaceData.defaults(input);
-        s.albedo = color.rgb;
+        s.albedo = dark ? color.rgb * 0.25 : color.rgb * brightness;
         // Faces turned up have its alpha: a masked one's are cut away.
         s.alpha = abs(input.normal.y) > 0.5 ? color.a : 1.0;
         return s;

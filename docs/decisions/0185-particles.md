@@ -552,8 +552,8 @@ one is copied only once its chunk has been written to, not each frame.
 
 ## Settled afterwards (2026-12-25)
 
-The owner went through what was built without asking. Changed, and **not built
-yet**: particles feel the same gusts as plants, worked out as the shaders'
-`windAt` does (its cost to be measured), and `smoothFrames` becomes a `bool`
+The owner went through what was built without asking. Changed, and built the
+same day: particles feel the same gusts as plants, worked out as the shaders'
+`windAt` does (its cost is in ADR 0183), and `smoothFrames` becomes a `bool`
 (ADR 0183). Kept: effects start over when code is reloaded during Play; the tab's
 labels, tooltips, and messages; the public names in `docs/naming.md`.

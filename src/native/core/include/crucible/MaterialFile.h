@@ -83,6 +83,7 @@ enum class CRUCIBLE_EXPOSE MaterialParameterKind : uint32_t
     Int,
     Uint,
     Texture, // a TextureSlot: the texture's resource-heap slot
+    Bool,    // 4 bytes, 0 or 1
 };
 
 // What a material type draws (ADR 0171): meshes (IMaterial) or sprites

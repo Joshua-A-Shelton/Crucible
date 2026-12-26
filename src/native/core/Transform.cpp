@@ -1,8 +1,15 @@
 #include <crucible/Transform.h>
 
 #include <crucible/Ecs.h>
+#include <crucible/HashMap.h>
+#include <crucible/Memory.h>
 #include <crucible/Systems.h>
+#include <crucible/TransformParts.h>
+#include <crucible/Vector.h>
 
+#include <algorithm>
+#include <cmath>
+#include <mutex>
 #include <span>
 
 namespace crucible::scenes {
@@ -201,6 +208,201 @@ Matrix4x4 computeWorldTransform(const ecs::World& world, ecs::Entity entity)
         matrix = matrix * local;
     }
     return matrix;
+}
+
+// ---------------------------------------------------------------------------
+// Teleports (ADR 0187)
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// A world's: which teleport was each entity's last, counted from 1. Kept
+// rather than cleared each frame, so nothing misses one, however seldom it
+// looks.
+struct WorldTeleports
+{
+    const ecs::World* world;
+    uint64_t count = 0;
+    HashMap<uint64_t, uint64_t> last{MemoryTag::Ecs};
+    size_t tidyAt = 256;
+};
+
+struct Teleports
+{
+    std::mutex mutex;
+    Vector<WorldTeleports*> worlds{MemoryTag::Ecs};
+};
+
+Teleports& teleports()
+{
+    static Teleports all;
+    return all;
+}
+
+WorldTeleports* teleportsOf(const Teleports& all, const ecs::World& world)
+{
+    for (WorldTeleports* one : all.worlds)
+    {
+        if (one->world == &world)
+        {
+            return one;
+        }
+    }
+    return nullptr;
+}
+
+void forgetTeleports(const ecs::World& world)
+{
+    Teleports& all = teleports();
+    std::lock_guard lock(all.mutex);
+    for (size_t i = 0; i < all.worlds.size(); ++i)
+    {
+        if (all.worlds[i]->world == &world)
+        {
+            destroy(MemoryTag::Ecs, all.worlds[i]);
+            all.worlds.removeSwap(i);
+            break;
+        }
+    }
+    if (all.worlds.empty())
+    {
+        all.worlds = Vector<WorldTeleports*>(MemoryTag::Ecs); // its memory too
+    }
+}
+
+void markSubtree(const ecs::World& world, ecs::Entity entity, WorldTeleports& here)
+{
+    here.last.insertOrAssign(entity.value, here.count);
+    for (const ecs::Entity child : ecs::childrenOf(world, entity))
+    {
+        markSubtree(world, child, here);
+    }
+}
+
+void markTeleported(const ecs::World& world, ecs::Entity entity)
+{
+    ecs::addWorldReleased(forgetTeleports);
+    Teleports& all = teleports();
+    std::lock_guard lock(all.mutex);
+    WorldTeleports* here = teleportsOf(all, world);
+    if (here == nullptr)
+    {
+        here = create<WorldTeleports>(MemoryTag::Ecs);
+        here->world = &world;
+        all.worlds.pushBack(here);
+    }
+    ++here->count;
+    markSubtree(world, entity, *here);
+    if (here->last.size() >= here->tidyAt)
+    {
+        HashMap<uint64_t, uint64_t> living(MemoryTag::Ecs);
+        for (const auto& entry : here->last)
+        {
+            if (ecs::isAlive(world, ecs::Entity{entry.key}))
+            {
+                living.insertOrAssign(entry.key, entry.value);
+            }
+        }
+        here->last = std::move(living);
+        here->tidyAt = std::max<size_t>(here->last.size() * 2, 256);
+    }
+}
+
+// The world matrix of the parent its transform is relative to.
+Matrix4x4 parentMatrix(const ecs::World& world, ecs::Entity entity)
+{
+    return transformedParent(world, entity) != nullptr ? computeWorldTransform(world, ecs::parentOf(world, entity))
+                                                       : Matrix4x4::identity();
+}
+
+} // namespace
+
+bool teleportLocal(ecs::World& world, ecs::Entity entity, Vector3 position, Quaternion rotation, bool turns)
+{
+    if (!ecs::isAlive(world, entity) || !ecs::hasComponent(world, entity, ecs::componentIdOf<LocalTransform>))
+    {
+        return false;
+    }
+    const Matrix4x4 parent = parentMatrix(world, entity);
+    Matrix4x4 inverse;
+    if (!invert(parent, inverse))
+    {
+        inverse = Matrix4x4::identity(); // flattened: nowhere in it is anywhere else in the world
+    }
+    LocalTransform& local = *ecs::get<LocalTransform>(world, entity);
+    local.position = transformPoint(position, inverse);
+    if (turns)
+    {
+        local.rotation = decompose(Matrix4x4::rotation(rotation) * inverse).rotation;
+    }
+    markTeleported(world, entity);
+    return true;
+}
+
+bool teleport2D(ecs::World& world, ecs::Entity entity, Vector2 position, float angle, bool turns)
+{
+    if (!ecs::isAlive(world, entity) || !ecs::hasComponent(world, entity, ecs::componentIdOf<Transform2D>))
+    {
+        return false;
+    }
+    const Matrix4x4 parent = parentMatrix(world, entity);
+    Matrix4x4 inverse;
+    if (!invert(parent, inverse))
+    {
+        inverse = Matrix4x4::identity();
+    }
+    Transform2D& local = *ecs::get<Transform2D>(world, entity);
+    const Vector3 now = transformPoint({local.position.x, local.position.y, local.depth}, parent);
+    const Vector3 there = transformPoint({position.x, position.y, now.z}, inverse);
+    local.position = {there.x, there.y};
+    if (turns)
+    {
+        const Vector3 along = transformDirection({std::cos(angle), std::sin(angle), 0}, inverse);
+        local.angle = std::atan2(along.y, along.x);
+    }
+    markTeleported(world, entity);
+    return true;
+}
+
+Result<void> teleport(ecs::World& world, ecs::Entity entity, Vector3 position)
+{
+    return teleportLocal(world, entity, position, {}, false) ? Result<void>{} : Status::NotFound;
+}
+
+Result<void> teleport(ecs::World& world, ecs::Entity entity, Vector3 position, Quaternion rotation)
+{
+    return teleportLocal(world, entity, position, rotation, true) ? Result<void>{} : Status::NotFound;
+}
+
+Result<void> teleport(ecs::World& world, ecs::Entity entity, Vector2 position)
+{
+    return teleport2D(world, entity, position, 0, false) ? Result<void>{} : Status::NotFound;
+}
+
+Result<void> teleport(ecs::World& world, ecs::Entity entity, Vector2 position, float angle)
+{
+    return teleport2D(world, entity, position, angle, true) ? Result<void>{} : Status::NotFound;
+}
+
+uint64_t teleportCount(const ecs::World& world)
+{
+    Teleports& all = teleports();
+    std::lock_guard lock(all.mutex);
+    const WorldTeleports* here = teleportsOf(all, world);
+    return here != nullptr ? here->count : 0;
+}
+
+bool teleportedSince(const ecs::World& world, ecs::Entity entity, uint64_t count)
+{
+    Teleports& all = teleports();
+    std::lock_guard lock(all.mutex);
+    const WorldTeleports* here = teleportsOf(all, world);
+    if (here == nullptr || here->count <= count)
+    {
+        return false;
+    }
+    const uint64_t* last = here->last.find(entity.value);
+    return last != nullptr && *last > count;
 }
 
 void registerTransforms()

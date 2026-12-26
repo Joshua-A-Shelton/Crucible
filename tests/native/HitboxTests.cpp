@@ -172,6 +172,26 @@ TEST_CASE("A hitbox swept through a box hits it once and when it touched")
     REQUIRE(hitsOf(scene).size() == 1);
 }
 
+TEST_CASE("A teleported hitbox hits where it lands and nothing on the way")
+{
+    Scene scene;
+    scene.add(box({1, 1, 1}), {0, 0, 0});
+    const ecs::Entity there = scene.add(box({1, 1, 1}), {5, 0, 0});
+    scene.step();
+    const ecs::Entity fist = hitboxAt(scene, ball(0.1f), {-2, 0, 0});
+    Clock clock;
+    sweepHitboxes(*scene.world, 0.1f, clock.now);
+    REQUIRE(scenes::teleport(*scene.world, fist, Vector3{5, 0, 0}));
+    sweepHitboxes(*scene.world, 0.1f, clock.next(0.1));
+    const std::vector<HitboxHit> hits = hitsOf(scene);
+    REQUIRE(hits.size() == 1);
+    CHECK(hits[0].target.value == there.value);
+    // From there on it's swept again.
+    place(scene, fist, {-2, 0, 0});
+    sweepHitboxes(*scene.world, 0.1f, clock.next(0.1));
+    CHECK(hitsOf(scene).size() == 1);
+}
+
 TEST_CASE("A hitbox switched on where it touches something hits it")
 {
     Scene scene;

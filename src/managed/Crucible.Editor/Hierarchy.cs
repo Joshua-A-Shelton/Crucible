@@ -183,12 +183,12 @@ public sealed class HierarchyPanel : EditorPanel
     /// <summary>Whether it shows its empty state, and its title (for the checks).</summary>
     internal string? EmptyTitle => _empty.Visibility == Visibility.Visible ? _emptyTitle.Text : null;
 
-    /// <summary>Starts renaming an entity's row, showing it first.</summary>
+    /// <summary>Starts renaming an entity's row, showing it first; nothing if the search hides it.</summary>
     internal bool BeginRename(Entity entity)
     {
         if (IsSearching && !_found.Contains(entity.Value))
         {
-            ClearSearch(); // hidden by it
+            return false;
         }
         Reveal(entity);
         return Tree.BeginRename(entity.Value);
@@ -302,7 +302,7 @@ public sealed class HierarchyPanel : EditorPanel
         }
         World world = _shell.World;
         ComponentId[] components = [.. SavedComponents.All()
-            .Where(saved => !Shell.IsPlainComponent(saved.Type) && (Has(saved.Type.Name) || Has(InspectorPanel.Pretty(saved.Type.Name))))
+            .Where(saved => Has(saved.Type.Name) || Has(InspectorPanel.Pretty(saved.Type.Name)))
             .Select(saved => saved.Id)];
         Stack<Entity> pending = new(RootOrder.RootsOf(world));
         while (pending.TryPop(out Entity entity))

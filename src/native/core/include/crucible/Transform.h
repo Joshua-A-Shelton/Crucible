@@ -13,6 +13,7 @@
 #include <crucible/Export.h>
 #include <crucible/Expose.h>
 #include <crucible/Math.h>
+#include <crucible/Result.h>
 
 #include <cstdint>
 
@@ -60,6 +61,29 @@ CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL Matrix4x4 computeWorldTransform(const e
 // An entity takes part when it has both components; one under a parent
 // without them is placed as a root. Not during iteration.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void updateWorldTransforms(ecs::World& world);
+
+// Moves an entity somewhere else at once (ADR 0187), rather than along the
+// way there: whatever follows it from frame to frame (a ribbon, a trampler,
+// an effect's emitters) starts again where it lands, and so does whatever
+// follows an entity under it. Places are in the world; its scale and depth
+// stay. The first two are for a LocalTransform, the others for a Transform2D:
+// Status::NotFound without one. Where writing its transform is allowed.
+CRUCIBLE_EXPORT Result<void> teleport(ecs::World& world, ecs::Entity entity, Vector3 position);
+CRUCIBLE_EXPORT Result<void> teleport(ecs::World& world, ecs::Entity entity, Vector3 position, Quaternion rotation);
+CRUCIBLE_EXPORT Result<void> teleport(ecs::World& world, ecs::Entity entity, Vector2 position);
+CRUCIBLE_EXPORT Result<void> teleport(ecs::World& world, ecs::Entity entity, Vector2 position, float angle);
+
+// For what follows entities: keep teleportCount() at each look, and the next
+// time ask whether one has teleported since. Any thread, while none does.
+CRUCIBLE_EXPORT uint64_t teleportCount(const ecs::World& world);
+CRUCIBLE_EXPORT bool teleportedSince(const ecs::World& world, ecs::Entity entity, uint64_t count);
+
+// C#'s: keeping its rotation or angle unless it `turns`. False without the
+// transform.
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL bool teleportLocal(ecs::World& world, ecs::Entity entity, Vector3 position,
+                                                            Quaternion rotation, bool turns);
+CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL bool teleport2D(ecs::World& world, ecs::Entity entity, Vector2 position,
+                                                         float angle, bool turns);
 
 // Registers LocalTransform, Transform2D, and WorldTransform. Registering again is harmless.
 CRUCIBLE_EXPORT CRUCIBLE_EXPOSE_INTERNAL void registerTransforms();

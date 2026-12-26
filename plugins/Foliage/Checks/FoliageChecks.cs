@@ -278,17 +278,38 @@ internal sealed class FoliageChecks : OfficialPluginChecks
         H.Send(ui, V.Motion(middle), Shifted(V.Button(middle, true)), V.Button(middle, false));
         yield return 2;
         byte[] flowers = DensityData.Read(File.ReadAllBytes(file)).Layer("Flower")!;
+        // Another scene, not open, whose ground has a map of its own.
+        string elsewhere = Path.Combine(copy, "Assets", "Elsewhere.crdensity");
+        File.Copy(file, elsewhere);
+        shell.RefreshAssets();
+        AssetId other = shell.Database!.Find("Elsewhere.crdensity")!.Id;
+        using (World world = new())
+        {
+            Entity meadow = world.CreateEntity(Components.Of<LocalTransform>(), Components.Of<MeshInstance>(), Components.Of<GroundCover>());
+            world.Set(meadow, LocalTransform.Identity);
+            world.Set(meadow, Cover(shell, ground) with { Density = other });
+            File.WriteAllBytes(Path.Combine(copy, "Assets", "Elsewhere.crscene"), Scene.Save(world, AssetId.New()));
+        }
+        shell.RefreshAssets();
+        yield return 2;
+        byte[]? Elsewhere(string layer) => DensityData.Read(File.ReadAllBytes(elsewhere)).Layer(layer);
         undo = shell.History.UndoCount;
         Check(editing.RenameLayer(1, "Poppy") && editing.Layers[1].Name == "Poppy" && shell.History.UndoCount == undo + 1, "a layer renamed, in one undo step");
         Check(DensityData.Read(File.ReadAllBytes(file)).Layer("Poppy")?.SequenceEqual(flowers) == true, "keeps its painting");
+        Check(Elsewhere("Poppy")?.SequenceEqual(flowers) == true && Elsewhere("Flower") is null, "and in a scene that isn't open");
         Check(!editing.RenameLayer(1, "Grass"), "but not to a name that's taken");
         shell.Undo();
         yield return 2;
         Check(editing.Layers[1].Name == "Flower" && DensityData.Read(File.ReadAllBytes(file)).Layer("Flower")!.SequenceEqual(flowers), "undone with its painting");
-        Check(editing.DeleteLayer(1) && editing.Layers.Count == 1, "a layer deleted");
+        Check(Elsewhere("Flower")?.SequenceEqual(flowers) == true, "there too");
+        undo = shell.History.UndoCount;
+        Check(editing.DeleteLayer(1) && editing.Layers.Count == 1 && shell.History.UndoCount == undo + 1, "a layer deleted, in one undo step");
+        Check(DensityData.Read(File.ReadAllBytes(file)).Layer("Flower") is null && Elsewhere("Flower") is null && Elsewhere("Grass") is not null,
+            "with what was painted of it, in every scene");
         shell.Undo();
         yield return 2;
-        Check(editing.Layers.Count == 2, "and back");
+        Check(editing.Layers.Count == 2 && DensityData.Read(File.ReadAllBytes(file)).Layer("Flower")!.SequenceEqual(flowers) &&
+              Elsewhere("Flower")?.SequenceEqual(flowers) == true, "and back, painting too");
 
         // A ground made without one, its map started empty; undone, its file
         // goes, and redone the ground still finds it.

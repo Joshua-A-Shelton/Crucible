@@ -557,7 +557,7 @@ internal sealed class ParticleEffectWorkspace : Workspace
         Api.RestartEditedEffects(world.Handle);
         for (int i = 0; i < 90; ++i)
         {
-            Api.StepEditedEffects(world.Handle, [_entity], false, 1 / 20f);
+            Api.StepEditedEffects(world.Handle, [_entity], false, 1 / 20f, wholeWorld: true);
             if (i % 6 == 5 && Cost() is { Particles: > 0 } cost)
             {
                 low = Vector3.Min(low, cost.BoundsMin);
@@ -594,7 +594,7 @@ internal sealed class ParticleEffectWorkspace : Workspace
         Preview.IsRunning = !IsPaused;
         Preview.Speed = _speed.Value;
         EffectControls.ShowPaused(_pause, IsPaused);
-        Api.StepEditedEffects(Preview.World.Handle, [_entity], false, IsPaused ? 0 : seconds * _speed.Value);
+        Api.StepEditedEffects(Preview.World.Handle, [_entity], false, IsPaused ? 0 : seconds * _speed.Value, wholeWorld: true);
         _reading.Add(Cost());
         _cost.Text = EffectsEditing.Say(_reading.Shown);
         _legend.Visibility = ShowsOverdraw ? Visibility.Visible : Visibility.Collapsed;

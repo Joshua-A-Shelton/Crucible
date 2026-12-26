@@ -174,6 +174,9 @@ TEST_CASE("Material shaders describe their materials and get entry points for th
             public TextureSlot albedo;
             public float roughness = 0.75;
             public uint flags;
+            public bool wet = true;
+            public float depth = 3;
+            public bool mossy;
             public typealias Shading = ToonShading;
             public SurfaceData surface(SurfaceInput input)
             {
@@ -202,10 +205,10 @@ TEST_CASE("Material shaders describe their materials and get entry points for th
     const std::vector<uint8_t> types = materialTypes(*shader.value());
     REQUIRE(types.size() > 8);
     REQUIRE(at<uint32_t>(types, 0) == 1); // NotAMaterial isn't one
-    REQUIRE(at<uint32_t>(types, 4) == 4);
+    REQUIRE(at<uint32_t>(types, 4) == 7);
     const auto type = at<assets::MaterialTypeInfo>(types, 8);
     CHECK(nameAt(types, type.nameOffset, type.nameLength) == "Brick");
-    CHECK(type.size == 28); // packed as a structured buffer element
+    CHECK(type.size == 40); // packed as a structured buffer element
     const size_t parametersAt = 8 + sizeof(assets::MaterialTypeInfo);
     auto parameter = [&](uint32_t i) {
         return at<assets::MaterialParameter>(types, parametersAt + i * sizeof(assets::MaterialParameter));
@@ -218,6 +221,10 @@ TEST_CASE("Material shaders describe their materials and get entry points for th
     CHECK(parameter(3).kind == assets::MaterialParameterKind::Uint);
     CHECK(parameter(3).offset == 24);
     CHECK(parameter(3).arrayLength == 0);
+    CHECK(parameter(4).kind == assets::MaterialParameterKind::Bool);
+    CHECK(parameter(4).offset == 28);
+    CHECK(parameter(5).offset == 32); // 4 bytes, not 1
+    CHECK(parameter(6).offset == 36);
 
     // Defaults from the initializers; zero where there is none.
     const size_t defaults = type.defaultsOffset;
@@ -225,6 +232,9 @@ TEST_CASE("Material shaders describe their materials and get entry points for th
     CHECK(at<float>(types, defaults + 8) == 0.25f);
     CHECK(at<uint32_t>(types, defaults + 16) == 0); // the texture
     CHECK(at<float>(types, defaults + 20) == 0.75f);
+    CHECK(at<uint32_t>(types, defaults + 28) == 1);
+    CHECK(at<float>(types, defaults + 32) == 3.0f);
+    CHECK(at<uint32_t>(types, defaults + 36) == 0);
     destroyCompiledShader(shader.value());
 }
 
@@ -353,7 +363,7 @@ TEST_CASE("Material parameters refuse what they can't hold")
         import crucible.material;
         public struct Bad : IMaterial
         {
-            public bool on;
+            public bool2 on;
             public typealias Shading = PbrShading;
             public SurfaceData surface(SurfaceInput input) { return SurfaceData.defaults(input); }
             public PbrData shading(SurfaceInput input) { return PbrData.defaults(); }

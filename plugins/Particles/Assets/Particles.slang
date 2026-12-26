@@ -143,8 +143,8 @@ public struct ParticleUnlit : IMaterial, IParticleMaterial
     public float brightness = 1;
     [Limits(0, 1)] [Tooltip("1 adds its light to what's behind it, as fire does; 0 covers it")]
     public float additive = 1;
-    [Limits(0, 1)] [Tooltip("1 blends a flipbook from frame to frame; 0 shows one after the other")]
-    public uint smoothFrames = 0;
+    [Tooltip("Blends a flipbook from frame to frame; otherwise it shows one after the other")]
+    public bool smoothFrames = false;
     [Limits(0, 1)] [Tooltip("How it goes as its opacity falls: 0 turns see-through, 1 is eaten away from its thin parts")]
     public float dissolve = 0;
     [Tooltip("Meters over which it fades where it meets something solid; 0 for a hard edge")]
@@ -156,7 +156,7 @@ public struct ParticleUnlit : IMaterial, IParticleMaterial
     public SurfaceData surface(SurfaceInput input)
     {
         SurfaceData s = SurfaceData.defaults(input);
-        const float4 sampled = particleTexture(input, baseColor, smoothFrames != 0);
+        const float4 sampled = particleTexture(input, baseColor, smoothFrames);
         s.albedo = color.rgb * input.color.rgb * sampled.rgb * brightness;
         s.alpha = particleAlpha(input, sampled.a, color.a, dissolve, softDistance, nearDistance);
         s.additive = additive;
@@ -181,8 +181,8 @@ public struct ParticleToon : IMaterial, IParticleMaterial
     public float rounding = 0.6;
     [Limits(0, 1)] [Tooltip("How much light glows through from behind")]
     public float translucency = 0.4;
-    [Limits(0, 1)] [Tooltip("1 blends a flipbook from frame to frame; 0 shows one after the other")]
-    public uint smoothFrames = 0;
+    [Tooltip("Blends a flipbook from frame to frame; otherwise it shows one after the other")]
+    public bool smoothFrames = false;
     [Limits(0, 1)] [Tooltip("How it goes as its opacity falls: 0 turns see-through, 1 is eaten away from its thin parts")]
     public float dissolve = 0;
     [Tooltip("Meters over which it fades where it meets something solid; 0 for a hard edge")]
@@ -194,7 +194,7 @@ public struct ParticleToon : IMaterial, IParticleMaterial
     public SurfaceData surface(SurfaceInput input)
     {
         SurfaceData s = SurfaceData.defaults(input);
-        const float4 sampled = particleTexture(input, baseColor, smoothFrames != 0);
+        const float4 sampled = particleTexture(input, baseColor, smoothFrames);
         s.albedo = color.rgb * input.color.rgb * sampled.rgb;
         s.alpha = particleAlpha(input, sampled.a, color.a, dissolve, softDistance, nearDistance);
         s.normal = particleRounding(input, rounding);

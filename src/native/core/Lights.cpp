@@ -12,6 +12,7 @@
 #include <crucible/Sky.h>
 #include <crucible/Transform.h>
 #include <crucible/Wind.h>
+#include <crucible/WorldTime.h>
 
 #include <slag/Slag.h>
 
@@ -30,6 +31,7 @@ void registerLights()
     ecs::registerComponent<AmbientLight>("Crucible.Render.AmbientLight");
     ecs::registerComponent<Sky>("Crucible.Render.Sky");
     ecs::registerComponent<Wind>("Crucible.Render.Wind");
+    registerWorldTime();
 }
 
 namespace {
@@ -158,16 +160,6 @@ bool lowestEntity(ecs::World& world, T& out)
     return best.entity != UINT32_MAX;
 }
 
-struct WindNow
-{
-    Vector3 velocity{};
-    float gusts = 0;
-    float gustLength = 1;
-};
-
-// Each step of the chase is this long: a change is nearly all there in a second.
-constexpr float windEaseSeconds = 0.25f;
-
 } // namespace
 
 struct LightState
@@ -176,23 +168,7 @@ struct LightState
     std::array<slag::Buffer*, framesInFlight> buffers{};
     Vector<Vector<Found>*> workers{MemoryTag::Render};
     Vector<Found> all{MemoryTag::Render};
-    // How far the wind has blown, in gust lengths, and when that was: added
-    // up frame by frame, so changing its speed doesn't make the gusts jump.
-    Vector2 windTravel{};
-    float windTime = 0;
-    // The wind as it blows, and what it follows: a change to the component
-    // is chased by one, chased by the other, so things sway to where it puts
-    // them instead of jumping, and start gently.
-    std::array<WindNow, 2> wind{};
-    bool windBlows = false; // there was a Wind last frame
 };
-
-// The wind (ADR 0183) into the view's constants.
-void gatherWind(LightState& state, ecs::World* world, ViewConstants& view);
-
-// windAt() (material.slang) repeats after this many gust lengths, so the
-// travel can wrap there and stay precise.
-constexpr float windPeriod = 256;
 
 LightState* createLightState(uint32_t descriptorBase)
 {
@@ -241,44 +217,6 @@ void destroyLightState(LightState* state)
         destroy(MemoryTag::Render, worker);
     }
     destroy(MemoryTag::Render, state);
-}
-
-void gatherWind(LightState& state, ecs::World* world, ViewConstants& view)
-{
-    const float elapsed = std::max(view.time - state.windTime, 0.0f);
-    state.windTime = view.time;
-    view.wind = {0, 0, 0};
-    view.windGusts = 0;
-    view.windGustLength = 1;
-    Wind wind{};
-    const bool blows = world != nullptr && lowestEntity(*world, wind);
-    if (blows)
-    {
-        const float length = std::sqrt(dot(wind.direction, wind.direction));
-        WindNow set{.gusts = std::clamp(wind.gusts, 0.0f, 1.0f), .gustLength = std::max(wind.gustLength, 0.1f)};
-        if (length > 1e-6f)
-        {
-            set.velocity = wind.direction * (wind.speed / length);
-        }
-        // One that just appeared, as a scene opens, blows at once.
-        const float share = state.windBlows ? 1 - std::exp(-elapsed / windEaseSeconds) : 1;
-        for (WindNow& now : state.wind)
-        {
-            now.velocity = now.velocity + (set.velocity - now.velocity) * share;
-            now.gusts += (set.gusts - now.gusts) * share;
-            now.gustLength += (set.gustLength - now.gustLength) * share;
-            set = now;
-        }
-        view.wind = set.velocity;
-        view.windGusts = set.gusts;
-        view.windGustLength = set.gustLength;
-        state.windTravel.x += view.wind.x * elapsed / view.windGustLength;
-        state.windTravel.y += view.wind.z * elapsed / view.windGustLength;
-        state.windTravel.x -= std::floor(state.windTravel.x / windPeriod) * windPeriod;
-        state.windTravel.y -= std::floor(state.windTravel.y / windPeriod) * windPeriod;
-    }
-    state.windBlows = blows;
-    view.windTravel = state.windTravel;
 }
 
 void gatherLights(LightState& state, ecs::World* world, uint32_t frameSlot, ViewConstants& view,
@@ -418,7 +356,12 @@ void gatherLights(LightState& state, ecs::World* world, uint32_t frameSlot, View
         }
     }
 
-    gatherWind(state, world, view);
+    // The wind (ADR 0183).
+    const BlowingWind wind = world != nullptr ? blowingWind(*world, static_cast<double>(view.time)) : BlowingWind{};
+    view.wind = wind.velocity;
+    view.windGusts = wind.gusts;
+    view.windGustLength = wind.gustLength;
+    view.windTravel = wind.travel;
 
     // The clusters: 16 x 9 screen tiles, and depth slices growing
     // exponentially from the near plane to the farthest light's reach.

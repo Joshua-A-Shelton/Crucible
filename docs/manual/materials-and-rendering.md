@@ -127,8 +127,8 @@ reimports its materials.
 A material shader is a `.slang` file in `Assets/`. Each struct in it that
 implements `IMaterial` is a material type; its fields are its
 parameters, and its field initializers their defaults. A parameter is a
-32-bit number (`float`, `int`, `uint`; a `bool` is written as a `uint`),
-a float vector, a `float4x4`, or a `TextureSlot`. It can't be an array:
+32-bit number (`float`, `int`, `uint`), a `bool` (a checkbox in the
+Inspector, `true` or `false` in the file, a `bool` in C#), a float vector, a `float4x4`, or a `TextureSlot`. It can't be an array:
 Slang's Metal output can't load one yet (ADR 0181), so use a parameter
 for each element.
 
@@ -297,7 +297,7 @@ What it gets, in `VertexInput`:
 | `uv0`, `uv1`, `color` | The vertex's UVs and colour. Painting how much a vertex may move into its colour is a common trick |
 | `random` | Two numbers from 0 to 1, each instance's own and the same every frame, so neighbours don't move in step |
 | `data` | Four numbers from the plugin drawing the instance, if it's drawn by a mesh batch; zero for entities. A plugin with more to say adds them to the frame, and its shader reads them with `batchData(index)` |
-| `time` | Seconds since the renderer started |
+| `time` | The game's time in seconds: it stops while the game is paused. In the editor's Viewport and previews, the clock's |
 | `wind` | The wind at the origin, gusts included, in meters per second (the `Wind` component; zero without one) |
 
 `windAt(position)` gives the wind anywhere else. Use it for things wide

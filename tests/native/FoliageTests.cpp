@@ -13,6 +13,7 @@
 #include <crucible/Jobs.h>
 #include <crucible/MeshBatches.h>
 #include <crucible/Platform.h>
+#include <crucible/WorldTime.h>
 
 #include <slag/Slag.h>
 
@@ -530,7 +531,34 @@ TEST_SUITE("gpu")
                 std::this_thread::sleep_for(std::chrono::milliseconds(80));
                 scene.render(surface);
                 CHECK(foliageStats().trampled == 0);
+
+                // Fast, the whole way is pressed; put somewhere, or far
+                // too fast, only where it lands.
+                auto dash = [&](float seconds, bool teleports) {
+                    *ecs::get<Trampler>(*scene.world, walker) = {.radius = 0.5f, .recovery = 100};
+                    REQUIRE(scenes::teleport(*scene.world, walker, Vector3{-12, 0, 6}));
+                    render::advanceWorldTime(*scene.world, 1000);
+                    scene.render(surface);
+                    if (teleports)
+                    {
+                        REQUIRE(scenes::teleport(*scene.world, walker, Vector3{12, 0, 6}));
+                    }
+                    else
+                    {
+                        ecs::get<LocalTransform>(*scene.world, walker)->position = {12, 0, 6};
+                    }
+                    render::advanceWorldTime(*scene.world, seconds);
+                    scene.render(surface);
+                    return foliageStats().trampled;
+                };
+                CHECK(dash(0.1f, false) >= 7); // 240 m/s, over patches of 4 m
+                CHECK(dash(0.1f, true) <= 4);
+                CHECK(dash(0.07f, false) <= 4); // 343 m/s
                 ecs::destroyEntity(*scene.world, walker);
+                render::advanceWorldTime(*scene.world, 1000);
+                scene.render(surface);
+                render::releaseWorldTime(*scene.world);
+                CHECK(foliageStats().trampled == 0);
 
                 // Standing still, nothing is placed again; walking on, tiles
                 // come, and the ones left behind go.

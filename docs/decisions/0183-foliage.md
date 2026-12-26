@@ -635,8 +635,8 @@ are in the GPU time too.
 ## Settled afterwards (2026-12-25)
 
 Several behaviours above were built without asking the owner. They went
-through them all; what they changed is **not built yet**, and wins over what's
-written above.
+through them all; what they changed wins over what's written above. Built the
+same day, but for the project settings.
 
 - **Wind, swaying plants, and trampled grass follow the game's time** while a
   game plays: they stop when it's paused and slow down with it. The time every
@@ -646,9 +646,9 @@ written above.
   velocities add, so crosswinds go diagonal and opposite ones cancel; gusts'
   strength and spacing are averaged, stronger winds counting for more. Easing
   stays, and shaders still see one wind.
-- **A fast `Trampler` presses its whole path,** from where it last was. A very
-  long jump in one frame is a teleport and presses only where it lands; how
-  long is still open.
+- **A fast `Trampler` presses its whole path,** from where it last was. A
+  teleport (ADR 0187) presses only where it lands, and a jump faster than
+  300 m/s counts as one without being told.
 - **`Trampler.Radius` loses its 16 m limit.** How far away and how many patches
   are pressed become project settings (ADR 0186).
 - **`FoliagePbr` gains `glare`,** 0 to 1, starting at 0: today's toned-down
@@ -667,3 +667,27 @@ written above.
 - **Kept as built:** thinning from a third of `ViewDistance`; one stroke up to
   Strength once; pressing another ground choosing its `.crfoliage`; the
   materials' starting values; the icons `wind` and `sprout`; the panel's texts.
+
+### As built
+
+- **A world has a time of its own,** `crucible/WorldTime.h`: a system,
+  `Render.WorldTime`, moves the playing world's on by the frame's
+  `DeltaSeconds` as it begins. A world no game runs goes by the clock, and an
+  effect's preview by the preview's own pause and speed. The view constants,
+  the wind, and trampling all read it, so they stop together.
+- **The wind belongs to the world, not to each view of it,** so two views,
+  and the particles, agree on where a gust is.
+- **`windStrength()` is the shaders' `windAt()` in C++,** to the same hash; a
+  test moves a cube by each and compares the pictures. It costs a particle in
+  a gusting wind 14 ns more than the waves it replaced: 32 ns a step against 18
+  in a steady wind, where it isn't worked out (one core, best of 20,000 steps).
+- **A path is pressed in steps of half the radius,** so walking costs what it
+  did. Past 16 m from its middle, a trampler presses only the plants the
+  materials could read about around the camera.
+- **A `bool` parameter is 4 bytes in the shader** on Vulkan and D3D12. For
+  Metal, Slang writes `as_type<bool>(uint)`, which Apple's compiler refuses;
+  the importer writes `bool(uint)` in its place (rechecked before every
+  release). C#'s struct keeps the number and shows a `bool` property.
+- **To find a layer's maps in other scenes,** those that name the
+  `.crfoliage`, or a prefab that does, are loaded and their grounds read, so a
+  prefab's instances count with what they change.

@@ -282,8 +282,13 @@ internal sealed class HierarchyChecks : GameSystem
         Check(tree.IndexOf(held.Value) >= 0 && tree.SelectedNode == held.Value, "clearing it shows the selection where it lives");
         hierarchy.Search.Text = "house";
         yield return 2;
-        Check(hierarchy.BeginRename(held) && !hierarchy.IsSearching, "renaming what a search hides clears it");
-        Send(root, KeyDown(ScancodeEscape, Keycode.Escape));
+        Check(!hierarchy.BeginRename(held) && hierarchy.IsSearching && Shown().All(label => label == "House"),
+            "renaming what a search hides does nothing", string.Join(",", Shown()));
+        hierarchy.Search.Text = "local transform";
+        yield return 2;
+        Check(hierarchy.Matches.Contains(held) && hierarchy.Matches.Contains(house), "transforms are found by name too");
+        hierarchy.ClearSearch();
+        yield return 2;
         shell.Delete(holder);
         yield return 2;
 

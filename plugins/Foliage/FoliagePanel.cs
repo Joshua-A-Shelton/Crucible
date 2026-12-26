@@ -26,7 +26,7 @@ internal sealed class FoliagePanel : EditorPanel
     private readonly Button _newFoliage = new("New Foliage");
     private readonly StackPanel _layers = new() { Spacing = 6 };
     private readonly StackPanel _rows = new() { Spacing = 2 };
-    private readonly Button _delete = EditorIcons.Button("trash-2", "Delete Layer: what was painted of it is kept, for a layer of its name");
+    private readonly Button _delete = EditorIcons.Button("trash-2", "Delete Layer and what was painted of it");
     private readonly ComboBox _add = new() { MinWidth = 110 };
     private readonly StackPanel _values = new() { Spacing = 3 };
     private readonly List<Action<FoliageLayerData>> _show = []; // puts the selected layer's values into the fields

@@ -14,11 +14,17 @@
 
 #include <crucible/Ecs.h>
 #include <crucible/Math.h>
+#include <crucible/Wind.h>
 
 #include <array>
 #include <mutex>
 
 namespace crucible::render {
+
+// The system "Render.WorldTime", in BeginFrame. Safe to call again.
+void registerWorldTime();
+// The wind at `time`, for a view of the world as it was then.
+BlowingWind blowingWind(ecs::World& world, double time);
 
 // The CPU builds one frame while the GPU may still run the previous one.
 inline constexpr uint32_t framesInFlight = 2;

@@ -3131,6 +3131,18 @@ After the owner's review (2026-12-25), settled before building:
 | `Effects.IsPlaying(world, entity)`; the `Crucible.Animation` namespace; `CurvePoint`, `ColorStop`, `Evaluate` | C# API | As built (ADR 0185) |
 | `wheat-off` | Icon | A `Trampler` |
 
+## Teleports, and a world's time (2026-12-25)
+
+ADRs 0187 and 0183. Settled by the owner.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `Transforms.Teleport(world, entity, position)`, with a rotation or angle | C# API | Moves an entity somewhere in the world at once |
+| `scenes::teleport`, `teleportCount(world)`, `teleportedSince(world, entity, count)` | Core C++ API | The same, and how what follows entities finds out |
+| `crucible/WorldTime.h`: `worldTime`, `advanceWorldTime`, `releaseWorldTime`; the system `Render.WorldTime` | Core C++ API | A world's own time: the game's, or the clock's |
+| `BlowingWind`, `blowingWind(world)`, `windStrength(wind, position)`, `windPeriod` | Core C++ API, `crucible/Wind.h` | Every `Wind` blended, and how hard it blows at a place |
+| Added while building (placeholders): `MaterialParameterKind.Bool`, `teleportLocal`, `teleport2D`, `hitboxes::forgetTeleported`, `fixBoolLoads` | Internal | A material's `bool`; what C#'s and the hitbox systems call; Metal's workaround |
+
 ## Project Settings (2026-12-25)
 
 ADR 0186. Settled by the owner, before building.

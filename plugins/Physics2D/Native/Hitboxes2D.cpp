@@ -215,6 +215,7 @@ void sweepWorld2D(ecs::World& world, float deltaSeconds, uint64_t frameStartNs)
         const Hitbox2D hitbox = *ecs::read<Hitbox2D>(world, entity);
         const Place2D now = place2D(scenes::computeWorldTransform(world, entity));
         Kept& kept = keptFor(world, HitboxSet::Hitboxes2D, entity, run);
+        forgetTeleported(world, entity, kept);
         const ecs::Entity owner = ownerOf(world, entity);
         Stretch stretches[maxStretches];
         const uint32_t count =

@@ -83,6 +83,25 @@ TEST_CASE("A 2D hitbox swept through a box hits it once and when it touched")
     CHECK(hitsOf(scene).empty()); // once per activation
 }
 
+TEST_CASE("A teleported 2D hitbox hits where it lands and nothing on the way")
+{
+    Scene2D scene;
+    scene.add(box2D({1, 1}), {0, 0});
+    const ecs::Entity there = scene.add(box2D({1, 1}), {5, 0});
+    scene.step();
+    const ecs::Entity fist = hitbox2DAt(scene, disc(0.1f), {-2, 0});
+    uint64_t clock = 1'000'000'000;
+    sweepHitboxes(*scene.world, 0.1f, clock);
+    REQUIRE(scenes::teleport(*scene.world, fist, Vector2{5, 0}));
+    sweepHitboxes(*scene.world, 0.1f, clock += 100'000'000);
+    const std::vector<HitboxHit2D> hits = hitsOf(scene);
+    REQUIRE(hits.size() == 1);
+    CHECK(hits[0].target.value == there.value);
+    ecs::get<scenes::Transform2D>(*scene.world, fist)->position = {-2, 0};
+    sweepHitboxes(*scene.world, 0.1f, clock += 100'000'000);
+    CHECK(hitsOf(scene).size() == 1); // swept again
+}
+
 TEST_CASE("A 2D swing's arc is followed between frames and spares its owner")
 {
     Scene2D scene;

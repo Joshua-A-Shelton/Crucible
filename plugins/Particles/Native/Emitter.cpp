@@ -170,10 +170,9 @@ struct Movement
     size_t count;
     size_t old;
     bool local;
-    float scale;       // of what Local particles are drawn at
-    Vector3 pull;      // gravity's, in their space
-    Vector3 blows;     // the wind's
-    Vector3 gustAlong; // a position times this: gust lengths along the wind
+    float scale;   // of what Local particles are drawn at
+    Vector3 pull;  // gravity's, in their space
+    Vector3 blows; // the wind's, without its gusts
     float swirling;
     float swirlScale;
     Vector3 swirlShift;
@@ -213,9 +212,13 @@ void move(const Movement& m, size_t begin, size_t end, Bounds& bounds)
         Vector3 moving = one.velocity * now(a.speed, b.speed);
         if (info.wind != 0)
         {
-            const float roll = dot(one.position, m.gustAlong) - m.step->wind.travel;
-            const float gust = wave(roll) * 0.7f + wave(roll * 2.3f + 0.37f) * 0.3f;
-            moving = moving + m.blows * (1 + m.step->wind.gusts * gust);
+            // The gust plants there sway in.
+            const float strength =
+                m.step->wind.gusts > 0
+                    ? render::windStrength(m.step->wind,
+                                           m.local ? transformPointBy(one.position, m.step->to) : one.position)
+                    : 1.0f;
+            moving = moving + m.blows * strength;
         }
         if (m.swirling != 0)
         {
@@ -461,7 +464,6 @@ void Emitter::step(const EmitterStep& step)
                       .scale = scale,
                       .pull = space({0, -gravityPerSecond * info.gravity, 0}),
                       .blows = space(step.wind.velocity * info.wind),
-                      .gustAlong = step.wind.direction * (1 / std::max(step.wind.gustLength, 0.01f)),
                       // Two octaves of swirl(), about 1 on the whole.
                       .swirling = info.turbulence * 0.6f,
                       .swirlScale = 1 / info.turbulenceSize,

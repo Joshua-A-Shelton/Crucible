@@ -78,6 +78,32 @@ them at once. Matrices use row vectors (`worldPoint = point * matrix`).
 A new entity with a `LocalTransform` gets its `WorldTransform` at the
 next `RenderPrepare`.
 
+**Teleporting.** Writing an entity's position says it *moved* there. Things
+that follow it from frame to frame fill in the way: a ribbon draws a streak
+along it, a `Trampler` presses the grass, an effect spreads its new particles
+over it. That's right for a dash, however fast, and wrong for a portal or a
+blink. For those, say so:
+
+```csharp
+Transforms.Teleport(world, player, new Vector3(20, 0, 5));
+Transforms.Teleport(world, player, exit, Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI));
+Transforms.Teleport(world, hero2D, new Vector2(4, 1));          // a Transform2D
+Transforms.Teleport(world, hero2D, new Vector2(4, 1), angle);
+```
+
+- The place, and the rotation if you give one, are **in the world**, whatever
+  the entity's parent. Its scale stays, and in 2D its depth.
+- It counts for everything attached under the entity too: the ribbon on the
+  sword in its hand breaks as well.
+- **A ribbon** leaves what's laid to fade and starts a new piece where it
+  lands. **An effect** goes on at the new place, with nothing made on the way.
+  **A `Trampler`** presses only where it lands, and **a hitbox** hits only
+  there.
+- A physics body keeps its velocity, as when its transform is written.
+- An entity that's dead or has no such transform throws
+  `InvalidOperationException`. From C++ it's `scenes::teleport`
+  (`crucible/Transform.h`), which returns `NotFound` instead.
+
 <!-- reference: Crucible.Scenes.LocalTransform -->
 **`Crucible.Scenes.LocalTransform`** · Scene · from `Crucible.Engine`
 

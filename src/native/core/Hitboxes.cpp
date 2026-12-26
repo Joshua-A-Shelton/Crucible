@@ -82,6 +82,15 @@ Kept& keptFor(const ecs::World& world, HitboxSet set, ecs::Entity hitbox, uint64
     return kept;
 }
 
+void forgetTeleported(const ecs::World& world, ecs::Entity hitbox, Kept& kept)
+{
+    if (scenes::teleportedSince(world, hitbox, kept.teleports))
+    {
+        kept.placed = false;
+    }
+    kept.teleports = scenes::teleportCount(world);
+}
+
 void endRun(const ecs::World& world, HitboxSet set, uint64_t run)
 {
     HashMap<uint64_t, Kept>& kept = worldFor(world).kept[indexOf(set)];

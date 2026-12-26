@@ -64,7 +64,7 @@ struct Bench
     Emitter emitter;
     Matrix4x4 from = Matrix4x4::identity();
     Matrix4x4 to = Matrix4x4::identity();
-    ParticleWind wind{};
+    render::BlowingWind wind{};
     Vector3 forward{0, 0, 1};
     double time = 0;
     bool emitting = true;
@@ -368,7 +368,7 @@ TEST_CASE("Forces and lives change how particles move and look")
     blown.bursts = falling.bursts;
     blown.info.gravity = 0;
     blown.info.wind = 0.5f;
-    blown.wind = {.velocity = {4, 0, 0}, .direction = {1, 0, 0}};
+    blown.wind = {.velocity = {4, 0, 0}};
     blown.run(1, 0.01f);
     CHECK(blown.quads()[0].position.x == doctest::Approx(2).epsilon(0.001));
 
@@ -599,6 +599,36 @@ TEST_CASE("Effects play on entities and by call")
     CHECK_FALSE(isEffectPlaying(broken));
 }
 
+TEST_CASE("A teleported effect makes nothing on the way")
+{
+    Plugin plugin;
+    EmitterInfo trail = steady();
+    trail.speed[0] = trail.speed[1] = 0;
+    trail.lifetime[0] = trail.lifetime[1] = 0.05f; // only the last half of a step's are left after it
+    test::library[60] = effectFile({trail});
+    for (const bool teleports : {false, true})
+    {
+        CAPTURE(teleports);
+        Game game;
+        const ecs::Entity torch = game.entity(test::idOf(60), true);
+        game.step();
+        game.step();
+        if (teleports)
+        {
+            REQUIRE(scenes::teleport(game.world(), torch, Vector3{100, 0, 0}));
+        }
+        else
+        {
+            ecs::get<scenes::LocalTransform>(game.world(), torch)->position = {100, 0, 0};
+        }
+        game.step();
+        const EffectCost cost = effectCost(game.world(), {}, {0, 0, -10}, {0, 0, 0, 1}, {1, 1});
+        REQUIRE(cost.particles > 0);                 // it goes on
+        CHECK((cost.boundsMin.x > 99) == teleports); // the earliest from halfway there
+        CHECK(cost.boundsMin.x > 45);
+    }
+}
+
 TEST_CASE("Effects hold while the game is paused and end when it stops")
 {
     Plugin plugin;
@@ -638,7 +668,7 @@ TEST_CASE("The editor plays effects where no game runs")
     Game game;
     const ecs::Entity torch = game.entity(fire, true), unlit = game.entity(fire, false);
     auto edit = [&](std::span<const ecs::Entity> playing, bool all, float seconds) {
-        stepEditedEffects(game.world(), playing, all, seconds);
+        stepEditedEffects(game.world(), playing, all, seconds, false);
     };
     auto alive = [&] {
         return effectCost(game.world(), {}, {0, 0, -10}, {0, 0, 0, 1}, {1, 1}).particles;
@@ -695,7 +725,7 @@ TEST_CASE("An effect changes as it plays")
     Game game;
     const ecs::Entity torch = game.entity(fire, true);
     auto edit = [&](float seconds) {
-        stepEditedEffects(game.world(), std::span(&torch, 1), false, seconds);
+        stepEditedEffects(game.world(), std::span(&torch, 1), false, seconds, false);
     };
     auto alive = [&] {
         return effectCost(game.world(), {}, {0, 0, -10}, {0, 0, 0, 1}, {1, 1}).particles;
@@ -764,8 +794,8 @@ TEST_CASE("What an effect covers is told from where it's seen")
     test::library[60] = effectFile({still}, {{0, 10}});
     Game game;
     const ecs::Entity torch = game.entity(test::idOf(60), true);
-    stepEditedEffects(game.world(), std::span(&torch, 1), false, 0.1f);
-    stepEditedEffects(game.world(), std::span(&torch, 1), false, 0);
+    stepEditedEffects(game.world(), std::span(&torch, 1), false, 0.1f, false);
+    stepEditedEffects(game.world(), std::span(&torch, 1), false, 0, false);
     auto coverage = [&](Vector3 camera, Vector2 slopes) {
         return effectCost(game.world(), {}, camera, {0, 0, 0, 1}, slopes).coverage;
     };

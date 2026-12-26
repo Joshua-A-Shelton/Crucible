@@ -19,6 +19,8 @@ public class MaterialImporterTests
             public TextureSlot albedo;
             public float roughness = 0.75;
             public uint flags;
+            public bool wet = true;
+            public bool mossy;
             public typealias Shading = ToonShading;
             public SurfaceData surface(SurfaceInput input)
             {
@@ -71,7 +73,7 @@ public class MaterialImporterTests
           "AlphaMode": "Mask",
           "DoubleSided": true,
           "AlphaCutoff": 0.3,
-          "Values": { "roughness": 0.25, "flags": 9 },
+          "Values": { "roughness": 0.25, "flags": 9, "wet": false, "mossy": 1 },
           "Textures": { "albedo": "TEXTURE" },
           "Outline": { "Width": 2.5, "Color": [0.2, 0.1, 0.05], "Tint": 0.5 }
         }
@@ -92,11 +94,13 @@ public class MaterialImporterTests
         await Assert.That(new Guid(info.Shader)).IsEqualTo(shader.Value);
         await Assert.That((info.Type, info.AlphaMode, info.DoubleSided, info.AlphaCutoff))
             .IsEqualTo((0u, AlphaMode.Mask, 1u, 0.3f));
-        await Assert.That(info.ParameterSize).IsEqualTo(28u);
+        await Assert.That(info.ParameterSize).IsEqualTo(36u);
         float[] floats = MemoryMarshal.Cast<byte, float>(record.AsSpan((int)info.ParameterOffset, 24)).ToArray();
         await Assert.That(floats[0]).IsEqualTo(1f);    // tint: the default
         await Assert.That(floats[5]).IsEqualTo(0.25f); // roughness
         await Assert.That(MemoryMarshal.Read<uint>(record.AsSpan((int)info.ParameterOffset + 24))).IsEqualTo(9u);
+        await Assert.That(MemoryMarshal.Read<uint>(record.AsSpan((int)info.ParameterOffset + 28))).IsEqualTo(0u); // false over its default
+        await Assert.That(MemoryMarshal.Read<uint>(record.AsSpan((int)info.ParameterOffset + 32))).IsEqualTo(1u); // as a number still
         await Assert.That(info.TextureCount).IsEqualTo(1u);
         MaterialTexture slot = MemoryMarshal.Read<MaterialTexture>(record.AsSpan((int)info.TextureOffset));
         await Assert.That(slot.Offset).IsEqualTo(16u);
@@ -130,6 +134,7 @@ public class MaterialImporterTests
     [Test]
     [Arguments("\"Values\": { \"shininess\": 1 }", "has no parameter shininess")]
     [Arguments("\"Values\": { \"albedo\": 1 }", "albedo is a texture")]
+    [Arguments("\"Values\": { \"wet\": 2 }", "wet takes true or false")]
     [Arguments("\"Values\": { \"flags\": -1 }", "flags takes whole numbers from 0")]
     [Arguments("\"Textures\": { \"roughness\": \"TEXTURE\" }", "roughness isn't a TextureSlot")]
     [Arguments("\"Outline\": { \"Thickness\": 2 }", "Outline has no Thickness")]

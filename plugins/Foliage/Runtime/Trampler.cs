@@ -13,7 +13,7 @@ namespace Crucible.Foliage;
 /// </summary>
 [System.ComponentModel.Category("Rendering"), System.ComponentModel.Description("Pushes grass and small plants aside as it moves through them.")]
 [Component, Serialized]
-[Crucible.Scenes.ComponentIcon("footprints")]
+[Crucible.Scenes.ComponentIcon("wheat-off")]
 public partial struct Trampler
 {
     public Trampler()

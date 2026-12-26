@@ -55,7 +55,7 @@ internal sealed class EffectsEditing(EditorContext editor)
         {
             if (_world is { } left && !left.Handle.IsNull)
             {
-                Api.StepEditedEffects(left.Handle, [], false, 0);
+                Api.StepEditedEffects(left.Handle, [], false, 0, wholeWorld: false);
                 Api.ShowRibbonSamples(left.Handle, []);
             }
             _ribbons.Clear();
@@ -98,7 +98,7 @@ internal sealed class EffectsEditing(EditorContext editor)
         {
             return; // nothing does, nor did
         }
-        Api.StepEditedEffects(world.Handle, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_playing), PlaysAll, IsPaused ? 0 : seconds * Speed);
+        Api.StepEditedEffects(world.Handle, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_playing), PlaysAll, IsPaused ? 0 : seconds * Speed, wholeWorld: false);
         _plays = _playing.Count > 0 || PlaysAll;
     }
 

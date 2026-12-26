@@ -92,9 +92,11 @@ CRUCIBLE_EXPOSE bool reloadParticles(assets::AssetId effect);
 // The editor's, for worlds no game runs on (ADR 0185): a scene being edited,
 // or a preview. Only the entities named play, or with `all` every one with a
 // ParticleEffect, whatever its playOnStart; one that ends plays again soon
-// after. The rest stop at once. Does nothing in a playing game's world.
+// after. The rest stop at once. Does nothing in a playing game's world. With
+// `wholeWorld` the world's time goes on by `seconds` too, its wind with it: a
+// preview's, which can be paused or slowed.
 CRUCIBLE_EXPOSE_INTERNAL void stepEditedEffects(ecs::World& world, std::span<const ecs::Entity> playing, bool all,
-                                                float seconds);
+                                                float seconds, bool wholeWorld);
 // Those playing, from their start.
 CRUCIBLE_EXPOSE_INTERNAL void restartEditedEffects(ecs::World& world);
 // An effect as it's being edited: what importing it would make
