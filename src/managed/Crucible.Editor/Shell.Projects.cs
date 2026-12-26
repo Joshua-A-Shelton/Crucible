@@ -401,7 +401,7 @@ internal sealed partial class Shell
     internal IEnumerable<string> ComponentsOf(string plugin) =>
         (_officialPlugins?.Assemblies ?? [])
         .Where(assembly => assembly.GetName().Name == plugin)
-        .SelectMany(assembly => assembly.GetTypes())
+        .SelectMany(TypesOf)
         .Where(type => type.IsDefined(typeof(ComponentAttribute), inherit: false) && type.FullName is not null)
         .Select(type => type.FullName!);
 

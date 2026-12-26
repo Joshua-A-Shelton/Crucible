@@ -187,16 +187,33 @@ public static class GameLoader
     /// while the editor runs, so a game's reload leaves them be. Their
     /// references to the editor's assemblies go through
     /// <see cref="SharedAssemblies"/>; games find them the same way.
+    /// With <paramref name="failed"/>, one that can't be loaded is left out,
+    /// told by its place in the list and why; without, that throws.
     /// </summary>
     [RequiresUnreferencedCode(JitOnly)]
-    public static LoadedPlugins LoadPlugins(IReadOnlyList<(string? Assembly, string? Editor)> plugins)
+    public static LoadedPlugins LoadPlugins(IReadOnlyList<(string? Assembly, string? Editor)> plugins,
+        Action<int, Exception>? failed = null)
     {
         AssemblyLoadContext context = new("Plugins", isCollectible: true);
         context.ResolvingUnmanagedDll += ResolveModule;
         context.Resolving += ResolveShared;
         // An official plugin may be editor-only (ADR 0123): no runtime assembly.
-        Assembly[] runtime = [.. plugins.Where(plugin => plugin.Assembly is not null).Select(plugin => LoadFrom(context, plugin.Assembly!))];
-        Assembly[] editors = [.. plugins.Where(plugin => plugin.Editor is not null).Select(plugin => LoadFrom(context, plugin.Editor!))];
+        List<Assembly> runtime = [], editors = [];
+        for (int i = 0; i < plugins.Count; ++i)
+        {
+            try
+            {
+                Assembly? assembly = plugins[i].Assembly is { } path ? LoadFrom(context, path) : null;
+                Assembly? editor = plugins[i].Editor is { } editorPath ? LoadFrom(context, editorPath) : null;
+                runtime.AddRange(assembly is null ? [] : [assembly]);
+                editors.AddRange(editor is null ? [] : [editor]);
+            }
+            catch (Exception exception) when (failed is not null &&
+                                                  exception is (IOException or BadImageFormatException or UnauthorizedAccessException))
+            {
+                failed(i, exception);
+            }
+        }
         return new LoadedPlugins(context, runtime, editors);
     }
 

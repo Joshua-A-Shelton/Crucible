@@ -69,7 +69,7 @@ internal sealed partial class Shell
     private static List<T> MadeIn<T>(IEnumerable<Assembly> assemblies, string what, Action<string> logError) where T : class
     {
         List<T> made = [];
-        foreach (Type type in assemblies.SelectMany(assembly => assembly.GetTypes())
+        foreach (Type type in assemblies.SelectMany(TypesOf)
                      .Where(type => type is { IsClass: true, IsAbstract: false } && type.IsSubclassOf(typeof(T)) &&
                                     type.GetConstructor(Type.EmptyTypes) is not null))
         {
@@ -104,25 +104,25 @@ internal sealed partial class Shell
             return;
         }
         string[] checks = [.. official.Select(plugin => Path.Combine(plugin.Folder, plugin.Name + ".Editor.Checks.dll")).Where(File.Exists)];
-        try
+        // Its runtime assembly first (ADR 0138), which its editor assembly
+        // uses. A damaged one is left out, and the rest are there.
+        HashSet<int> missing = [];
+        _officialPlugins = GameLoader.LoadPlugins([.. official.Select(plugin => (plugin.HasCode ? plugin.Assembly : null, (string?)plugin.EditorAssembly)),
+            .. checks.Select(path => ((string?)null, (string?)path))], (at, exception) =>
         {
-            // Its runtime assembly first (ADR 0138), which its editor assembly uses.
-            _officialPlugins = GameLoader.LoadPlugins([.. official.Select(plugin => (plugin.HasCode ? plugin.Assembly : null, (string?)plugin.EditorAssembly)),
-                .. checks.Select(path => ((string?)null, (string?)path))]);
-            OfficialPluginsLoaded = _officialPlugins;
+            missing.Add(at);
+            string name = at < official.Length ? official[at].Name : Path.GetFileNameWithoutExtension(checks[at - official.Length]);
+            LogError($"The official plugin {name} can't be loaded: {exception.Message}");
+        });
+        OfficialPluginsLoaded = _officialPlugins;
+        Plugin[] loaded = [.. official.Where((_, at) => !missing.Contains(at))];
+        for (int i = 0; i < loaded.Length; ++i)
+        {
+            _officialEditors[loaded[i].Name] = _officialPlugins.EditorAssemblies[i];
         }
-        catch (Exception exception) when (exception is IOException or BadImageFormatException or FileLoadException)
+        foreach (Assembly assembly in _officialPlugins.EditorAssemblies.Skip(loaded.Length))
         {
-            LogError($"The official plugins can't be loaded: {exception.Message}");
-            return;
-        }
-        for (int i = 0; i < official.Length; ++i)
-        {
-            _officialEditors[official[i].Name] = _officialPlugins.EditorAssemblies[i];
-        }
-        foreach (Assembly assembly in _officialPlugins.EditorAssemblies.Skip(official.Length))
-        {
-            foreach (Type type in assembly.GetTypes().Where(type => type is { IsClass: true, IsAbstract: false } &&
+            foreach (Type type in TypesOf(assembly).Where(type => type is { IsClass: true, IsAbstract: false } &&
                                                                      type.IsSubclassOf(typeof(OfficialPluginChecks))))
             {
                 _officialChecks.Add((OfficialPluginChecks)Activator.CreateInstance(type, nonPublic: true)!);

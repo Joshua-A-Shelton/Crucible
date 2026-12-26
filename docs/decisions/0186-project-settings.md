@@ -69,6 +69,16 @@ have settings of its own that reach a shipped game.
     values.
 15. **In a component the editor doesn't know** (its code is missing), a value
     named `SortingLayer` is updated as one.
+16. **Undoing or redoing a move or delete that can't be written** changes
+    nothing, and the Console names the file. The step stays.
+17. **A component saved by an older version of its code** is written as it is
+    now, with its layer; the rest of the file stays as it was.
+18. **A plugin's or the game's value that differs from its starting one** has
+    the Inspector's bar, and Revert in its right-click menu.
+19. **The list:** the sections under PLUGINS and under the project's name are
+    in alphabetical order; a heading with nothing under it is left out. Of
+    two with one name, the first is shown (plugins before the game) and the
+    Console says so.
 
 The wording, as settled:
 
@@ -84,4 +94,8 @@ The wording, as settled:
 | Trample Distance | How far from the camera plants are pressed, in meters |
 | Trample Patches | The most trampled squares of 4 x 4 m drawn at once, nearest first; each is 2 KB sent to the graphics card every frame |
 | Deleting | Delete the sorting layer "Characters"? 14 entities in 3 scenes and prefabs are on it. They move to "Default". (Cancel, Delete) |
+| One entity, one file | 1 entity in 1 scene is on it. It moves to "Default". ("in 1 prefab"; "14 entities in 3 scenes are on it. They move to…") |
+| Can't rewrite | The sorting layers weren't changed: Scenes/Level.crscene can't be read: <reason> (or "can't be written: <reason>", or "is in a compiled plugin") |
+| Wrong value | The settings for Foliage can't be read, so its starting values are used: TrampleDistance: expected a number |
+| Same name | Two settings are named Combat: Dialogue.CombatSettings and MyGame.CombatSettings. Only the first is shown. |
 | Undo steps | Change <setting>, Add / Delete / Move / Rename Sorting Layer, Rename Physics Layer |

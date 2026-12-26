@@ -47,6 +47,35 @@ public class HotReloadTests
     }
 
     [Test]
+    public async Task ADamagedPluginIsLeftOutAndTheRestLoad()
+    {
+        string damaged = Path.Combine(Path.GetTempPath(), $"crucible-damaged-{Environment.ProcessId}.dll");
+        await File.WriteAllTextAsync(damaged, "not an assembly");
+        try
+        {
+            (int[] failed, int loaded, WeakReference context) = LoadWithDamaged(damaged, TestGame("v1"));
+            await Assert.That(failed).IsEquivalentTo([0, 1]);
+            await Assert.That(loaded).IsEqualTo(1);
+            await Assert.That(GameLoader.WaitForUnload(context)).IsTrue();
+        }
+        finally
+        {
+            File.Delete(damaged);
+        }
+    }
+
+    // A damaged one, one whose file is missing, then a good one.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (int[] Failed, int Loaded, WeakReference Context) LoadWithDamaged(string damaged, string good)
+    {
+        List<int> failed = [];
+        LoadedPlugins plugins = GameLoader.LoadPlugins([(damaged, null), (damaged + ".missing", null), (good, null)],
+            (at, _) => failed.Add(at));
+        int loaded = plugins.Assemblies.Count;
+        return ([.. failed], loaded, plugins.Unload());
+    }
+
+    [Test]
     public async Task UnloadCheckCatchesALeakedReference()
     {
         WeakReference context = RunAndLeak(TestGame("v1"));

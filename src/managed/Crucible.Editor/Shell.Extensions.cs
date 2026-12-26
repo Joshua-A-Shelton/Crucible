@@ -109,20 +109,22 @@ internal sealed partial class Shell
     }
 
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = JitOnly)]
-    private static IEnumerable<Type> ExtensionTypes(Assembly assembly)
+    private static IEnumerable<Type> ExtensionTypes(Assembly assembly) =>
+        TypesOf(assembly).Where(type => type is { IsClass: true, IsAbstract: false } && type.IsSubclassOf(typeof(EditorExtension)))
+            .OrderBy(type => type.FullName, StringComparer.Ordinal);
+
+    // An assembly's types: those it can have, if what others need is missing.
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = JitOnly)]
+    private static IEnumerable<Type> TypesOf(Assembly assembly)
     {
-        Type?[] types;
         try
         {
-            types = assembly.GetTypes();
+            return assembly.GetTypes();
         }
         catch (ReflectionTypeLoadException exception)
         {
-            types = exception.Types;
+            return exception.Types.OfType<Type>();
         }
-        return types.OfType<Type>()
-            .Where(type => type is { IsClass: true, IsAbstract: false } && type.IsSubclassOf(typeof(EditorExtension)))
-            .OrderBy(type => type.FullName, StringComparer.Ordinal);
     }
 
     /// <summary>
