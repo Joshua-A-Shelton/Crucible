@@ -317,6 +317,7 @@ public sealed partial class GameBuilder
                 Name = plugin.Name,
                 Version = plugin.Manifest.Version,
                 Uses = [.. plugin.Manifest.Uses],
+                SharedAssets = [.. plugin.Manifest.SharedAssets],
                 Crucible = CrucibleVersion.Text,
             };
             File.WriteAllBytes(Path.Combine(destination, plugin.Name + Plugin.Extension), Crucible.Serialization.Json.Serialize(manifest));

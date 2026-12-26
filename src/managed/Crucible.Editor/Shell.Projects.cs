@@ -59,7 +59,7 @@ internal sealed partial class Shell
     {
         Commands.Add(new Command("File.NewProject", "New Project…", () => ShowNewProject()));
         // A mod project uses the official plugins its game does (ADR 0144).
-        Commands.Add(new Command("File.Plugins", "Plugins…", () => ShowPlugins(), () => Project is { IsMod: false }));
+        Commands.Add(new Command("File.Plugins", "Plugins…", () => ShowPlugins(), () => Project is not null));
         Commands.Add(new Command("File.ProjectSettings", "Project Settings…", ShowProjectSettings, () => Project is { IsMod: false }));
     }
 
@@ -253,7 +253,7 @@ internal sealed partial class Shell
 
     internal PluginsDialog? ShowPlugins()
     {
-        if (Project is not { IsMod: false } project)
+        if (Project is not { } project)
         {
             return null;
         }
@@ -261,9 +261,10 @@ internal sealed partial class Shell
         {
             return open;
         }
-        IReadOnlyList<Plugin> available = AvailableOfficialPlugins();
+        // A mod's are the game's: it doesn't choose them (ADR 0190).
+        IReadOnlyList<Plugin>? available = project.IsMod ? null : AvailableOfficialPlugins();
         HashSet<string> used = [.. project.OfficialPlugins.Select(plugin => plugin.Name)];
-        PluginsDialog dialog = new(this, available, used, [.. project.Plugins.Where(plugin => !plugin.IsOfficial)], project.PluginProblems);
+        PluginsDialog dialog = new(this, available, used, [.. project.Plugins.Where(plugin => !plugin.IsOfficial && !plugin.IsGames)], project.PluginProblems);
         dialog.Closed += _ => PluginsDialog = null;
         PluginsDialog = dialog;
         dialog.Open(Main.Root);
@@ -590,7 +591,7 @@ internal sealed class PluginsDialog : Popup
     private readonly Shell _shell;
     private bool _answered;
 
-    internal PluginsDialog(Shell shell, IReadOnlyList<Plugin> official, IReadOnlySet<string> used, IReadOnlyList<Plugin> own,
+    internal PluginsDialog(Shell shell, IReadOnlyList<Plugin>? official, IReadOnlySet<string> used, IReadOnlyList<Plugin> own,
         IReadOnlyList<string> problems)
     {
         _shell = shell;
@@ -605,7 +606,10 @@ internal sealed class PluginsDialog : Popup
         StackPanel body = new() { Spacing = 10, MaxWidth = float.PositiveInfinity };
         body.Classes.Add("dialog");
         body.Add(new Label("Plugins") { Classes = { "heading" } });
-        body.Add(Checklist(official, used.Contains, Toggles));
+        if (official is not null)
+        {
+            body.Add(Checklist(official, used.Contains, Toggles));
+        }
         body.Add(new Label("This project's plugins") { Classes = { "heading" } });
         if (own.Count == 0)
         {
@@ -618,6 +622,13 @@ internal sealed class PluginsDialog : Popup
             {
                 body.Add(new Label(plugin.Description) { Classes = { "hint" } });
             }
+            Toggle shown = new("Show in Assets")
+            {
+                IsOn = shell.ShowsAll(plugin),
+                ToolTip = "List all of this plugin's assets in the Assets panel, for working on it. Only for you.",
+            };
+            Shown[plugin.Name] = shown;
+            body.Add(shown);
         }
         foreach (string problem in problems)
         {
@@ -636,6 +647,9 @@ internal sealed class PluginsDialog : Popup
     /// <summary>Each official plugin's box, by name.</summary>
     internal Dictionary<string, Toggle> Toggles { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Show in Assets for each of the project's own (ADR 0190), by name.</summary>
+    internal Dictionary<string, Toggle> Shown { get; } = new(StringComparer.Ordinal);
+
     /// <summary>OK when <paramref name="apply"/>, else Cancel.</summary>
     internal void Answer(bool apply)
     {
@@ -647,6 +661,10 @@ internal sealed class PluginsDialog : Popup
         Close();
         if (apply)
         {
+            if (Shown.Any(pair => pair.Value.IsOn != (_shell.Project?.PluginNamed(pair.Key) is { } plugin && _shell.ShowsAll(plugin))))
+            {
+                _shell.SetShownPlugins([.. Shown.Where(pair => pair.Value.IsOn).Select(pair => pair.Key)]);
+            }
             _shell.ChangeOfficialPlugins([.. Toggles.Where(pair => pair.Value.IsOn).Select(pair => pair.Key)]);
         }
     }

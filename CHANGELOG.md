@@ -130,6 +130,10 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 
 ### Changed
 
+- Plugins no longer show in the editor's Assets panel. Show in Assets, in
+  File > Plugins…, shows one of the project's own, only for you. A plugin made
+  for others to use its assets lists the folders in its `.crplugin`:
+  `"SharedAssets": ["Models"]` (ADR 0190).
 - An animation's windows are called animation windows (ADR 0189). Scenes,
   prefabs, and models' import settings with the old names are still read. Code
   has to change: `Window` of `Hitbox`, `Hitbox2D`, and `Ribbon` is

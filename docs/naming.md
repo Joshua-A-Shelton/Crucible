@@ -3205,3 +3205,15 @@ history where this one replaces them.
 | `SpriteRun::strip`, `SpriteRun::behindSprite`, `spriteStripPoint`, `SpriteStripDesc` | C++ API | Strips among the sprites |
 | `AssetDatabase.AnimationWindowNames`, `SerializedField.Section`, `SerializedField.IsAnimationWindowName` | C# API | Every name in the project; what a field's marks said |
 | `InspectorSection`, `SectionRow`, `WrappedRow`, `Ribbon2DDrawer`, `ParticleEffect2DDrawer`, `RibbonSettings`, `SortPlace`, `sortPlaceOf`, `spriteFor`, `gatherRibbons2D`, `layRibbonSample`, `ribbonPoint`, `spriteActiveAnimationWindows`, `stripVertex`, `stripTexture` | Internal | |
+
+## Plugins in the Assets panel (2026-12-26)
+
+ADR 0190. Settled by the owner.
+
+| Name | What it names | What it is |
+|---|---|---|
+| Show in Assets | File > Plugins | The tick that shows all of a plugin in the Assets panel |
+| `SharedAssets`; `PluginManifest.SharedAssets` | `.crplugin` | Folders of its assets that show for everyone |
+| `ShownPlugins`; `EditorSettings.ShownPlugins`, `SetShownPlugins` | Editor settings | The plugins ticked, by project |
+| `Plugin.Shares` | C# API | Whether it shares a folder |
+| `AssetsPanel.CanMakeIn`, `Shell.ShowsAll` | Internal | Whether something can be made in a folder; whether a plugin is ticked |

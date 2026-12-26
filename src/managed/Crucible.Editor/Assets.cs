@@ -78,7 +78,7 @@ public sealed class AssetsPanel : EditorPanel
                 _folderPaths[node] is { } path && (e.Keycode == Keycode.F2 || e.Keycode == Keycode.Delete))
             {
                 e.Handled = true;
-                if (CanRenameOrDelete(path) && _shell.CanChange(path))
+                if (CanRenameOrDelete(path) && CanMove(path) && _shell.CanChange(path))
                 {
                     if (e.Keycode == Keycode.F2)
                     {
@@ -144,11 +144,15 @@ public sealed class AssetsPanel : EditorPanel
         {
             files.Folder = _folder;
         }
-        else if (e.Payload is not EntityDrag)
+        else if (e.Payload is not EntityDrag || !CanMakeIn(_shell, _folder))
         {
             return;
         }
         e.Accepted = true;
+        if (!CanMakeIn(_shell, _folder))
+        {
+            return; // the note beside the pointer says why
+        }
         Classes.Add("drop-over");
         _dropLabel.Text = $"Add to {DisplayPath(_folder)}";
         _dropLabel.Visibility = Visibility.Visible;
@@ -242,7 +246,7 @@ public sealed class AssetsPanel : EditorPanel
         }
         _stale = false;
         string? keep = _tiles.Children.OfType<AssetTile>().FirstOrDefault(tile => tile.IsSelected)?.Path;
-        if (_shell.Project is null || !Directory.Exists(_shell.Project.FileOf(_folder)))
+        if (_shell.Project is null || !Directory.Exists(_shell.Project.FileOf(_folder)) || !Visible(_shell, _folder))
         {
             _folder = "";
         }
@@ -288,8 +292,9 @@ public sealed class AssetsPanel : EditorPanel
         }
         List<AssetTile> folders = [.. _new.Where(tile => tile.IsFolder)], files = [.. _new.Where(tile => !tile.IsFolder)];
         folders.AddRange(Directory.EnumerateDirectories(full).Where(Visible)
-            .Select(directory => new AssetTile(this, Join(folder, Path.GetFileName(directory)), null, isFolder: true)));
-        foreach (string file in Directory.EnumerateFiles(full).Where(Visible))
+            .Select(directory => Join(folder, Path.GetFileName(directory))).Where(path => Visible(_shell, path))
+            .Select(path => new AssetTile(this, path, null, isFolder: true)));
+        foreach (string file in Directory.EnumerateFiles(full).Where(file => Visible(file) && Visible(_shell, folder, files: true)))
         {
             if (!file.EndsWith(Sidecar.Extension, StringComparison.Ordinal))
             {
@@ -359,8 +364,10 @@ public sealed class AssetsPanel : EditorPanel
         }
         if (_shell.Project?.IsReadOnly(tile.Path) == false)
         {
-            menu.Add("Rename", () => BeginRename(tile)).Shortcut = new Shortcut(KeyModifiers.None, Keycode.F2);
-            menu.Add("Delete", () => Delete(tile)).Shortcut = new Shortcut(KeyModifiers.None, Keycode.Delete);
+            bool moves = !tile.IsFolder || CanMove(tile.Path);
+            Add("Rename", () => BeginRename(tile), moves).Shortcut = new Shortcut(KeyModifiers.None, Keycode.F2);
+            Add("Delete", () => Delete(tile), moves).Shortcut = new Shortcut(KeyModifiers.None, Keycode.Delete);
+            MenuItem Add(string title, Action clicked, bool enabled) => Enable(menu.Add(title, clicked), enabled);
         }
         // A game's asset in a mod project (ADR 0144): the mod's own copy, replacing it.
         if (tile.Asset is { IsGames: true, Parent.IsNone: true } games && _shell.Database?.Find(games.Id) is { IsGames: true })
@@ -391,7 +398,7 @@ public sealed class AssetsPanel : EditorPanel
         }
         // New assets beside it, or in it if it's a folder.
         string folder = tile.IsFolder ? tile.Path : AssetPaths.FolderOf(tile.Path);
-        menu.Add(new MenuItem("Create") { Submenu = CreateMenu(folder, tile.IsFolder ? null : tile.Asset) });
+        menu.Add(Enable(new MenuItem("Create") { Submenu = CreateMenu(folder, tile.IsFolder ? null : tile.Asset) }, CanMakeIn(_shell, folder)));
         menu.Add("Refresh", _shell.RefreshAssets);
         menu.Open(tile, at);
         return menu;
@@ -430,15 +437,61 @@ public sealed class AssetsPanel : EditorPanel
         {
             if (target == _folders)
             {
-                menu.Add("Rename", () => _folders.BeginRename(FolderId(folder))).Shortcut = new Shortcut(KeyModifiers.None, Keycode.F2);
-                menu.Add("Delete", () => _shell.DeleteAssetFile(folder)).Shortcut = new Shortcut(KeyModifiers.None, Keycode.Delete);
+                Enable(menu.Add("Rename", () => _folders.BeginRename(FolderId(folder))), CanMove(folder)).Shortcut = new Shortcut(KeyModifiers.None, Keycode.F2);
+                Enable(menu.Add("Delete", () => _shell.DeleteAssetFile(folder)), CanMove(folder)).Shortcut = new Shortcut(KeyModifiers.None, Keycode.Delete);
             }
         }
-        menu.Add(new MenuItem("Create") { Submenu = CreateMenu(folder, null) });
+        menu.Add(Enable(new MenuItem("Create") { Submenu = CreateMenu(folder, null) }, CanMakeIn(_shell, folder)));
         menu.Add("Refresh", _shell.RefreshAssets);
         menu.Open(target, at);
         return menu;
     }
+
+    private static MenuItem Enable(MenuItem item, bool enabled)
+    {
+        item.State = enabled ? item.State & ~UIState.Disabled : item.State | UIState.Disabled;
+        return item;
+    }
+
+    // Whether a folder can be renamed or deleted: not one a plugin shares, or
+    // that holds one, unless all of the plugin shows (ADR 0190). Its manifest
+    // names it, and what's hidden in it would go too.
+    private bool CanMove(string folder)
+    {
+        if (PartlyShown(_shell, folder) is not { } plugin)
+        {
+            return true;
+        }
+        plugin.Shares(AssetPaths.WithinRoot(folder), out bool holds);
+        return !holds;
+    }
+
+    // The plugin a path is in, if only what it shares shows (ADR 0190).
+    private static Plugin? PartlyShown(Shell shell, string path) =>
+        AssetPaths.PluginOf(path) is { } name && shell.Project?.PluginNamed(name) is { IsGames: false } plugin && !shell.ShowsAll(plugin)
+            ? plugin : null;
+
+    /// <summary>
+    /// Whether the panel shows a folder (ADR 0190), or with <paramref name="files"/>
+    /// the files in it. A plugin's shows if it's one the plugin shares, or in
+    /// one, or, without its files, holds one that's there; or if Show in
+    /// Assets is ticked.
+    /// </summary>
+    internal static bool Visible(Shell shell, string folder, bool files = false)
+    {
+        if (PartlyShown(shell, folder) is not { } plugin)
+        {
+            return true;
+        }
+        string within = AssetPaths.WithinRoot(folder);
+        return plugin.Shares(within, out bool holds) ||
+               holds && !files && plugin.Manifest.SharedAssets.Any(shared =>
+                   (within.Length == 0 || shared.Replace('\\', '/').Trim('/').StartsWith(within + "/", StringComparison.Ordinal)) &&
+                   Shell.IsFolderIn(plugin.AssetsFolder, shared));
+    }
+
+    /// <summary>Whether something can be made in a folder: what's made there shows (ADR 0190).</summary>
+    internal static bool CanMakeIn(Shell shell, string folder) => Visible(shell, folder, files: true);
 
     // A root (Assets, a plugin's, the game's) stays as it is.
     private static bool CanRenameOrDelete(string folder) => AssetPaths.WithinRoot(folder).Length > 0;
@@ -540,7 +593,7 @@ public sealed class AssetsPanel : EditorPanel
     /// <summary>Turns the tile's name into a text field (F2), if it can be changed; Enter renames it.</summary>
     internal void BeginRename(AssetTile tile)
     {
-        if (_shell.CanChange(tile.Path))
+        if ((!tile.IsFolder || CanMove(tile.Path)) && _shell.CanChange(tile.Path))
         {
             tile.BeginRename();
         }
@@ -559,7 +612,13 @@ public sealed class AssetsPanel : EditorPanel
     }
 
     /// <summary>Deletes the tile's file or folder (Delete), as an undo step.</summary>
-    internal void Delete(AssetTile tile) => _shell.DeleteAssetFile(tile.Path);
+    internal void Delete(AssetTile tile)
+    {
+        if (!tile.IsFolder || CanMove(tile.Path))
+        {
+            _shell.DeleteAssetFile(tile.Path);
+        }
+    }
 
     private void ExpandTo(string folder)
     {
@@ -577,11 +636,11 @@ public sealed class AssetsPanel : EditorPanel
         if (node is null)
         {
             // Assets, the game's in a mod project (ADR 0144), then each plugin's
-            // with assets (ADR 0118): one without, every official plugin so far,
-            // would only be an empty root.
+            // that shows: ticked in the Plugins window, or sharing folders (ADR 0190).
             return _shell.Project is not { } open ? []
                 : [1, .. open.IsMod ? [FolderId(Project.GameRoot)] : Array.Empty<ulong>(),
-                    .. open.Plugins.Where(plugin => !plugin.IsGames && Directory.Exists(plugin.AssetsFolder))
+                    .. open.Plugins.Where(plugin => !plugin.IsGames && Directory.Exists(plugin.AssetsFolder) &&
+                                                   Visible(_shell, plugin.AssetRoot))
                         .Select(plugin => FolderId(plugin.AssetRoot))];
         }
         if (_shell.Project is not { } project || !_folderPaths.TryGetValue(node.Value, out string? folder))
@@ -591,7 +650,7 @@ public sealed class AssetsPanel : EditorPanel
         string full = project.FileOf(folder);
         return Directory.Exists(full)
             ? [.. Directory.EnumerateDirectories(full).Where(Visible).Order(StringComparer.Ordinal)
-                .Select(directory => FolderId(Join(folder, Path.GetFileName(directory))))]
+                .Select(directory => Join(folder, Path.GetFileName(directory))).Where(path => Visible(_shell, path)).Select(FolderId)]
             : [];
     }
 
@@ -717,9 +776,9 @@ public sealed class AssetTile : UIElement
         {
             e.Accepted = true;
             files.Folder = Path;
-            Classes.Add("drop-over");
+            Classes.Set("drop-over", AssetsPanel.CanMakeIn(_panel.Shell, Path));
         }
-        else if (e.Payload is EntityDrag && IsFolder)
+        else if (e.Payload is EntityDrag && IsFolder && AssetsPanel.CanMakeIn(_panel.Shell, Path))
         {
             e.Accepted = true;
             Classes.Add("drop-over");

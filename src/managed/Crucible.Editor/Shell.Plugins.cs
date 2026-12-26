@@ -159,6 +159,53 @@ internal sealed partial class Shell
         return false;
     }
 
+    /// <summary>Whether Show in Assets is ticked for a plugin (ADR 0190), so the Assets panel shows it whole.</summary>
+    internal bool ShowsAll(Plugin plugin) =>
+        !plugin.IsOfficial && Project is { } project &&
+        Settings.ShownPlugins.TryGetValue(Path.GetFullPath(project.ProjectFilePath), out IReadOnlyList<string>? shown) && shown.Contains(plugin.Name);
+
+    /// <summary>
+    /// The Plugins window's Show in Assets ticks. One without an Assets
+    /// folder gets it, to add files to.
+    /// </summary>
+    internal void SetShownPlugins(IReadOnlyList<string> names)
+    {
+        if (Project is not { } project)
+        {
+            return;
+        }
+        Settings.SetShownPlugins(project.ProjectFilePath, names);
+        SaveSettings();
+        foreach (Plugin plugin in project.Plugins.Where(plugin => ShowsAll(plugin) && !Directory.Exists(plugin.AssetsFolder)))
+        {
+            try
+            {
+                Directory.CreateDirectory(plugin.AssetsFolder);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                LogError($"{plugin.AssetsFolder}: {exception.Message}");
+            }
+        }
+        RefreshAssets();
+    }
+
+    // By the names on disk, letter for letter, whatever this system's file names allow.
+    internal static bool IsFolderIn(string root, string folder)
+    {
+        string at = root;
+        string[] parts = folder.Replace('\\', '/').Trim('/').Split('/');
+        foreach (string part in parts)
+        {
+            if (!Directory.Exists(at) || !Directory.EnumerateDirectories(at).Any(child => Path.GetFileName(child) == part))
+            {
+                return false;
+            }
+            at = Path.Combine(at, part);
+        }
+        return true;
+    }
+
     /// <summary>As <see cref="CanChange"/>, for a file by its full path.</summary>
     public bool CanChangeFile(string file) => Project?.AssetPathOf(file) is not { } path || CanChange(path);
 
@@ -170,6 +217,13 @@ internal sealed partial class Shell
         foreach (string problem in project.PluginProblems)
         {
             LogWarning(problem);
+        }
+        foreach (Plugin plugin in project.Plugins)
+        {
+            foreach (string folder in plugin.Manifest.SharedAssets.Where(folder => !IsFolderIn(plugin.AssetsFolder, folder)))
+            {
+                LogWarning($"{plugin.Name} shares the folder {folder}, which isn't in its Assets");
+            }
         }
         static string Named(Plugin plugin) => plugin.Name + (plugin.Manifest.Version.Length > 0 ? " " + plugin.Manifest.Version : "");
         if (project.Plugins.Any(plugin => !plugin.IsOfficial))

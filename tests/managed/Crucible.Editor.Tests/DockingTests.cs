@@ -309,6 +309,22 @@ public class DockingTests
     }
 
     [Test]
+    public async Task SettingsKeepTheShownPlugins()
+    {
+        using Rig rig = new();
+        EditorSettings settings = new();
+        string first = Path.Combine(rig.Folder, "A", "A.crproject"), second = Path.Combine(rig.Folder, "B", "B.crproject");
+        settings.SetShownPlugins(first, ["Quests", "Dialogue"]);
+        settings.SetShownPlugins(second, ["Weather"]);
+        settings.SetShownPlugins(second, []);
+        string path = Path.Combine(rig.Folder, "shown.json");
+        settings.Save(path);
+        EditorSettings loaded = EditorSettings.Load(path);
+        await Assert.That(loaded.ShownPlugins.Count).IsEqualTo(1);
+        await Assert.That(string.Join(" ", loaded.ShownPlugins[Path.GetFullPath(first)])).IsEqualTo("Dialogue Quests");
+    }
+
+    [Test]
     public async Task StrippingAPluginsComponentsLeavesTheRest()
     {
         // ADR 0153: an entity's, an override's, and an override's removals; nested children too.

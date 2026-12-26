@@ -149,8 +149,15 @@ internal sealed class ModChecks : GameSystem
         Check(gameLevel is { IsGames: true } && gameLevel.Id == _level && File.Exists(mod.FileOf(gameLevel.Path)),
             "the game's Level is under Game:, extracted from the kit");
         Check(shell.Main.DockSpace.Panels.OfType<AssetsPanel>().FirstOrDefault() is not { } assets ||
-              assets.RootFolders.Count == 2 + mod.Plugins.Count(plugin => !plugin.IsGames && Directory.Exists(plugin.AssetsFolder)),
-            "the Assets window shows Assets, Game, and the plugins' with assets (not the game's code)");
+              assets.RootFolders.Count == 2,
+            "the Assets window shows Assets and Game (not the plugins', nor the game's code)");
+        // Its Plugins window has its own plugins alone (ADR 0190): the official ones are the game's choice.
+        PluginsDialog? plugins = shell.ShowPlugins();
+        Check(plugins is not null && plugins.Toggles.Count == 0 &&
+              plugins.Shown.Keys.SequenceEqual(mod.Plugins.Where(plugin => !plugin.IsGames && !plugin.IsOfficial).Select(plugin => plugin.Name)),
+            "a mod's Plugins window has its own, and no official ones");
+        plugins?.Answer(true);
+        Check(shell.Project == mod, "and OK leaves the project open");
         // Read-only: saving the game's Level is refused.
         shell.OpenScene(mod.FileOf("Game:Scenes/Level.crscene"));
         yield return 2;

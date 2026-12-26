@@ -148,12 +148,7 @@ plugin should cost what it cost in the core. The editor may pay a little
 
 ## Revisit (owner's notes)
 
-- **Next after particles** (the owner, 2026-12-24), two about plugins:
-  - **How a plugin shows in the Assets panel.** Its folder came back once
-    official plugins had assets, though the owner's rule is that plugins
-    don't appear there (2026-12-12). Some have assets others use. Only
-    showing "source" plugins doesn't work: C++ ones are always shared as
-    source, so that doesn't say one is being worked on.
+- **Next** (the owner, 2026-12-24):
   - **Build Plugin with C++ code.** From reading it, it neither refuses nor
     includes the native module, so it likely says it worked and makes a
     broken plugin; it also drops the manifest's description. Not tried yet:

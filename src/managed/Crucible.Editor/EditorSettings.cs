@@ -24,6 +24,9 @@ public sealed class EditorSettings
     /// </summary>
     public Dictionary<string, string> LastScenes { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The plugins whose assets the Assets panel shows whole (ADR 0190), by project file: Show in Assets, ticked.</summary>
+    public Dictionary<string, IReadOnlyList<string>> ShownPlugins { get; } = new(StringComparer.Ordinal);
+
     /// <summary>
     /// Each project's windows' layout as last saved, by project file (the
     /// shell's layout format), in the user's settings, never in the project:
@@ -113,6 +116,17 @@ public sealed class EditorSettings
                     if (scene?.GetValueKind() == JsonValueKind.String)
                     {
                         settings.LastScenes[project] = scene.GetValue<string>();
+                    }
+                }
+            }
+            if (root["ShownPlugins"] is JsonObject shownPlugins)
+            {
+                foreach ((string project, JsonNode? names) in shownPlugins)
+                {
+                    if (names is JsonArray list)
+                    {
+                        settings.ShownPlugins[project] = [.. list.Where(name => name?.GetValueKind() == JsonValueKind.String)
+                            .Select(name => name!.GetValue<string>())];
                     }
                 }
             }
@@ -221,6 +235,15 @@ public sealed class EditorSettings
             }
             root["LastScenes"] = lastScenes;
         }
+        if (ShownPlugins.Count > 0)
+        {
+            JsonObject shownPlugins = [];
+            foreach ((string project, IReadOnlyList<string> names) in ShownPlugins.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            {
+                shownPlugins[project] = new JsonArray([.. names.Select(name => (JsonNode)JsonValue.Create(name))]);
+            }
+            root["ShownPlugins"] = shownPlugins;
+        }
         if (Layouts.Count > 0)
         {
             JsonObject layouts = [];
@@ -274,6 +297,19 @@ public sealed class EditorSettings
             root["OpenWith"] = openWith;
         }
         Files.WriteAtomically(path, Encoding.UTF8.GetBytes(root.ToJsonString(new JsonSerializerOptions { WriteIndented = true })));
+    }
+
+    /// <summary>Records which of a project's plugins the Assets panel shows whole.</summary>
+    public void SetShownPlugins(string projectFile, IReadOnlyList<string> names)
+    {
+        if (names.Count > 0)
+        {
+            ShownPlugins[Path.GetFullPath(projectFile)] = [.. names.Order(StringComparer.Ordinal)];
+        }
+        else
+        {
+            ShownPlugins.Remove(Path.GetFullPath(projectFile));
+        }
     }
 
     /// <summary>A project's scene open last (its path under Assets), or null.</summary>

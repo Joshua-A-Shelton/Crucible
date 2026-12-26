@@ -101,7 +101,10 @@ internal sealed partial class Shell
         }
         drag.ClearTarget();
         target.Root.ContinueDrag(drag, _dropNote, _fileDragAt);
-        _dropNote.Text = Project is null ? "Open a project to import files" : $"Drop to import into {FolderLabel(DropFolder(drag))}";
+        string folder = DropFolder(drag);
+        _dropNote.Text = Project is null ? "Open a project to import files"
+            : AssetsPanel.CanMakeIn(this, folder) ? $"Drop to import into {FolderLabel(folder)}"
+            : $"{AssetPaths.PluginOf(folder)} shows only its shared folders: drop into one of them";
     }
 
     // The drag over a window ended: dropped (its paths came first), or left.
@@ -127,7 +130,7 @@ internal sealed partial class Shell
                 window.Root.CancelDrag();
             }
         }
-        if (drag.Paths.Count > 0)
+        if (drag.Paths.Count > 0 && AssetsPanel.CanMakeIn(this, DropFolder(drag))) // else the note has said why
         {
             ImportFiles(drag.Paths, DropFolder(drag), place);
         }

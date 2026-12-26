@@ -21,6 +21,13 @@ public partial class PluginManifest
     /// <summary>The plugins it uses, by name: loaded before it, its code may reference theirs.</summary>
     public List<string> Uses = [];
 
+    /// <summary>
+    /// Folders of its Assets shown in the Assets panel to everyone who uses it
+    /// (ADR 0190): "Models", or "Models/Trees" for one inside another. Only
+    /// what shows: the rest can be used all the same.
+    /// </summary>
+    public List<string> SharedAssets = [];
+
     /// <summary>The Crucible version a compiled plugin was built with ("0.1.0"); empty for a source plugin.</summary>
     public string Crucible = "";
 }
@@ -102,6 +109,25 @@ public sealed class Plugin
     /// <summary>Whether it has native code: .cpp files under Native, in a source plugin (a compiled one's can't be built).</summary>
     public bool HasNative => !IsCompiled && Directory.Exists(NativeFolder) &&
                              Directory.EnumerateFiles(NativeFolder, "*.cpp", SearchOption.AllDirectories).Any();
+
+    /// <summary>
+    /// Whether it shares a folder of its assets (ADR 0190), given within them
+    /// ("Models/Trees"; "" for all of them): the folder is one its manifest
+    /// lists, or in one. <paramref name="holds"/>: one it lists is the folder,
+    /// or in it.
+    /// </summary>
+    public bool Shares(string folder, out bool holds)
+    {
+        bool shares = false;
+        holds = false;
+        foreach (string listed in Manifest.SharedAssets)
+        {
+            string shared = listed.Replace('\\', '/').Trim('/');
+            shares |= shared.Length > 0 && (folder == shared || folder.StartsWith(shared + "/", StringComparison.Ordinal));
+            holds |= shared.Length > 0 && (folder.Length == 0 || folder == shared || shared.StartsWith(folder + "/", StringComparison.Ordinal));
+        }
+        return shares;
+    }
 
     /// <summary>The root of its assets' paths, its name and a colon: "Dialogue:" (ADR 0118).</summary>
     public string AssetRoot => Name + AssetPaths.PluginSeparator;

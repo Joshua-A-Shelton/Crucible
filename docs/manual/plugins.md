@@ -85,6 +85,7 @@ The manifest, `<Name>.crplugin`, is JSON:
 | `Version` | The plugin's own version: shown, not checked |
 | `Description` | One line, shown in File > Plugins… |
 | `Uses` | Other plugins it needs, by name: official or the project's own |
+| `SharedAssets` | Folders of its `Assets` that show in the Assets panel for everyone who uses it: `["Models"]` (below) |
 | `Crucible` | The Crucible version a compiled plugin was built with (§7.6); absent or empty for source |
 
 A plugin is turned on by being there: every plugin in `Plugins/` is
@@ -104,11 +105,30 @@ The parts:
   one, even with no C# of its own.
 - **`Assets/`** are the plugin's assets, named by the plugin and a colon:
   `Dialogue:Icons/Talk.png`. They keep their IDs wherever the folder
-  goes, show in the Assets panel as a folder of their own beside the
-  project's (a plugin without assets, as the official ones are so far,
-  has none), and are packed like the game's when reachable. Assets game
-  code loads by ID go in the build settings' include list as
-  `Dialogue:Icons`.
+  goes, are offered by asset fields like any other, and are packed like
+  the game's when reachable. Assets game code loads by ID go in the build
+  settings' include list as `Dialogue:Icons`.
+
+**In the Assets panel** a plugin doesn't show: most plugins' assets are
+their own business. There are two ways to change that.
+
+- **Working on a plugin**, tick **Show in Assets** under it in
+  File > Plugins…. All of its assets then show, as a folder beside the
+  project's. If it has no `Assets` folder yet, it gets one. The tick is
+  kept in your editor settings, for this project, so nobody else is
+  affected. Official plugins don't have one.
+- **Making a plugin whose assets others should use**, list the folders in
+  the manifest: `"SharedAssets": ["Models", "Textures/Walls"]`. Those
+  folders and everything in them show for everyone, under the plugin's
+  name. The rest stays hidden: here `Textures` shows, holding only
+  `Walls`. Paths are within `Assets`, with `/`, and capitals must match.
+  One that isn't there is a warning in the Log when the project opens.
+
+While only its shared folders show, nothing can be made or dropped in a
+source plugin outside them, and a shared folder can't be renamed or
+deleted, since the manifest names it. What's inside one can be changed as
+usual, and Show in Assets lifts both limits. A compiled plugin's assets
+can't be changed at all.
 
 ## 7.3 Dependencies and load order
 
@@ -288,7 +308,8 @@ start and whose runtime is part of the game.
 A project lists the official plugins it uses by name in its
 `.crproject`'s `"Official"`. New projects start with every one ticked in
 File > New Project…; File > Plugins… changes the list and reopens the
-project. The list always holds names, never "all", so an engine update
+project. (In a mod project it has only the mod's own plugins: the game
+chose the official ones.) The list always holds names, never "all", so an engine update
 never turns on a plugin the project didn't choose. (Older project files
 with `["*"]` keep it until their plugins are changed.) A project's own
 plugin can't take an official plugin's name.

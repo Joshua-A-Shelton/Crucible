@@ -265,19 +265,19 @@ internal sealed class DropChecks : GameSystem
 
     private static HierarchyPanel Hierarchy(Shell shell) => shell.Main.DockSpace.Panels.OfType<HierarchyPanel>().Single();
 
-    private static Vector2 Center(UI.UIElement element) =>
+    internal static Vector2 Center(UI.UIElement element) =>
         new(element.Bounds.X + element.Bounds.Width / 2, element.Bounds.Y + element.Bounds.Height / 2);
 
     private static Vector2 Pixels(Shell shell, Vector2 at) => at * shell.Main.Root.Scale;
 
     // As the platform gives them: moves over the window, then each path, then the end.
-    private static void Move(Shell shell, Vector2 at)
+    internal static void Move(Shell shell, Vector2 at)
     {
         Vector2 pixels = Pixels(shell, at);
         shell.ProcessEvents([new InputEvent { Type = InputEventType.FileDragMoved, Window = shell.Main.Window, X = pixels.X, Y = pixels.Y }], []);
     }
 
-    private static void Drop(Shell shell, Vector2 at, params string[] paths)
+    internal static void Drop(Shell shell, Vector2 at, params string[] paths)
     {
         Move(shell, at);
         Vector2 pixels = Pixels(shell, at);

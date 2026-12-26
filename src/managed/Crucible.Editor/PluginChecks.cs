@@ -110,10 +110,11 @@ internal sealed class PluginChecks : GameSystem
                   .Any(item => item.Title == "Waypoints") == true, "its command under Tools > Waypoints");
         Check(shell.Database?.Find(ChainPath) is { } chain && shell.Database.ImportedFile(chain.Id) is not null,
             "its asset found by its plugin's name, and imported");
-        // Its assets are a root of the Assets panel; the official plugins', with none, aren't.
-        IReadOnlyList<string> roots = shell.Main.DockSpace.Panels.OfType<AssetsPanel>().Single().RootFolders;
-        Check(roots.SequenceEqual(["", "Waypoints:"]), "the Assets panel's roots are Assets and the plugin with assets",
-            string.Join(", ", roots));
+        foreach (int wait in InAssets(shell, plugin, first.ProjectFilePath))
+        {
+            yield return wait;
+        }
+        first = shell.Project!;
 
         // Its system runs with the game's.
         shell.Commands.Find("Play.Toggle")!.Execute();
@@ -156,6 +157,8 @@ internal sealed class PluginChecks : GameSystem
         JsonObject? manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(built, "Waypoints.crplugin"))) as JsonObject;
         Check(manifest?["Crucible"]?.GetValue<string>() == CrucibleVersion.Text && manifest["Version"]?.GetValue<string>() == "1.0.0",
             "its manifest names this Crucible", manifest?.ToJsonString() ?? "");
+        Check(manifest?["SharedAssets"] is JsonArray { Count: 1 } shares && shares[0]!.GetValue<string>() == "Paths",
+            "and the folder it shares", manifest?.ToJsonString() ?? "");
         Check(shell.BuildPlugin(source, shared), "built again over its last build");
         yield return 2;
 
@@ -201,6 +204,9 @@ internal sealed class PluginChecks : GameSystem
         Check(shell.Database?.Find(ChainPath) is not null, "its asset found");
         Check(!shell.CanChange(ChainPath) &&
               _logged.Contains("Waypoints is a compiled plugin; its assets can't be changed here"), "and can't be changed", Logged());
+        AssetsPanel assets = Assets(shell);
+        Check(assets.RootFolders.SequenceEqual(["", "Waypoints:"]) && !AssetsPanel.Visible(shell, "Waypoints:Hidden") &&
+              AssetsPanel.Visible(shell, "Waypoints:Paths", files: true), "whoever uses it sees the folder it shares", string.Join(", ", assets.RootFolders));
         Check(!shell.WriteExtensionFile("Waypoints:Notes.txt", [1], "Note"), "an extension can't write there either");
 
         // The package tests cook its asset with the level.
@@ -208,11 +214,117 @@ internal sealed class PluginChecks : GameSystem
         shell.Logged -= _logged.Add;
     }
 
+    private static AssetsPanel Assets(Shell shell) => shell.Main.DockSpace.Panels.OfType<AssetsPanel>().Single();
+
+    // What of a plugin the Assets panel shows (ADR 0190): nothing, all of it
+    // once Show in Assets is ticked, or the folders it shares.
+    private IEnumerable<int> InAssets(Shell shell, string plugin, string projectFile)
+    {
+        AssetsPanel assets = Assets(shell);
+        Check(assets.RootFolders.SequenceEqual([""]), "a plugin doesn't show in the Assets panel", string.Join(", ", assets.RootFolders));
+        PluginsDialog? dialog = shell.ShowPlugins();
+        yield return 2;
+        Check(dialog is not null && dialog.Shown.Keys.SequenceEqual(["Waypoints"]) && !dialog.Shown["Waypoints"].IsOn,
+            "the Plugins window has Show in Assets for the project's own, not ticked");
+        dialog!.Shown["Waypoints"].IsOn = true;
+        dialog.Answer(true);
+        yield return 3;
+        assets = Assets(shell);
+        Check(assets.RootFolders.SequenceEqual(["", "Waypoints:"]) && AssetsPanel.CanMakeIn(shell, "Waypoints:"),
+            "ticked, it shows, and things can be made in it", string.Join(", ", assets.RootFolders));
+        Check(shell.Settings.ShownPlugins.Values.Any(names => names.SequenceEqual(["Waypoints"])), "the tick is in the person's settings");
+        // With no Assets folder, it's made.
+        string files = Path.Combine(plugin, "Assets"), aside = files + "-aside";
+        Directory.Move(files, aside);
+        shell.SetShownPlugins(["Waypoints"]);
+        Check(Directory.Exists(files), "one ticked with no Assets folder gets it");
+        Directory.Delete(files);
+        Directory.Move(aside, files);
+        dialog = shell.ShowPlugins();
+        yield return 2;
+        Check(dialog!.Shown["Waypoints"].IsOn, "ticked when it opens again");
+        assets.ShowFolder("Waypoints:Paths");
+        dialog.Shown["Waypoints"].IsOn = false;
+        dialog.Answer(true);
+        yield return 3;
+        Check(assets.RootFolders.SequenceEqual([""]) && assets.Folder.Length == 0, "unticked, it's gone, and the panel is back at Assets", assets.Folder);
+
+        // Sharing only what isn't there: no row, for the plugin or a folder on the way.
+        Plugin sharing = shell.Project!.PluginNamed("Waypoints")!;
+        sharing.Manifest.SharedAssets.Add("Paths/Missing");
+        shell.RefreshAssets();
+        yield return 2;
+        Check(assets.RootFolders.SequenceEqual([""]) && !AssetsPanel.Visible(shell, "Waypoints:Paths"),
+            "a plugin sharing only folders it doesn't have has no row", string.Join(", ", assets.RootFolders));
+        sharing.Manifest.SharedAssets.Clear();
+
+        // Sharing Paths/Inner, and a folder that isn't there.
+        Directory.CreateDirectory(Path.Combine(files, "Paths", "Inner", "Deep"));
+        Directory.CreateDirectory(Path.Combine(files, "Hidden"));
+        File.WriteAllText(Path.Combine(files, "Paths", "Inner", "Notes.txt"), "Notes");
+        File.WriteAllText(Path.Combine(plugin, "Waypoints.crplugin"),
+            """{ "Name": "Waypoints", "Version": "1.0.0", "Uses": [], "SharedAssets": ["Paths/Inner", "paths"] }""");
+        _logged.Clear();
+        shell.OpenProject(projectFile);
+        yield return 3;
+        Check(_logged.Contains("Waypoints shares the folder paths, which isn't in its Assets") &&
+              !_logged.Any(line => line.Contains("shares the folder Paths/Inner", StringComparison.Ordinal)),
+            "a shared folder it doesn't have is warned about, its name letter for letter", Logged());
+        assets = Assets(shell);
+        Check(assets.RootFolders.SequenceEqual(["", "Waypoints:"]), "a plugin sharing a folder shows", string.Join(", ", assets.RootFolders));
+        assets.ShowFolder("Waypoints:");
+        yield return 2;
+        Check(Shown() == "Waypoints:Paths", "only the way to what it shares in it", Shown());
+        assets.ShowFolder("Waypoints:Paths");
+        yield return 2;
+        Check(Shown() == "Waypoints:Paths/Inner", "nor the files on the way", Shown());
+        Check(!Enabled(assets.ShowFolderMenu("Waypoints:Paths", default, assets.Folders), "Rename", "Delete", "Create").Any(on => on),
+            "nothing is made, renamed, or deleted there");
+        Check(Enabled(assets.ShowFolderMenu("Waypoints:Paths/Inner", default, assets.Folders), "Rename", "Delete", "Create").SequenceEqual([false, false, true]),
+            "a shared folder can be made in, not renamed or deleted");
+        Check(Enabled(assets.ShowFolderMenu("Waypoints:Paths/Inner/Deep", default, assets.Folders), "Rename", "Delete", "Create").All(on => on),
+            "and all of it done to a folder inside");
+        AssetTile inner = assets.Tiles.Single();
+        Check(!Enabled(assets.ShowMenu(inner, default), "Rename", "Delete").Any(on => on), "nor from its tile");
+        Menu.CloseAll(shell.Main.Root);
+        // Files dragged over where they can't go: the note says why, and nothing comes in.
+        string dropped = Path.Combine(_folder, "Dropped.txt");
+        File.WriteAllText(dropped, "Dropped");
+        DropChecks.Move(shell, DropChecks.Center(assets) + new System.Numerics.Vector2(assets.ActualSize.X / 2 - 24, assets.ActualSize.Y / 2 - 12));
+        yield return 2;
+        Check(shell.DropNote == "Waypoints shows only its shared folders: drop into one of them" && !assets.Classes.Contains("drop-over"),
+            "files over the rest of it: why they can't go there", shell.DropNote);
+        DropChecks.Drop(shell, DropChecks.Center(assets) + new System.Numerics.Vector2(assets.ActualSize.X / 2 - 24, assets.ActualSize.Y / 2 - 12), dropped);
+        yield return 2;
+        Check(!shell.Dropping && !File.Exists(Path.Combine(files, "Paths", "Dropped.txt")), "and they don't");
+        // The viewport imports into the panel's folder, so not there either.
+        SceneView view = shell.Main.DockSpace.Panels.OfType<ViewportPanel>().Single().View;
+        DropChecks.Move(shell, DropChecks.Center(view));
+        yield return 2;
+        Check(shell.DropNote == "Waypoints shows only its shared folders: drop into one of them", "over the viewport, the same", shell.DropNote);
+        DropChecks.Drop(shell, DropChecks.Center(view), dropped);
+        yield return 2;
+        Check(!shell.Dropping && !File.Exists(Path.Combine(files, "Paths", "Dropped.txt")), "and nothing comes in from there");
+        assets.ShowFolder("Waypoints:Paths/Inner");
+        yield return 2;
+        Check(Shown() == "Waypoints:Paths/Inner/Deep, Waypoints:Paths/Inner/Notes.txt", "all of what's shared shows", Shown());
+        Check(!AssetsPanel.Visible(shell, "Waypoints:Paths", files: true) && AssetsPanel.Visible(shell, "Waypoints:Paths/Inner", files: true),
+            "Show Prefab in Assets is for what shows");
+        assets.ShowFolder("");
+        Directory.Delete(Path.Combine(files, "Paths", "Inner"), recursive: true); // Paths is packaged with the project later
+
+        string Shown() => string.Join(", ", assets.Tiles.Select(tile => tile.Path));
+        static IEnumerable<bool> Enabled(Menu menu, params string[] titles) => titles.Select(title =>
+            (menu.Items.OfType<MenuItem>().Single(item => item.Title == title).State & UIState.Disabled) == 0).ToArray();
+    }
+
     private static void WritePlugin(string folder, int version)
     {
         Directory.CreateDirectory(Path.Combine(folder, "Code", "Editor"));
         Directory.CreateDirectory(Path.Combine(folder, "Assets", "Paths"));
-        File.WriteAllText(Path.Combine(folder, "Waypoints.crplugin"), """{ "Name": "Waypoints", "Version": "1.0.0", "Uses": [] }""");
+        File.WriteAllText(Path.Combine(folder, "Waypoints.crplugin"), version == 1
+            ? """{ "Name": "Waypoints", "Version": "1.0.0", "Uses": [] }"""
+            : """{ "Name": "Waypoints", "Version": "1.0.0", "Uses": [], "SharedAssets": ["Paths"] }""");
         File.WriteAllText(Path.Combine(folder, "Code", "Waypoint.cs"), """
             using Crucible.Diagnostics;
             using Crucible.Ecs;

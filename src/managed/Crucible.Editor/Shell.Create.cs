@@ -52,7 +52,9 @@ internal sealed partial class Shell
         Commands.Add(new Command("View.Frame", "Frame in Viewport", FrameInViewport));
         Commands.Add(new Command("Hierarchy.AddComponent", "Add Component…", () => AddComponentTo(Selection.Selected), HasSelection));
         Commands.Add(new Command("Hierarchy.ShowPrefab", "Show Prefab in Assets", () => ShowPrefabOf(Selection.Selected),
-            () => HasSelection() && World.Has(Selection.Selected, Components.Of<PrefabInstance>())));
+            () => HasSelection() && World.Has(Selection.Selected, Components.Of<PrefabInstance>()) &&
+                  (Database?.Find(World.Read<PrefabInstance>(Selection.Selected).Prefab) is not { } prefab ||
+                   AssetsPanel.Visible(this, AssetPaths.FolderOf(prefab.Path), files: true))));
         Commands.Add(new Command("Hierarchy.ExpandAll", "Expand All", () => HierarchyPanel?.ExpandAll()));
         Commands.Add(new Command("Hierarchy.CollapseAll", "Collapse All", () => HierarchyPanel?.CollapseAll()));
     }
