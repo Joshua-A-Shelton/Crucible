@@ -53,7 +53,8 @@ public sealed class SerializedField
         string? label = null, string[]? assetKinds = null, bool needsSkeleton = false,
         string[]? entityComponents = null, string? meshOf = null, int fixedLength = 0, bool isBoneName = false,
         bool isWindowName = false, bool isSortingLayer = false, string? drawer = null, string? shownWhen = null,
-        string[]? shownWhenValues = null, bool isLimits = false, bool isYawPitchRoll = false)
+        string[]? shownWhenValues = null, bool isLimits = false, bool isYawPitchRoll = false,
+        MaterialUse? materialFor = null)
     {
         Name = name;
         Kind = kind;
@@ -67,8 +68,9 @@ public sealed class SerializedField
         IsColor = isColor;
         IsLayers = isLayers;
         Label = label;
-        // A skinned model is a model, whatever else it names.
-        AssetKinds = assetKinds ?? (needsSkeleton ? [".crmesh"] : []);
+        // A skinned model is a model, and a material for something a material, whatever else it names.
+        AssetKinds = assetKinds ?? (needsSkeleton ? [".crmesh"] : materialFor is not null ? [".crmat"] : []);
+        MaterialFor = materialFor;
         NeedsSkeleton = needsSkeleton;
         EntityComponents = entityComponents ?? [];
         MeshOf = meshOf;
@@ -127,6 +129,9 @@ public sealed class SerializedField
 
     /// <summary>From <see cref="AssetKindAttribute"/>: the imported extensions an asset field accepts; empty for any.</summary>
     public IReadOnlyList<string> AssetKinds { get; }
+
+    /// <summary>From <see cref="MaterialForAttribute"/>: what its material is used for; null for any asset.</summary>
+    public MaterialUse? MaterialFor { get; }
 
     /// <summary>From <see cref="SkinnedAttribute"/>: only models with a skeleton.</summary>
     public bool NeedsSkeleton { get; }

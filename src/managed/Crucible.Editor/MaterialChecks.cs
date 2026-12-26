@@ -158,6 +158,9 @@ internal sealed class MaterialChecks : GameSystem
         AssetsPanel assets = shell.Main.DockSpace.Panels.OfType<AssetsPanel>().Single();
         int undos = shell.History.UndoCount;
         assets.NewMaterial("Materials", shader, "Brick");
+        yield return 2;
+        HierarchyChecks.Send(shell.Main.Root, HierarchyChecks.KeyDown(40, Platform.Keycode.Return)); // the name as suggested
+        yield return 1;
         const string path = "Materials/New Material.crmaterial";
         string file = Path.Combine(copy, "Assets", "Materials", "New Material.crmaterial");
         JsonObject? made = File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file)) as JsonObject : null;
@@ -287,6 +290,38 @@ internal sealed class MaterialChecks : GameSystem
         }
         Check(database.ImportedFile(flash) is not null && shell.IsSpriteMaterial(flash),
             "the SpriteEffects plugin's materials import as sprite materials");
+        Check(database.IsMaterialFor(flash, MaterialUse.Sprite) && !database.IsMaterialFor(flash, MaterialUse.Mesh) && !database.IsMaterialFor(flash, MaterialUse.Particle),
+            "they work for sprites alone");
+        Check(database.IsMaterialFor(material, MaterialUse.Mesh) && !database.IsMaterialFor(material, MaterialUse.Sprite) && !database.IsMaterialFor(material, MaterialUse.Particle) &&
+              !database.IsMaterialFor(shader, MaterialUse.Mesh), "a 3D one for meshes alone, and a shader for nothing");
+
+        // The Inspector's lists have only what works, and what's chosen already.
+        Entity picks = shell.CreateEmpty(Entity.Null);
+        shell.SetComponent(picks, "Crucible.Scenes.MaterialOverride", new JsonObject { ["Material"] = flash.ToString() }, "Add Component");
+        shell.SetComponent(picks, "Crucible.Render2D.Sprite", new JsonObject(), "Add Component");
+        shell.InspectedAsset = AssetId.None;
+        shell.Selection.Selected = picks;
+        yield return 3;
+        foreach ((string component, bool sprites) in ((string, bool)[])[("Crucible.Render2D.Sprite", true), ("Crucible.Scenes.MaterialOverride", false)])
+        {
+            ComboBox? box = PickerChecks.Box(inspector, component, "Material");
+            box?.Focus();
+            yield return 1;
+            if (box is not null)
+            {
+                ViewportChecks.Click(box.Root!, ViewportChecks.Center(box));
+            }
+            yield return 1;
+            string[] options = [.. box?.Options ?? []];
+            box?.Popup.Close();
+            yield return 1;
+            Check(options.Contains("SpriteEffects:Dissolve.crmaterial") == sprites && options.Contains(path) != sprites && options.Contains("SpriteEffects:Flash.crmaterial"),
+                $"{component}'s Material lists what works for it, and what's chosen", box is null ? "no list" : $"{box.Bounds} {string.Join(", ", options)}");
+        }
+        shell.Selection.Clear();
+        shell.InspectedAsset = material;
+        yield return 2;
+        section = inspector.Material!;
         listed = [.. shell.MaterialCreateMenu((_, _) => { }).Items.OfType<MenuItem>().Select(item => item.Title)];
         Check(listed.Contains("SpriteFlash (SpriteEffects:SpriteEffects.slang)") && listed.Contains("SpriteDissolve (SpriteEffects:SpriteEffects.slang)"),
             "Create > Material offers its types", string.Join(", ", listed));

@@ -1,6 +1,7 @@
 using System.Numerics;
 using Crucible.Assets;
 using Crucible.Editor;
+using Crucible.Serialization;
 using Crucible.UI;
 
 namespace Crucible.Particles.Editor;
@@ -126,12 +127,12 @@ internal sealed class EmitterSettings : UIElement
         if (_is2D)
         {
             AssetOf("Texture", "The picture each particle shows; none is a white square", "Change Texture", ".crtexture", one => one.Texture, (one, v) => one.Texture = v);
-            AssetOf("Material", "What a particle is drawn with: a sprite material, or none for plain sprites", "Change Material", ".crmat", one => one.Material, (one, v) => one.Material = v);
+            AssetOf("Material", "What a particle is drawn with: a sprite material, or none for plain sprites", "Change Material", ".crmat", one => one.Material, (one, v) => one.Material = v, MaterialUse.Sprite);
             Choice("Facing", "Camera: as the picture is. Along: turned to the way it moves", one => one.Facing2D, (one, v) => one.Facing2D = v);
         }
         else
         {
-            AssetOf("Material", "What a particle is drawn with: one that blends, as ParticleUnlit or ParticleToon", "Change Material", ".crmat", one => one.Material, (one, v) => one.Material = v);
+            AssetOf("Material", "What a particle is drawn with: one that blends, as ParticleUnlit or ParticleToon", "Change Material", ".crmat", one => one.Material, (one, v) => one.Material = v, MaterialUse.Particle);
             Choice("Facing", "Camera: always toward it. Along: the way it moves. Flat: up, like a ring on the ground", one => one.Facing, (one, v) => one.Facing = v);
         }
         When(Number("Stretch", "Seconds of its movement added to its length", 0, 100, 0.01, one => one.Stretch, (one, v) => one.Stretch = v),
@@ -370,7 +371,8 @@ internal sealed class EmitterSettings : UIElement
     }
 
     // An asset of a kind, by its name; "None" is there to choose where it's allowed.
-    private void AssetOf(string label, string tip, string title, string kind, Func<EmitterData, AssetId> get, Action<EmitterData, AssetId> set)
+    private void AssetOf(string label, string tip, string title, string kind, Func<EmitterData, AssetId> get, Action<EmitterData, AssetId> set,
+        MaterialUse? use = null)
     {
         ComboBox box = new() { MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
         List<AssetId> ids = [];
@@ -378,11 +380,13 @@ internal sealed class EmitterSettings : UIElement
         {
             AssetDatabase? database = _tab.Editor.Assets.Database;
             List<(string Label, AssetId Id)> choices = database is null ? []
-                : [.. database.Assets.Where(asset => database.KindOf(asset.Id) == kind).Select(asset => (Path.GetFileNameWithoutExtension(asset.Path), asset.Id))
+                : [.. database.Assets.Where(asset => database.KindOf(asset.Id) == kind && (use is null || _tab.Editor.Assets.IsMaterialFor(asset.Id, use.Value)))
+                    .Select(asset => (Path.GetFileNameWithoutExtension(asset.Path), asset.Id))
                     .OrderBy(choice => choice.Item1, StringComparer.OrdinalIgnoreCase)];
             if (!held.IsNone && choices.All(choice => choice.Id != held))
             {
-                choices.Insert(0, ("Missing", held));
+                // One that's there but doesn't work here keeps its name.
+                choices.Insert(0, (database?.Find(held) is { } entry ? Path.GetFileNameWithoutExtension(entry.Path) : "Missing", held));
             }
             if (_is2D || held.IsNone)
             {

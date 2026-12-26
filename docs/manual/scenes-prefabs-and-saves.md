@@ -305,9 +305,8 @@ How it works:
 - **Making a scene:** File > New Scene clears the editor for a scene not
   yet saved, which Save names. Or right-click a folder in the Assets panel
   (or the empty space beside its files) and choose Create > Scene: that
-  writes an empty `New Scene.crscene` into the folder (numbered if the
-  name's taken) as one undo step, with its name ready to type. It doesn't
-  open it, so the scene you're editing stays; double-click to open it.
+  asks for a name, then writes an empty scene into the folder as one undo
+  step. It doesn't open it, so the scene you're editing stays; double-click to open it.
 - **Finding an entity:** type in the search field above the Hierarchy. It
   shows the entities whose name has the text in it, or that have a
   component whose name does, so "light" finds the sun whatever it's

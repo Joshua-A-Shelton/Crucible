@@ -20,7 +20,7 @@ namespace Crucible.Editor;
 /// scene's selection, and undo writing them back; the folder holding the
 /// open scene renamed, the scene's path following; a folder deleted and
 /// written back; the tile menu's items; the folder tree's menu, renaming
-/// in a row; and Create > Folder, named as it's made.
+/// in a row; and Create, whose items are named before they're made.
 /// </summary>
 [System(Phases.RenderPrepare)]
 internal sealed class AssetFileChecks : GameSystem
@@ -244,46 +244,126 @@ internal sealed class AssetFileChecks : GameSystem
         H.Send(root, H.KeyDown(ScancodeEscape, Keycode.Escape));
         yield return 2;
 
-        // Create > Folder: "New Folder", its name open for typing while the panel refreshes.
+        // Create > Folder: a tile with its name open, nothing made until the name's kept, while the panel refreshes.
         assets.NewFolder("Textures");
         yield return 5;
         AssetTile? made = Tile("Textures/New Folder");
-        Check(Directory.Exists(project.FileOf("Textures/New Folder")) && made is { IsRenaming: true } && root.FocusedElement is TextField,
-            "Create > Folder makes New Folder, its name open to edit");
+        Check(!Directory.Exists(project.FileOf("Textures/New Folder")) && made is { IsRenaming: true, IsFolder: true } && root.FocusedElement is TextField,
+            "Create > Folder shows New Folder, its name open and nothing made");
         H.Type(root, "Decals");
         H.Send(root, H.KeyDown(ScancodeReturn, Keycode.Return));
         yield return 3;
-        Check(Directory.Exists(project.FileOf("Textures/Decals")) && !Directory.Exists(project.FileOf("Textures/New Folder")),
-            "typing a name and Enter names it");
-        Check(shell.CreateAssetFolder("Textures") == "Textures/New Folder" && shell.CreateAssetFolder("Textures") == "Textures/New Folder 2",
+        Check(Directory.Exists(project.FileOf("Textures/Decals")) && !Directory.Exists(project.FileOf("Textures/New Folder")) &&
+              Tile("Textures/Decals") is { IsSelected: true } && Tile("Textures/New Folder") is null,
+            "typing a name and Enter makes it, selected");
+        Check(shell.CreateAssetFolder(shell.FreeAssetPath("Textures", "New Folder")) == "Textures/New Folder" &&
+              shell.FreeAssetPath("Textures", "New Folder") == "Textures/New Folder 2",
             "a taken name gets a number");
         Run("Edit.Undo");
         Run("Edit.Undo");
-        Run("Edit.Undo");
-        Run("Edit.Undo");
         yield return 3;
-        Check(!Directory.Exists(project.FileOf("Textures/Decals")) && !Directory.Exists(project.FileOf("Textures/New Folder")) &&
-              !Directory.Exists(project.FileOf("Textures/New Folder 2")), "undo removes the folders made");
+        Check(!Directory.Exists(project.FileOf("Textures/Decals")) && !Directory.Exists(project.FileOf("Textures/New Folder")),
+            "undo removes the folders made, one step each");
 
-        // Create > Scene: an empty "New Scene.crscene", its name open, the scene being edited left open.
+        // Create > Scene: its name without the extension; Escape makes nothing.
         string? editing = shell.ScenePath;
+        int undos = shell.History.UndoCount;
+        string Scene(string name) => project.FileOf($"Textures/{name}.crscene");
         assets.NewScene("Textures");
         yield return 5;
         AssetTile? newScene = Tile("Textures/New Scene.crscene");
-        Check(File.Exists(project.FileOf("Textures/New Scene.crscene")) && newScene is { IsRenaming: true } && root.FocusedElement is TextField &&
-              shell.ScenePath == editing,
-            "Create > Scene makes New Scene.crscene, its name open to edit, without opening it", shell.ScenePath ?? "untitled");
+        Check(newScene is { IsRenaming: true, Kind: "Scene", NameField: { Text: "New Scene", SelectionStart: 0, SelectionLength: 9 } },
+            "Create > Scene opens the name without its extension, all selected", newScene?.NameField?.Text ?? "none");
+        H.Type(root, "Never");
+        H.Send(root, H.KeyDown(ScancodeEscape, Keycode.Escape));
+        yield return 3;
+        Check(!File.Exists(Scene("New Scene")) && !File.Exists(Scene("Never")) && Tile("Textures/New Scene.crscene") is null &&
+              shell.History.UndoCount == undos, "Escape makes nothing");
+
+        // A name it can't have stays open, whether by Enter or a click elsewhere, and through a refresh.
+        assets.NewScene("Textures");
+        yield return 2;
+        H.Type(root, "a/b");
+        H.Send(root, H.KeyDown(ScancodeReturn, Keycode.Return));
+        yield return 2;
+        newScene = Tile("Textures/New Scene.crscene");
+        Check(newScene is { IsRenaming: true, NameField: { Text: "a/b", IsFocused: true } } && status().StartsWith("A name can't", StringComparison.Ordinal) &&
+              shell.History.UndoCount == undos, "a bad name stays open, the status bar saying why", status());
+        H.Send(root, V.Motion(empty), V.Button(empty, true), V.Button(empty, false));
+        yield return 2;
+        shell.RefreshAssets();
+        yield return 3;
+        newScene = Tile("Textures/New Scene.crscene");
+        Check(newScene is { IsRenaming: true, NameField: { Text: "a/b", IsFocused: false } } && shell.History.UndoCount == undos,
+            "clicking elsewhere leaves it open too, and so does a refresh", newScene?.NameField?.Text ?? "gone");
+        newScene?.NameField?.Focus();
+        newScene?.NameField?.SelectAll();
+        H.Type(root, "Alpine.crscene");
+        H.Send(root, V.Motion(empty), V.Button(empty, true), V.Button(empty, false));
+        yield return 3;
+        Check(File.Exists(Scene("Alpine")) && !File.Exists(Scene("Alpine.crscene")) && Tile("Textures/Alpine.crscene") is { IsSelected: true, IsRenaming: false } &&
+              shell.ScenePath == editing, "clicking elsewhere with a good name makes it, a typed extension not doubled, without opening it", shell.ScenePath ?? "untitled");
+        assets.NewScene("Textures");
+        yield return 2;
+        H.Type(root, "Alpine");
+        H.Send(root, H.KeyDown(ScancodeReturn, Keycode.Return));
+        yield return 2;
+        Check(Tile("Textures/New Scene.crscene") is { IsRenaming: true } && status() == "Alpine.crscene exists already: pick another name",
+            "a taken name stays open", status());
+        assets.ShowFolder("Models");
+        yield return 2;
+        assets.ShowFolder("Textures");
+        yield return 2;
+        Check(Tile("Textures/New Scene.crscene") is null && shell.History.UndoCount == undos + 1, "another folder shown gives it up");
+
+        // A shader's name is its material's too.
+        assets.NewShader("Textures");
+        yield return 2;
+        H.Type(root, "2D Water");
+        H.Send(root, H.KeyDown(ScancodeReturn, Keycode.Return));
+        yield return 2;
+        Check(Tile("Textures/New Shader.slang") is { IsRenaming: true } && status() == "A shader's name must start with a letter" &&
+              !File.Exists(project.FileOf("Textures/2D Water.slang")), "a shader's name can't start with a digit", status());
         H.Send(root, H.KeyDown(ScancodeEscape, Keycode.Escape));
         yield return 2;
+
+        // Each item of the menu names what it makes first, a plugin's too.
+        foreach (string title in (string[])["Folder", "Scene", "Animation State Machine", "UI Layout", "UI Theme", "Shader", "Foliage", "Chain", "Particle Effect", "Particle Effect 2D"])
+        {
+            ContextMenu fresh = assets.ShowFolderMenu("Textures", empty, assets);
+            yield return 2;
+            MenuItem creates = fresh.Items.OfType<MenuItem>().First(each => each.Title == "Create");
+            H.Send(root, V.Motion(V.Center(creates)));
+            yield return 2;
+            MenuItem? item = creates.Submenu!.Items.OfType<MenuItem>().FirstOrDefault(each => each.Title == title);
+            if (item is not null)
+            {
+                V.Click(root, V.Center(item));
+            }
+            yield return 3;
+            AssetTile[] open = [.. assets.Tiles.Where(tile => tile.IsRenaming)];
+            if (item is not null) // a plugin the project doesn't have
+            {
+                Check(open is [{ NameField.IsFocused: true }] && open[0].NameField!.Text == "New " + title && (title == "Folder" || open[0].Kind != "File"),
+                    $"Create > {title} opens a name first", open.Length == 0 ? "none" : $"{open[0].NameField!.Text}, {open[0].Kind}");
+            }
+            if (title == "UI Theme")
+            {
+                V.Save(shell.Main.Surface, Path.Combine(Path.GetFullPath(_folder), "asset-files-naming.png"));
+            }
+            H.Send(root, H.KeyDown(ScancodeEscape, Keycode.Escape));
+            yield return 2;
+        }
+        Check(shell.History.UndoCount == undos + 1 && !assets.Tiles.Any(tile => tile.IsRenaming), "and Escape made none of them");
         using (World loaded = new())
         {
-            Scene.Load(loaded, File.ReadAllBytes(project.FileOf("Textures/New Scene.crscene")));
-            Check(database.Find("Textures/New Scene.crscene") is not null && loaded.EntityCount == 0, "it's an empty scene the database knows",
+            Scenes.Scene.Load(loaded, File.ReadAllBytes(Scene("Alpine")));
+            Check(database.Find("Textures/Alpine.crscene") is not null && loaded.EntityCount == 0, "it's an empty scene the database knows",
                 $"{loaded.EntityCount} entities");
         }
         Run("Edit.Undo");
         yield return 3;
-        Check(!File.Exists(project.FileOf("Textures/New Scene.crscene")), "undo removes it");
+        Check(!File.Exists(Scene("Alpine")), "undo removes it");
         assets.Focus();
         yield return 1;
 

@@ -114,6 +114,10 @@ internal sealed partial class Shell
         return true;
     }
 
+    // Whether a file or folder can have a name (NameRule).
+    private static bool IsName(string name) =>
+        name.Length > 0 && name[0] != '.' && name.IndexOfAny(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) < 0 && !name.Any(char.IsControl);
+
     /// <summary>
     /// Renames a file (its sidecar with it, so its asset ID stays) or a
     /// folder under Assets (ADR 0071), as one undo step; the open scene's
@@ -132,8 +136,7 @@ internal sealed partial class Shell
         {
             return true;
         }
-        if (name.Length == 0 || name[0] == '.' || name.IndexOfAny(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) >= 0 ||
-            name.Any(char.IsControl))
+        if (!IsName(name))
         {
             Status(NameRule);
             return false;
@@ -172,22 +175,38 @@ internal sealed partial class Shell
     }
 
     /// <summary>
-    /// Makes "New Folder" (or "New Folder 2"…) in a folder under Assets, as
-    /// an undo step (ADR 0071); its path, or null if it can't be made.
+    /// The path in a folder under Assets for a suggested name, numbered if
+    /// it's taken ("New Folder 2").
     /// </summary>
-    internal string? CreateAssetFolder(string folder)
+    internal string FreeAssetPath(string folder, string name) =>
+        Project is { } project ? FreePath(project, folder, name) : AssetPaths.Join(folder, name);
+
+    /// <summary>
+    /// Why something new in a folder can't have a file name; null if it can.
+    /// <paramref name="extension"/> is its file's, empty for a folder.
+    /// </summary>
+    internal string? NewNameProblem(string folder, string name, string extension)
     {
-        if (Project is not { } project || !CanChange(folder))
+        if (!IsName(name))
+        {
+            return NameRule;
+        }
+        string file = name + extension;
+        return Project is { } project && project.FileOf(AssetPaths.Join(folder, file)) is { } full && (File.Exists(full) || Directory.Exists(full))
+            ? $"{file} exists already: pick another name"
+            : null;
+    }
+
+    /// <summary>
+    /// Makes a folder at a path under Assets, as an undo step (ADR 0071);
+    /// its path, or null if it can't be made.
+    /// </summary>
+    internal string? CreateAssetFolder(string path)
+    {
+        if (Project is not { } project || !CanChange(AssetPaths.FolderOf(path)))
         {
             return null;
         }
-        string name = "New Folder";
-        for (int number = 2; File.Exists(project.FileOf(AssetPaths.Join(folder, name))) ||
-                             Directory.Exists(project.FileOf(AssetPaths.Join(folder, name))); ++number)
-        {
-            name = $"New Folder {number}";
-        }
-        string path = AssetPaths.Join(folder, name);
         string full = Path.GetFullPath(project.FileOf(path));
         try
         {

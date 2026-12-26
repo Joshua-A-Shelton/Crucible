@@ -291,6 +291,7 @@ internal sealed partial class ManualReference : GameSystem
         FieldKind.Double => "double",
         FieldKind.String => "string",
         FieldKind.Guid => "GUID",
+        FieldKind.AssetId when field.MaterialFor is { } use => $"asset ({string.Join(", ", field.AssetKinds)}, `MaterialUse.{use}`)",
         FieldKind.AssetId => field.AssetKinds.Count > 0 ? $"asset ({string.Join(", ", field.AssetKinds)})" : "asset",
         FieldKind.Entity => field.EntityComponents.Count > 0
             ? $"entity (with {string.Join(", ", field.EntityComponents)})"

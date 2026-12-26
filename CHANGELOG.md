@@ -106,9 +106,20 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
   (ADR 0186).
 - How far from the camera plants are trampled, and how much at once, are
   settings of the project's: Trample Distance and Trample Patches (ADR 0186).
+- An extension's Create item can have its file named first:
+  `EditorAssets.AddCreate(path, fileName, create)` (ADR 0188).
+- An asset field can say what its material is used for, and its list has only
+  the materials that work: `[MaterialFor(MaterialUse.Sprite)]`, or
+  `CRUCIBLE_HINT_MATERIAL_FOR(Sprite)` in C++. `EditorAssets.IsMaterialFor`
+  asks the same for an extension's own list (ADR 0089).
 
 ### Changed
 
+- What the Assets panel's Create menu makes is named before it's made, and
+  Escape makes nothing (ADR 0188).
+- Every list of materials has only the ones that work there: sprite materials
+  for sprites, tilemaps, and 2D effects; blended ones that particles can use
+  for effects and ribbons; 3D ones for models and plants (ADR 0089).
 - UI Theme is chosen in Project Settings, no longer in Build Settings
   (ADR 0186).
 - The time that material and sprite shaders read, the wind, and trampled
@@ -143,6 +154,8 @@ UI (ADR 0063, controls together):
 
 ### Fixed
 
+- A `Sprite`'s and a `Tilemap`'s Material list was always empty in the
+  Inspector (ADR 0089).
 - An asset saved and imported by editor code (`EditorAssets.Reimport`) and
   then put back as it was, by git say, shows what's in the file again. It kept
   showing the newer version.

@@ -32,6 +32,7 @@ public sealed class SerializerGenerator : IIncrementalGenerator
     private const string LabelName = "Crucible.Serialization.LabelAttribute";
     private const string DrawerName = "Crucible.Serialization.DrawerAttribute";
     private const string AssetKindName = "Crucible.Serialization.AssetKindAttribute";
+    private const string MaterialForName = "Crucible.Serialization.MaterialForAttribute";
     private const string SkinnedName = "Crucible.Serialization.SkinnedAttribute";
     private const string EntityWithName = "Crucible.Serialization.EntityWithAttribute";
     private const string MeshOfName = "Crucible.Serialization.MeshOfAttribute";
@@ -269,6 +270,7 @@ public sealed class SerializerGenerator : IIncrementalGenerator
         bool limits = false, yawPitchRoll = false;
         string[] assetKinds = [], entityWith = [], shownWhenValues = [];
         string? shownWhen = null;
+        int? materialFor = null;
         foreach (AttributeData attribute in member.GetAttributes())
         {
             switch (attribute.AttributeClass?.ToDisplayString())
@@ -305,6 +307,9 @@ public sealed class SerializerGenerator : IIncrementalGenerator
                     break;
                 case AssetKindName when attribute.ConstructorArguments.Length == 1:
                     assetKinds = [.. attribute.ConstructorArguments[0].Values.Select(value => value.Value as string ?? "")];
+                    break;
+                case MaterialForName when attribute.ConstructorArguments.Length == 1:
+                    materialFor = attribute.ConstructorArguments[0].Value as int?;
                     break;
                 case SkinnedName:
                     skinned = true;
@@ -367,6 +372,7 @@ public sealed class SerializerGenerator : IIncrementalGenerator
         {
             AssetKinds = new EquatableArray<string>(assetKinds),
             Skinned = skinned,
+            MaterialFor = materialFor,
             EntityWith = new EquatableArray<string>(entityWith),
             MeshOf = meshOf,
             IsBoneName = boneName,
@@ -727,6 +733,10 @@ public sealed class SerializerGenerator : IIncrementalGenerator
             {
                 arguments.Add("needsSkeleton: true");
             }
+            if (hints.MaterialFor is { } use)
+            {
+                arguments.Add($"materialFor: (global::Crucible.Serialization.MaterialUse){use}");
+            }
             if (hints.EntityWith.Length > 0)
             {
                 arguments.Add($"entityComponents: [{string.Join(", ", hints.EntityWith.Select(Literal))}]");
@@ -1036,6 +1046,7 @@ internal sealed record HintModel(float Min, float Max, string? Tooltip, string? 
 {
     public EquatableArray<string> AssetKinds { get; init; } = new([]);
     public bool Skinned { get; init; }
+    public int? MaterialFor { get; init; } // MaterialUse's value
     public EquatableArray<string> EntityWith { get; init; } = new([]);
     public string? MeshOf { get; init; }
     public bool IsBoneName { get; init; }
@@ -1048,9 +1059,9 @@ internal sealed record HintModel(float Min, float Max, string? Tooltip, string? 
     public EquatableArray<string> ShownWhenValues { get; init; } = new([]);
 
     // What a collection's items keep: only what picks them.
-    public HintModel? ForItems() => AssetKinds.Length == 0 && !Skinned && EntityWith.Length == 0
+    public HintModel? ForItems() => AssetKinds.Length == 0 && !Skinned && MaterialFor is null && EntityWith.Length == 0
         ? null
-        : new HintModel(float.NaN, float.NaN, null, null, false) { AssetKinds = AssetKinds, Skinned = Skinned, EntityWith = EntityWith };
+        : new HintModel(float.NaN, float.NaN, null, null, false) { AssetKinds = AssetKinds, Skinned = Skinned, MaterialFor = MaterialFor, EntityWith = EntityWith };
 }
 
 internal sealed record MemberModel(string Name, EquatableArray<string> FormerNames, TypeShape Shape, HintModel Hints);

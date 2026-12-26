@@ -17,18 +17,12 @@ internal sealed partial class Shell
     }
 
     /// <summary>
-    /// A new theme in a folder of the Assets folder, "New UI Theme.crstyle"
-    /// (numbered if taken): one <c>*</c> style setting nothing, written as one
+    /// A new theme at a path under Assets: one <c>*</c> style setting nothing, written as one
     /// undo step, then opened in its tab. It isn't chosen as the project's UI
     /// theme; Build Settings does that. Its path; null if it can't be made.
     /// </summary>
-    internal string? CreateUITheme(string folder)
+    internal string? CreateUITheme(string path)
     {
-        if (Project is not { } project)
-        {
-            return null;
-        }
-        string path = FreePath(project, folder, "New UI Theme" + StyleImporter.FileExtension);
         string empty = $$"""
             {
               "$guid": "{{Assets.AssetId.New()}}",

@@ -57,9 +57,9 @@ enum class CRUCIBLE_EXPOSE RibbonFacing : uint32_t
 // A trail through where its entity has been (ADR 0185).
 struct CRUCIBLE_EXPOSE Ribbon
 {
-    CRUCIBLE_HINT_ASSET(".crmat") assets::AssetId material; // what it's drawn with; one that particles can use
-    float duration;                                         // how long each part of the trail lasts, in seconds
-    float width;                                            // how wide it is, in meters, times the entity's scale
+    CRUCIBLE_HINT_MATERIAL_FOR(Particle) assets::AssetId material; // what it's drawn with; one that particles can use
+    float duration;                                                // how long each part of the trail lasts, in seconds
+    float width;                       // how wide it is, in meters, times the entity's scale
     CRUCIBLE_HINT_COLOR Vector4 color; // its color and opacity; each part keeps the one it was laid with
     CRUCIBLE_HINT_COLOR Vector4 tint;  // times the color of the whole trail at once
     RibbonFacing facing;               // turned to the camera, or its width along one of the entity's own axes

@@ -503,6 +503,10 @@ internal static class CSharpWriter
         {
             attributes.Add("global::Crucible.Serialization.Skinned");
         }
+        if (hints.MaterialFor is { } use)
+        {
+            attributes.Add($"global::Crucible.Serialization.MaterialFor(global::Crucible.Serialization.MaterialUse.{use})");
+        }
         if (hints.EntityWith.Count > 0)
         {
             // Each named component as its C# mirror (one named in this binding run).

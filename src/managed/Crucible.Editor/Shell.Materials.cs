@@ -57,17 +57,11 @@ internal sealed partial class Shell
     }
 
     /// <summary>
-    /// A material of a shader's type made in <paramref name="folder"/>,
-    /// "New Material.crmaterial" or the next free name, as one undo step.
-    /// Its path; null if it can't be made.
+    /// A material of a shader's type made at a path under Assets, as one
+    /// undo step. Its path; null if it can't be made.
     /// </summary>
-    internal string? CreateMaterial(string folder, AssetId shader, string type)
+    internal string? CreateMaterial(string path, AssetId shader, string type)
     {
-        if (Project is not { } project)
-        {
-            return null;
-        }
-        string path = FreePath(project, folder, "New Material" + MaterialImporter.FileExtension);
         JsonObject material = new()
         {
             ["$guid"] = AssetId.New().ToString(),

@@ -29,8 +29,8 @@ public sealed class ParticlesExtension : EditorExtension
         editor.Workspaces.Add(WorkspaceId2D, "Particle Effect 2D", () => new ParticleEffectWorkspace(editing, is2D: true));
         editor.Assets.AddOpener(WorkspaceId, EditTitle, [ParticlesImporter.FileExtension], asset => editing.Open(asset.Id, is2D: false));
         editor.Assets.AddOpener(WorkspaceId2D, EditTitle2D, [Particles2DImporter.FileExtension], asset => editing.Open(asset.Id, is2D: true));
-        editor.Assets.AddCreate("Particle Effect", (folder, _) => editing.Create(folder, is2D: false));
-        editor.Assets.AddCreate("Particle Effect 2D", (folder, _) => editing.Create(folder, is2D: true));
+        editor.Assets.AddCreate("Particle Effect", "New Particle Effect" + ParticlesImporter.FileExtension, path => editing.Create(path, is2D: false));
+        editor.Assets.AddCreate("Particle Effect 2D", "New Particle Effect 2D" + Particles2DImporter.FileExtension, path => editing.Create(path, is2D: true));
         editor.Assets.Reimported += editing.Reimported;
         editor.Assets.Changed += editing.AssetsChanged;
         editor.Scene.AddOpener<ParticleEffect>(WorkspaceId, EditTitle, editing.Open);

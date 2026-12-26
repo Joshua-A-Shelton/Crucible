@@ -24,6 +24,7 @@ internal sealed class Parser
     private const string HintHeaderPrefix = "crucible_hint_header:";
     private const string HintAssetPrefix = "crucible_hint_asset:";
     private const string HintAssetSkinned = "crucible_hint_asset_skinned";
+    private const string HintMaterialForPrefix = "crucible_hint_material_for:";
     private const string HintEntityWithPrefix = "crucible_hint_entity_with:";
     private const string HintMeshOfPrefix = "crucible_hint_mesh_of:";
     private const string HintBone = "crucible_hint_bone";
@@ -312,7 +313,7 @@ internal sealed class Parser
     // or the comment lines just above it.
     private FieldHints? HintsOf(CXCursor field, string display)
     {
-        string? tooltip = null, header = null, min = null, max = null, meshOf = null, shownWhen = null;
+        string? tooltip = null, header = null, min = null, max = null, meshOf = null, shownWhen = null, materialFor = null;
         string[] shownWhenValues = [];
         bool color = false, layers = false, skinned = false, bone = false, window = false, sortingLayer = false;
         bool limits = false, yawPitchRoll = false;
@@ -381,6 +382,14 @@ internal sealed class Parser
                     assetKinds.Add(trimmed[1..^1]);
                 }
             }
+            else if (annotation.StartsWith(HintMaterialForPrefix, StringComparison.Ordinal))
+            {
+                materialFor = annotation[HintMaterialForPrefix.Length..].Trim();
+                if (materialFor is not ("Mesh" or "Sprite" or "Particle"))
+                {
+                    Error(field, $"{display}: CRUCIBLE_HINT_MATERIAL_FOR takes Mesh, Sprite, or Particle");
+                }
+            }
             else if (annotation.StartsWith(HintEntityWithPrefix, StringComparison.Ordinal))
             {
                 entityWith.AddRange(annotation[HintEntityWithPrefix.Length..].Split(',').Select(name => name.Trim())
@@ -408,12 +417,13 @@ internal sealed class Parser
         tooltip ??= CommentOf(field);
         return tooltip is null && header is null && min is null && !color && !layers && !skinned &&
                assetKinds.Count == 0 && entityWith.Count == 0 && meshOf is null && !bone && !window &&
-               !sortingLayer && !yawPitchRoll && shownWhen is null
+               !sortingLayer && !yawPitchRoll && shownWhen is null && materialFor is null
             ? null
             : new FieldHints(tooltip, header, min, max, color, layers)
             {
                 AssetKinds = assetKinds,
                 Skinned = skinned,
+                MaterialFor = materialFor,
                 EntityWith = entityWith,
                 MeshOf = meshOf,
                 Bone = bone,

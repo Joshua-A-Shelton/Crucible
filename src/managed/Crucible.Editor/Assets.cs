@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Numerics;
 using System.Text.Json.Nodes;
 using Crucible.Assets;
+using Crucible.Assets.Importers;
 using Crucible.Ecs;
 using Crucible.Platform;
 using Crucible.Render;
@@ -48,6 +49,9 @@ public sealed class AssetsPanel : EditorPanel
     private readonly Dictionary<ulong, string> _folderPaths = new() { [1] = "" };
     private string _folder = "";
     private bool _stale = true;
+    // Tiles whose names are open, nothing made yet; gone when another folder is shown.
+    private readonly List<AssetTile> _new = [];
+    private bool _refilling;
 
     internal AssetsPanel(Shell shell) : base("Assets", "Assets")
     {
@@ -267,7 +271,11 @@ public sealed class AssetsPanel : EditorPanel
         string within = AssetPaths.WithinRoot(folder);
         string root = AssetPaths.PluginOf(folder) ?? "Assets";
         _crumb.Text = within.Length == 0 ? root : root + " / " + within.Replace("/", " / ", StringComparison.Ordinal);
+        _new.RemoveAll(tile => tile.New!.Folder != folder || tile.New.Project != _shell.Project);
+        // A name open in one of them loses the focus here, which isn't clicking away from it.
+        _refilling = true;
         _tiles.Clear();
+        _refilling = false;
         if (_shell.Project is not { } project)
         {
             _tiles.Add(_empty);
@@ -278,20 +286,21 @@ public sealed class AssetsPanel : EditorPanel
         {
             return;
         }
-        foreach (string directory in Directory.EnumerateDirectories(full).Where(Visible).Order(StringComparer.Ordinal))
+        List<AssetTile> folders = [.. _new.Where(tile => tile.IsFolder)], files = [.. _new.Where(tile => !tile.IsFolder)];
+        folders.AddRange(Directory.EnumerateDirectories(full).Where(Visible)
+            .Select(directory => new AssetTile(this, Join(folder, Path.GetFileName(directory)), null, isFolder: true)));
+        foreach (string file in Directory.EnumerateFiles(full).Where(Visible))
         {
-            string path = Join(folder, Path.GetFileName(directory));
-            _tiles.Add(new AssetTile(this, path, null, isFolder: true) { IsSelected = path == select });
-        }
-        foreach (string file in Directory.EnumerateFiles(full).Where(Visible).Order(StringComparer.Ordinal))
-        {
-            if (file.EndsWith(Sidecar.Extension, StringComparison.Ordinal))
+            if (!file.EndsWith(Sidecar.Extension, StringComparison.Ordinal))
             {
-                continue;
+                string path = Join(folder, Path.GetFileName(file));
+                files.Add(new AssetTile(this, path, _shell.Database?.Find(path), isFolder: false));
             }
-            string path = Join(folder, Path.GetFileName(file));
-            AssetTile tile = new(this, path, _shell.Database?.Find(path), isFolder: false);
-            tile.IsSelected = path == select;
+        }
+        foreach (AssetTile tile in folders.OrderBy(tile => tile.Path, StringComparer.Ordinal)
+                     .Concat(files.OrderBy(tile => tile.Path, StringComparer.Ordinal)))
+        {
+            tile.IsSelected = tile.Path == select;
             _tiles.Add(tile);
         }
         _folders.SelectedNode = FolderId(folder);
@@ -397,13 +406,15 @@ public sealed class AssetsPanel : EditorPanel
         {
             create.Add("Folder", () => NewFolder(folder));
             create.Add("Scene", () => NewScene(folder));
-            create.Add("Animation State Machine", () => _shell.CreateAnimationStateMachine(folder));
-            create.Add("UI Layout", () => _shell.CreateUILayout(folder));
-            create.Add("UI Theme", () => _shell.CreateUITheme(folder));
-            create.Add("Shader", () => _shell.CreateShader(folder));
+            create.Add("Animation State Machine", () =>
+                NameNew(folder, "New Animation State Machine", AnimationStateMachineImporter.FileExtension, path => _shell.CreateAnimationStateMachine(path)));
+            create.Add("UI Layout", () => NameNew(folder, "New UI Layout", UILayoutImporter.FileExtension, path => _shell.CreateUILayout(path)));
+            create.Add("UI Theme", () => NameNew(folder, "New UI Theme", StyleImporter.FileExtension, path => _shell.CreateUITheme(path)));
+            create.Add("Shader", () => NewShader(folder));
             create.Add(new MenuItem("Material") { Submenu = _shell.MaterialCreateMenu((shader, type) => NewMaterial(folder, shader, type)) });
         }
-        _shell.AddAssetCreateItems(create, folder, beside);
+        _shell.AddAssetCreateItems(create, folder, beside, (file, make) =>
+            NameNew(folder, Path.GetFileNameWithoutExtension(file), Path.GetExtension(file), make));
         return create;
     }
 
@@ -432,41 +443,82 @@ public sealed class AssetsPanel : EditorPanel
     // A root (Assets, a plugin's, the game's) stays as it is.
     private static bool CanRenameOrDelete(string folder) => AssetPaths.WithinRoot(folder).Length > 0;
 
-    // Create > Folder: made, shown, and its name open for editing.
-    internal void NewFolder(string folder)
-    {
-        if (_shell.CreateAssetFolder(folder) is not { } made)
-        {
-            return;
-        }
-        ExpandTo(folder);
-        ShowFolder(folder, made);
-        _tiles.Children.OfType<AssetTile>().FirstOrDefault(tile => tile.Path == made)?.BeginRename();
-    }
+    internal void NewFolder(string folder) =>
+        NameNew(folder, "New Folder", "", path => _shell.CreateAssetFolder(path), isFolder: true);
 
-    // Create > Scene: an empty scene, shown and its name open for editing.
     // It isn't opened, so the scene being edited stays (double-click opens it).
-    /// <summary>A new material of a shader's type (ADR 0170), shown, selected, and its name open to edit.</summary>
-    internal void NewMaterial(string folder, AssetId shader, string type)
+    internal void NewScene(string folder) =>
+        NameNew(folder, "New Scene", Scene.Extension, path => _shell.CreateScene(path));
+
+    /// <summary>A new material of a shader's type (ADR 0170).</summary>
+    internal void NewMaterial(string folder, AssetId shader, string type) =>
+        NameNew(folder, "New Material", MaterialImporter.FileExtension, path => _shell.CreateMaterial(path, shader, type));
+
+    internal void NewShader(string folder) =>
+        NameNew(folder, "New Shader", ".slang", path => _shell.CreateShader(path), problem: Shell.ShaderNameProblem);
+
+    /// <summary>
+    /// Something new in a folder, named before it's made: a tile with its
+    /// name open, the file's extension left out. Enter, or clicking
+    /// elsewhere, makes it; a name it can't have stays open, the status bar
+    /// saying why; Escape makes nothing.
+    /// </summary>
+    internal void NameNew(string folder, string name, string extension, Action<string> create, bool isFolder = false,
+        Func<string, string?>? problem = null)
     {
-        if (_shell.CreateMaterial(folder, shader, type) is not { } made)
+        string path = _shell.FreeAssetPath(folder, name + extension);
+        if (_shell.Project is not { } project || !_shell.CanWriteExtensionFile(path)) // which says why
         {
             return;
         }
+        NewAsset made = new(project, folder, extension, isFolder ? "" : _shell.Database?.ImporterNameFor(path) ?? "", create, problem);
+        AssetTile tile = new(this, path, null, isFolder, made);
+        _new.Add(tile);
         ExpandTo(folder);
-        ShowFolder(folder, made);
-        _tiles.Children.OfType<AssetTile>().FirstOrDefault(tile => tile.Path == made)?.BeginRename();
+        ShowFolder(folder, path);
+        tile.BeginRename();
     }
 
-    internal void NewScene(string folder)
+    /// <summary>
+    /// A new tile's name kept: makes it, shown and selected. False, saying
+    /// why in the status bar, if it can't have the name.
+    /// </summary>
+    internal bool Create(AssetTile tile, NewAsset made, string name)
     {
-        if (_shell.CreateScene(folder) is not { } made)
+        if (_refilling || !_new.Contains(tile))
         {
-            return;
+            return false; // taken off the panel to be put back, or gone with its folder
         }
-        ExpandTo(folder);
-        ShowFolder(folder, made);
-        _tiles.Children.OfType<AssetTile>().FirstOrDefault(tile => tile.Path == made)?.BeginRename();
+        name = name.Trim();
+        if (made.Extension.Length > 0 && name.EndsWith(made.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            name = name[..^made.Extension.Length];
+        }
+        if ((_shell.NewNameProblem(made.Folder, name, made.Extension) ?? made.Problem?.Invoke(name)) is { } problem)
+        {
+            _shell.Status(problem);
+            return false;
+        }
+        _new.Remove(tile);
+        string path = Join(made.Folder, name + made.Extension);
+        made.Create(path);
+        bool focused = Editing(); // Enter, and nothing it opened took the focus
+        ShowFolder(made.Folder, path);
+        if (focused)
+        {
+            _tiles.Children.OfType<AssetTile>().FirstOrDefault(other => other.IsSelected)?.Focus();
+        }
+        return true;
+    }
+
+    /// <summary>A new tile's name given up: nothing is made.</summary>
+    internal void Cancel(AssetTile tile)
+    {
+        if (!_refilling && _new.Remove(tile))
+        {
+            ShowFolder(_folder);
+            Focus();
+        }
     }
 
     // A folder's row renamed: the folder shown follows if it was in it.
@@ -619,6 +671,10 @@ public sealed class AssetsPanel : EditorPanel
     }
 }
 
+/// <summary>What a tile whose name is still being typed will make: where, and how.</summary>
+internal sealed record NewAsset(Project Project, string Folder, string Extension, string Importer, Action<string> Create,
+    Func<string, string?>? Problem);
+
 /// <summary>
 /// One folder or file in the <see cref="AssetsPanel"/> (ADR 0071): an icon
 /// over its name. A texture shows itself; other kinds a drawn icon. It has
@@ -636,21 +692,22 @@ public sealed class AssetTile : UIElement
     private Vector2? _pressedAt;
     private bool _selected;
 
-    internal AssetTile(AssetsPanel panel, string path, AssetEntry? asset, bool isFolder)
+    internal AssetTile(AssetsPanel panel, string path, AssetEntry? asset, bool isFolder, NewAsset? made = null)
     {
+        New = made;
         _panel = panel;
         Path = path;
         Asset = asset;
         IsFolder = isFolder;
         IsFocusable = true;
         _picture = new Picture(this);
-        _name = new Label(System.IO.Path.GetFileName(path)) { Wrap = true, HorizontalAlignment = HorizontalAlignment.Center };
+        _name = new Label(made is null ? System.IO.Path.GetFileName(path) : System.IO.Path.GetFileNameWithoutExtension(path)) { Wrap = true, HorizontalAlignment = HorizontalAlignment.Center };
         _name.Classes.Add("asset-name");
         _body = new StackPanel { Spacing = 4, Width = panel.TileSize + 20 };
         _body.Add(_picture);
         _body.Add(_name);
         AddChild(_body);
-        AllowDrop = isFolder;
+        AllowDrop = isFolder && made is null;
     }
 
     // Files from other programs dropped on a folder go into it (ADR 0115).
@@ -688,6 +745,9 @@ public sealed class AssetTile : UIElement
 
     public bool IsFolder { get; }
 
+    /// <summary>What it will make, while its name is being typed; null for one that's there.</summary>
+    internal NewAsset? New { get; }
+
     public bool IsSelected
     {
         get => _selected;
@@ -707,10 +767,10 @@ public sealed class AssetTile : UIElement
         IsFolder ? "Folder"
         : Path.EndsWith(Prefab.Extension, StringComparison.OrdinalIgnoreCase) ? "Prefab"
         : Path.EndsWith(Scene.Extension, StringComparison.OrdinalIgnoreCase) ? "Scene"
-        : Asset?.Importer switch
+        : (Asset?.Importer ?? New?.Importer) switch
         {
             "Mesh" or "Fbx" => "Model",
-            "Texture" or "Shader" or "Font" or "Style" or "Material" or "Sound" or "AnimationStateMachine" or "Chain" or "UILayout" => Asset.Importer,
+            "Texture" or "Shader" or "Font" or "Style" or "Material" or "Sound" or "AnimationStateMachine" or "Chain" or "UILayout" => Asset?.Importer ?? New!.Importer,
             // A plugin's importer with an icon (ADR 0138): Tilemap, Tileset.
             { } importer when ImporterIcons.ContainsKey(importer) => importer,
             _ => "File",
@@ -741,6 +801,10 @@ public sealed class AssetTile : UIElement
     protected override void OnPointerDown(PointerEvent e)
     {
         e.Handled = true;
+        if (New is not null)
+        {
+            return; // nothing there yet to select, open, or drag
+        }
         if (e.Button == PointerButton.Right)
         {
             _panel.Select(this);
@@ -778,7 +842,10 @@ public sealed class AssetTile : UIElement
     protected override void OnActivate(UIEvent e)
     {
         e.Handled = true;
-        _panel.Select(this);
+        if (New is null)
+        {
+            _panel.Select(this);
+        }
     }
 
     // F2 and Delete act on the tile, before the scene's commands see them.
@@ -821,7 +888,7 @@ public sealed class AssetTile : UIElement
         _name.Visibility = Visibility.Collapsed;
         _field.Visibility = Visibility.Visible;
         _field.Focus();
-        int stem = IsFolder ? text.Length : text.Length - System.IO.Path.GetExtension(text).Length;
+        int stem = IsFolder || New is not null ? text.Length : text.Length - System.IO.Path.GetExtension(text).Length;
         _field.Select(0, stem > 0 ? stem : text.Length);
     }
 
@@ -829,6 +896,18 @@ public sealed class AssetTile : UIElement
     {
         if (_field is null || !IsRenaming)
         {
+            return;
+        }
+        if (New is { } made)
+        {
+            if (!keep)
+            {
+                _panel.Cancel(this);
+            }
+            else
+            {
+                _panel.Create(this, made, _field.Text);
+            }
             return;
         }
         bool hadFocus = _field.IsFocused;

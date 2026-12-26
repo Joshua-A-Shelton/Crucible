@@ -42,6 +42,7 @@
 //
 //     CRUCIBLE_HINT_ASSET(".crmesh") assets::AssetId model;
 //     CRUCIBLE_HINT_ASSET_SKINNED assets::AssetId skeleton;
+//     CRUCIBLE_HINT_MATERIAL_FOR(Sprite) assets::AssetId material; // Mesh, Sprite, or Particle ([MaterialFor])
 //     CRUCIBLE_HINT_ENTITY_WITH(RigidBody) ecs::Entity other;
 //     CRUCIBLE_HINT_MESH_OF(model) int32_t mesh;
 //
@@ -84,6 +85,7 @@
 #define CRUCIBLE_HINT_SORTING_LAYER __attribute__((annotate("crucible_hint_sorting_layer")))
 #define CRUCIBLE_HINT_ASSET(...) __attribute__((annotate("crucible_hint_asset:" #__VA_ARGS__)))
 #define CRUCIBLE_HINT_ASSET_SKINNED __attribute__((annotate("crucible_hint_asset_skinned")))
+#define CRUCIBLE_HINT_MATERIAL_FOR(use) __attribute__((annotate("crucible_hint_material_for:" #use)))
 #define CRUCIBLE_HINT_ENTITY_WITH(...) __attribute__((annotate("crucible_hint_entity_with:" #__VA_ARGS__)))
 #define CRUCIBLE_HINT_MESH_OF(field) __attribute__((annotate("crucible_hint_mesh_of:" #field)))
 #define CRUCIBLE_HINT_BONE __attribute__((annotate("crucible_hint_bone")))
@@ -109,6 +111,7 @@
 #define CRUCIBLE_HINT_SORTING_LAYER
 #define CRUCIBLE_HINT_ASSET(...)
 #define CRUCIBLE_HINT_ASSET_SKINNED
+#define CRUCIBLE_HINT_MATERIAL_FOR(use)
 #define CRUCIBLE_HINT_ENTITY_WITH(...)
 #define CRUCIBLE_HINT_MESH_OF(field)
 #define CRUCIBLE_HINT_BONE

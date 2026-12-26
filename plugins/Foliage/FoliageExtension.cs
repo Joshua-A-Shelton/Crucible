@@ -47,7 +47,7 @@ public sealed class FoliageExtension : EditorExtension
             editing.Open(asset.Id);
             Show();
         });
-        editor.Assets.AddCreate("Foliage", (folder, _) => editing.CreateFoliageIn(folder));
+        editor.Assets.AddCreate("Foliage", "New Foliage" + FoliageImporter.FileExtension, editing.CreateFoliageAt);
         editor.Assets.Reimported += editing.Reimported;
         editor.Assets.Changed += editing.AssetsChanged;
 

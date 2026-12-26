@@ -23,7 +23,7 @@ struct CRUCIBLE_EXPOSE Tilemap
     CRUCIBLE_HINT_COLOR Vector4 tint; // multiplied in; white leaves it as it is
     // A sprite material for every tile of the layer (ADR 0171): water,
     // swaying grass; none draws as before. sampleSprite reads each tile.
-    CRUCIBLE_HINT_ASSET(".crmaterial") assets::AssetId material;
+    CRUCIBLE_HINT_MATERIAL_FOR(Sprite) assets::AssetId material;
     // The material's per-layer value, read as input.data.
     Vector4 materialData;
     CRUCIBLE_HINT_SORTING_LAYER uint32_t sortingLayer;

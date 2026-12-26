@@ -114,6 +114,14 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
         yield return 2;
         Check(!effect.Emitters[0].Hidden, "and back");
 
+        string[] blended = [];
+        foreach (int frame in OpenMaterials(tab, options => blended = options))
+        {
+            yield return frame;
+        }
+        Check(blended.Contains("Particles:ParticleUnlit") && blended.Contains("Particles:ParticleToon") &&
+              !blended.Any(name => name.StartsWith("SpriteEffects:", StringComparison.Ordinal) || name.StartsWith("Foliage:", StringComparison.Ordinal)), "its materials are the ones particles can use", string.Join(", ", blended));
+
         // The emitters on the left, the preview beside them, and the graph under both.
         Check(tab.EmitterRow(0).Bounds.X < tab.Preview.Bounds.X && tab.Preview.Bounds.Width > tab.Bounds.Width * 0.75f &&
               tab.Curves.Bounds.X < tab.Preview.Bounds.X && tab.Curves.Bounds.Width > tab.Bounds.Width * 0.95f && tab.Curves.Bounds.Y > tab.Preview.Bounds.Y,
@@ -543,6 +551,12 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
         // Its own settings, and none of 3D's.
         Check(new[] { "Shape", "Texture", "Material", "In Front", "Unlit" }.All(tab.Settings.Fields.ContainsKey) && !tab.Settings.Fields.ContainsKey("Sorted"),
             "its settings are 2D's", string.Join(", ", tab.Settings.Fields.Keys));
+        string[] flat = [];
+        foreach (int frame in OpenMaterials(tab, options => flat = options))
+        {
+            yield return frame;
+        }
+        Check(flat.Length > 0 && flat[0] == "None" && !flat.Contains("Particles:ParticleUnlit") && !flat.Contains("SoftSmoke"), "its materials are the ones for sprites", string.Join(", ", flat));
         Check(tab.Curves.Lines.Select(line => line.Name).SequenceEqual(["Size", "Speed", "Spin", "Opacity", "Material Data"]), "with Material Data on the graph");
         ComboBox shape = (ComboBox)tab.Settings.Fields["Shape"];
         shape.SelectedIndex = shape.Options.ToList().IndexOf("Rectangle");
@@ -616,6 +630,19 @@ internal sealed class ParticleEditorChecks() : ScriptedChecks("check-particle-ed
         Api.EffectCost(tab.Preview.World.Handle, Entity.Null, Vector3.Zero, Quaternion.Identity, Vector2.One).Particles;
 
     private static Vector2 InGraph(CurveGraph graph, float time, float value) => graph.PositionOf(time, value) + new Vector2(graph.Bounds.X, graph.Bounds.Y);
+
+    // The Material list's choices, opened with a click (focused first, which scrolls it into view).
+    private static IEnumerable<int> OpenMaterials(ParticleEffectWorkspace tab, Action<string[]> read)
+    {
+        ComboBox box = (ComboBox)tab.Settings.Fields["Material"];
+        box.Focus();
+        yield return 1;
+        V.Click(box.Root!, V.Center(box));
+        yield return 1;
+        read(box.IsOpen ? [.. box.Options] : []);
+        box.Popup.Close();
+        yield return 1;
+    }
 
     private static T? Find<T>(UIElement under, Func<T, bool> which) where T : UIElement
     {

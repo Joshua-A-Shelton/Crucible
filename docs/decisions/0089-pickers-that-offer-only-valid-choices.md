@@ -71,3 +71,23 @@ Decided by the owner (2026-11-11):
   `EngineComponentsCarryPickerHintsFromTheirHeaders`), `PickerChecks`
   (CTest's `launcher.jit.pickers`: each drop-down opened by a click on a
   copy of the Walker's project with the Diorama's house added).
+
+## Materials that work (2026-12-26)
+
+Decided by the owner, before building:
+
+1. **Every list of materials has only those that work there.** A sprite, a
+   tilemap, and a 2D effect take sprite materials; a 3D effect and a ribbon,
+   3D materials that blend and that particles can use; a `MaterialOverride`,
+   a model's import settings, and a foliage layer, 3D materials.
+2. **A field says which with `[MaterialFor(MaterialUse.Sprite)]`,**
+   `CRUCIBLE_HINT_MATERIAL_FOR(Sprite)` in C++: `Mesh`, `Sprite`, or
+   `Particle`. An extension's own list asks `EditorAssets.IsMaterialFor`.
+3. **What's chosen already stays listed,** even if it doesn't work there.
+4. **A material whose shader has an error is left out** until it's fixed:
+   nothing says what it works for.
+
+It's told from the imported files: the material's shader, type, and alpha
+mode, and what the shader says of that type (`AssetDatabase.IsMaterialFor`).
+Until then a `Sprite`'s and a `Tilemap`'s lists were empty: their fields named
+`.crmaterial`, and an imported material is a `.crmat`.

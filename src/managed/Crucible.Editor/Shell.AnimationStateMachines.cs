@@ -20,18 +20,12 @@ internal sealed partial class Shell
     }
 
     /// <summary>
-    /// A new state machine in a folder of the Assets folder, "New Animation
-    /// State Machine.cranimstates" (numbered if taken), with nothing in it
-    /// yet, written as one undo step, then opened in its tab. Its path; null
-    /// if it can't be made.
+    /// A new state machine at a path under Assets, with nothing in it yet,
+    /// written as one undo step, then opened in its tab. Its path; null if
+    /// it can't be made.
     /// </summary>
-    internal string? CreateAnimationStateMachine(string folder)
+    internal string? CreateAnimationStateMachine(string path)
     {
-        if (Project is not { } project)
-        {
-            return null;
-        }
-        string path = FreePath(project, folder, "New Animation State Machine" + AnimationStateMachineImporter.FileExtension);
         if (!WriteExtensionFile(path, System.Text.Encoding.UTF8.GetBytes(new AnimationStateMachineDefinition().ToJson()), "Create Animation State Machine"))
         {
             return null;

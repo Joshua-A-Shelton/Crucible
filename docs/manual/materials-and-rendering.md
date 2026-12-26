@@ -72,8 +72,8 @@ generated material. To swap one entity's material at run time, use a
 **Making one.** In the Assets panel, **Create > Material** lists every
 material type the project's shaders declare, as "Brick (Bricks.slang)";
 right-clicking a material shader offers **Create Material** for its own
-types. Either makes `New Material.crmaterial` naming the shader and type,
-its name open for typing, with every parameter at the shader's default.
+types. Either asks for a name first, then makes a `.crmaterial` naming the
+shader and type, with every parameter at the shader's default.
 
 **Editing one.** Selecting a material shows it in the Inspector:
 - first its own settings: the shader and type, the alpha mode (with the
@@ -133,8 +133,8 @@ Slang's Metal output can't load one yet (ADR 0181), so use a parameter
 for each element.
 
 **Editing it in the editor.** In the Assets panel, **Create > Shader**
-makes `New Shader.slang` in the folder (numbered if the name is taken):
-one material type named after the file (`NewShader`), with a `[Color]`
+asks for a name, then makes a `.slang` in the folder: one material type
+named after the file ("Lake Water" gives `LakeWater`), with a `[Color]`
 tint and the PBR shading model, ready to change. It opens in its tab.
 Double-click a shader to open it in a tab of its own, **Edit Shader**.
 A shader's file can be called anything; the material types in it are
@@ -503,7 +503,8 @@ instead of 3D ones, and it's made, edited and previewed the same way. Its
 thumbnail shows it on the editor's own test sprite.
 
 **Using one.** A `Sprite` (or a `Tilemap` layer) has two fields for it:
-- `Material`: the sprite material; none draws the sprite as before.
+- `Material`: the sprite material; none draws the sprite as before. The
+  list has only sprite materials.
 - `MaterialData`: a `Vector4` that the material reads per sprite, such
   as how far a flash has gone or how much has dissolved. It's a
   component field, so it can be animated or set from code without

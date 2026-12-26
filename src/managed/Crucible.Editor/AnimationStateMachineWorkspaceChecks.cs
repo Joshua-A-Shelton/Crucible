@@ -211,7 +211,7 @@ internal sealed class AnimationStateMachineWorkspaceChecks : GameSystem
             again?.StateMachine is { } reopened ? AnimationStateMachineDocument.Format(reopened.Layout.GetValueOrDefault("Wave")) : "not open");
 
         // Create makes a new one beside it, and opens it.
-        string? made = shell.CreateAnimationStateMachine("Models");
+        string? made = shell.CreateAnimationStateMachine(shell.FreeAssetPath("Models", "New Animation State Machine.cranimstates"));
         yield return 3;
         Check(made == "Models/New Animation State Machine.cranimstates" && File.Exists(shell.Project!.FileOf(made)) &&
               File.Exists(shell.Project!.FileOf(made) + Sidecar.Extension),

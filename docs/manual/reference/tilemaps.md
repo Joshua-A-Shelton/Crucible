@@ -59,7 +59,7 @@ ones. `Tint` multiplies its colours; `Unlit` keeps it out of 2D lighting.
 |---|---|---|---|---|
 | `Map` | Map | asset (.crtmap) | — |  |
 | `Tint` | Tint | colour (RGBA) | `[1,1,1,1]` | Multiplied in; white leaves it as it is |
-| `Material` | Material | asset (.crmaterial) | — | A sprite material for every tile of the layer (ADR 0171): water, swaying grass; none draws as before. sampleSprite reads each tile. |
+| `Material` | Material | asset (.crmat, `MaterialUse.Sprite`) | — | A sprite material for every tile of the layer (ADR 0171): water, swaying grass; none draws as before. sampleSprite reads each tile. |
 | `MaterialData` | Material Data | Vector4 | `[0,0,0,0]` | The material's per-layer value, read as input.data. |
 | `SortingLayer` | Sorting Layer | uint | `0` | a sorting layer |
 | `OrderInLayer` | Order In Layer | int | `0` | Within the layer, higher draws on top |

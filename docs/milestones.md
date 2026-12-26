@@ -1872,6 +1872,10 @@ built (2026-12-23).
 project's input asset, UI theme, layers, and what plugins and games declare;
 built (2026-12-25).
 
+**Also: naming new assets before they're made** (ADR 0188), and lists of
+materials with only those that work (ADR 0089, both the owner, 2026-12-26),
+built (2026-12-26).
+
 **After foliage: particles** (ADR 0185, the owner, 2026-12-23): an official
 plugin over a hook in the renderer, simulated on the CPU, in seven steps.
 Step 1, the benchmark (`samples/EffectsBench`) with particles as entities,

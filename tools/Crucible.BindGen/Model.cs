@@ -93,6 +93,9 @@ internal sealed record FieldHints(string? Tooltip, string? Header, string? Min, 
 
     public bool Skinned { get; init; }
 
+    /// <summary>CRUCIBLE_HINT_MATERIAL_FOR's use: Mesh, Sprite, or Particle.</summary>
+    public string? MaterialFor { get; init; }
+
     /// <summary>CRUCIBLE_HINT_ENTITY_WITH's components, as C++ struct names.</summary>
     public IReadOnlyList<string> EntityWith { get; init; } = [];
 

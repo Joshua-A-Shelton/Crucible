@@ -97,8 +97,8 @@ internal sealed class ChainHandleChecks : OfficialPluginChecks
         ChainHandles chains = plugin.Chains!;
 
         // Create > Chain: two points of ground, imported.
-        string? made = plugin.CreateChain("");
-        Check(made == "New Chain.crchain", "Create > Chain made New Chain.crchain", made ?? "nothing");
+        string? made = plugin.CreateChain("New Chain.crchain");
+        Check(made == "New Chain.crchain", "a new chain is made", made ?? "nothing");
         AssetEntry? entry = database.Assets.FirstOrDefault(asset => asset.Path == made);
         Check(entry is { Importer: "Chain" }, "it's imported as a chain");
         if (entry is null)
@@ -106,7 +106,6 @@ internal sealed class ChainHandleChecks : OfficialPluginChecks
             yield break;
         }
         AssetId chain = entry.Id;
-        Check(plugin.CreateChain("") == "New Chain 2.crchain", "a second is numbered");
 
         // A 2D entity at the origin with a Chain collider using it, seen face on.
         Entity ground = shell.CreateEmpty(Entity.Null);

@@ -242,7 +242,7 @@ internal sealed class PickerChecks : GameSystem
         return entity;
     }
 
-    private static ComboBox? Box(InspectorPanel inspector, string component, string field) =>
+    internal static ComboBox? Box(InspectorPanel inspector, string component, string field) =>
         H.Descendants(inspector).OfType<ComponentSection>().FirstOrDefault(section => section.Component == component)
             ?.Editors.FirstOrDefault(editor => editor.Field.Name == field)?.Controls.OfType<ComboBox>().FirstOrDefault();
 

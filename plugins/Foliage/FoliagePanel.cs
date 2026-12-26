@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using Crucible.Assets;
 using Crucible.Editor;
+using Crucible.Serialization;
 using Crucible.UI;
 
 namespace Crucible.Foliage.Editor;
@@ -337,7 +338,7 @@ internal sealed class FoliagePanel : EditorPanel
         });
         Value("Name", "A density map knows the layer by it, and it seeds where its plants stand", name);
         Asset("Model", "The plant: a tuft of several blades, its import's LodMethod Thin", layer => layer.Model, optional: false, ".crmesh");
-        Asset("Material", "In place of the model's own", layer => layer.Material, optional: true, ".crmat");
+        Asset("Material", "In place of the model's own", layer => layer.Material, optional: true, ".crmat", MaterialUse.Mesh);
         Number("Density", "Density", "The most plants per square meter", 0.001f, 256, 0.1, layer => layer.Density);
         Number("Min Scale", "MinScale", "The smallest plants' size", 0.001f, 1000, 0.05, layer => layer.MinScale);
         Number("Max Scale", "MaxScale", "The largest plants' size", 0.001f, 1000, 0.05, layer => layer.MaxScale);
@@ -441,13 +442,13 @@ internal sealed class FoliagePanel : EditorPanel
 
     private static float ToSrgb(float c) => Math.Clamp(c <= 0.0031308f ? c * 12.92f : 1.055f * MathF.Pow(c, 1 / 2.4f) - 0.055f, 0, 1);
 
-    private void Asset(string key, string tip, Func<FoliageLayerData, AssetId> get, bool optional, string kind)
+    private void Asset(string key, string tip, Func<FoliageLayerData, AssetId> get, bool optional, string kind, MaterialUse? use = null)
     {
         ComboBox box = new() { VerticalAlignment = VerticalAlignment.Center };
         List<AssetId> ids = [];
         void List(AssetId held)
         {
-            List<(string Label, AssetId Id)> choices = [.. optional ? [("None", AssetId.None)] : Array.Empty<(string, AssetId)>(), .. AssetsOf(kind)];
+            List<(string Label, AssetId Id)> choices = [.. optional ? [("None", AssetId.None)] : Array.Empty<(string, AssetId)>(), .. AssetsOf(kind).Where(asset => use is null || _editing.Editor.Assets.IsMaterialFor(asset.Id, use.Value))];
             if (!held.IsNone && choices.All(choice => choice.Id != held))
             {
                 choices.Add((_editing.FileNameOf(held), held));

@@ -534,9 +534,9 @@ internal sealed class FoliageEditing(EditorContext editor)
         return HasGround && Create("New Foliage", FoliageImporter.FileExtension, Encoding.UTF8.GetBytes(Empty()), (cover, id) => cover with { Foliage = id });
     }
 
-    /// <summary>The same in a folder of the Assets panel, no ground's yet.</summary>
-    public void CreateFoliageIn(string folder) =>
-        editor.Assets.Write(FreePath(folder, "New Foliage", FoliageImporter.FileExtension), Encoding.UTF8.GetBytes(Empty()), "Create Foliage");
+    /// <summary>The same at a path under Assets, no ground's yet.</summary>
+    public void CreateFoliageAt(string path) =>
+        editor.Assets.Write(path, Encoding.UTF8.GetBytes(Empty()), "Create Foliage");
 
     private static string Empty() => Format(new JsonObject { ["$guid"] = AssetId.New().ToString(), ["Layers"] = new JsonArray() });
 

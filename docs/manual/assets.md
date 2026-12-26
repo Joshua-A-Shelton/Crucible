@@ -39,6 +39,15 @@ sidecar too. Outside the editor, move the file and its sidecar together;
 a file that turns up without one gets a new ID, and what referred to the
 old one no longer finds it.
 
+**Making one.** Right-click a folder, or the empty space beside its files,
+and choose **Create**. A tile appears with its name open, and nothing is made
+until you've named it: Enter, or clicking elsewhere, makes the file, and
+Escape makes nothing. The file's extension is added for you. A name that's
+taken, or that a file can't have, stays open to be changed, and the status bar
+says why; showing another folder gives it up. A material, a scene, a folder,
+and the rest are all named this way, plugins' too; a shader's name must start
+with a letter, since its material type is named after it.
+
 To work on an asset's file outside Crucible, right-click it in the Assets
 panel: **Open in Default App** opens it in the program the system uses
 for its kind (on Windows, the first time for a kind it doesn't know, the

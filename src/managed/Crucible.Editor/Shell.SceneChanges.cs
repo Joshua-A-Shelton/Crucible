@@ -15,11 +15,14 @@ namespace Crucible.Editor;
 internal sealed partial class Shell
 {
     private readonly List<(string Path, Action<Entity> Create, EditorContext Owner)> _createItems = [];
-    private readonly List<(string Path, Action<string, AssetEntry?> Create, EditorContext Owner)> _assetCreateItems = [];
+    private readonly List<AssetCreateItem> _assetCreateItems = [];
     private readonly List<(string Kind, Func<World, AssetEntry, AssetPreview?> Fill, EditorContext Owner)> _assetPreviews = [];
     private readonly List<(Func<Entity, bool> Has, Action<Entity, ToolView, ToolCanvas> Draw, EditorContext Owner)> _gizmos = [];
     private readonly List<(Action<World> Draw, EditorContext Owner)> _overlays = [];
     private readonly List<AssetMenuItem> _assetMenuItems = [];
+
+    // One that names its file first (FileName) is given the finished path; one that doesn't, the folder.
+    private sealed record AssetCreateItem(string Path, Action<string, AssetEntry?> Create, string? FileName, EditorContext Owner);
 
     private sealed record AssetMenuItem(string Path, Func<AssetEntry, bool> Shows, Action<AssetEntry> Run,
         Func<AssetEntry, bool>? IsChecked, EditorContext Owner);
@@ -94,20 +97,6 @@ internal sealed partial class Shell
         return false;
     }
 
-    /// <summary>Runs an extension's Assets Create item by its path (the checks); false if there's none.</summary>
-    internal bool RunAssetCreateItem(string path, string folder, AssetEntry? asset)
-    {
-        foreach ((string at, Action<string, AssetEntry?> create, EditorContext owner) in _assetCreateItems.ToArray())
-        {
-            if (at == path)
-            {
-                Guard(owner, path, () => create(folder, asset));
-                return true;
-            }
-        }
-        return false;
-    }
-
     internal void AddGizmo(Func<Entity, bool> has, Action<Entity, ToolView, ToolCanvas> draw, EditorContext owner)
     {
         (Func<Entity, bool>, Action<Entity, ToolView, ToolCanvas>, EditorContext) gizmo = (has, draw, owner);
@@ -176,9 +165,9 @@ internal sealed partial class Shell
         return null;
     }
 
-    internal void AddAssetCreateItem(string path, Action<string, AssetEntry?> create, EditorContext owner)
+    internal void AddAssetCreateItem(string path, string? fileName, Action<string, AssetEntry?> create, EditorContext owner)
     {
-        (string, Action<string, AssetEntry?>, EditorContext) item = (path, create, owner);
+        AssetCreateItem item = new(path, create, fileName, owner);
         _assetCreateItems.Add(item);
         owner.OnStop(() => _assetCreateItems.Remove(item));
     }
@@ -222,11 +211,12 @@ internal sealed partial class Shell
     }
 
     /// <summary>Extensions' items in the Assets panel's Create menu (ADR 0123), given the folder and the asset clicked.</summary>
-    internal void AddAssetCreateItems(Menu menu, string folder, AssetEntry? asset)
+    internal void AddAssetCreateItems(Menu menu, string folder, AssetEntry? asset, Action<string, Action<string>> name)
     {
-        foreach ((string path, Action<string, AssetEntry?> create, EditorContext owner) in _assetCreateItems)
+        foreach (AssetCreateItem item in _assetCreateItems)
         {
-            AddPathItem(menu, path, () => Guard(owner, path, () => create(folder, asset)));
+            void Create(string at) => Guard(item.Owner, item.Path, () => item.Create(at, asset));
+            AddPathItem(menu, item.Path, item.FileName is { } file ? () => name(file, Create) : () => Create(folder));
         }
     }
 

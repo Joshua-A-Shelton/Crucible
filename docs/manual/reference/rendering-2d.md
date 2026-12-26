@@ -73,7 +73,7 @@ little.
 | `Region.Height` | Height | uint | `0` |  |
 | `Pivot` | Pivot | Vector2 | `[0.5,0.5]` | The point of the picture on the entity's position: (0, 0) its bottom-left corner, (1, 1) its top-right. |
 | `Tint` | Tint | colour (RGBA) | `[1,1,1,1]` | Multiplied in; white leaves it as it is |
-| `Material` | Material | asset (.crmaterial) | — | A sprite material (ADR 0171), drawing it in place of the engine's look; none draws as before. |
+| `Material` | Material | asset (.crmat, `MaterialUse.Sprite`) | — | A sprite material (ADR 0171), drawing it in place of the engine's look; none draws as before. |
 | `MaterialData` | Material Data | Vector4 | `[0,0,0,0]` | The material's own per-sprite value, read as input.data: a flash's amount, a dissolve's progress, a palette's row. |
 | `FlipX` | Flip X | bool | `false` |  |
 | `FlipY` | Flip Y | bool | `false` |  |

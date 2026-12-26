@@ -27,7 +27,7 @@ struct CRUCIBLE_EXPOSE MeshInstance
 // default, draws the slots' own. Aligned as C# aligns an AssetId (to 4).
 struct CRUCIBLE_EXPOSE alignas(4) MaterialOverride
 {
-    CRUCIBLE_HINT_ASSET(".crmat") assets::AssetId material; // an imported .crmaterial
+    CRUCIBLE_HINT_MATERIAL_FOR(Mesh) assets::AssetId material; // an imported .crmaterial
 };
 
 // The loaded model a MeshInstance resolved to. The renderer adds it before

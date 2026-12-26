@@ -17,18 +17,12 @@ internal sealed partial class Shell
     }
 
     /// <summary>
-    /// A new layout in a folder of the Assets folder, "New UI Layout.crui"
-    /// (numbered if taken): an anchor panel filling the screen, written as
+    /// A new layout at a path under Assets: an anchor panel filling the screen, written as
     /// one undo step, then opened in its tab. Its path; null if it can't be
     /// made.
     /// </summary>
-    internal string? CreateUILayout(string folder)
+    internal string? CreateUILayout(string path)
     {
-        if (Project is not { } project)
-        {
-            return null;
-        }
-        string path = FreePath(project, folder, "New UI Layout" + UILayoutImporter.FileExtension);
         UI.UILayoutNode empty = new() { Type = "AnchorPanel" };
         if (!WriteExtensionFile(path, System.Text.Encoding.UTF8.GetBytes(empty.Write()), "Create UI Layout"))
         {

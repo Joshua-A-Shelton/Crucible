@@ -578,7 +578,7 @@ in the game. The path isn't. Selecting an entity above it doesn't show it.
 
 | Property | Inspector | Type | Default | Notes |
 |---|---|---|---|---|
-| `Material` | Material | asset (.crmat) | `9a871c1e-0185-4000-8000-000000000002` | What it's drawn with; one that particles can use |
+| `Material` | Material | asset (.crmat, `MaterialUse.Particle`) | `9a871c1e-0185-4000-8000-000000000002` | What it's drawn with; one that particles can use |
 | `Duration` | Duration | float | `0.3` | How long each part of the trail lasts, in seconds |
 | `Width` | Width | float | `0.2` | How wide it is, in meters, times the entity's scale |
 | `Color` | Color | colour (RGBA) | `[1,1,1,1]` | Its color and opacity; each part keeps the one it was laid with |

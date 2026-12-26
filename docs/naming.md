@@ -3167,3 +3167,16 @@ ADR 0186. Settled by the owner, before building.
 | `EditorContext.SettingsChanged` | C# editor API | Something in the window changed |
 | `ProjectSettingsPanel`, `Project.Change`, `ProjectSettingsStep`, `SortingLayerRewrite`, `ProjectSettingsChecks`, `launcher.jit.project-settings`, `FoliageSettingsSystem`, `setTrampling` | Internal | The window, saving, undo, scenes following a moved layer, and the checks |
 | `DeclaredSettings`, `SettingsValues.Sections`, `LayerList`, `LayerRow`, `LayerGrip`, `LayerNameField`, `Trampling::limit` | Internal | A section code declares; the sections in the file; the Sorting Layers page's parts; the trample settings in C++ |
+
+## Naming new assets, and materials that work (2026-12-26)
+
+ADRs 0188 and 0089. Settled by the owner: the first four before building, the rest before committing.
+
+| Name | What it names | What it is |
+|---|---|---|
+| `EditorAssets.AddCreate(path, fileName, create)` | C# editor API | A Create item whose file is named first |
+| `[MaterialFor(…)]`, `CRUCIBLE_HINT_MATERIAL_FOR(…)` | C# and C++ API | What an asset field's material is used for |
+| `MaterialUse`: `Mesh`, `Sprite`, `Particle` | C# API | The uses |
+| `EditorAssets.IsMaterialFor(material, use)` | C# editor API | Whether a material works for one |
+| `MaterialForAttribute.Use`, `SerializedField.MaterialFor` | C# API | What the attribute was given, and the field's |
+| `NameNew`, `NewAsset`, `AssetTile.New`, `FreeAssetPath`, `NewNameProblem`, `ShaderNameProblem`, `ImporterNameFor`, `CreateFoliageAt` | Internal | A new tile, what it will make, and the names it can have |

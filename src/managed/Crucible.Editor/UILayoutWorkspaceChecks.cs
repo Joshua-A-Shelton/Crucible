@@ -92,7 +92,7 @@ internal sealed class UILayoutWorkspaceChecks : GameSystem
 
         // Create > UI Layout: a file with an anchor panel, opened in its tab.
         int sceneUndos = shell.History.UndoCount;
-        string? path = shell.CreateUILayout("");
+        string? path = shell.CreateUILayout("New UI Layout.crui");
         yield return 3;
         AssetEntry? entry = path is null ? null : database.Find(path);
         Check(path == "New UI Layout.crui" && entry is not null, "Create > UI Layout makes New UI Layout.crui", path ?? "none");

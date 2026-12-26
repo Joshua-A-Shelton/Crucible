@@ -553,6 +553,13 @@ public sealed class EditorAssets
     /// </summary>
     public bool CanWrite(string path) => _shell.CanWriteExtensionFile(path);
 
+    /// <summary>
+    /// Whether a material works for a use (a sprite's, a mesh's, a
+    /// particle's), for an extension's own list of materials; false for
+    /// another kind of asset, or a material that isn't imported.
+    /// </summary>
+    public bool IsMaterialFor(AssetId material, Serialization.MaterialUse use) => Database?.IsMaterialFor(material, use) == true;
+
     /// <summary>The open project (its folders, plugins, and asset paths' files); null with none open.</summary>
     public Project? Project => _shell.Project;
 
@@ -618,7 +625,22 @@ public sealed class EditorAssets
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(create);
-        _shell.AddAssetCreateItem(path, create, _context);
+        _shell.AddAssetCreateItem(path, null, create, _context);
+    }
+
+    /// <summary>
+    /// An item in the Assets panel's right-click Create menu whose file is
+    /// named before it's made: a tile appears with its name open, starting
+    /// as <paramref name="fileName"/>'s ("New Chain.crchain", numbered if
+    /// taken), and <paramref name="create"/> is given the path to write once
+    /// the name is kept. It isn't called if the person cancels.
+    /// </summary>
+    public void AddCreate(string path, string fileName, Action<string> create)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentException.ThrowIfNullOrEmpty(fileName);
+        ArgumentNullException.ThrowIfNull(create);
+        _shell.AddAssetCreateItem(path, fileName, (at, _) => create(at), _context);
     }
 
     /// <summary>

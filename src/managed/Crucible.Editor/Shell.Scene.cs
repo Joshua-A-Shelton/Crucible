@@ -181,17 +181,11 @@ internal sealed partial class Shell
     }
 
     /// <summary>
-    /// An empty scene in a folder of the Assets folder, "New Scene.crscene"
-    /// (numbered if taken), written as one undo step, "Create Scene". Its
-    /// path; null if it can't be made.
+    /// An empty scene at a path under Assets, written as one undo step,
+    /// "Create Scene". Its path; null if it can't be made.
     /// </summary>
-    internal string? CreateScene(string folder)
+    internal string? CreateScene(string path)
     {
-        if (Project is not { } project)
-        {
-            return null;
-        }
-        string path = FreePath(project, folder, "New Scene" + Scene.Extension);
         using World empty = new();
         return WriteExtensionFile(path, Scene.Save(empty, AssetId.New()), "Create Scene") ? path : null;
     }

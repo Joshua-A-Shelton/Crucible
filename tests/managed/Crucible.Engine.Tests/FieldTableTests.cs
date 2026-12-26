@@ -55,6 +55,9 @@ public partial class PickerSample
     [AssetKind(".crmat")]
     public List<AssetId> Materials = [];
 
+    [MaterialFor(MaterialUse.Particle)]
+    public List<AssetId> Smokes = [];
+
     [EntityWith(typeof(Crucible.Render2D.Sprite))]
     public Entity Other;
 }
@@ -135,7 +138,11 @@ public class FieldTableTests
         await Assert.That(string.Join(",", fields[2].AssetKinds)).IsEqualTo(".crmesh");
         // A list's items pick as the list says.
         await Assert.That(string.Join(",", fields[3].Element!.AssetKinds)).IsEqualTo(".crmat");
-        await Assert.That(string.Join(",", fields[4].EntityComponents)).IsEqualTo("Crucible.Render2D.Sprite");
+        // [MaterialFor] alone means materials, its list's items too.
+        await Assert.That(fields[4].Element!.MaterialFor).IsEqualTo(MaterialUse.Particle);
+        await Assert.That(string.Join(",", fields[4].Element!.AssetKinds)).IsEqualTo(".crmat");
+        await Assert.That(fields[3].Element!.MaterialFor).IsNull();
+        await Assert.That(string.Join(",", fields[5].EntityComponents)).IsEqualTo("Crucible.Render2D.Sprite");
         await Assert.That(TableSample.SerializedFields.Single(field => field.Name == "Model").AssetKinds.Count).IsEqualTo(0);
     }
 
@@ -148,6 +155,8 @@ public class FieldTableTests
         await Assert.That(skeleton.NeedsSkeleton).IsTrue();
         SerializedField mesh = Crucible.Scenes.MeshInstance.SerializedFields.Single(field => field.Name == "Mesh");
         await Assert.That(mesh.MeshOf).IsEqualTo("Model");
+        await Assert.That(Crucible.Scenes.MaterialOverride.SerializedFields.Single().MaterialFor).IsEqualTo(MaterialUse.Mesh);
+        await Assert.That(Crucible.Render2D.Sprite.SerializedFields.Single(field => field.Name == "Material").MaterialFor).IsEqualTo(MaterialUse.Sprite);
         SerializedField clip = Crucible.Audio.AudioSource.SerializedFields.Single(field => field.Name == "Clip");
         await Assert.That(string.Join(",", clip.AssetKinds)).IsEqualTo(".crsound");
     }

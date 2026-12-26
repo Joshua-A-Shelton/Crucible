@@ -199,7 +199,7 @@ internal sealed partial class Shell
     {
         string stem = Path.GetFileNameWithoutExtension(name), extension = Path.GetExtension(name);
         string path = AssetPaths.Join(folder, name);
-        for (int n = 2; File.Exists(project.FileOf(path)); ++n)
+        for (int n = 2; File.Exists(project.FileOf(path)) || Directory.Exists(project.FileOf(path)); ++n)
         {
             path = AssetPaths.Join(folder, $"{stem} {n}{extension}");
         }

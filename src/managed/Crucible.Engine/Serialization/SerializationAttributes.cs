@@ -94,6 +94,27 @@ public sealed class AssetKindAttribute(params string[] extensions) : Attribute
     public IReadOnlyList<string> Extensions { get; } = extensions;
 }
 
+/// <summary>What a material is used for: what <see cref="MaterialForAttribute"/> asks of one.</summary>
+public enum MaterialUse
+{
+    /// <summary>A 3D material: models, and plants.</summary>
+    Mesh,
+    /// <summary>A sprite material (<c>ISpriteMaterial</c>): sprites, tilemaps, and 2D effects.</summary>
+    Sprite,
+    /// <summary>A 3D material that blends and that particles can use (<c>IParticleMaterial</c>): 3D effects and ribbons.</summary>
+    Particle,
+}
+
+/// <summary>
+/// Editor hint: an asset field (or a list of them) accepts only materials
+/// that work for a use; its picker lists only them.
+/// </summary>
+[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, Inherited = false)]
+public sealed class MaterialForAttribute(MaterialUse use) : Attribute
+{
+    public MaterialUse Use { get; } = use;
+}
+
 /// <summary>Editor hint (ADR 0089): an asset field accepts only models with a skeleton.</summary>
 [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, Inherited = false)]
 public sealed class SkinnedAttribute : Attribute;

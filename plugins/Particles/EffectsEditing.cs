@@ -273,7 +273,7 @@ internal sealed class EffectsEditing(EditorContext editor)
             editor.Undo.BeginGroup(CreateTitle(is2D));
             try
             {
-                if (Write(scene is null ? "" : AssetPaths.FolderOf(scene), is2D) is not { } made)
+                if (Write(FreePath(scene is null ? "" : AssetPaths.FolderOf(scene), is2D), is2D) is not { } made)
                 {
                     return;
                 }
@@ -297,10 +297,10 @@ internal sealed class EffectsEditing(EditorContext editor)
 
     private static string CreateTitle(bool is2D) => is2D ? "Create Particle Effect 2D" : "Create Particle Effect";
 
-    /// <summary>A new effect in a folder, opened.</summary>
-    public void Create(string folder, bool is2D)
+    /// <summary>A new effect at a path under Assets, opened.</summary>
+    public void Create(string path, bool is2D)
     {
-        if (Write(folder, is2D) is { } made)
+        if (Write(path, is2D) is { } made)
         {
             Open(made, is2D);
         }
@@ -335,7 +335,8 @@ internal sealed class EffectsEditing(EditorContext editor)
         }
     }
 
-    private AssetId? Write(string folder, bool is2D)
+    // Where one made for an entity goes, numbered if the name's taken.
+    private string FreePath(string folder, bool is2D)
     {
         (string name, string extension) = is2D ? ("New Particle Effect 2D", Particles2DImporter.FileExtension) : ("New Particle Effect", ParticlesImporter.FileExtension);
         string path = AssetPaths.Join(folder, name + extension);
@@ -343,6 +344,11 @@ internal sealed class EffectsEditing(EditorContext editor)
         {
             path = AssetPaths.Join(folder, $"{name} {n}{extension}");
         }
+        return path;
+    }
+
+    private AssetId? Write(string path, bool is2D)
+    {
         JsonObject file = new() { ["$guid"] = AssetId.New().ToString() };
         return editor.Assets.WriteText(path, ParticlesImporter.Format(file, [Fountain("Emitter 1", is2D)]), CreateTitle(is2D))
             ? editor.Assets.Database?.Find(path)?.Id : null;

@@ -1843,7 +1843,8 @@ public sealed class FieldEditor : UIElement
         IReadOnlyList<string> kinds = Field.AssetKinds;
         bool Accepts(AssetEntry asset) =>
             (kinds.Count == 0 || kinds.Contains(database.KindOf(asset.Id))) &&
-            (!Field.NeedsSkeleton || database.HasSkeleton(asset.Id));
+            (!Field.NeedsSkeleton || database.HasSkeleton(asset.Id)) &&
+            (Field.MaterialFor is not { } use || database.IsMaterialFor(asset.Id, use));
         List<(string, string)> found = [("None", "")];
         foreach (AssetEntry asset in database.Assets)
         {

@@ -216,7 +216,7 @@ internal sealed class ShaderWorkspaceChecks : GameSystem
         tab.Closed();
 
         // Create > Shader: a material named after the file, opened in its tab, compiling cleanly; a second is numbered.
-        string? made = shell.CreateShader("Materials");
+        string? made = shell.CreateShader(shell.FreeAssetPath("Materials", "New Shader.slang"));
         yield return 3;
         AssetEntry? created = made is null ? null : database.Find(made);
         ShaderWorkspace? fresh = created is null ? null
@@ -233,7 +233,7 @@ internal sealed class ShaderWorkspaceChecks : GameSystem
             Check(fresh.Diagnostics.All(each => !each.IsError), "and it compiles as made", fresh.Problem);
             fresh.Closed();
         }
-        string? second = shell.CreateShader("Materials");
+        string? second = shell.CreateShader(shell.FreeAssetPath("Materials", "New Shader.slang"));
         yield return 3;
         Check(second == "Materials/New Shader 2.slang" &&
               File.ReadAllText(project.FileOf(second)).Contains("public struct NewShader2 : IMaterial", StringComparison.Ordinal),

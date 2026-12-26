@@ -64,7 +64,7 @@ public sealed class Physics2DExtension : EditorExtension
         editor.Inspector.AddWarning<CapsuleCollider2D>(MoreThanOne);
         editor.Inspector.AddWarning<PolygonCollider2D>(MoreThanOne);
         editor.Inspector.AddWarning<ChainCollider2D>(MoreThanOne);
-        editor.Assets.AddCreate("Chain", (folder, _) => CreateChain(folder));
+        editor.Assets.AddCreate("Chain", "New Chain" + ChainImporter.FileExtension, path => CreateChain(path));
     }
 
     private static string? MoreThanOne(Ecs.World world, Ecs.Entity entity) =>
@@ -85,26 +85,15 @@ public sealed class Physics2DExtension : EditorExtension
     }
 
     /// <summary>
-    /// A new chain in a folder of the Assets folder: "New Chain.crchain"
-    /// (numbered if taken), two points of ground solid below, written as one
-    /// undo step and imported. Its path; null if it can't be made.
+    /// A new chain at a path under Assets: two points of ground solid below,
+    /// written as one undo step and imported. Its path; null if it can't be
+    /// made.
     /// </summary>
-    internal string? CreateChain(string folder)
+    internal string? CreateChain(string path)
     {
-        if (_editor?.Assets.Project is not { } project)
-        {
-            return null;
-        }
-        string directory = project.FileOf(folder);
-        string name = "New Chain" + ChainImporter.FileExtension;
-        for (int n = 2; File.Exists(Path.Combine(directory, name)); ++n)
-        {
-            name = $"New Chain {n}{ChainImporter.FileExtension}";
-        }
-        string path = folder.Length == 0 ? name : $"{folder}/{name}";
         string text = ChainHandles.Format(new JsonObject { ["$guid"] = AssetId.New().ToString(), ["Points"] = null, ["Loop"] = false },
             [new Vector2(1, 0), new Vector2(-1, 0)]);
-        if (!_editor.Assets.WriteText(path, text, "Create Chain"))
+        if (_editor?.Assets.WriteText(path, text, "Create Chain") != true)
         {
             return null;
         }

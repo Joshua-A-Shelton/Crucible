@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json.Nodes;
 using Crucible.Binary;
@@ -214,6 +215,10 @@ public sealed class AssetDatabase
             : System.IO.Path.GetExtension(entry.Path).ToLowerInvariant();
     }
 
+    /// <summary>The importer (its name) a file at a path would have by its extension; empty for none.</summary>
+    internal string ImporterNameFor(string path) =>
+        _importersByExtension.GetValueOrDefault(System.IO.Path.GetExtension(path).ToLowerInvariant())?.Name ?? "";
+
     /// <summary>Whether a model's import has a skeleton (false if it isn't imported).</summary>
     public bool HasSkeleton(AssetId id) => ModelOf(id).Skinned;
 
@@ -295,6 +300,7 @@ public sealed class AssetDatabase
 
     // A shader's imported file's material types (ADR 0170), by the file's path.
     private readonly Dictionary<string, IReadOnlyList<Importers.MaterialTypes.Type>> _materialTypes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, MaterialInfo> _materials = new(StringComparer.Ordinal); // by imported file
 
     /// <summary>
     /// The material types a shader declares, with their parameters, defaults,
@@ -324,6 +330,45 @@ public sealed class AssetDatabase
         }
         _materialTypes[path] = read;
         return read;
+    }
+
+    /// <summary>
+    /// Whether a material, a model's own included, works for a use, as last
+    /// imported; false for another kind of asset, or one that isn't
+    /// imported (its shader has an error, say).
+    /// </summary>
+    internal bool IsMaterialFor(AssetId material, MaterialUse use)
+    {
+        if (KindOf(material) != ".crmat" || ImportedFile(material) is not { } path)
+        {
+            return false;
+        }
+        if (!_materials.TryGetValue(path, out MaterialInfo info))
+        {
+            try
+            {
+                using ImportedFile file = Binary.ImportedFile.Open(path, Importers.MaterialImporter.Kind, Importers.MaterialImporter.KindVersion);
+                info = MemoryMarshal.Read<MaterialInfo>(file.Read(file.Find(Importers.MaterialImporter.RecordSection)));
+            }
+            catch (Exception exception) when (exception is CrucibleException or InvalidDataException or ArgumentException)
+            {
+                return false;
+            }
+            _materials[path] = info;
+        }
+        AssetId shader = new(new Guid(info.Shader));
+        if (shader.IsNone)
+        {
+            return use == MaterialUse.Mesh; // the engine's own types
+        }
+        IReadOnlyList<Importers.MaterialTypes.Type> types = MaterialTypesOf(shader);
+        return info.Type < types.Count && types[(int)info.Type] is var type && use switch
+        {
+            MaterialUse.Mesh => type.Kind == MaterialKind.Mesh,
+            MaterialUse.Sprite => type.Kind == MaterialKind.Sprite,
+            MaterialUse.Particle => type.TakesParticles && info.AlphaMode == AlphaMode.Blend,
+            _ => false,
+        };
     }
 
     private ModelContents ModelOf(AssetId id)

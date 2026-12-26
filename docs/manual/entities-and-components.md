@@ -177,6 +177,7 @@ yaw, pitch, and roll. These attributes shape it:
 | `[SortingLayer]` | `CRUCIBLE_HINT_SORTING_LAYER` | A 2D sorting layer's name, picked from the project's list |
 | `[AssetKind(".crsound")]` | `CRUCIBLE_HINT_ASSET(".crsound")` | An `AssetId` that only accepts those kinds of asset |
 | `[Skinned]` | `CRUCIBLE_HINT_ASSET_SKINNED` | Only models with a skeleton |
+| `[MaterialFor(MaterialUse.Sprite)]` | `CRUCIBLE_HINT_MATERIAL_FOR(Sprite)` | Only materials that work for a use: `Mesh`, `Sprite`, or `Particle` (a 3D material that blends and that particles can use). One whose shader has an error isn't listed until it's fixed |
 | `[MeshOf("Model")]` | `CRUCIBLE_HINT_MESH_OF(model)` | An index picked from the meshes in another field's model |
 | `[EntityWith(typeof(Camera))]` | `CRUCIBLE_HINT_ENTITY_WITH(Camera)` | An `Entity` field that only accepts entities with those components |
 | `[BoneName]` | `CRUCIBLE_HINT_BONE` | A bone's name, picked from the entity's skeleton |

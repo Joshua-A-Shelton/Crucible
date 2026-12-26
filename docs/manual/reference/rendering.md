@@ -81,7 +81,7 @@ world.Remove(enemy, Components.Of<MaterialOverride>());            // and back
 
 | Property | Inspector | Type | Default | Notes |
 |---|---|---|---|---|
-| `Material` | Material | asset (.crmat) | — | An imported .crmaterial |
+| `Material` | Material | asset (.crmat, `MaterialUse.Mesh`) | — | An imported .crmaterial |
 <!-- /reference -->
 
 ## Camera

@@ -172,6 +172,7 @@ internal sealed class FoliageChecks : OfficialPluginChecks
         int ready = material.Options.ToList().FindIndex(option => option.EndsWith("FoliagePbr.crmaterial", StringComparison.Ordinal));
         Check(ready > 0 && material.Options.Any(option => option.EndsWith("FoliageToon.crmaterial", StringComparison.Ordinal)), "the plugin's materials are there to choose",
             string.Join(", ", material.Options));
+        Check(!material.Options.Any(option => option.StartsWith("SpriteEffects:", StringComparison.Ordinal)), "and no sprite materials", string.Join(", ", material.Options));
         material.SelectedIndex = ready;
         yield return Settle;
         Check(!editing.Layers[0].Material.IsNone && Plants() == thin, "and one chosen draws the same plants", $"{Plants()}");
@@ -336,7 +337,7 @@ internal sealed class FoliageChecks : OfficialPluginChecks
         Check(Cover(shell, ground).Density == second && Plants() == patch, "and redone, it's back with its patch", $"{Plants()}, not {patch}");
 
         // A file of no ground's, made in the Assets panel and opened.
-        editing.CreateFoliageIn("Field");
+        editing.CreateFoliageAt("Field/New Foliage.crfoliage");
         yield return 2;
         AssetId lone = Find(shell, "Field/New Foliage.crfoliage");
         editing.Open(lone);

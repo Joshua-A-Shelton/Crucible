@@ -773,18 +773,36 @@ these while it runs: the database is the editor's.
 ### The Assets panel's menus
 
 ```csharp
-// Right-click > Create > Conversation…, given the folder it goes in.
-editor.Assets.AddCreate("Conversation…", (folder, clicked) =>
-{
-    string path = $"{folder}/New Conversation.dialogue";
-    editor.Assets.WriteText(path, "{ \"Lines\": [] }", "Create Conversation");
-});
+// Right-click > Create > Conversation: the person names the file, starting
+// from the name given, then this is called with the path to write.
+editor.Assets.AddCreate("Conversation", "New Conversation.dialogue",
+    path => editor.Assets.WriteText(path, "{ \"Lines\": [] }", "Create Conversation"));
+
+// One that asks for more than a name opens its own window instead, given
+// the folder new files go in and the asset clicked (null for a folder).
+editor.Assets.AddCreate("Conversation from Script…", (folder, clicked) => ShowImportWindow(folder));
 
 // An item on matching assets' right-click menu, optionally with a check mark.
 editor.Assets.AddMenuItem("Dialogue/Count Lines",
     shows: asset => asset.Path.EndsWith(".dialogue", StringComparison.Ordinal),
     run: asset => editor.Log($"{asset.Path}: {CountLines(asset)} lines"));
 ```
+
+The name is checked before your code runs: it isn't taken, a file can have it,
+and it has the extension you gave. Nothing is called if the person cancels.
+
+### Lists of materials
+
+A component's field says which materials it takes with `[MaterialFor]`
+(chapter 3). A list your own panel builds asks for each:
+
+```csharp
+foreach (AssetEntry asset in database.Assets.Where(asset =>
+    editor.Assets.IsMaterialFor(asset.Id, MaterialUse.Sprite))) { /* … */ }
+```
+
+`MaterialUse` is `Mesh`, `Sprite`, or `Particle`. It's false for any other
+kind of asset, and for a material that isn't imported.
 
 ### Opening assets in your editor
 

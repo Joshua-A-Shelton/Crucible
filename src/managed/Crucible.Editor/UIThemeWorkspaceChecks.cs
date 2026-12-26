@@ -114,7 +114,7 @@ internal sealed class UIThemeWorkspaceChecks : GameSystem
 
         // Create > UI Theme: its text in the tab, not chosen as the project's theme.
         AssetId before = project.UITheme;
-        string? path = shell.CreateUITheme("");
+        string? path = shell.CreateUITheme("New UI Theme.crstyle");
         yield return 3;
         AssetEntry? entry = path is null ? null : database.Find(path);
         Check(path == "New UI Theme.crstyle" && entry is { Importer: "Style" }, "Create > UI Theme makes New UI Theme.crstyle", path ?? "none");
@@ -464,7 +464,7 @@ internal sealed class UIThemeWorkspaceChecks : GameSystem
         {
             project.SetUITheme(plain.Id);
         }
-        string? layoutPath = shell.CreateUILayout("");
+        string? layoutPath = shell.CreateUILayout("New UI Layout.crui");
         yield return 3;
         UILayoutWorkspace? layoutTab = shell.Workspaces.OfType<UILayoutWorkspace>().FirstOrDefault(each => each.Layout?.Path == layoutPath);
         layoutTab?.AddElement("Label");
