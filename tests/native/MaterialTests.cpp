@@ -161,6 +161,77 @@ TEST_SUITE("gpu")
 
 TEST_SUITE("gpu")
 {
+    TEST_CASE("A normal map turns the light the way it leans on every backend")
+    {
+        scenes::registerTransforms();
+        scenes::registerMeshInstance();
+        render::registerCamera();
+        render::registerLights();
+        const assets::AssetId flat = test::idOf(4), leaning = test::idOf(5);
+        for (uint8_t i = 0; i < 2; ++i) // toon, then PBR
+        {
+            test::QuadOptions options{.type =
+                                          i == 0 ? assets::DefaultMaterialType::Toon : assets::DefaultMaterialType::Pbr,
+                                      .tangents = true};
+            test::library[static_cast<uint8_t>(10 + i * 3)] = test::quadModel(options);
+            options.normalTexture = &flat;
+            test::library[static_cast<uint8_t>(11 + i * 3)] = test::quadModel(options);
+            options.normalTexture = &leaning;
+            test::library[static_cast<uint8_t>(12 + i * 3)] = test::quadModel(options);
+        }
+        test::library[4] = test::normalMap(128, 128);
+        test::library[5] = test::normalMap(220, 128); // toward +X, as the sun is
+        assets::setAssetReader(reinterpret_cast<uint64_t>(&test::readTestAsset));
+        REQUIRE(platform::initialize());
+        for (slag::Backend backend : {slag::Backend::D3D12, slag::Backend::Vulkan})
+        {
+            if (!slag::isBackendAvailable(backend) || !render::initialize(backend))
+            {
+                continue;
+            }
+            CAPTURE(static_cast<int>(backend));
+            constexpr uint32_t width = 256, height = 128;
+            Result<render::SurfaceHandle> surface = render::createOffscreenSurface(width, height);
+            REQUIRE(surface);
+            {
+                test::Scene scene;
+                scene.defaultLighting();
+                addCamera(scene);
+                const auto at = [](int column, int row) {
+                    return Vector3{-2.5f + 2.5f * static_cast<float>(column), 1.5f - 3.0f * static_cast<float>(row), 0};
+                };
+                for (int row = 0; row < 2; ++row)
+                {
+                    for (int column = 0; column < 3; ++column)
+                    {
+                        scene.quad(test::idOf(static_cast<uint8_t>(10 + row * 3 + column)), at(column, row), 2,
+                                   Quaternion{0, 0, 0, 1});
+                    }
+                }
+                scene.render(surface.value());
+                const std::vector<uint8_t> pixels = test::readPixels(surface.value(), width, height);
+                const render::ViewConstants view = render::viewConstants(scene.world, width, height, 0);
+                for (int row = 0; row < 2; ++row)
+                {
+                    CAPTURE(row);
+                    const Bgra plain = test::pixelOf(pixels, view, at(0, row));
+                    CHECK(plain.r > 30);
+                    // A flat map changes nothing (128 is a hair off the middle).
+                    CHECK(difference(test::pixelOf(pixels, view, at(1, row)), plain) <= 6);
+                    if (row == 1) // toon's bands may not show so small a turn
+                    {
+                        CHECK(test::pixelOf(pixels, view, at(2, row)).r > plain.r + 5);
+                    }
+                }
+            }
+            render::destroySurface(surface.value());
+            render::shutdown();
+        }
+        platform::shutdown();
+        assets::setAssetReader(0);
+        test::library.clear();
+    }
+
     TEST_CASE("Material overrides draw a mesh with another material on every backend")
     {
         scenes::registerTransforms();

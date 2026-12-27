@@ -197,6 +197,8 @@ UI (ADR 0063, controls together):
 
 ### Fixed
 
+- Normal maps light surfaces the way they lean. Surfaces with one had been
+  lit as if they faced away, too dark.
 - A `Sprite`'s and a `Tilemap`'s Material list was always empty in the
   Inspector (ADR 0089).
 - An asset saved and imported by editor code (`EditorAssets.Reimport`) and

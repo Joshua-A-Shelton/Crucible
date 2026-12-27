@@ -32,6 +32,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace crucible::test {
@@ -63,7 +64,8 @@ inline assets::AssetId idOf(uint8_t first)
 struct QuadOptions
 {
     float baseColor[4] = {1, 1, 1, 1};
-    const assets::AssetId* texture = nullptr; // base color
+    const assets::AssetId* texture = nullptr;       // base color
+    const assets::AssetId* normalTexture = nullptr; // with tangents
     assets::DefaultMaterialType type = assets::DefaultMaterialType::Toon;
     assets::AlphaMode alphaMode = assets::AlphaMode::Opaque;
     float alphaCutoff = 0.5f;
@@ -184,16 +186,27 @@ inline std::vector<uint8_t> meshModel(const std::vector<float>& positions, const
     info.parameterOffset = sizeof(info);
     info.parameterSize = sizeof(parameters);
     info.textureOffset = (sizeof(info) + sizeof(parameters) + 3) / 4 * 4;
-    info.textureCount = options.texture != nullptr ? 1 : 0;
+    std::vector<assets::MaterialTexture> textures;
+    for (const auto& [id, offset] :
+         {std::pair{options.texture, offsetof(shaders::DefaultMaterial, baseColorTexture)},
+          std::pair{options.normalTexture, offsetof(shaders::DefaultMaterial, normalTexture)}})
+    {
+        if (id != nullptr)
+        {
+            assets::MaterialTexture texture{};
+            texture.offset = static_cast<uint32_t>(offset);
+            std::memcpy(texture.texture, id->bytes, 16);
+            textures.push_back(texture);
+        }
+    }
+    info.textureCount = static_cast<uint32_t>(textures.size());
     std::vector<uint8_t> section(info.textureOffset + info.textureCount * sizeof(assets::MaterialTexture));
     std::memcpy(section.data(), &info, sizeof(info));
     std::memcpy(section.data() + info.parameterOffset, &parameters, sizeof(parameters));
-    if (options.texture != nullptr)
+    if (!textures.empty())
     {
-        assets::MaterialTexture texture{};
-        texture.offset = offsetof(shaders::DefaultMaterial, baseColorTexture);
-        std::memcpy(texture.texture, options.texture->bytes, 16);
-        std::memcpy(section.data() + info.textureOffset, &texture, sizeof(texture));
+        std::memcpy(section.data() + info.textureOffset, textures.data(),
+                    textures.size() * sizeof(assets::MaterialTexture));
     }
     addSection(writer, assets::meshMaterialsTag, section);
     if (options.remap != nullptr)
@@ -389,6 +402,17 @@ inline std::vector<uint8_t> rowTexture(const std::vector<uint8_t>& rgba)
     addSection(writer, binary::tag("INFO"),
                std::vector<assets::TextureInfo>{{assets::TextureFormat::Rgba8, width, 1, 1, 0}});
     REQUIRE(binary::addSection(*writer, assets::textureMipTag(0), 1, rgba, 16));
+    return fileBytes(writer);
+}
+
+// A normal map as the importer writes them (BC5, X and Y only), the same all over.
+inline std::vector<uint8_t> normalMap(uint8_t x, uint8_t y)
+{
+    binary::Writer* writer = binary::createWriter(assets::textureFileKind, assets::textureFileVersion);
+    addSection(writer, binary::tag("INFO"), std::vector<assets::TextureInfo>{{assets::TextureFormat::Bc5, 4, 4, 1, 0}});
+    // A block of each: both its ends the same, and every texel the first.
+    REQUIRE(binary::addSection(*writer, assets::textureMipTag(0), 1,
+                               std::vector<uint8_t>{x, x, 0, 0, 0, 0, 0, 0, y, y, 0, 0, 0, 0, 0, 0}, 16));
     return fileBytes(writer);
 }
 

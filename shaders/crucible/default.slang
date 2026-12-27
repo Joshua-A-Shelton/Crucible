@@ -34,7 +34,9 @@ SurfaceData defaultSurface(DefaultMaterial m, SurfaceInput input)
     s.metallic = m.metallic * metallicRoughness.b;
     if (m.normalTexture != 0)
     {
-        float3 n = sampleTexture(m.normalTexture, input.uv0, float4(0.5, 0.5, 1.0, 1.0)).xyz * 2.0 - 1.0;
+        // Normal maps keep X and Y (BC5); a normal's length of 1 gives Z.
+        float3 n = float3(sampleTexture(m.normalTexture, input.uv0, float4(0.5, 0.5, 1.0, 1.0)).xy * 2.0 - 1.0, 0.0);
+        n.z = sqrt(saturate(1.0 - dot(n.xy, n.xy)));
         n.xy *= m.normalScale;
         s.normal = input.toWorld(normalize(n));
     }
