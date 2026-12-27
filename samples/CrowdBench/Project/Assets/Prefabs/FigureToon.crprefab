@@ -1,0 +1,46 @@
+{
+  "$guid": "c20dbe00-0191-4000-8000-000000000012",
+  "Entities": [
+    {
+      "Id": "0000000000000001",
+      "Prefab": "c20dbe00-0191-4000-8000-000000000010",
+      "Overrides": {
+        "0000000000000001": {
+          "Components": {
+            "Crucible.Scenes.EntityName": {
+              "Value": "FigureToon"
+            },
+            "Crucible.Animation.Animator": {
+              "Skeleton": "c20dbe00-0191-4000-8000-000000000010",
+              "Speed": 1,
+              "RootMotion": false
+            },
+            "Crucible.Animation.StateMachineAnimationSource": {
+              "StateMachine": "c20dbe00-0191-4000-8000-000000000015"
+            },
+            "Crucible.Physics.CharacterController": {
+              "StepHeight": 0.3,
+              "SlopeLimit": 0.785,
+              "GravityScale": 1,
+              "StepSmoothing": 0.1
+            },
+            "Crucible.Physics.RigidBody": {
+              "Kind": "Kinematic",
+              "Layers": 1,
+              "Mask": 4294967295
+            },
+            "Crucible.Physics.CapsuleCollider": {
+              "Radius": 0.3,
+              "Height": 1.75,
+              "Offset": [
+                0,
+                0.875,
+                0
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

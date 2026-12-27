@@ -744,6 +744,19 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" FIXTURES_REQUIRED effects-bench-warm
         PASS_REGULAR_EXPRESSION "frame_bench: EffectsBench \\(Jit, Development\\) ran 2 sizes, up to 200")
 
+    # The crowd benchmark (ADR 0192), the same way.
+    set(crowdWarm "${CMAKE_CURRENT_BINARY_DIR}/warm/CrowdBench")
+    crucible_add_warm_test(samples.crowd-bench-warm "${PROJECT_SOURCE_DIR}/samples/CrowdBench/Project/CrowdBench.crproject"
+        CrowdBench "${crowdWarm}" crowd-bench-warm)
+    add_test(NAME samples.crowd-bench
+        COMMAND "${CMAKE_COMMAND}" "-DEDITOR=$<TARGET_FILE:crucible_editor>" "-DENGINE=${engineDirectory}"
+            "-DPROJECT=${crowdWarm}/CrowdBench.crproject" -DRUNTIME=Jit -DCONFIGURATION=Development
+            "-DARGS=crowds=0/20,frames=16,warmup=5,settle=1" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/samples.crowd-bench"
+            -P "${PROJECT_SOURCE_DIR}/tests/packaging/frame_bench.cmake")
+    set_tests_properties(samples.crowd-bench PROPERTIES LABELS "integration;gpu" TIMEOUT 600
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" FIXTURES_REQUIRED crowd-bench-warm
+        PASS_REGULAR_EXPRESSION "frame_bench: CrowdBench \\(Jit, Development\\) ran 2 sizes, up to 20\n")
+
     # The Build Settings window checking itself (ADR 0098, 0100): on a copy
     # of the Walker's project (in the test's folder), scenes added from the
     # drop-down, reordered, and removed; a folder dragged in from the Assets

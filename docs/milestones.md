@@ -1888,4 +1888,7 @@ editor: an effect's tab, and effects playing in the scene, built (2026-12-24).
 Step 6, ribbons (`Ribbon`), built (2026-12-24). Step 7, 2D effects
 (`.crparticles2d`, `ParticleEffect2D`), built (2026-12-25). 2D ribbons
 (`Ribbon2D`), with animation windows on sprite clips, built (2026-12-26, ADR 0189).
-Pathfinding follows (`docs/open-items.md`).
+
+**Before the review for bugs and speed: scenes to measure** (the owner,
+2026-12-26): `samples/CrowdBench` (ADR 0192), built (2026-12-26); then
+Sponza; then glass. Pathfinding follows (`docs/open-items.md`).

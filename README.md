@@ -379,8 +379,8 @@ Longer explanations of decisions, written to be reread:
   (ADR 0154): why the editor keeps data whose code isn't there, and how
   it's written back.
 - [Benchmarking frames](docs/learning/benchmarking-frames.md) (ADRs
-  0155, 0158, 0183): timing systems in a packaged game, why the median and
-  not the mean, a fixed clock, a checksum proving two runs did the same
+  0155, 0158, 0183, 0192): timing systems in a packaged game,
+  why the median and not the mean, a fixed clock, a checksum proving two runs did the same
   work, the 2D benchmark beside the 3D one, and measuring whole frames'
   drawing.
 - [Moving a part of the engine into a plugin](docs/learning/moving-into-a-plugin.md)

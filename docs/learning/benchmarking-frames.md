@@ -118,6 +118,9 @@ differently:
 from close up: many small squares show what each draw costs, and a few large
 ones over one another show what covering the screen does.
 
+`samples/CrowdBench` (ADR 0192) does it for characters. Its physics steps by
+the clock, not the frame, so its row is a step's cost, not a frame's.
+
 **Look at the picture before believing the numbers.** The forest's first
 grass measured well because it was mostly missing: each blade's two sides
 shared their points, which mesh simplification takes for a closed shell with

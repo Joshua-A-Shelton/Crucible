@@ -1,8 +1,8 @@
-# A benchmark of whole frames: a copy of samples/ForestBench (ADR 0183) or
-# samples/EffectsBench (ADR 0185) packaged as a player gets it (the runtime
-# and configuration given), then run headless at 1920 x 1080, unpaced by any
+# A benchmark of whole frames: a copy of samples/ForestBench (ADR 0183),
+# samples/EffectsBench (ADR 0185) or samples/CrowdBench (ADR 0192) packaged as a player gets it (the runtime and
+# configuration given), then run headless at 1920 x 1080, unpaced by any
 # display. Its table is printed, and kept with the JSON in OUT as
-# forest-bench.txt and forest-bench.json, or effects-bench's. Without the
+# forest-bench.txt and forest-bench.json, or named after the other. Without the
 # shipping preset's build, a Shipping run is skipped (exit code 77).
 #
 #   cmake -DEDITOR=<CrucibleEditor> -DENGINE=<engine assemblies>
@@ -11,9 +11,10 @@
 #         [-DARGS=<key=value,...>] [-DBACKENDS=<vulkan,d3d12>] -DOUT=<folder> -P frame_bench.cmake
 #
 # ARGS are the benchmark's own (its Project/Code/BenchSettings.cs):
-# densities=0/1/2 or particles=0/1000, frames, warmup, capture; EffectsBench's
-# also settle and as=entities. With two BACKENDS, each runs in turn, its files
-# named after it: forest-bench-d3d12.txt.
+# densities=0/1/2, particles=0/1000 or
+# crowds=0/400, frames, warmup, capture; EffectsBench's also settle and
+# as=entities, CrowdBench's settle. With two BACKENDS, each runs in turn, its
+# files named after it: forest-bench-d3d12.txt.
 
 # Lists are comma-separated: a semicolon doesn't survive a test's command line.
 string(REPLACE "," ";" ARGS "${ARGS}")

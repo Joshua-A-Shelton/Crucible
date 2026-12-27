@@ -1,0 +1,46 @@
+{
+  "Parameters": [
+    {
+      "Name": "Speed",
+      "Type": "Float",
+      "Default": 0
+    }
+  ],
+  "States": [
+    {
+      "Name": "Idle",
+      "Clip": "c20dbe00-0191-4000-8000-000000000024"
+    },
+    {
+      "Name": "Walk",
+      "Clip": "c20dbe00-0191-4000-8000-000000000023"
+    }
+  ],
+  "Start": "Idle",
+  "Transitions": [
+    {
+      "From": "Idle",
+      "To": "Walk",
+      "Blend": 0.25,
+      "Conditions": [
+        {
+          "Parameter": "Speed",
+          "Op": ">",
+          "Value": 0.1
+        }
+      ]
+    },
+    {
+      "From": "Walk",
+      "To": "Idle",
+      "Blend": 0.25,
+      "Conditions": [
+        {
+          "Parameter": "Speed",
+          "Op": "<",
+          "Value": 0.1
+        }
+      ]
+    }
+  ]
+}
