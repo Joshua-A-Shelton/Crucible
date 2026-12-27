@@ -94,6 +94,53 @@ enum class Pass : uint8_t
     Outline,
 };
 
+// The draws ordered by pipeline, those with the same one kept in order: a
+// counting sort, since a frame has thousands of draws and few pipelines.
+void groupByPipeline(Vector<Draw>& draws)
+{
+    struct Group
+    {
+        slag::Pipeline* pipeline;
+        uint32_t count;
+    };
+    static Vector<Group> groups{MemoryTag::Render};
+    static Vector<Draw> grouped{MemoryTag::Render};
+    groups.clear();
+    auto groupOf = [](slag::Pipeline* pipeline) {
+        return std::find_if(groups.begin(), groups.end(),
+                            [pipeline](const Group& group) { return group.pipeline == pipeline; });
+    };
+    for (const Draw& draw : draws)
+    {
+        if (Group* group = groupOf(draw.pipeline); group != groups.end())
+        {
+            ++group->count;
+        }
+        else
+        {
+            groups.pushBack({draw.pipeline, 1});
+        }
+    }
+    if (groups.size() < 2)
+    {
+        return;
+    }
+    std::sort(groups.begin(), groups.end(), [](const Group& a, const Group& b) { return a.pipeline < b.pipeline; });
+    uint32_t first = 0;
+    for (Group& group : groups)
+    {
+        const uint32_t count = group.count;
+        group.count = first; // where its next draw goes
+        first += count;
+    }
+    grouped.resize(draws.size());
+    for (const Draw& draw : draws)
+    {
+        grouped[groupOf(draw.pipeline)->count++] = draw;
+    }
+    std::copy(grouped.begin(), grouped.end(), draws.begin());
+}
+
 // Every batch's submeshes, ordered by pipeline so the GPU switches state as
 // little as possible; kept per step, reused frame to frame.
 void gatherDraws(const DrawList& draws, Pass kind, Vector<Draw>& out)
@@ -133,8 +180,7 @@ void gatherDraws(const DrawList& draws, Pass kind, Vector<Draw>& out)
             }
         }
     }
-    std::stable_sort(out.data(), out.data() + out.size(),
-                     [](const Draw& a, const Draw& b) { return a.pipeline < b.pipeline; });
+    groupByPipeline(out);
 }
 
 // A particle batch, its pipeline bound (ADR 0185). DrawConstants as
@@ -157,6 +203,8 @@ void recordParticles(slag::CommandBuffer* commands, const DrawList& draws, const
 void recordDraws(slag::CommandBuffer* commands, const DrawList& draws, const Vector<Draw>& list)
 {
     slag::Pipeline* bound = nullptr;
+    const MeshData* indexed = nullptr; // whose indices are bound, and their size
+    uint32_t indexSize = 0;
     for (const Draw& draw : list)
     {
         if (draw.pipeline != bound)
@@ -174,8 +222,13 @@ void recordDraws(slag::CommandBuffer* commands, const DrawList& draws, const Vec
         const assets::MeshEntry& mesh = model.meshes[batch.mesh];
         const assets::MeshRange& range =
             model.ranges[model.lods[mesh.lodOffset + batch.lod].rangeOffset + draw.submesh];
-        commands->bindIndexBuffer(model.buffer, model.indices.offset, model.indices.size,
-                                  mesh.indexSize == 2 ? slag::IndexFormat::Uint16 : slag::IndexFormat::Uint32);
+        if (&model != indexed || mesh.indexSize != indexSize)
+        {
+            commands->bindIndexBuffer(model.buffer, model.indices.offset, model.indices.size,
+                                      mesh.indexSize == 2 ? slag::IndexFormat::Uint16 : slag::IndexFormat::Uint32);
+            indexed = &model;
+            indexSize = mesh.indexSize;
+        }
         const uint64_t first = mesh.vertexOffset;
         const bool skinned = batch.deformedOffset != UINT32_MAX && draws.deformed != 0;
         const bool floatUv0 = (model.info.floatUvs & 1) != 0;

@@ -1909,9 +1909,9 @@ void posePoses(ecs::World& world, ecs::CommandBuffer* commands)
             }
         }
     }
-    // One job per character (ADR 0026).
+    // Jobs over the characters (ADR 0026), batched when there are many.
     jobs::parallelFor(
-        static_cast<uint32_t>(poses.size()), 1,
+        static_cast<uint32_t>(poses.size()), 0,
         [](void* data, uint32_t begin, uint32_t end) {
             Pose** list = static_cast<Pose**>(data);
             for (uint32_t i = begin; i < end; ++i)

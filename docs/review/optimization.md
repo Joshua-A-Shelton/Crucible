@@ -75,10 +75,29 @@ overlaps them. The whole frame's gap is about 1 ms.
 Next to try: one dispatch for every figure instead of one each, which may
 save the CPU's recording too.
 
+## Crowd CPU (rendering done, 2026-12-27)
+
+CPU time per frame in milliseconds, before and after:
+
+| | CPU total | Rendering |
+|---|---|---|
+| 1,600 figures, Windows D3D12 | 18.5 to 12.8 | 9.4 to 3.9 |
+| 1,600 figures, Windows Vulkan | 18.6 to 12.7 | 9.7 to 4.1 |
+| 1,600 figures, Linux | 7.6 to 5.7 | 3.2 to 1.7 |
+| 400 figures, Linux | 1.8 to 1.3 | 1.0 to 0.5 |
+
+1. Each figure's bone matrices, which were computed one after another on the
+   main thread, are computed on every core. This is most of the gain.
+2. Draws are grouped by pipeline in one pass, not by a general sort; the order
+   is the same.
+3. An index buffer that's already bound isn't bound again.
+4. Animation hands figures to its jobs in batches when there are many: 1.3 to
+   1.0 ms on Linux with 1,600 figures, no real difference on Windows (2.8).
+
 ## Still to look at
 
-1. The crowd's CPU: rendering, then characters (one at a time, on the main
-   thread), then animation.
+1. The crowd's CPU: characters (one at a time, on the main thread), then
+   animation.
 2. Particles on D3D12: Transparent takes 3.0 ms against Vulkan's 2.1.
 3. The hitches on D3D12, and the known bugs in `docs/open-items.md`.
 4. 2D physics' Step on Linux, `Physics2D.Sync`, and the CPU cost of glass and

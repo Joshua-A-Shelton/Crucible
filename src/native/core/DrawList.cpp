@@ -396,6 +396,15 @@ struct SkinRecord
     uint64_t poseHash;
 };
 
+// What a skin's palette is made from: its pose's bones, which of them each of
+// its model's is, and the pose's entity's space to its mesh's.
+struct SkinSource
+{
+    std::span<const Matrix4x4> bones;
+    const Vector<int32_t>* remap;
+    Matrix4x4 toMesh;
+};
+
 // A model drawn with an override's material in place of every slot's (ADR 0132).
 struct Variant
 {
@@ -474,7 +483,8 @@ struct DrawState
     Vector<SkinnedInstance> skinned{MemoryTag::Render};
     Vector<SkinRecord> skinRecords{MemoryTag::Render};
     HashMap<uint32_t, uint32_t> skinOf{MemoryTag::Render};
-    Vector<InstanceTransform> palette{MemoryTag::Render};
+    Vector<SkinSource> skinSources{MemoryTag::Render}; // by skin, while they're worked out
+    uint32_t boneCount = 0;                            // every skin's, in the palettes
     HashMap<RemapKey, Vector<int32_t>*, RemapKeyHash> remaps{MemoryTag::Render};
     uint64_t remapReloads = 0;
     uint32_t skinnedVertexCount = 0;
@@ -828,6 +838,72 @@ void clearRemaps(DrawState& state)
     state.remaps.clear();
 }
 
+struct SkinPosing
+{
+    DrawState* state;
+    InstanceTransform* palette;
+};
+
+// Works out skins [begin, end): a job each may run, as no skin needs another.
+void poseSkins(void* data, uint32_t begin, uint32_t end)
+{
+    const SkinPosing& posing = *static_cast<const SkinPosing*>(data);
+    DrawState& state = *posing.state;
+    for (uint32_t skin = begin; skin < end; ++skin)
+    {
+        const SkinSource& source = state.skinSources[skin];
+        const MeshData& model = *state.skinned[skin].model;
+        const Vector<int32_t>& remap = *source.remap;
+        InstanceTransform* rows = posing.palette + state.skinned[skin].paletteOffset;
+        Vector3 lo{1e30f, 1e30f, 1e30f}, hi{-1e30f, -1e30f, -1e30f};
+        uint64_t hash = 0xcbf29ce484222325ull;
+        for (size_t j = 0; j < model.bones.size(); ++j)
+        {
+            Matrix4x4 skinning = Matrix4x4::identity(); // a bone the pose lacks stays as bound
+            if (remap[j] >= 0 && static_cast<size_t>(remap[j]) < source.bones.size())
+            {
+                Matrix4x4 inverseBind;
+                std::memcpy(&inverseBind, model.bones[j].inverseBind, sizeof(inverseBind));
+                skinning = inverseBind * source.bones[static_cast<size_t>(remap[j])] * source.toMesh;
+            }
+            // The palette is the GPU's: written once, never read back.
+            InstanceTransform row;
+            writeTransform(row, skinning);
+            rows[j] = row;
+            uint32_t bits[12];
+            std::memcpy(bits, &row, sizeof(bits));
+            for (const uint32_t b : bits)
+            {
+                hash = (hash ^ b) * 0x100000001b3ull;
+            }
+            if (model.boneReach[j] < 0)
+            {
+                continue;
+            }
+            // The bone's vertices are within its reach of it, scaled
+            // as it is; blended ones within the union of those spheres.
+            float scale = 0;
+            for (int axis = 0; axis < 3; ++axis)
+            {
+                const Vector4 r = skinning.rows[axis];
+                scale = std::max(scale, r.x * r.x + r.y * r.y + r.z * r.z);
+            }
+            const float reach = model.boneReach[j] * std::sqrt(scale);
+            const Vector3 at = transformPoint(model.boneOrigins[j], skinning);
+            lo = {std::min(lo.x, at.x - reach), std::min(lo.y, at.y - reach), std::min(lo.z, at.z - reach)};
+            hi = {std::max(hi.x, at.x + reach), std::max(hi.y, at.y + reach), std::max(hi.z, at.z + reach)};
+        }
+        if (lo.x > hi.x)
+        {
+            lo = hi = {};
+        }
+        SkinRecord& record = state.skinRecords[skin];
+        record.boundsMin = lo;
+        record.boundsMax = hi;
+        record.poseHash = hash;
+    }
+}
+
 // The world's skinned instances that have a pose (ADR 0080): each skin's
 // palette (inverse bind, then the posed bone, then the pose's entity to the
 // mesh's, so skinned vertices are in the mesh's own space and draw with its
@@ -837,7 +913,8 @@ Result<void> gatherSkins(DrawState& state, ecs::World& world, uint32_t frameSlot
     state.skinned.clear();
     state.skinRecords.clear();
     state.skinOf.clear();
-    state.palette.clear();
+    state.skinSources.clear();
+    state.boneCount = 0;
     state.skinnedVertexCount = 0;
     if (ecs::componentIdOf<animation::PoseHandle> == ecs::invalidComponent)
     {
@@ -908,66 +985,28 @@ Result<void> gatherSkins(DrawState& state, ecs::World& world, uint32_t frameSlot
                 const Matrix4x4 toMesh =
                     (ownerWorld != nullptr ? ownerWorld->matrix : Matrix4x4::identity()) * meshInverse;
                 const Vector<int32_t>& remap = remapOf(state, *model, pose);
-                const uint32_t paletteOffset = static_cast<uint32_t>(state.palette.size());
-                Vector3 lo{1e30f, 1e30f, 1e30f}, hi{-1e30f, -1e30f, -1e30f};
-                uint64_t hash = 0xcbf29ce484222325ull;
-                for (size_t j = 0; j < model->bones.size(); ++j)
-                {
-                    Matrix4x4 skinning = Matrix4x4::identity(); // a bone the pose lacks stays as bound
-                    if (remap[j] >= 0 && static_cast<size_t>(remap[j]) < bones.size())
-                    {
-                        Matrix4x4 inverseBind;
-                        std::memcpy(&inverseBind, model->bones[j].inverseBind, sizeof(inverseBind));
-                        skinning = inverseBind * bones[static_cast<size_t>(remap[j])] * toMesh;
-                    }
-                    InstanceTransform& row = state.palette.emplaceBack();
-                    writeTransform(row, skinning);
-                    uint32_t bits[12];
-                    std::memcpy(bits, &row, sizeof(bits));
-                    for (const uint32_t b : bits)
-                    {
-                        hash = (hash ^ b) * 0x100000001b3ull;
-                    }
-                    if (model->boneReach[j] < 0)
-                    {
-                        continue;
-                    }
-                    // The bone's vertices are within its reach of it, scaled
-                    // as it is; blended ones within the union of those spheres.
-                    float scale = 0;
-                    for (int axis = 0; axis < 3; ++axis)
-                    {
-                        const Vector4 r = skinning.rows[axis];
-                        scale = std::max(scale, r.x * r.x + r.y * r.y + r.z * r.z);
-                    }
-                    const float reach = model->boneReach[j] * std::sqrt(scale);
-                    const Vector3 at = transformPoint(model->boneOrigins[j], skinning);
-                    lo = {std::min(lo.x, at.x - reach), std::min(lo.y, at.y - reach), std::min(lo.z, at.z - reach)};
-                    hi = {std::max(hi.x, at.x + reach), std::max(hi.y, at.y + reach), std::max(hi.z, at.z + reach)};
-                }
-                if (lo.x > hi.x)
-                {
-                    lo = hi = {};
-                }
                 const uint32_t skin = static_cast<uint32_t>(state.skinned.size());
                 state.skinned.pushBack({.model = model,
                                         .mesh = static_cast<uint32_t>(meshIndex),
-                                        .paletteOffset = paletteOffset,
+                                        .paletteOffset = state.boneCount,
                                         .boneCount = static_cast<uint32_t>(model->bones.size()),
                                         .deformedOffset = state.skinnedVertexCount,
                                         .vertexCount = mesh.vertexCount});
-                state.skinRecords.pushBack({handle.index, lo, hi, hash});
+                state.skinRecords.pushBack(
+                    {.modelIndex = handle.index, .boundsMin = {}, .boundsMax = {}, .poseHash = 0});
+                state.skinSources.pushBack({bones, &remap, toMesh});
+                state.boneCount += static_cast<uint32_t>(model->bones.size());
                 state.skinOf.insertOrAssign(ecs::indexOf(entities[i]), skin);
                 state.skinnedVertexCount += mesh.vertexCount;
             }
         },
         &gather);
     ecs::destroyQuery(query);
-    if (state.palette.empty())
+    if (state.boneCount == 0)
     {
         return {};
     }
-    const uint32_t bones = static_cast<uint32_t>(state.palette.size());
+    const uint32_t bones = state.boneCount;
     if (Result<void> made = ensurePalettes(state, frameSlot, std::max(bones + bones / 2, 256u)); !made)
     {
         state.skinned.clear();
@@ -975,8 +1014,8 @@ Result<void> gatherSkins(DrawState& state, ecs::World& world, uint32_t frameSlot
         state.skinnedVertexCount = 0;
         return made;
     }
-    std::memcpy(state.frames[frameSlot].palettes->mappedData(), state.palette.data(),
-                state.palette.size() * sizeof(InstanceTransform));
+    SkinPosing posing{&state, static_cast<InstanceTransform*>(state.frames[frameSlot].palettes->mappedData())};
+    jobs::parallelFor(static_cast<uint32_t>(state.skinned.size()), 0, poseSkins, &posing);
     return {};
 }
 

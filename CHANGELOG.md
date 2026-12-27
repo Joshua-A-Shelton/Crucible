@@ -135,6 +135,9 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 
 ### Changed
 
+- Scenes with many animated characters take less CPU time: their skinning is
+  prepared on every core. 1,600 figures in CrowdBench on D3D12: 18.5 to
+  12.8 ms.
 - Lamps that don't reach a pixel are no longer passed to its shading model:
   a game's own `IShadingModel` gets no `light` call for them. Only one that
   adds light without multiplying by the light's color will notice.
