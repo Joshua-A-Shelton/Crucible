@@ -1891,6 +1891,7 @@ Step 6, ribbons (`Ribbon`), built (2026-12-24). Step 7, 2D effects
 
 **Before the review for bugs and speed: scenes to measure** (the owner,
 2026-12-26): `samples/CrowdBench` (ADR 0192), built (2026-12-26);
-`samples/SponzaBench` (ADR 0193), built (2026-12-26); then glass. Imports
+`samples/SponzaBench` (ADR 0193), built (2026-12-26);
+`samples/GlassBench` (ADR 0195), built (2026-12-26). Imports
 moved off the frame's thread, with a progress window (ADR 0194), built
 (2026-12-26). Pathfinding follows (`docs/open-items.md`).

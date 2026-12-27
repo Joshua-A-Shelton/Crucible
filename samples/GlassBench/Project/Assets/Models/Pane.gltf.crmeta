@@ -1,0 +1,8 @@
+{
+  "Guid": "61a55000-0195-4000-8000-000000000020",
+  "Importer": "Mesh",
+  "Settings": {
+    "Shading": "Pbr",
+    "GenerateLods": false
+  }
+}

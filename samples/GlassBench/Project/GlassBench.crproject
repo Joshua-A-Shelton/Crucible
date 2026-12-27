@@ -1,0 +1,13 @@
+{
+  "Name": "GlassBench",
+  "Official": [],
+  "Plugins": 3,
+  "Build": {
+    "Scenes": [
+      "61a55000-0195-4000-8000-000000000001"
+    ],
+    "Include": [
+      "Models/Pane.gltf"
+    ]
+  }
+}

@@ -757,6 +757,19 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" FIXTURES_REQUIRED crowd-bench-warm
         PASS_REGULAR_EXPRESSION "frame_bench: CrowdBench \\(Jit, Development\\) ran 2 sizes, up to 20\n")
 
+    # The glass benchmark (ADR 0195), the same way.
+    set(glassWarm "${CMAKE_CURRENT_BINARY_DIR}/warm/GlassBench")
+    crucible_add_warm_test(samples.glass-bench-warm "${PROJECT_SOURCE_DIR}/samples/GlassBench/Project/GlassBench.crproject"
+        GlassBench "${glassWarm}" glass-bench-warm)
+    add_test(NAME samples.glass-bench
+        COMMAND "${CMAKE_COMMAND}" "-DEDITOR=$<TARGET_FILE:crucible_editor>" "-DENGINE=${engineDirectory}"
+            "-DPROJECT=${glassWarm}/GlassBench.crproject" -DRUNTIME=Jit -DCONFIGURATION=Development
+            "-DARGS=panes=0/250,frames=16,warmup=5" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/samples.glass-bench"
+            -P "${PROJECT_SOURCE_DIR}/tests/packaging/frame_bench.cmake")
+    set_tests_properties(samples.glass-bench PROPERTIES LABELS "integration;gpu" TIMEOUT 600
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" FIXTURES_REQUIRED glass-bench-warm
+        PASS_REGULAR_EXPRESSION "frame_bench: GlassBench \\(Jit, Development\\) ran 2 sizes, up to 250\n")
+
     # The Build Settings window checking itself (ADR 0098, 0100): on a copy
     # of the Walker's project (in the test's folder), scenes added from the
     # drop-down, reordered, and removed; a folder dragged in from the Assets

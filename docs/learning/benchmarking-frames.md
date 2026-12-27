@@ -124,6 +124,10 @@ the clock, not the frame, so its row is a step's cost, not a frame's.
 `samples/SponzaBench` (ADR 0193) does it for lights. A lamp's cost is mostly
 the pixels it reaches, so its reach matters as much as how many there are.
 
+`samples/GlassBench` (ADR 0195) does it for glass. Each run cuts the same
+glass into more panes, so the screen it covers stays put and only the cost of
+a pane is left to change.
+
 **Look at the picture before believing the numbers.** The forest's first
 grass measured well because it was mostly missing: each blade's two sides
 shared their points, which mesh simplification takes for a closed shell with
