@@ -67,7 +67,7 @@ editor's are.
   the engine and carries the importers and their native libraries, and a
   game references the engine alone. `AssetCache` reads `Cache/imports.json`
   (each asset's import key) and finds `Cache/Imported/<kk>/<key>.*`, with
-  no importers; prefab files are found in Assets/ by their sidecars.
+  no importers; prefab files are found in Assets/ by the ID inside them.
   Imports are trusted as they are: the editor imports what changed before
   it runs. The owner chose the name.
 - **The editor launcher sets `LaunchOptions.editor`,** so the host leaves

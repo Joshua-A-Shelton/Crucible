@@ -8,10 +8,10 @@ namespace Crucible.Assets;
 /// editor's asset database left in the project's Cache folder, read-only,
 /// with no importers. <c>Cache/imports.json</c> names each asset's import by
 /// its key, and the file is <c>Cache/Imported/&lt;first two&gt;/&lt;key&gt;.*</c>.
-/// Prefab files (.crprefab) aren't imported: they're found in Assets/ by
-/// their sidecars; scenes (.crscene) by the ID inside them, for
-/// <see cref="Scene.LoadAsync"/> (ADR 0099). Imports are trusted as they
-/// are: the editor imports what changed before it runs a project.
+/// Prefab files (.crprefab) and scenes (.crscene, for
+/// <see cref="Scene.LoadAsync"/>, ADR 0099) aren't imported: they're found in
+/// Assets/ by the ID inside them. Imports are trusted as they are: the
+/// editor imports what changed before it runs a project.
 /// </summary>
 public sealed class AssetCache
 {
@@ -32,8 +32,8 @@ public sealed class AssetCache
     {
         AssetCache cache = new(Path.GetDirectoryName(Path.GetFullPath(projectFile))!);
         cache.ReadImports();
-        cache.FindPrefabs();
-        cache.FindScenes();
+        cache.FindOwnFiles(Prefab.Extension);
+        cache.FindOwnFiles(Scene.Extension);
         return cache;
     }
 
@@ -72,43 +72,26 @@ public sealed class AssetCache
         }
     }
 
-    private void FindPrefabs()
+    // Files read as they are, which hold their own ID (ADR 0021).
+    private void FindOwnFiles(string extension)
     {
         string assets = Path.Combine(Root, "Assets");
         if (!Directory.Exists(assets))
         {
             return;
         }
-        foreach (string sidecar in Directory.EnumerateFiles(assets, "*" + Prefab.Extension + ".crmeta",
-                     SearchOption.AllDirectories))
+        foreach (string file in Directory.EnumerateFiles(assets, "*" + extension, SearchOption.AllDirectories))
         {
-            CachedSidecar read = Json.Deserialize<CachedSidecar>(File.ReadAllBytes(sidecar));
-            if (AssetId.TryParse(read.Guid, out AssetId id))
+            if (Scene.ReadId(File.ReadAllBytes(file)) is var id && id != AssetId.None)
             {
-                _files[id] = sidecar[..^".crmeta".Length];
-            }
-        }
-    }
-
-    private void FindScenes()
-    {
-        string assets = Path.Combine(Root, "Assets");
-        if (!Directory.Exists(assets))
-        {
-            return;
-        }
-        foreach (string scene in Directory.EnumerateFiles(assets, "*" + Scene.Extension, SearchOption.AllDirectories))
-        {
-            if (Scene.ReadId(File.ReadAllBytes(scene)) is var id && id != AssetId.None)
-            {
-                _files[id] = scene;
+                _files[id] = file;
             }
         }
     }
 }
 
 // What AssetCache reads of the asset database's files (Crucible.Assets'
-// ImportRecordFile and sidecars); the rest is skipped.
+// ImportRecordFile); the rest is skipped.
 [Serialized]
 internal sealed partial class CachedImports
 {
@@ -119,10 +102,4 @@ internal sealed partial class CachedImports
 internal sealed partial class CachedImport
 {
     public string Key = "";
-}
-
-[Serialized]
-internal sealed partial class CachedSidecar
-{
-    public string Guid = "";
 }

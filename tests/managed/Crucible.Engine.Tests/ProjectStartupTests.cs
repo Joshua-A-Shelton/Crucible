@@ -6,11 +6,11 @@ using Crucible.Scenes;
 namespace Crucible.Tests;
 
 // A project run as a game (ADR 0073): AssetCache reads what the editor's
-// asset database left in Cache (imported files by key, prefab files by
-// sidecar, scenes by the ID inside them), and ProjectStartup loads the scene
+// asset database left in Cache (imported files by key, prefabs and scenes by
+// the ID inside them), and ProjectStartup loads the scene
 // from the game arguments. Opening a project installs its runtime settings,
-// which SpriteComponentTests checks too.
-[NotInParallel("runtime-settings")]
+// which SpriteComponentTests checks too, and its asset source, the process's.
+[NotInParallel(["runtime-settings", "asset-source"])]
 public class ProjectStartupTests
 {
     private static readonly AssetId _texture = AssetId.Parse("1a2b3c4d-0000-4000-8000-000000000001");
@@ -20,6 +20,9 @@ public class ProjectStartupTests
 
     [Before(Class)]
     public static void Register() => new Crucible.Generated.ComponentRegistration().Register();
+
+    [After(Test)]
+    public void RemoveSource() => AssetSource.Install(null);
 
     // A project folder with one imported texture, one prefab file, one scene
     // (and one without an ID), and an import record whose file is gone.
@@ -39,9 +42,11 @@ public class ProjectStartupTests
             }
             """);
         File.WriteAllBytes(Path.Combine(root, "Cache", "Imported", "ab", "ab01.crtexture"), [1, 2, 3]);
-        File.WriteAllBytes(Path.Combine(root, "Assets", "Prefabs", "Door.crprefab"), [4, 5]);
-        File.WriteAllText(Path.Combine(root, "Assets", "Prefabs", "Door.crprefab.crmeta"),
-            $$"""{ "Guid": "{{_prefab}}", "Importer": "" }""");
+        File.WriteAllText(Path.Combine(root, "Assets", "Prefabs", "Door.crprefab"),
+            $$"""
+            { "$guid": "{{_prefab}}", "Entities": [ { "Id": "00000000000000a1",
+              "Components": { "Crucible.Scenes.EntityName": { "Value": "Door" } } } ] }
+            """);
         Directory.CreateDirectory(Path.Combine(root, "Assets", "Scenes"));
         File.WriteAllText(Path.Combine(root, "Assets", "Scenes", "Next.crscene"),
             $$"""{ "$guid": "{{_scene}}", "Entities": [] }""");
@@ -58,7 +63,7 @@ public class ProjectStartupTests
             AssetCache cache = AssetCache.Open(Path.Combine(root, "Game.crproject"));
             await Assert.That(cache.Count).IsEqualTo(3);
             await Assert.That(Convert.ToHexString(cache.Read(_texture) ?? [])).IsEqualTo("010203");
-            await Assert.That(Convert.ToHexString(cache.Read(_prefab) ?? [])).IsEqualTo("0405");
+            await Assert.That(Scene.ReadId(cache.Read(_prefab) ?? [])).IsEqualTo(_prefab);
             await Assert.That(Scene.ReadId(cache.Read(_scene) ?? [])).IsEqualTo(_scene);
             await Assert.That(cache.Read(_stale)).IsNull(); // recorded, but its file is gone
             await Assert.That(cache.Read(AssetId.New())).IsNull();
@@ -78,6 +83,32 @@ public class ProjectStartupTests
         {
             AssetCache cache = AssetCache.Open(Path.Combine(root, "Empty.crproject"));
             await Assert.That(cache.Count).IsEqualTo(0);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task ASceneWithAPrefabLoadsFromTheGameArguments()
+    {
+        string root = MakeProject();
+        try
+        {
+            string scene = Path.Combine(root, "Assets", "Scenes", "Doors.crscene");
+            File.WriteAllText(scene,
+                $$"""
+                { "$guid": "{{AssetId.New()}}", "Entities": [ { "Id": "00000000000000b1", "Prefab": "{{_prefab}}" } ] }
+                """);
+            using World world = new();
+            ProjectStartup.Open(world, new Dictionary<string, string>
+            {
+                ["project"] = Path.Combine(root, "Game.crproject"),
+                ["scene"] = scene,
+            });
+            await Assert.That(world.Contents().Count(item => world.Has(item.Entity, Components.Of<EntityName>()) &&
+                world.GetManaged<EntityName>(item.Entity).Value == "Door")).IsEqualTo(1);
         }
         finally
         {

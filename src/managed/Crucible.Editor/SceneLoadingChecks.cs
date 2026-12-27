@@ -13,7 +13,8 @@ namespace Crucible.Editor;
 /// project in the folder. The Level scene is
 /// loaded into the editor's world with <see cref="Scene.LoadAsync"/>: frames
 /// run while it loads, none of its entities are there until all of them are,
-/// in one frame, and then nothing they need still waits. Nothing is saved.
+/// in one frame, and then nothing they need still waits. Then a scene with an
+/// instance of a prefab file, made in the copy.
 /// </summary>
 [System(Phases.RenderPrepare)]
 internal sealed class SceneLoadingChecks : GameSystem
@@ -109,6 +110,29 @@ internal sealed class SceneLoadingChecks : GameSystem
         Check(world.EntityCount > before + 12, "their children came with them",
             $"({world.EntityCount - before} entities)");
         Check(Crucible.Assets.Api.StartLoads(world.Live) == 0, "nothing in the world waits for a load");
+
+        // A prefab file is found by the ID inside it, as a scene is.
+        AssetId prefab = AssetId.New();
+        AssetId doors = AssetId.New();
+        string assets = Path.Combine(Path.GetFullPath(_folder), "scene-loading-project", "Assets");
+        File.WriteAllText(Path.Combine(assets, "LoadedDoor.crprefab"),
+            $$"""
+            { "$guid": "{{prefab}}", "Entities": [ { "Id": "00000000000000a1",
+              "Components": { "Crucible.Scenes.EntityName": { "Value": "Loaded door" } } } ] }
+            """);
+        File.WriteAllText(Path.Combine(assets, "LoadedDoors.crscene"),
+            $$"""
+            { "$guid": "{{doors}}", "Entities": [ { "Id": "00000000000000b1", "Prefab": "{{prefab}}" } ] }
+            """);
+        shell.RefreshAssets();
+        yield return 3;
+        SceneLoadRequest withPrefab = Scene.LoadAsync(world, doors);
+        for (int waited = 0; !withPrefab.IsDone && waited < 600; ++waited)
+        {
+            yield return 0;
+        }
+        Check(withPrefab.IsDone && withPrefab.Result.Roots.Count == 1 &&
+              world.GetManaged<EntityName>(withPrefab.Result.Roots[0]).Value == "Loaded door", "a scene with a prefab file's instance loads");
     }
 
     private void Check(bool passed, string what, string detail = "")

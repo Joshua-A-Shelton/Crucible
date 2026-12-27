@@ -204,6 +204,9 @@ UI (ADR 0063, controls together):
 
 ### Fixed
 
+- Scenes with instances of prefab files (`.crprefab`) load in Run Standalone,
+  and when a game loads them while playing in the editor. They had failed
+  with "the prefab can't be found".
 - Normal maps light surfaces the way they lean. Surfaces with one had been
   lit as if they faced away, too dark.
 - The editor no longer freezes while it imports a project's assets: a window

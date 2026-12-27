@@ -445,9 +445,11 @@ internal sealed partial class Shell
         }
         Database = database;
         Prefabs = database.Prefabs();
-        // Imported assets, and scenes as they're saved (Scene.LoadAsync, ADR 0099).
+        // Imported assets, and scenes and prefabs as they're saved (Scene.LoadAsync, ADR 0099).
         AssetSource.Install(id => database.ImportedFile(id) is { } path ? File.ReadAllBytes(path)
-            : database.Find(id) is { } entry && entry.Path.EndsWith(Scene.Extension, StringComparison.OrdinalIgnoreCase)
+            : database.Find(id) is { } entry &&
+              (entry.Path.EndsWith(Scene.Extension, StringComparison.OrdinalIgnoreCase) ||
+               entry.Path.EndsWith(Prefab.Extension, StringComparison.OrdinalIgnoreCase))
                 ? File.ReadAllBytes(project.FileOf(entry.Path))
                 : null);
         Log($"{database.Assets.Count()} assets, {imported} imported" + (failed > 0 ? $", {failed} failed" : ""));
