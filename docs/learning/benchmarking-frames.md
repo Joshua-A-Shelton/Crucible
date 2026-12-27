@@ -121,8 +121,16 @@ ones over one another show what covering the screen does.
 `samples/CrowdBench` (ADR 0192) does it for characters. Its physics steps by
 the clock, not the frame, so its row is a step's cost, not a frame's.
 
+`samples/SponzaBench` (ADR 0193) does it for lights. A lamp's cost is mostly
+the pixels it reaches, so its reach matters as much as how many there are.
+
 **Look at the picture before believing the numbers.** The forest's first
 grass measured well because it was mostly missing: each blade's two sides
 shared their points, which mesh simplification takes for a closed shell with
 nothing inside and flattens away, reporting an error of 0.04 mm. Two sides a
 millimeter apart have edges of their own, and keep their shape.
+
+Sponza looked too dark, and its numbers would have been believed too. Its
+normal maps keep X and Y only, as BC5 has two channels, and the shader read a
+third that isn't there: 0, which means −1, a surface facing backward. A
+normal's length is 1, so Z is `sqrt(1 - x² - y²)`.

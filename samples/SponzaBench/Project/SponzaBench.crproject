@@ -1,0 +1,11 @@
+{
+  "Name": "SponzaBench",
+  "Official": [],
+  "Plugins": 3,
+  "Build": {
+    "Scenes": [
+      "5b0a2a00-0193-4000-8000-000000000001"
+    ],
+    "Include": []
+  }
+}

@@ -3075,6 +3075,8 @@ The settings of an emitter, and what `Play` returns, settled by the owner
 | Added while building (placeholders): `EffectAssets`; the effects Campfire, Rain, Sparks; the materials FireGlow, SoftSmoke, SparkGlow, RainStreak; the game arguments `settle` and `as=entities` | EffectsBench | Its effects and arguments |
 | `CrowdBench` | Sample | The crowd benchmark (ADR 0192) |
 | Settled by the owner (2026-12-26): `make_crowd.py`; `CrowdPrefabs` (`Toon`, `Realistic`); the models, prefabs, and state machines `FigureToon` and `FigureRealistic`, their parameter `Speed` and states `Idle` and `Walk`; `Square`; `Crowd.crscene`; the game argument `crowds`, and `settle` as EffectsBench's; `crowd-bench.json`, `crowd-bench.txt` | CrowdBench | Its files and arguments |
+| `SponzaBench` | Sample | The light benchmark (ADR 0193) |
+| Settled by the owner (2026-12-26): `fetch_sponza.py`, `make_sponza.py`, `sponza.sha256`; `Sponza.crscene`; the game argument `lights`; `sponza-bench.json`, `sponza-bench.txt` | SponzaBench | Its files and arguments |
 
 The particle materials' settings, settled by the owner (2026-12-24), in step 4:
 

@@ -1,5 +1,6 @@
 # A benchmark of whole frames: a copy of samples/ForestBench (ADR 0183),
-# samples/EffectsBench (ADR 0185) or samples/CrowdBench (ADR 0192) packaged as a player gets it (the runtime and
+# samples/EffectsBench (ADR 0185), samples/CrowdBench (ADR 0192) or
+# samples/SponzaBench (ADR 0193, its building fetched first) packaged as a player gets it (the runtime and
 # configuration given), then run headless at 1920 x 1080, unpaced by any
 # display. Its table is printed, and kept with the JSON in OUT as
 # forest-bench.txt and forest-bench.json, or named after the other. Without the
@@ -11,8 +12,8 @@
 #         [-DARGS=<key=value,...>] [-DBACKENDS=<vulkan,d3d12>] -DOUT=<folder> -P frame_bench.cmake
 #
 # ARGS are the benchmark's own (its Project/Code/BenchSettings.cs):
-# densities=0/1/2, particles=0/1000 or
-# crowds=0/400, frames, warmup, capture; EffectsBench's also settle and
+# densities=0/1/2, particles=0/1000, crowds=0/400 or
+# lights=0/64, frames, warmup, capture; EffectsBench's also settle and
 # as=entities, CrowdBench's settle. With two BACKENDS, each runs in turn, its
 # files named after it: forest-bench-d3d12.txt.
 

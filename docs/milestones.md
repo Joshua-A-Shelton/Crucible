@@ -1890,5 +1890,5 @@ Step 6, ribbons (`Ribbon`), built (2026-12-24). Step 7, 2D effects
 (`Ribbon2D`), with animation windows on sprite clips, built (2026-12-26, ADR 0189).
 
 **Before the review for bugs and speed: scenes to measure** (the owner,
-2026-12-26): `samples/CrowdBench` (ADR 0192), built (2026-12-26); then
-Sponza; then glass. Pathfinding follows (`docs/open-items.md`).
+2026-12-26): `samples/CrowdBench` (ADR 0192), built (2026-12-26);
+`samples/SponzaBench` (ADR 0193), built (2026-12-26); then glass. Pathfinding follows (`docs/open-items.md`).

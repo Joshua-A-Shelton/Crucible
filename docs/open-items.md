@@ -384,6 +384,10 @@ Revisit or address at some point:
     approve.
   When: after particles (ADR 0185), with the turn-based RPG's plan saying
   which it needs first.
+- **The first Play in the editor drops a frame** (the owner, 2026-12-26: for
+  the review for bugs and speed). In SponzaBench, one frame of 36 ms, 0.04 s
+  in; the second Play has none. A packaged game's first drawn frame takes
+  26 ms, and none after it.
 
 - Lighting after step 7 (ADR 0053): lights past a cluster's 64 are dropped
   silently (count them in debug, or raise the cap if scenes need it);
