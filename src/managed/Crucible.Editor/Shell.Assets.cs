@@ -25,7 +25,7 @@ internal sealed partial class Shell
 
     private void RegisterAssetCommands()
     {
-        Commands.Add(new Command("Assets.Refresh", "Refresh", RefreshAssets, () => Database is not null)
+        Commands.Add(new Command("Assets.Refresh", "Refresh", () => RefreshImportedFirst(), () => Database is not null)
         {
             Shortcut = new Shortcut(KeyModifiers.Ctrl, Keycode.R),
         });
@@ -50,9 +50,9 @@ internal sealed partial class Shell
     // Each frame: changes that have settled are imported.
     internal void PollAssets()
     {
-        if (_watcher is not null && _watcher.TakeSettled(out _, out _))
+        if (_importing is null && _watcher is not null && _watcher.TakeSettled(out _, out _))
         {
-            RefreshAssets();
+            RefreshImportedFirst();
         }
     }
 
@@ -63,9 +63,10 @@ internal sealed partial class Shell
         {
             return;
         }
+        WaitForImport();
         database.Refresh();
         int imported = 0, failed = 0;
-        List<ImportResult> results = [.. database.ImportAll()];
+        List<ImportResult> results = [.. WithImportedFirst(database.ImportAll())];
         foreach (ImportResult result in results)
         {
             if (result.Outcome == ImportOutcome.Imported)
@@ -106,6 +107,7 @@ internal sealed partial class Shell
         {
             return;
         }
+        WaitForImport();
         ImportResult result = database.Import(id, force: true);
         if (result.Outcome != ImportOutcome.Imported)
         {
@@ -133,6 +135,7 @@ internal sealed partial class Shell
         {
             return;
         }
+        WaitForImport();
         JsonObject? before = database.SettingsOf(id);
         try
         {
@@ -144,13 +147,15 @@ internal sealed partial class Shell
             return;
         }
         Log($"Applied {entry.Path}'s import settings");
-        RefreshAssets();
-        // Extensions follow (ADR 0139): a texture becoming a sprite opens
-        // the Sprite Sheet Editor, to slice it (ADR 0107).
-        if (announce && database.Find(id) is { } applied)
+        RefreshImportedFirst(() =>
         {
-            AssetSettingsApplied?.Invoke(applied, before);
-        }
+            // Extensions follow (ADR 0139): a texture becoming a sprite opens
+            // the Sprite Sheet Editor, to slice it (ADR 0107).
+            if (announce && database.Find(id) is { } applied)
+            {
+                AssetSettingsApplied?.Invoke(applied, before);
+            }
+        });
     }
 
     /// <summary>
@@ -214,7 +219,7 @@ internal sealed partial class Shell
     {
         if (_open.GetValueOrDefault("Assets") is AssetsPanel { SelectedAsset: { } asset })
         {
-            Reimport(asset.Id);
+            ReimportImportedFirst(asset.Id);
         }
     }
 }

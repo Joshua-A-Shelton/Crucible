@@ -120,7 +120,7 @@ internal sealed partial class Shell
             return null;
         }
         Log($"Made the mod project {name}, for {kit!.File.Game} {kit.File.GameVersion}, in {folder}");
-        OpenProject(file);
+        OpenProjectImportedFirst(file, () => { });
         return file;
     }
 

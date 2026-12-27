@@ -21,7 +21,7 @@ namespace Crucible.Editor;
 [System(Phases.RenderPrepare)]
 internal sealed class ViewportChecks : GameSystem
 {
-    private const int Width = 1280, Height = 720; // the launcher's headless surface (Host.cs)
+    internal const int Width = 1280, Height = 720; // the launcher's headless surface (Host.cs)
 
     private IEnumerator<int>? _script;
     private int _wait;

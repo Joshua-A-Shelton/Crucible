@@ -78,6 +78,15 @@ public sealed partial class Theme
         theme.Add(new Style("SliderThumb:hover").Set(UIElement.RenderScaleProperty, new Vector2(1.15f)));
         theme.Add(new Style("SliderThumb:pressed").Set(UIElement.BackgroundProperty, accent));
 
+        theme.Add(new Style("ProgressBar")
+            .Set(UIElement.WidthProperty, 200f)
+            .Set(UIElement.HeightProperty, 8f)
+            .Set(UIElement.CornerRadiiProperty, new Vector4(4))
+            .Set(UIElement.BackgroundProperty, edge));
+        theme.Add(new Style("ProgressFill")
+            .Set(UIElement.CornerRadiiProperty, new Vector4(4))
+            .Set(UIElement.BackgroundProperty, accent));
+
         theme.Add(new Style("ScrollBar.vertical").Set(UIElement.WidthProperty, 8f).Set(UIElement.PaddingProperty, new Thickness(2)));
         theme.Add(new Style("ScrollBar.horizontal").Set(UIElement.HeightProperty, 8f).Set(UIElement.PaddingProperty, new Thickness(2)));
         theme.Add(new Style("ScrollThumb")

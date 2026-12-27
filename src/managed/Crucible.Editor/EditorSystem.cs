@@ -24,13 +24,26 @@ public sealed class EditorSystem : GameSystem
             : EditorSettings.DefaultPath);
         bool sceneGiven = context.GameArguments.TryGetValue("scene", out string? scene);
         // Without a scene to open, the project's last (ADR 0152).
-        if (context.GameArguments.TryGetValue("project", out string? project) && _shell.OpenProject(project) && !sceneGiven)
+        if (context.GameArguments.TryGetValue("project", out string? project))
         {
-            _shell.ReopenLastScene();
+            _shell.OpenProjectImportedFirst(project, () =>
+            {
+                if (!sceneGiven)
+                {
+                    _shell.ReopenLastScene();
+                }
+            }, () => OpenGivenScene());
         }
-        if (sceneGiven)
+        else
         {
-            _shell.OpenScene(scene!);
+            OpenGivenScene();
+        }
+        void OpenGivenScene()
+        {
+            if (sceneGiven)
+            {
+                _shell.OpenScene(scene!);
+            }
         }
         // Without a project, the start screen (ADR 0166); a build has no use for it.
         if (_shell.Project is null && !context.GameArguments.ContainsKey("build"))

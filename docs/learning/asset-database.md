@@ -84,3 +84,20 @@ The hash is XXH128 (from Microsoft's `System.IO.Hashing`): 128 bits, so
 two different inputs essentially never share a key, and fast enough
 (over 10 GB/s) that hashing never dominates. It isn't cryptographic,
 which doesn't matter here: nobody is trying to forge a texture.
+
+## Importing while frames go on (ADR 0194)
+
+An import can take seconds, and a frame has a few milliseconds. The obvious
+way out, importing on another thread into the editor's own database, needs a
+lock on everything that reads it: the Assets panel, the Inspector, every
+field that names an asset.
+
+Instead the thread gets a database of its own. What the two share is the
+files on disk, and importing is already safe to repeat there: a file whose
+content, settings, and importer haven't changed is up to date. So the thread
+does the slow work, the editor then does what it always did, and finds
+nothing left to do. The cost is reading the project's files twice.
+
+What must not happen is both writing at once: a new file has no ID yet, and
+each would give it a different one. So before the editor imports anything
+itself, it stops the thread and waits for the file it's at.

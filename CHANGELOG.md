@@ -130,6 +130,8 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 - Plugins with C++ can be shared built: their C# compiled, their C++ as
   source, built by each project using them (ADR 0191).
 - File > Editor Settings…, with where the C++ tools are (ADR 0191).
+- A UI control, `ProgressBar`: filled from the left by its `Value`, 0 to 1
+  (ADR 0194).
 
 ### Changed
 
@@ -199,6 +201,8 @@ UI (ADR 0063, controls together):
 
 - Normal maps light surfaces the way they lean. Surfaces with one had been
   lit as if they faced away, too dark.
+- The editor no longer freezes while it imports a project's assets: a window
+  tells how it's going (ADR 0194).
 - A `Sprite`'s and a `Tilemap`'s Material list was always empty in the
   Inspector (ADR 0089).
 - An asset saved and imported by editor code (`EditorAssets.Reimport`) and

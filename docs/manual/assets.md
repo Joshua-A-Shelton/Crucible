@@ -128,6 +128,15 @@ they stop changing, since a program saving a file often writes it in
 several pieces. A changed model updates every instance of it in open
 scenes.
 
+Opening a project, the files watched or dropped in, **Refresh**,
+**Reimport**, and applied import settings are imported on a thread of their
+own, so the editor's window goes on drawing. When that takes more than half a
+second, the *Importing assets* window shows how many files are done and which
+one it's at, and the editor can't be used until it closes. A project's first
+opening is the usual case: nothing of it is imported yet, and it opens once
+everything is. Closing the editor meanwhile finishes the file it's at, and
+the rest are imported the next time.
+
 ### The binary format
 
 Every imported file uses one container: a header, a table of sections,

@@ -134,6 +134,7 @@ internal sealed class UIThemePreview : UIElement, IDisposable
         Add("Label", () => new Label("A label"));
         Add("Button", () => new Button { Text = "Button" });
         Add("Toggle", () => new Toggle { Text = "Toggle", IsOn = true });
+        Add("ProgressBar", () => new ProgressBar { Value = 0.4f, Width = 200 });
         Add("Slider", () => new Slider { Minimum = 0, Maximum = 1, Value = 0.4f, Width = 200 });
         Add("Spinner", () => new Spinner { Options = ["One", "Two", "Three"], SelectedIndex = 0, Width = 200 });
         Add("ComboBox", () => new ComboBox { Options = ["One", "Two", "Three"], SelectedIndex = 0, Width = 200 });

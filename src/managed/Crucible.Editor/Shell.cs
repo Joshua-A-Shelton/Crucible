@@ -69,6 +69,8 @@ internal sealed partial class Shell
             _themeError = themeError; // logged once the Log exists
         }
         Main = new EditorWindow(context.Window, context.Surface, true, false, _theme, _font);
+        // A package's build (--build) goes on from the import at once.
+        ImportsFirst = context.Window.Value != 0 && !context.GameArguments.ContainsKey("build");
         Main.StatusBar.GpuWarning = GpuWarning(Graphics.Device, Graphics.Fallback);
         // The play controls centered in the title bar's row (ADR 0130).
         Toolbar = new PlayToolbar(this);
@@ -167,6 +169,7 @@ internal sealed partial class Shell
     /// <summary>The frame's platform events the UI doesn't route: drags, closing floating windows, dialogs.</summary>
     public void ProcessEvents(ReadOnlySpan<InputEvent> events, ReadOnlySpan<byte> text)
     {
+        PollImport();
         foreach (ref readonly InputEvent input in events)
         {
             switch (input.Type)
@@ -263,9 +266,9 @@ internal sealed partial class Shell
                         {
                             OpenScene(chosen);
                         }
-                        else if (OpenProject(chosen))
+                        else
                         {
-                            ReopenLastScene();
+                            OpenProjectAndScene(chosen);
                         }
                     }
                     break;
@@ -297,6 +300,7 @@ internal sealed partial class Shell
             return;
         }
         _stopped = true;
+        WaitForImport();
         // A clean quit: the open scene's recovery copy goes (ADR 0148).
         DiscardRecovery();
         foreach (PreviewView preview in _previews.ToArray())
@@ -343,6 +347,7 @@ internal sealed partial class Shell
     /// <summary>Opens a project; false (saying why) if it can't be read.</summary>
     public bool OpenProject(string projectFile)
     {
+        WaitForImport();
         // The project open now keeps its layout as it is.
         if (Project is { } before && StartScreen is null)
         {
@@ -426,7 +431,7 @@ internal sealed partial class Shell
         }
         AssetDatabase database = AssetDatabase.Open(project, importers, PluginImportExtensions(project));
         int imported = 0, failed = 0;
-        foreach (ImportResult result in database.ImportAll())
+        foreach (ImportResult result in WithImportedFirst(database.ImportAll()))
         {
             if (result.Outcome == ImportOutcome.Imported)
             {
@@ -1017,13 +1022,7 @@ internal sealed partial class Shell
     }
 
     /// <summary>Opens a project and the scene open in it last, as Recent does.</summary>
-    internal void OpenProjectAndScene(string projectFile)
-    {
-        if (OpenProject(projectFile))
-        {
-            ReopenLastScene();
-        }
-    }
+    internal void OpenProjectAndScene(string projectFile) => OpenProjectImportedFirst(projectFile, ReopenLastScene);
 
     /// <summary>Takes a project off the recent list (the start screen's Remove).</summary>
     internal void RemoveRecentProject(string projectFile)

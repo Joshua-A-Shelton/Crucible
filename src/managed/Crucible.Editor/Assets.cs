@@ -378,7 +378,7 @@ public sealed class AssetsPanel : EditorPanel
         }
         if (tile.Asset is { Importer.Length: > 0 } asset)
         {
-            menu.Add("Reimport", () => _shell.Reimport(asset.Id));
+            menu.Add("Reimport", () => _shell.ReimportImportedFirst(asset.Id));
             // Its settings in the inspector (ADR 0087).
             if (_shell.Database?.SettingsOf(asset.Id) is not null)
             {
@@ -399,7 +399,7 @@ public sealed class AssetsPanel : EditorPanel
         // New assets beside it, or in it if it's a folder.
         string folder = tile.IsFolder ? tile.Path : AssetPaths.FolderOf(tile.Path);
         menu.Add(Enable(new MenuItem("Create") { Submenu = CreateMenu(folder, tile.IsFolder ? null : tile.Asset) }, CanMakeIn(_shell, folder)));
-        menu.Add("Refresh", _shell.RefreshAssets);
+        menu.Add("Refresh", () => _shell.RefreshImportedFirst());
         menu.Open(tile, at);
         return menu;
     }
@@ -442,7 +442,7 @@ public sealed class AssetsPanel : EditorPanel
             }
         }
         menu.Add(Enable(new MenuItem("Create") { Submenu = CreateMenu(folder, null) }, CanMakeIn(_shell, folder)));
-        menu.Add("Refresh", _shell.RefreshAssets);
+        menu.Add("Refresh", () => _shell.RefreshImportedFirst());
         menu.Open(target, at);
         return menu;
     }

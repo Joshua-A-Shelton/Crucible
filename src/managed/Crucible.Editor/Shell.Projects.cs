@@ -148,10 +148,7 @@ internal sealed partial class Shell
         Log($"Made the project {name} in {root}");
         ConfirmDocuments(() => ConfirmDiscard("opening another project", () =>
         {
-            if (OpenProject(file))
-            {
-                NewScene();
-            }
+            OpenProjectImportedFirst(file, NewScene);
         }));
         return file;
     }
@@ -368,11 +365,11 @@ internal sealed partial class Shell
         }
         // Opened again with the new set, on its last scene.
         string projectFile = project.ProjectFilePath;
-        if (OpenProject(projectFile))
+        OpenProjectImportedFirst(projectFile, () =>
         {
             NewScene();
             ReopenLastScene();
-        }
+        });
     }
 
     /// <summary>

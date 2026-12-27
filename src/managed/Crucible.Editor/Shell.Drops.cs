@@ -558,7 +558,11 @@ internal sealed partial class Shell
                 done?.Invoke([]);
                 return;
             }
-            shell.RefreshAssets();
+            shell.RefreshImportedFirst(() => Report(copied));
+        }
+
+        private void Report(int copied)
+        {
             AssetDatabase database = shell.Database!;
             foreach (Copy copy in _copies)
             {

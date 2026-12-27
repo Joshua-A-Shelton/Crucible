@@ -110,6 +110,7 @@ internal static class LayoutProperties
             new("Maximum", typeof(Slider), LayoutValueKind.Number, (e, v) => ((Slider)e).Maximum = StyleValues.ReadFloat(v), (e, f) => ((Slider)e).Maximum = ((Slider)f).Maximum),
             new("Step", typeof(Slider), LayoutValueKind.Number, (e, v) => ((Slider)e).Step = StyleValues.ReadFloat(v), (e, f) => ((Slider)e).Step = ((Slider)f).Step),
             new("Value", typeof(Slider), LayoutValueKind.Number, (e, v) => ((Slider)e).Value = StyleValues.ReadFloat(v), (e, f) => ((Slider)e).Value = ((Slider)f).Value),
+            new("Value", typeof(ProgressBar), LayoutValueKind.Number, (e, v) => ((ProgressBar)e).Value = StyleValues.ReadFloat(v), (e, f) => ((ProgressBar)e).Value = ((ProgressBar)f).Value),
             new("Minimum", typeof(NumberField), LayoutValueKind.Number, (e, v) => ((NumberField)e).Minimum = Double(v), (e, f) => ((NumberField)e).Minimum = ((NumberField)f).Minimum),
             new("Maximum", typeof(NumberField), LayoutValueKind.Number, (e, v) => ((NumberField)e).Maximum = Double(v), (e, f) => ((NumberField)e).Maximum = ((NumberField)f).Maximum),
             new("Step", typeof(NumberField), LayoutValueKind.Number, (e, v) => ((NumberField)e).Step = Double(v), (e, f) => ((NumberField)e).Step = ((NumberField)f).Step),

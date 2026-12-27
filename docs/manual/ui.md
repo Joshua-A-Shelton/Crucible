@@ -61,6 +61,7 @@ The controls:
 | Text | `Label` (with `Trimming`: `End` adds "…", `Path` keeps the last path segment), `TextField` (single line, with selection, clipboard, undo) |
 | Buttons | `Button`, `Toggle` (a checkbox), each raising `Clicked` / `Changed` |
 | Values | `Slider`, `NumberField`, `Spinner` (‹ value ›, for gamepad menus), `ComboBox` (a drop-down), `ColorField` and `ColorPicker`, `LayerMaskField` |
+| Progress | `ProgressBar`: filled from the left by its `Value`, 0 to 1; it takes no input. `ProgressFill` styles the filled part |
 | Lists | `ListBox`, `TreeView` |
 | Containers | `ScrollView`, `Popup`, `Dialog` |
 | Menus | `MenuBar`, `Menu`, `ContextMenu`, `MenuItem` |
@@ -409,6 +410,7 @@ Properties come from two places:
 | `IsOn` | `Toggle` | true/false |
 | `Multiline`, `IsReadOnly` | `TextField` | true/false |
 | `Minimum`, `Maximum`, `Step`, `Value` | `Slider`, `NumberField` | numbers |
+| `Value` | `ProgressBar` | a number, 0 to 1 |
 | `Options`, `SelectedIndex` | `Spinner`, `ComboBox` | a list of text; a whole number |
 | `Wraps` | `Spinner` | true/false |
 | `EstimatedItemHeight` | `ListBox` | units |

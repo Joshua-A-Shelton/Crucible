@@ -1353,6 +1353,17 @@ if(CRUCIBLE_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
         PASS_REGULAR_EXPRESSION "SceneLoadingChecks: all [0-9]+ checks passed")
 
+    # Importing while frames go on (ADR 0194): a project of big textures
+    # opened, its assets imported first on a thread of their own with a
+    # window telling how it goes; then one changed, and a refresh that can't wait.
+    add_test(NAME launcher.jit.importing
+        COMMAND crucible_editor --managed-dir "${engineDirectory}" --headless --frames 1000000
+            --game-arg "check-importing=${CMAKE_CURRENT_BINARY_DIR}"
+            --game-arg "settings=${CMAKE_CURRENT_BINARY_DIR}/importing-settings.json")
+    set_tests_properties(launcher.jit.importing PROPERTIES LABELS "integration;gpu" TIMEOUT 300
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen"
+        PASS_REGULAR_EXPRESSION "ImportingChecks: all [0-9]+ checks passed")
+
     # The Physics2D plugin checking itself (ADR 0159): a copy of the Walker's
     # project (in the test's folder), the collider warnings on the cards, a
     # Static body's Mass hidden, and the Physics2D scene's bodies falling in

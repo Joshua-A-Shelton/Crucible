@@ -924,6 +924,35 @@ public sealed class AssetDatabase
         return results;
     }
 
+    /// <summary>
+    /// Imports what needs it, telling how it goes, for a thread of its own
+    /// (ADR 0194): the editor does this in a database of the project it opens
+    /// only for that, and then <see cref="ReadRecords"/> and
+    /// <see cref="ImportAll"/> in its own find everything up to date. Told
+    /// before each: how many are done, of how many, and the next one's path.
+    /// Canceled, it stops after the one it's at. <paramref name="forced"/> is
+    /// imported even if it's up to date.
+    /// </summary>
+    internal IReadOnlyList<ImportResult> ImportStale(Action<int, int, string> progress, CancellationToken cancel, AssetId forced = default)
+    {
+        AssetEntry[] stale = [.. Assets.Where(entry => entry.Parent.IsNone && entry.GameFile is null &&
+            _importersByName.ContainsKey(entry.Importer) && (entry.Id == forced || ImportedFile(entry.Id) is null))];
+        List<ImportResult> results = [];
+        for (int i = 0; i < stale.Length && !cancel.IsCancellationRequested; ++i)
+        {
+            progress(i, stale.Length, stale[i].Path);
+            results.Add(Import(stale[i], force: stale[i].Id == forced));
+        }
+        if (results.Count > 0)
+        {
+            Files.WriteAtomically(RecordsPath, Json.Serialize(_records));
+        }
+        return results;
+    }
+
+    /// <summary>Reads again what's imported, after another database of the project imported some.</summary>
+    internal void ReadRecords() => _records = ReadOrDefault<ImportRecordFile>(RecordsPath);
+
     /// <summary>Imports one asset if it needs it, or with <paramref name="force"/> anyway (the editor's Reimport, ADR 0071).</summary>
     public ImportResult Import(AssetId id, bool force = false)
     {

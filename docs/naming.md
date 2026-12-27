@@ -3241,3 +3241,11 @@ ADR 0191. Settled by the owner.
 | "Can't build Glow.Native: CMake wasn't found", "Build Plugins: …, and Glow has C++ code", "Can't build: …, and the game has C++ code", "…, and NativeAOT packages need it" (or "them") | Log messages | The same, as something can't be built |
 | `BuildPluginsDialog`, `FoundCppTools`, `FoundTool`, `ToolProblem` | Internal | The Build Plugins window; what the search found, and what's wrong with one |
 | `samples.native-compiled-package`, `samples.native-compiled-package-aot` | Tests | A game packaged with built plugins that have C++ |
+
+Importing off the frame's thread (ADR 0194), settled by the owner (2026-12-26):
+
+| Name | Where | What it is |
+|---|---|---|
+| `ProgressBar` (`Value`, `Fill`), `ProgressFill` | Engine C# API, styles | A bar filled by how far something has got, and its filled part |
+| "Importing assets", "41 of 70" | Window | How an import is going |
+| Settled by the owner (2026-12-26): `launcher.jit.importing`, `check-importing`, the style class `import-file` | Tests, editor style | The import's check; the file's line in the window |

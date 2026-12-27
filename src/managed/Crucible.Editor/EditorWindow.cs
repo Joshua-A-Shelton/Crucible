@@ -128,6 +128,21 @@ public sealed class EditorWindow : IDisposable
         }
     }
 
+    /// <summary>Whether what's behind a window over it is faded, while it can't be used (an import, ADR 0194).</summary>
+    public bool IsDimmed
+    {
+        get => TitleBar.Opacity < 1;
+        set
+        {
+            // What's on the page, not the page: its background stays solid,
+            // or the frame's pulsing clear would show through.
+            foreach (UIElement child in _page.Children)
+            {
+                child.Opacity = value ? 0.5f : 1;
+            }
+        }
+    }
+
     private void Chrome(Visibility visibility)
     {
         StatusBar.Visibility = visibility;

@@ -98,6 +98,9 @@
     { "Selector": "SliderTrack", "Set": { "Background": "@edge" } },
     { "Selector": "SliderThumb", "Set": { "Width": 12, "Height": 12, "CornerRadii": 6, "Background": "@text" } },
     { "Selector": "SliderThumb:pressed", "Set": { "Background": "@accent" } },
+    { "Selector": "ProgressBar", "Set": { "Height": 6, "CornerRadii": 3, "Background": "@edge" } },
+    { "Selector": "ProgressFill", "Set": { "CornerRadii": 3, "Background": "@accent" } },
+    { "Selector": ".import-file", "Set": { "Foreground": "@muted" } },
 
     { "Selector": "ScrollThumb", "Set": { "Background": "@muted/40%" } },
     { "Selector": "ScrollThumb:hover", "Set": { "Background": "@muted/75%" } },
