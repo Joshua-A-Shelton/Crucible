@@ -59,16 +59,6 @@ uint encodeOctahedral(float3 n)
     return (uint(q.x) & 0xffff) | (uint(q.y) << 16);
 }
 
-uint loadByte(ByteAddressBuffer buffer, uint offset)
-{
-    return (buffer.Load(offset & ~3u) >> ((offset & 3u) * 8)) & 0xff;
-}
-
-uint loadShort(ByteAddressBuffer buffer, uint offset)
-{
-    return (buffer.Load(offset & ~3u) >> ((offset & 2u) * 8)) & 0xffff;
-}
-
 // A direction through the blended matrix's 3x3.
 float3 transformDirection(float3 d, float4 x, float4 y, float4 z)
 {
@@ -90,18 +80,25 @@ void skinVertices(uint3 id : SV_DispatchThreadID)
 
     // The weighted sum of its bones' matrices (weights sum to 255).
     float4 x = 0.0, y = 0.0, z = 0.0;
-    for (uint k = 0; k < skin.influences; ++k)
+    // Four influences at a time: a uint of weights and two of bones.
+    for (uint four = 0; four < skin.influences; four += 4)
     {
-        const uint influence = vertex * skin.influences + k;
-        const float weight = loadByte(model, skin.weights + influence) / 255.0;
-        if (weight == 0.0)
+        const uint influence = vertex * skin.influences + four;
+        const uint weights = model.Load(skin.weights + influence);
+        const uint2 bones = model.Load2(skin.bones + influence * 2);
+        for (uint k = 0; k < 4; ++k)
         {
-            continue;
+            const float weight = float((weights >> (k * 8)) & 0xff) / 255.0;
+            if (weight == 0.0)
+            {
+                continue;
+            }
+            const uint pair = k < 2 ? bones.x : bones.y;
+            const uint row = (skin.paletteOffset + ((pair >> ((k & 1) * 16)) & 0xffff)) * 3;
+            x += palettes[row] * weight;
+            y += palettes[row + 1] * weight;
+            z += palettes[row + 2] * weight;
         }
-        const uint row = (skin.paletteOffset + loadShort(model, skin.bones + influence * 2)) * 3;
-        x += palettes[row] * weight;
-        y += palettes[row + 1] * weight;
-        z += palettes[row + 2] * weight;
     }
 
     const float4 position = float4(asfloat(model.Load3(skin.positions + vertex * 12)), 1.0);

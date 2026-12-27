@@ -496,6 +496,14 @@ Revisit or address at some point:
 Tests that failed now and then and passed when run again, gathered here to
 work through together (owner, 2026-12-22). Add new ones here, with the log.
 
+- **"Skinned meshes draw where their pose puts their vertices on every
+  backend"** (native tests, Linux debug, 2026-12-27) passes alone, as CTest
+  runs it, but fails every time after others in one process: run
+  `crucible_native_tests
+  -tc='*ights*,*kinn*,*aterial*,*Toon*,*normal map*,*lamp*'`. The posed
+  skin isn't where it should be (`SkinningTests.cpp` lines 126, 128, 137,
+  and 138). Likely something an earlier test leaves behind in the process
+  (not confirmed). It did so before the changes of that day too.
 - Flaky `samples.walker` (Windows debug, 2026-12-10 and 11): in full
   parallel runs its footstep check failed twice at 30 fps, one of four
   steps 19 frames late ("every step starts within a frame of its time",

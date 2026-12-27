@@ -706,6 +706,11 @@ float4 shadeInput<M : IMaterial>(SurfaceInput input, out float additive)
         for (uint j = 0; j < count; ++j)
         {
             const LightData light = lights[lists[cluster * maxLightsPerCluster + j]];
+            const float3 toLight = light.position - input.position;
+            if (dot(toLight, toLight) >= light.range * light.range)
+            {
+                continue; // it would add nothing
+            }
             LightSample sample = pointSample(light, input.position);
             sample.shadow = localShadow(light, input.position, input.normal, view.shadowViews, view.shadowAtlas);
             M.Shading.light(accumulator, sample);

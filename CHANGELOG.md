@@ -135,6 +135,11 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 
 ### Changed
 
+- Lamps that don't reach a pixel are no longer passed to its shading model:
+  a game's own `IShadingModel` gets no `light` call for them. Only one that
+  adds light without multiplying by the light's color will notice.
+- `LightData` in shaders is 64 bytes, filled out by `padding0`, `padding1`,
+  and `padding2`: D3D12 on NVIDIA read it far slower at 52.
 - File > Build Plugin… is File > Build Plugins…, and builds several at once;
   its command is `File.BuildPlugins`, not `File.BuildPlugin`. A built plugin
   keeps its description (ADR 0191).

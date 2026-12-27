@@ -157,6 +157,11 @@ public struct LightData
     // Its first ShadowView (a point light's six cube faces follow it, in
     // the order +X, -X, +Y, -Y, +Z, -Z), or noShadowView.
     public uint shadowView;
+    // Fills 64 bytes: NVIDIA reads structured buffers far slower on D3D12
+    // when their elements straddle 16-byte blocks.
+    public uint padding0;
+    public uint padding1;
+    public uint padding2;
 };
 
 public static const uint noShadowView = 0xffffffff;
