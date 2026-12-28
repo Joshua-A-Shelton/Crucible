@@ -52,6 +52,10 @@ Decided by the owner (2026-11-10):
   clip on a skeleton gets a *binding*: each bone's track, found by name, and
   the clip's first sample for additive layers. `reloadAnimationAsset` (the
   editor after a reimport) forgets one, and poses read it again.
+- **Kept lookups** (2026-12-27). A pose keeps what it found in the caches
+  until an asset is loaded or forgotten. The sets it's sampled and blended in
+  belong to the thread evaluating it; a pose keeps only its bones' model
+  matrices.
 - **The pool.** Poses are kept by (world, entity), outside the ECS. A pose
   whose entity is gone or lost its Animator is freed on the next pass;
   `releasePoses` frees a world's (C#'s `World.Dispose` calls it).

@@ -16,12 +16,14 @@
 #include <crucible/HashMap.h>
 #include <crucible/Jobs.h>
 #include <crucible/MeshFile.h>
+#include <crucible/Simd.h>
 #include <crucible/SimdWide.h>
 #include <crucible/Systems.h>
 #include <crucible/Transform.h>
 #include <crucible/Vector.h>
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstring>
 
@@ -132,6 +134,12 @@ struct Binding
 {
     const Clip* clip = nullptr;
     Vector<int32_t> trackOf{tag};
+    // The first sample, or the rest pose without a track: all there is to a
+    // channel that doesn't move. Per block, a bit for each lane that does.
+    static_assert(wideLanes <= 8);
+    Vector<uint8_t> movingRotations{tag};
+    Vector<uint8_t> movingPositions{tag};
+    Vector<uint8_t> movingScales{tag};
     Vector<Quaternion> firstRotations{tag};
     Vector<Vector3> firstPositions{tag};
     Vector<Vector3> firstScales{tag};
@@ -374,6 +382,11 @@ Binding* bind(const Clip& clip, const Skeleton& skeleton)
     binding->firstRotations.resize(padded);
     binding->firstPositions.resize(padded);
     binding->firstScales.resize(padded);
+    for (Vector<uint8_t>* moving : {&binding->movingRotations, &binding->movingPositions, &binding->movingScales})
+    {
+        moving->resize(skeleton.blocks);
+        std::fill(moving->begin(), moving->end(), uint8_t{0});
+    }
     for (size_t j = 0; j < padded; ++j)
     {
         int32_t found = -1;
@@ -389,6 +402,15 @@ Binding* bind(const Clip& clip, const Skeleton& skeleton)
             binding->firstRotations[j] = trackRotation(clip, track, 0);
             binding->firstPositions[j] = trackTranslation(clip, track, 0);
             binding->firstScales[j] = trackScale(clip, track, 0);
+            const auto moves = [&](Vector<uint8_t>& moving, assets::ClipChannel channel) {
+                if ((track.constant & static_cast<uint32_t>(channel)) == 0)
+                {
+                    moving[j / wideLanes] |= static_cast<uint8_t>(1u << (j % wideLanes));
+                }
+            };
+            moves(binding->movingRotations, assets::ClipChannel::Rotation);
+            moves(binding->movingPositions, assets::ClipChannel::Translation);
+            moves(binding->movingScales, assets::ClipChannel::Scale);
         }
         else
         {
@@ -449,6 +471,11 @@ HashMap<AssetId, StateMachine*, AssetIdHash> machines{tag};
 // An Animator using any of them holds still until they're published.
 HashMap<AssetId, bool, AssetIdHash> loading{tag};
 
+// Counts the changes to all of these: an asset published, or forgotten. What
+// a pose found in them holds until it changes, so a crowd isn't looked up
+// again every frame. Read before looking up, as that can load an asset.
+uint64_t assetChanges = 1;
+
 bool isLoading(const AssetId& id)
 {
     return !isNone(id) && loading.find(id) != nullptr;
@@ -501,6 +528,7 @@ T* cachedOrLoaded(HashMap<AssetId, T*, AssetIdHash>& into, const AssetId& id, T*
                 auto* self = static_cast<AnimationLoad<T>*>(context);
                 loading.erase(self->id);
                 self->into->insertOrAssign(self->id, self->made);
+                ++assetChanges;
                 if (self->made != nullptr && self->published != nullptr)
                 {
                     self->published(*self->made);
@@ -557,6 +585,17 @@ const StateMachine* machineOf(const AssetId& id)
 // Poses
 // ---------------------------------------------------------------------------
 
+// What a state machine's motions play on a skeleton, by motion: each clip's
+// binding and duration, found together once.
+struct MachineClips
+{
+    uint64_t foundAt = 0; // assetChanges then
+    Vector<const Binding*> bindings{tag};
+    Vector<float> durations{tag};
+};
+
+HashMap<BindingKey, MachineClips*, BindingKeyHash> machineClips{tag}; // the machine's ID in place of a clip's
+
 float clipDuration(const AssetId& id)
 {
     const Clip* clip = clipOf(id);
@@ -573,19 +612,25 @@ struct Source
     AssetId machine{};
 };
 
-Source sourceOf(const ecs::World& world, ecs::Entity entity)
+Source sourceOf(const ClipAnimationSource* clips, const StateMachineAnimationSource* machine)
 {
     Source source;
-    if (const ClipAnimationSource* clips = ecs::read<ClipAnimationSource>(world, entity))
+    if (clips != nullptr)
     {
         source.clip = clips->clip;
         source.loop = clips->loop;
     }
-    if (const StateMachineAnimationSource* machine = ecs::read<StateMachineAnimationSource>(world, entity))
+    if (machine != nullptr)
     {
         source.machine = machine->stateMachine;
     }
     return source;
+}
+
+Source sourceOf(const ecs::World& world, ecs::Entity entity)
+{
+    return sourceOf(ecs::read<ClipAnimationSource>(world, entity),
+                    ecs::read<StateMachineAnimationSource>(world, entity));
 }
 
 // One clip playing, with the one it's fading from.
@@ -601,6 +646,7 @@ struct Player
     // Resolved on the main thread before the jobs run.
     const Binding* binding = nullptr;
     const Binding* previousBinding = nullptr;
+    uint64_t resolvedAt = 0; // assetChanges then; 0: not since it started
 
     void start(const AssetId& next, float fadeSeconds)
     {
@@ -619,6 +665,7 @@ struct Player
         clip = next;
         time = 0;
         fresh = true;
+        resolvedAt = 0;
     }
 };
 
@@ -643,6 +690,9 @@ struct MachinePlay
 {
     AssetId id{};
     const StateMachine* machine = nullptr;
+    uint64_t foundAt = 0;                // assetChanges when `machine` was looked up
+    const MachineClips* clips = nullptr; // its clips on the pose's skeleton
+    uint64_t clipsAt = 0;                // assetChanges when `clips` was
     Vector<float> parameters{tag};
     StatePlay current;
     StatePlay previous;
@@ -712,23 +762,50 @@ struct WindowState
     bool seen = false;
 };
 
-struct Pose
+// What a thread evaluates poses in, one after another: the pose's local
+// transforms, and two more sets, sampled before blending into them. A set for
+// each pose would be more than a crowd's CPU caches hold.
+struct Workspace
 {
-    const ecs::World* world = nullptr;
-    ecs::Entity entity{};
-    AssetId skeletonId{};
-    const Skeleton* skeleton = nullptr;
-    uint32_t blocks = 0;
     Vector<QuaternionWide> rotations{tag};
     Vector<Vector3Wide> positions{tag};
     Vector<Vector3Wide> scales{tag};
-    // Two more sets: what's sampled before blending into the pose.
     Vector<QuaternionWide> scratchRotations{tag};
     Vector<Vector3Wide> scratchPositions{tag};
     Vector<Vector3Wide> scratchScales{tag};
     Vector<QuaternionWide> fadeRotations{tag};
     Vector<Vector3Wide> fadePositions{tag};
     Vector<Vector3Wide> fadeScales{tag};
+
+    void fit(uint32_t blocks)
+    {
+        if (blocks <= rotations.size())
+        {
+            return;
+        }
+        for (Vector<QuaternionWide>* set : {&rotations, &scratchRotations, &fadeRotations})
+        {
+            set->resize(blocks);
+        }
+        for (Vector<Vector3Wide>* set :
+             {&positions, &scratchPositions, &fadePositions, &scales, &scratchScales, &fadeScales})
+        {
+            set->resize(blocks);
+        }
+    }
+};
+
+struct Pose
+{
+    const ecs::World* world = nullptr;
+    ecs::Entity entity{};
+    uint32_t index = 0;    // in the pool
+    uint32_t handle = 0;   // its entity's PoseHandle when last gathered
+    uint64_t gathered = 0; // the last gathering that found it
+    AssetId skeletonId{};
+    const Skeleton* skeleton = nullptr;
+    uint64_t skeletonAt = 0; // assetChanges when `skeleton` was looked up
+    uint32_t blocks = 0;
     Vector<Matrix4x4> model{tag};
     Vector<uint8_t> marks{tag}; // per bone: IK's subtree
     // From the Animator, each frame.
@@ -752,15 +829,6 @@ struct Pose
     {
         skeleton = next;
         blocks = next != nullptr ? next->blocks : 0;
-        for (Vector<QuaternionWide>* set : {&rotations, &scratchRotations, &fadeRotations})
-        {
-            set->resize(blocks);
-        }
-        for (Vector<Vector3Wide>* set :
-             {&positions, &scratchPositions, &fadePositions, &scales, &scratchScales, &fadeScales})
-        {
-            set->resize(blocks);
-        }
         model.resize(next != nullptr ? next->boneCount : 0);
         std::fill(model.begin(), model.end(), Matrix4x4::identity());
         marks.resize(model.size());
@@ -769,7 +837,10 @@ struct Pose
         {
             layer.boneWeights.clear();
             layer.masked = false;
+            layer.player.resolvedAt = 0;
         }
+        base.resolvedAt = 0;
+        machine.clips = nullptr;
         // Bones by index mean nothing on another skeleton.
         for (IkSlot& slot : ik)
         {
@@ -830,11 +901,6 @@ Pose* findPose(const ecs::World& world, ecs::Entity entity)
     return index != nullptr ? pool[*index] : nullptr;
 }
 
-uint32_t indexOf(const Pose* pose)
-{
-    return *poseOf.find({pose->world, pose->entity.value});
-}
-
 void freePose(uint32_t index)
 {
     Pose* pose = pool[index];
@@ -845,15 +911,15 @@ void freePose(uint32_t index)
 }
 
 // The entity's pose, made if it has an Animator and none yet; its skeleton
-// read (again, if the Animator names another). Null without an Animator.
-Pose* ensurePose(ecs::World& world, ecs::Entity entity)
+// read (again, if the Animator names another). `handle` is the entity's
+// PoseHandle, which finds it sooner, or 0.
+Pose* ensurePose(const ecs::World& world, ecs::Entity entity, const Animator& animator, uint32_t handle)
 {
-    const Animator* animator = ecs::read<Animator>(world, entity);
-    if (animator == nullptr)
+    Pose* pose = handle != 0 && handle <= pool.size() ? pool[handle - 1] : nullptr;
+    if (pose == nullptr || pose->world != &world || pose->entity.value != entity.value)
     {
-        return nullptr;
+        pose = findPose(world, entity); // none, or a copy of another entity's
     }
-    Pose* pose = findPose(world, entity);
     if (pose == nullptr)
     {
         pose = create<Pose>(tag);
@@ -871,16 +937,28 @@ Pose* ensurePose(ecs::World& world, ecs::Entity entity)
             index = static_cast<uint32_t>(pool.size());
             pool.pushBack(pose);
         }
+        pose->index = index;
         poseOf.insertOrAssign({&world, entity.value}, index);
         pose->base.clip = sourceOf(world, entity).clip;
     }
-    const Skeleton* skeleton = skeletonOf(animator->skeleton);
-    if (!(pose->skeletonId == animator->skeleton) || pose->skeleton != skeleton)
+    if (pose->skeletonAt != assetChanges || !(pose->skeletonId == animator.skeleton))
     {
-        pose->skeletonId = animator->skeleton;
-        pose->fit(skeleton);
+        pose->skeletonAt = assetChanges;
+        const Skeleton* skeleton = skeletonOf(animator.skeleton);
+        if (!(pose->skeletonId == animator.skeleton) || pose->skeleton != skeleton)
+        {
+            pose->skeletonId = animator.skeleton;
+            pose->fit(skeleton);
+        }
     }
     return pose;
+}
+
+// The same by entity; null without an Animator.
+Pose* ensurePose(const ecs::World& world, ecs::Entity entity)
+{
+    const Animator* animator = ecs::read<Animator>(world, entity);
+    return animator != nullptr ? ensurePose(world, entity, *animator, 0) : nullptr;
 }
 
 // The pose follows its Animator: a new clip cuts to it (play() keeps the two
@@ -897,11 +975,17 @@ void sync(Pose& pose, const Animator& animator, const Source& source)
     pose.loop = pose.overridden || source.loop;
     pose.rootMotion = animator.rootMotion;
     MachinePlay& play = pose.machine;
+    if (play.foundAt == assetChanges && machineId == play.id)
+    {
+        return;
+    }
+    play.foundAt = assetChanges;
     const StateMachine* machine = machineOf(machineId);
     if (!(machineId == play.id) || machine != play.machine)
     {
         play.id = machineId;
         play.machine = machine;
+        play.clips = nullptr;
         play.parameters.clear();
         play.current = StatePlay{};
         play.previous = StatePlay{};
@@ -1058,59 +1142,125 @@ Vector3Wide multiplyWide(const Vector3Wide& a, const Vector3Wide& b)
     return {a.x * b.x, a.y * b.y, a.z * b.z};
 }
 
-// Samples a binding at a time into a set, wideLanes bones at a time: each
-// lane's two samples are decoded, then interpolated together.
+// One sample of a block's rotations: trackRotation for each lane in
+// `moving` (the others keep what's there), worked out together.
+void sampleRotations(const Clip& clip, const int32_t* tracks, uint32_t moving, uint32_t sample, Quaternion* out)
+{
+    alignas(32) float three[3][wideLanes] = {};
+    uint32_t dropped[wideLanes] = {};
+    for (uint32_t left = moving; left != 0; left &= left - 1)
+    {
+        const int lane = std::countr_zero(left);
+        const uint16_t* packed =
+            clip.rotations.data() + (size_t{clip.tracks[tracks[lane]].rotationOffset} + sample) * 4;
+        three[0][lane] = packed[0];
+        three[1][lane] = packed[1];
+        three[2][lane] = packed[2];
+        dropped[lane] = packed[3] & 3;
+    }
+    FloatWide sum = FloatWide::splat(0);
+    const FloatWide one = FloatWide::splat(1);
+    for (float (&component)[wideLanes] : three)
+    {
+        const FloatWide value =
+            (FloatWide::load(component) / FloatWide::splat(65535.0f) * 2.0f - one) * FloatWide::splat(0.70710678f);
+        sum = sum + value * value;
+        value.store(component);
+    }
+    alignas(32) float largest[wideLanes];
+    sqrt(max(one - sum, FloatWide::splat(0))).store(largest);
+    for (uint32_t left = moving; left != 0; left &= left - 1)
+    {
+        const int lane = std::countr_zero(left);
+        const float x = three[0][lane], y = three[1][lane], z = three[2][lane], w = largest[lane];
+        switch (dropped[lane])
+        {
+        case 0:
+            out[lane] = {w, x, y, z};
+            break;
+        case 1:
+            out[lane] = {x, w, y, z};
+            break;
+        case 2:
+            out[lane] = {x, y, w, z};
+            break;
+        default:
+            out[lane] = {x, y, z, w};
+            break;
+        }
+    }
+}
+
+// A block's positions or scales: the first sample's, with the lanes that
+// move interpolated.
+Vector3Wide sampleVectors(const Clip& clip, const int32_t* tracks, uint32_t moving, uint32_t i0, uint32_t i1,
+                          FloatWide t, const Vector3* first,
+                          Vector3 (*sampleTrack)(const Clip&, const assets::ClipTrack&, uint32_t))
+{
+    if (moving == 0)
+    {
+        return Vector3Wide::load(first);
+    }
+    Vector3 a[wideLanes], b[wideLanes];
+    std::copy_n(first, wideLanes, a);
+    std::copy_n(first, wideLanes, b);
+    for (uint32_t left = moving; left != 0; left &= left - 1)
+    {
+        const int lane = std::countr_zero(left);
+        a[lane] = sampleTrack(clip, clip.tracks[tracks[lane]], i0);
+        b[lane] = sampleTrack(clip, clip.tracks[tracks[lane]], i1);
+    }
+    return lerpWide(Vector3Wide::load(a), Vector3Wide::load(b), t);
+}
+
+// Samples a binding at a time into a set, wideLanes bones at a time: the two
+// samples of what moves are decoded, then interpolated together.
 void sample(const Skeleton& skeleton, const Binding* binding, float time, QuaternionWide* rotations,
             Vector3Wide* positions, Vector3Wide* scales)
 {
-    uint32_t i0 = 0, i1 = 0;
-    float fraction = 0;
-    if (binding != nullptr)
+    if (binding == nullptr)
     {
-        const assets::ClipInfo& info = binding->clip->info;
-        const float at = std::max(time, 0.0f) * info.sampleRate;
-        i0 = std::min(static_cast<uint32_t>(at), info.sampleCount - 1);
-        i1 = std::min(i0 + 1, info.sampleCount - 1);
-        fraction = std::clamp(at - static_cast<float>(i0), 0.0f, 1.0f);
+        for (uint32_t b = 0; b < skeleton.blocks; ++b)
+        {
+            const size_t first = size_t{b} * wideLanes;
+            rotations[b] = normalize(QuaternionWide::load(skeleton.restRotations.data() + first));
+            positions[b] = Vector3Wide::load(skeleton.restPositions.data() + first);
+            scales[b] = Vector3Wide::load(skeleton.restScales.data() + first);
+        }
+        return;
     }
-    const FloatWide t = FloatWide::splat(fraction);
+    const Clip& clip = *binding->clip;
+    const float at = std::max(time, 0.0f) * clip.info.sampleRate;
+    const uint32_t i0 = std::min(static_cast<uint32_t>(at), clip.info.sampleCount - 1);
+    const uint32_t i1 = std::min(i0 + 1, clip.info.sampleCount - 1);
+    const FloatWide t = FloatWide::splat(std::clamp(at - static_cast<float>(i0), 0.0f, 1.0f));
     for (uint32_t b = 0; b < skeleton.blocks; ++b)
     {
+        const size_t first = size_t{b} * wideLanes;
+        const int32_t* tracks = binding->trackOf.data() + first;
         Quaternion ra[wideLanes], rb[wideLanes];
-        Vector3 pa[wideLanes], pb[wideLanes], sa[wideLanes], sb[wideLanes];
-        for (int lane = 0; lane < wideLanes; ++lane)
+        std::copy_n(binding->firstRotations.data() + first, wideLanes, ra);
+        std::copy_n(binding->firstRotations.data() + first, wideLanes, rb);
+        if (const uint32_t moving = binding->movingRotations[b]; moving != 0)
         {
-            const uint32_t j = b * wideLanes + lane;
-            const int32_t track = binding != nullptr ? binding->trackOf[j] : -1;
-            if (track < 0)
-            {
-                ra[lane] = rb[lane] = skeleton.restRotations[j];
-                pa[lane] = pb[lane] = skeleton.restPositions[j];
-                sa[lane] = sb[lane] = skeleton.restScales[j];
-                continue;
-            }
-            const Clip& clip = *binding->clip;
-            const assets::ClipTrack& entry = clip.tracks[track];
-            ra[lane] = trackRotation(clip, entry, i0);
-            rb[lane] = trackRotation(clip, entry, i1);
-            pa[lane] = trackTranslation(clip, entry, i0);
-            pb[lane] = trackTranslation(clip, entry, i1);
-            sa[lane] = trackScale(clip, entry, i0);
-            sb[lane] = trackScale(clip, entry, i1);
+            sampleRotations(clip, tracks, moving, i0, ra);
+            sampleRotations(clip, tracks, moving, i1, rb);
         }
         rotations[b] = nlerp(QuaternionWide::load(ra), QuaternionWide::load(rb), t);
-        positions[b] = lerpWide(Vector3Wide::load(pa), Vector3Wide::load(pb), t);
-        scales[b] = lerpWide(Vector3Wide::load(sa), Vector3Wide::load(sb), t);
+        positions[b] = sampleVectors(clip, tracks, binding->movingPositions[b], i0, i1, t,
+                                     binding->firstPositions.data() + first, trackTranslation);
+        scales[b] = sampleVectors(clip, tracks, binding->movingScales[b], i0, i1, t,
+                                  binding->firstScales.data() + first, trackScale);
     }
 }
 
 // Blends `from` into the target set by t (0 keeps the target).
-void blendInto(const Pose& pose, QuaternionWide* rotations, Vector3Wide* positions, Vector3Wide* scales,
+void blendInto(uint32_t blocks, QuaternionWide* rotations, Vector3Wide* positions, Vector3Wide* scales,
                const QuaternionWide* fromRotations, const Vector3Wide* fromPositions, const Vector3Wide* fromScales,
                float t)
 {
     const FloatWide share = FloatWide::splat(t);
-    for (uint32_t b = 0; b < pose.blocks; ++b)
+    for (uint32_t b = 0; b < blocks; ++b)
     {
         rotations[b] = nlerp(rotations[b], fromRotations[b], share);
         positions[b] = lerpWide(positions[b], fromPositions[b], share);
@@ -1120,32 +1270,30 @@ void blendInto(const Pose& pose, QuaternionWide* rotations, Vector3Wide* positio
 
 // A player into the target set, crossfaded from its previous clip through
 // the fade set.
-void samplePlayer(Pose& pose, const Player& player, QuaternionWide* rotations, Vector3Wide* positions,
-                  Vector3Wide* scales)
+void samplePlayer(Workspace& work, const Skeleton& skeleton, const Player& player, QuaternionWide* rotations,
+                  Vector3Wide* positions, Vector3Wide* scales)
 {
-    const Skeleton& skeleton = *pose.skeleton;
     sample(skeleton, player.binding, player.time, rotations, positions, scales);
     if (player.fadeDuration <= 0 || player.previousBinding == nullptr)
     {
         return;
     }
-    sample(skeleton, player.previousBinding, player.previousTime, pose.fadeRotations.data(), pose.fadePositions.data(),
-           pose.fadeScales.data());
+    sample(skeleton, player.previousBinding, player.previousTime, work.fadeRotations.data(), work.fadePositions.data(),
+           work.fadeScales.data());
     const FloatWide t = FloatWide::splat(std::clamp(player.fadeElapsed / player.fadeDuration, 0.0f, 1.0f));
     for (uint32_t b = 0; b < skeleton.blocks; ++b)
     {
-        rotations[b] = nlerp(pose.fadeRotations[b], rotations[b], t);
-        positions[b] = lerpWide(pose.fadePositions[b], positions[b], t);
-        scales[b] = lerpWide(pose.fadeScales[b], scales[b], t);
+        rotations[b] = nlerp(work.fadeRotations[b], rotations[b], t);
+        positions[b] = lerpWide(work.fadePositions[b], positions[b], t);
+        scales[b] = lerpWide(work.fadeScales[b], scales[b], t);
     }
 }
 
 // A state's clips into the target set at their weights, each after the
 // first sampled into the scratch set and blended in by its share so far.
-void sampleState(Pose& pose, const StatePlay& state, QuaternionWide* rotations, Vector3Wide* positions,
-                 Vector3Wide* scales)
+void sampleState(Workspace& work, const Skeleton& skeleton, const StatePlay& state, QuaternionWide* rotations,
+                 Vector3Wide* positions, Vector3Wide* scales)
 {
-    const Skeleton& skeleton = *pose.skeleton;
     if (state.count == 0)
     {
         sample(skeleton, nullptr, 0, rotations, positions, scales);
@@ -1159,40 +1307,41 @@ void sampleState(Pose& pose, const StatePlay& state, QuaternionWide* rotations, 
         {
             continue;
         }
-        sample(skeleton, state.bindings[i], state.phase * state.durations[i], pose.scratchRotations.data(),
-               pose.scratchPositions.data(), pose.scratchScales.data());
+        sample(skeleton, state.bindings[i], state.phase * state.durations[i], work.scratchRotations.data(),
+               work.scratchPositions.data(), work.scratchScales.data());
         sum += state.weights[i];
-        blendInto(pose, rotations, positions, scales, pose.scratchRotations.data(), pose.scratchPositions.data(),
-                  pose.scratchScales.data(), state.weights[i] / sum);
+        blendInto(skeleton.blocks, rotations, positions, scales, work.scratchRotations.data(),
+                  work.scratchPositions.data(), work.scratchScales.data(), state.weights[i] / sum);
     }
 }
 
 // The base into the pose: its clip, or its state machine's state, each
 // crossfaded from what it's leaving.
-void sampleBase(Pose& pose)
+void sampleBase(Workspace& work, const Pose& pose)
 {
+    const Skeleton& skeleton = *pose.skeleton;
     if (!playsMachine(pose))
     {
-        samplePlayer(pose, pose.base, pose.rotations.data(), pose.positions.data(), pose.scales.data());
+        samplePlayer(work, skeleton, pose.base, work.rotations.data(), work.positions.data(), work.scales.data());
         return;
     }
     const MachinePlay& play = pose.machine;
-    sampleState(pose, play.current, pose.rotations.data(), pose.positions.data(), pose.scales.data());
+    sampleState(work, skeleton, play.current, work.rotations.data(), work.positions.data(), work.scales.data());
     if (play.fadeDuration <= 0 || play.previous.state < 0)
     {
         return;
     }
-    sampleState(pose, play.previous, pose.fadeRotations.data(), pose.fadePositions.data(), pose.fadeScales.data());
-    blendInto(pose, pose.rotations.data(), pose.positions.data(), pose.scales.data(), pose.fadeRotations.data(),
-              pose.fadePositions.data(), pose.fadeScales.data(),
+    sampleState(work, skeleton, play.previous, work.fadeRotations.data(), work.fadePositions.data(),
+                work.fadeScales.data());
+    blendInto(skeleton.blocks, work.rotations.data(), work.positions.data(), work.scales.data(),
+              work.fadeRotations.data(), work.fadePositions.data(), work.fadeScales.data(),
               1.0f - std::clamp(play.fadeElapsed / play.fadeDuration, 0.0f, 1.0f));
 }
 
-void applyLayer(Pose& pose, const Layer& layer)
+void applyLayer(Workspace& work, const Skeleton& skeleton, const Layer& layer)
 {
-    const Skeleton& skeleton = *pose.skeleton;
-    samplePlayer(pose, layer.player, pose.scratchRotations.data(), pose.scratchPositions.data(),
-                 pose.scratchScales.data());
+    samplePlayer(work, skeleton, layer.player, work.scratchRotations.data(), work.scratchPositions.data(),
+                 work.scratchScales.data());
     const Binding* binding = layer.player.binding;
     for (uint32_t b = 0; b < skeleton.blocks; ++b)
     {
@@ -1203,9 +1352,9 @@ void applyLayer(Pose& pose, const Layer& layer)
         }
         if (layer.desc.blend == LayerBlend::Override)
         {
-            pose.rotations[b] = nlerp(pose.rotations[b], pose.scratchRotations[b], w);
-            pose.positions[b] = lerpWide(pose.positions[b], pose.scratchPositions[b], w);
-            pose.scales[b] = lerpWide(pose.scales[b], pose.scratchScales[b], w);
+            work.rotations[b] = nlerp(work.rotations[b], work.scratchRotations[b], w);
+            work.positions[b] = lerpWide(work.positions[b], work.scratchPositions[b], w);
+            work.scales[b] = lerpWide(work.scales[b], work.scratchScales[b], w);
             continue;
         }
         if (binding == nullptr)
@@ -1216,45 +1365,64 @@ void applyLayer(Pose& pose, const Layer& layer)
         // the weight, on top of the pose.
         const size_t first = size_t{b} * wideLanes;
         const QuaternionWide reference = QuaternionWide::load(binding->firstRotations.data() + first);
-        const QuaternionWide delta = pose.scratchRotations[b] * conjugate(reference);
-        pose.rotations[b] =
-            normalize(nlerp(QuaternionWide::splat(Quaternion::identity()), delta, w) * pose.rotations[b]);
+        const QuaternionWide delta = work.scratchRotations[b] * conjugate(reference);
+        work.rotations[b] =
+            normalize(nlerp(QuaternionWide::splat(Quaternion::identity()), delta, w) * work.rotations[b]);
         const Vector3Wide positionReference = Vector3Wide::load(binding->firstPositions.data() + first);
-        pose.positions[b] = pose.positions[b] + (pose.scratchPositions[b] - positionReference) * w;
+        work.positions[b] = work.positions[b] + (work.scratchPositions[b] - positionReference) * w;
         const Vector3Wide scaleReference = Vector3Wide::load(binding->firstScales.data() + first);
         const Vector3Wide one = Vector3Wide::splat({1, 1, 1});
-        const Vector3Wide ratio = {pose.scratchScales[b].x / scaleReference.x,
-                                   pose.scratchScales[b].y / scaleReference.y,
-                                   pose.scratchScales[b].z / scaleReference.z};
-        pose.scales[b] = multiplyWide(pose.scales[b], lerpWide(one, ratio, w));
+        const Vector3Wide ratio = {work.scratchScales[b].x / scaleReference.x,
+                                   work.scratchScales[b].y / scaleReference.y,
+                                   work.scratchScales[b].z / scaleReference.z};
+        work.scales[b] = multiplyWide(work.scales[b], lerpWide(one, ratio, w));
     }
 }
 
 // Local to model space, parents first: model = local * offset * parent's.
-void hierarchy(Pose& pose)
+// The local matrices (trsMatrix) are made a block at a time.
+void hierarchy(const Workspace& work, Pose& pose)
 {
     const Skeleton& skeleton = *pose.skeleton;
-    Quaternion rotations[wideLanes];
-    Vector3 positions[wideLanes], scales[wideLanes];
+    const FloatWide one = FloatWide::splat(1), two = FloatWide::splat(2);
+    alignas(32) float rows[4][3][wideLanes]; // by row and column; the last column is 0, 0, 0, 1
     for (uint32_t b = 0; b < skeleton.blocks; ++b)
     {
-        pose.rotations[b].store(rotations);
-        pose.positions[b].store(positions);
-        pose.scales[b].store(scales);
-        for (int lane = 0; lane < wideLanes; ++lane)
+        const QuaternionWide& q = work.rotations[b];
+        const Vector3Wide& scale = work.scales[b];
+        const FloatWide xx = q.x * q.x, yy = q.y * q.y, zz = q.z * q.z;
+        const FloatWide xy = q.x * q.y, wz = q.z * q.w, xz = q.z * q.x;
+        const FloatWide wy = q.y * q.w, yz = q.y * q.z, wx = q.x * q.w;
+        ((one - two * (yy + zz)) * scale.x).store(rows[0][0]);
+        (two * (xy + wz) * scale.x).store(rows[0][1]);
+        (two * (xz - wy) * scale.x).store(rows[0][2]);
+        (two * (xy - wz) * scale.y).store(rows[1][0]);
+        ((one - two * (zz + xx)) * scale.y).store(rows[1][1]);
+        (two * (yz + wx) * scale.y).store(rows[1][2]);
+        (two * (xz + wy) * scale.z).store(rows[2][0]);
+        (two * (yz - wx) * scale.z).store(rows[2][1]);
+        ((one - two * (yy + xx)) * scale.z).store(rows[2][2]);
+        work.positions[b].x.store(rows[3][0]);
+        work.positions[b].y.store(rows[3][1]);
+        work.positions[b].z.store(rows[3][2]);
+        const uint32_t first = b * wideLanes;
+        const uint32_t count = std::min<uint32_t>(wideLanes, skeleton.boneCount - first);
+        for (uint32_t lane = 0; lane < count; ++lane)
         {
-            const uint32_t j = b * wideLanes + lane;
-            if (j >= skeleton.boneCount)
+            const uint32_t j = first + lane;
+            SimdMatrix m;
+            for (int row = 0; row < 4; ++row)
             {
-                break;
+                m.rows[row] =
+                    SimdVector::set(rows[row][0][lane], rows[row][1][lane], rows[row][2][lane], row == 3 ? 1.0f : 0.0f);
             }
-            Matrix4x4 m = trsMatrix(positions[lane], rotations[lane], scales[lane]);
             if (skeleton.hasOffset[j] != 0)
             {
-                m = m * skeleton.offsets[j];
+                m = m * SimdMatrix::load(skeleton.offsets[j]);
             }
             const int32_t parent = skeleton.parents[j];
-            pose.model[j] = parent >= 0 ? m * pose.model[parent] : m;
+            pose.model[j] =
+                (parent >= 0 ? m * SimdMatrix::load(pose.model[static_cast<uint32_t>(parent)]) : m).toMatrix4x4();
         }
     }
 }
@@ -1737,21 +1905,21 @@ void solveLookAt(Pose& pose, const LookAtDesc& desc, float weight)
     turnSubtree(pose, bone, at, Quaternion::fromAxisAngle(normalize(axis), turn));
 }
 
-void evaluate(Pose& pose)
+void evaluate(Workspace& work, Pose& pose)
 {
     if (pose.skeleton == nullptr)
     {
         return;
     }
-    sampleBase(pose);
+    sampleBase(work, pose);
     for (const Layer& layer : pose.layers)
     {
         if (layer.active && layer.weight > 0)
         {
-            applyLayer(pose, layer);
+            applyLayer(work, *pose.skeleton, layer);
         }
     }
-    hierarchy(pose);
+    hierarchy(work, pose);
     if (pose.rootMotion)
     {
         removeRootMotion(pose);
@@ -1776,9 +1944,46 @@ void evaluate(Pose& pose)
 
 void resolve(Player& player, const Pose& pose)
 {
+    if (player.resolvedAt == assetChanges)
+    {
+        return; // a fade since over leaves previousBinding, which only a fade reads
+    }
+    player.resolvedAt = assetChanges;
     player.binding = bindingOf(player.clip, pose.skeletonId, *pose.skeleton);
     player.previousBinding =
         player.fadeDuration > 0 ? bindingOf(player.previous, pose.skeletonId, *pose.skeleton) : nullptr;
+}
+
+// The clips of a pose's state machine on its skeleton, looked up again when
+// an asset has changed.
+const MachineClips& clipsOf(Pose& pose)
+{
+    MachinePlay& play = pose.machine;
+    if (play.clips != nullptr && play.clipsAt == assetChanges)
+    {
+        return *play.clips;
+    }
+    const BindingKey key{play.id, pose.skeletonId};
+    MachineClips** found = machineClips.find(key);
+    MachineClips* clips = found != nullptr ? *found : create<MachineClips>(tag);
+    if (found == nullptr)
+    {
+        machineClips.insertOrAssign(key, clips);
+    }
+    if (clips->foundAt != assetChanges)
+    {
+        clips->foundAt = assetChanges;
+        clips->bindings.clear();
+        clips->durations.clear();
+        for (const assets::StateMotion& motion : play.machine->motions)
+        {
+            clips->durations.pushBack(clipDuration(motion.clip));
+            clips->bindings.pushBack(bindingOf(motion.clip, pose.skeletonId, *pose.skeleton));
+        }
+    }
+    play.clips = clips;
+    play.clipsAt = clips->foundAt;
+    return *clips;
 }
 
 // A state's clips and weights at the current parameters.
@@ -1791,15 +1996,15 @@ void refreshState(Pose& pose, StatePlay& state)
     {
         return;
     }
+    const MachineClips& clips = clipsOf(pose);
     ClipWeight weights[maxStateClips];
     state.count = stateClips(*play.machine, static_cast<uint32_t>(state.state), play.parameters.span(), weights);
     for (uint32_t i = 0; i < state.count; ++i)
     {
-        const AssetId& clip = play.machine->motions[weights[i].motion].clip;
-        state.clips[i] = clip;
+        state.clips[i] = play.machine->motions[weights[i].motion].clip;
         state.weights[i] = weights[i].weight;
-        state.durations[i] = clipDuration(clip);
-        state.bindings[i] = bindingOf(clip, pose.skeletonId, *pose.skeleton);
+        state.durations[i] = clips.durations[weights[i].motion];
+        state.bindings[i] = clips.bindings[weights[i].motion];
         state.duration += weights[i].weight * state.durations[i];
     }
 }
@@ -1826,44 +2031,46 @@ void resolveAll(Pose& pose)
 // Every Animator of the world, its pose made and its skeleton read.
 void gather(ecs::World& world, Vector<Pose*>& out)
 {
-    struct Found
+    static uint64_t gatherings = 0;
+    struct Gathering
     {
-        Vector<ecs::Entity>* entities;
+        const ecs::World* world;
+        Vector<Pose*>* out;
+        uint64_t number;
     };
-    Vector<ecs::Entity> entities(tag);
-    Found found{&entities};
+    out.clear();
+    Gathering gathering{&world, &out, ++gatherings};
     const ecs::ComponentId required[] = {ecs::componentIdOf<Animator>};
     ecs::Query* query = ecs::createQuery(world, {.required = required});
     ecs::forEachChunk(
         *query,
         [](const ecs::ChunkView& view, void* data) {
-            const ecs::Entity* chunk = ecs::entitiesOf(view);
-            const size_t count = ecs::readColumn<Animator>(view).size();
-            for (size_t i = 0; i < count; ++i)
+            const Gathering& to = *static_cast<const Gathering*>(data);
+            const ecs::Entity* entities = ecs::entitiesOf(view);
+            const std::span<const Animator> animators = ecs::readColumn<Animator>(view);
+            const ClipAnimationSource* clips = ecs::readColumn<ClipAnimationSource>(view).data();
+            const StateMachineAnimationSource* machines = ecs::readColumn<StateMachineAnimationSource>(view).data();
+            const PoseHandle* handles = ecs::readColumn<PoseHandle>(view).data();
+            for (size_t i = 0; i < animators.size(); ++i)
             {
-                static_cast<Found*>(data)->entities->pushBack(chunk[i]);
+                const uint32_t handle = handles != nullptr ? handles[i].pose : 0;
+                Pose* pose = ensurePose(*to.world, entities[i], animators[i], handle);
+                pose->handle = handle;
+                pose->gathered = to.number;
+                sync(*pose, animators[i],
+                     sourceOf(clips != nullptr ? clips + i : nullptr, machines != nullptr ? machines + i : nullptr));
+                to.out->pushBack(pose);
             }
         },
-        &found);
+        &gathering);
     ecs::destroyQuery(query);
     // Poses whose entity is gone, or lost its Animator, are freed.
     for (uint32_t i = 0; i < pool.size(); ++i)
     {
-        Pose* pose = pool[i];
-        if (pose != nullptr && pose->world == &world &&
-            (!ecs::isAlive(world, pose->entity) ||
-             !ecs::hasComponent(world, pose->entity, ecs::componentIdOf<Animator>)))
+        const Pose* pose = pool[i];
+        if (pose != nullptr && pose->world == &world && pose->gathered != gathering.number)
         {
             freePose(i);
-        }
-    }
-    out.clear();
-    for (const ecs::Entity entity : entities)
-    {
-        if (Pose* pose = ensurePose(world, entity))
-        {
-            sync(*pose, *ecs::read<Animator>(world, entity), sourceOf(world, entity));
-            out.pushBack(pose);
         }
     }
 }
@@ -1894,9 +2101,8 @@ void posePoses(ecs::World& world, ecs::CommandBuffer* commands)
             }
         }
         // The handle, for skinning to find the pose by index.
-        const PoseHandle handle{indexOf(pose) + 1};
-        const PoseHandle* current = ecs::read<PoseHandle>(world, pose->entity);
-        if (current == nullptr || current->pose != handle.pose)
+        const PoseHandle handle{pose->index + 1};
+        if (pose->handle != handle.pose)
         {
             if (commands != nullptr)
             {
@@ -1909,14 +2115,27 @@ void posePoses(ecs::World& world, ecs::CommandBuffer* commands)
             }
         }
     }
+    // A workspace for this thread and each worker, big enough for any of them.
+    static Vector<Workspace> workspaces{tag};
+    uint32_t blocks = 0;
+    for (const Pose* pose : poses)
+    {
+        blocks = std::max(blocks, pose->blocks);
+    }
+    workspaces.resize(std::max<size_t>(workspaces.size(), size_t{jobs::workerCount()} + 1));
+    for (Workspace& workspace : workspaces)
+    {
+        workspace.fit(blocks);
+    }
     // Jobs over the characters (ADR 0026), batched when there are many.
     jobs::parallelFor(
         static_cast<uint32_t>(poses.size()), 0,
         [](void* data, uint32_t begin, uint32_t end) {
             Pose** list = static_cast<Pose**>(data);
+            Workspace& workspace = workspaces[static_cast<size_t>(jobs::currentWorker() + 1)];
             for (uint32_t i = begin; i < end; ++i)
             {
-                evaluate(*list[i]);
+                evaluate(workspace, *list[i]);
             }
         },
         poses.data());
@@ -1993,6 +2212,10 @@ void catchUp(const ecs::World& world, Pose& pose, float seconds, uint64_t frameS
 // It holds still meanwhile, its time not moving.
 bool poseWaiting(const Pose& pose)
 {
+    if (loading.empty())
+    {
+        return false;
+    }
     if (isLoading(pose.skeletonId) || isLoading(pose.machine.id) || isLoading(pose.base.clip) ||
         isLoading(pose.base.previous))
     {
@@ -2725,6 +2948,7 @@ void drawSkeletons(const ecs::World& world, Vector4 color)
 bool reloadAnimationAsset(AssetId asset)
 {
     bool loaded = render2d::reloadSpriteAnimationAsset(asset);
+    ++assetChanges;
     // Bindings of either kind first: they point into the clip.
     Vector<BindingKey> stale(tag);
     for (const auto& entry : bindings)
@@ -2896,7 +3120,7 @@ void endPreview(ecs::World& world, ecs::Entity entity)
 {
     if (Pose* pose = findPose(world, entity))
     {
-        freePose(indexOf(pose)); // made again, from the start, when it's next posed
+        freePose(pose->index); // made again, from the start, when it's next posed
     }
     (void)render2d::endSpritePreview(world, entity);
 }

@@ -105,10 +105,24 @@ every core. 1,600 figures, CPU milliseconds, before and after:
 | Windows, Vulkan | 4.9 to 1.2 | 12.8 to 8.9 |
 | Linux | 2.6 to 0.5 | 5.7 to 3.4 |
 
+## Crowd CPU: animation (done, 2026-12-27)
+
+1,600 figures, CPU milliseconds, before and after: Windows D3D12 2.89 to 1.66,
+Windows Vulkan 2.82 to 1.64, Linux 1.00 to 0.49.
+
+1. What a pose finds in the asset caches is kept until an asset changes, not
+   looked up several times a frame.
+2. Only the channels that move are decoded, and rotations and bone matrices
+   are worked out several bones at a time.
+3. The buffers poses are worked out in belong to each thread, not each pose,
+   so they stay in the CPU's caches: 2.1 to 1.65 ms on Windows, 0.57 to 0.48
+   on Linux.
+
+Poses are the same to within rounding.
+
 ## Still to look at
 
-1. The crowd's CPU: animation (2.8 ms on Windows).
-2. Particles on D3D12: Transparent takes 3.0 ms against Vulkan's 2.1.
-3. The hitches on D3D12, and the known bugs in `docs/open-items.md`.
-4. 2D physics' Step on Linux, `Physics2D.Sync`, and the CPU cost of glass and
+1. Particles on D3D12: Transparent takes 3.0 ms against Vulkan's 2.1.
+2. The hitches on D3D12, and the known bugs in `docs/open-items.md`.
+3. 2D physics' Step on Linux, `Physics2D.Sync`, and the CPU cost of glass and
    foliage.
