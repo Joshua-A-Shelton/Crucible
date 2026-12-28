@@ -132,6 +132,15 @@ struct LoadedBlock
     uint32_t count = 0;
 };
 
+// An upload submitted (ADR 0099): its command buffer, kept until the GPU has
+// run it, and the uploads semaphore's value it signals. None for a model
+// written straight into GPU memory.
+struct Upload
+{
+    slag::CommandBuffer* commands = nullptr;
+    uint64_t value = 0;
+};
+
 struct Assets
 {
     slag::GraphicsDevice* device = nullptr;
@@ -141,6 +150,7 @@ struct Assets
     // Uploads signal their own values, under queueMutex (ADR 0099).
     slag::Semaphore* uploads = nullptr;
     uint64_t uploadsSignaled = 0;
+    Vector<Upload> spareUploads{MemoryTag::Render}; // to use again; under queueMutex
     slag::DeferredDestroyer* destroyer = nullptr;
     slag::DescriptorAllocator* slots = nullptr;
     Table<LoadedMesh> meshes;
@@ -172,26 +182,65 @@ Status toStatus(slag::Status status)
     }
 }
 
-// An upload submitted (ADR 0099): its command buffer, kept until the GPU has
-// run it, and the uploads semaphore's value it signals. None for a model
-// written straight into GPU memory.
-struct Upload
+// Up to this many uploads' command buffers are kept to use again.
+constexpr size_t maxSpareUploads = 16;
+
+// Keeps an upload's command buffer for another; false when there are enough.
+// NVIDIA's D3D12 driver stops for 12 ms now and then if they're made and
+// destroyed every few frames, as when a mesh batch's blocks come and go.
+bool keepUpload(const Upload& upload)
+{
+    std::lock_guard lock(queueMutex);
+    if (state.spareUploads.size() >= maxSpareUploads)
+    {
+        return false;
+    }
+    state.spareUploads.pushBack(upload);
+    return true;
+}
+
+// A kept command buffer the GPU has finished with, reset; or null.
+slag::CommandBuffer* takeSpareUpload()
 {
     slag::CommandBuffer* commands = nullptr;
-    uint64_t value = 0;
-};
+    {
+        std::lock_guard lock(queueMutex);
+        const uint64_t done = state.uploads->value();
+        for (Upload& spare : state.spareUploads)
+        {
+            if (spare.value <= done)
+            {
+                commands = spare.commands;
+                spare = state.spareUploads.back();
+                state.spareUploads.popBack();
+                break;
+            }
+        }
+    }
+    if (commands != nullptr && !commands->reset())
+    {
+        state.device->destroy(commands);
+        return nullptr;
+    }
+    return commands;
+}
 
-// Records commands into a one-off command buffer and submits them to the
+// Records commands into a command buffer of their own and submits them to the
 // graphics queue, signalling the next upload value. Any thread.
 template <class Record>
 Result<Upload> submitUpload(Record&& record)
 {
-    slag::Result<slag::CommandBuffer*> commands = state.device->createCommandBuffer({.debugName = "crucible upload"});
-    if (!commands)
+    slag::CommandBuffer* commandBuffer = takeSpareUpload();
+    if (commandBuffer == nullptr)
     {
-        return toStatus(commands.status());
+        slag::Result<slag::CommandBuffer*> commands =
+            state.device->createCommandBuffer({.debugName = "crucible upload"});
+        if (!commands)
+        {
+            return toStatus(commands.status());
+        }
+        commandBuffer = commands.value();
     }
-    slag::CommandBuffer* commandBuffer = commands.value();
     slag::Result<void> done = commandBuffer->begin();
     if (done)
     {
@@ -233,7 +282,7 @@ bool uploadDone(const Upload& upload, bool wait)
 
 void releaseUpload(Upload& upload)
 {
-    if (upload.commands != nullptr)
+    if (upload.commands != nullptr && !keepUpload(upload))
     {
         state.device->destroy(upload.commands);
     }
@@ -1199,6 +1248,11 @@ void stopAssets()
     (void)state.work->signal(++state.workSignaled);
     destroy(MemoryTag::Render, state.destroyer); // flushes
     destroy(MemoryTag::Render, state.slots);
+    for (const Upload& spare : state.spareUploads)
+    {
+        state.device->destroy(spare.commands);
+    }
+    state.spareUploads.clear();
     state.device->destroy(state.work);
     state.device->destroy(state.uploads);
     state.uploads = nullptr;
@@ -1474,7 +1528,10 @@ Result<InstanceBlock> createInstanceBlock(std::span<const MeshPlacing> placings)
         // it needn't wait; what the copy used is freed once it has run.
         const slag::SemaphoreValue copied{state.uploads, upload.value().value};
         state.destroyer->destroyAfter(staging.value(), copied);
-        state.destroyer->destroyAfter(upload.value().commands, copied);
+        if (!keepUpload(upload.value()))
+        {
+            state.destroyer->destroyAfter(upload.value().commands, copied);
+        }
     }
     state.slots->collect();
     const uint32_t descriptor = state.slots->allocate();

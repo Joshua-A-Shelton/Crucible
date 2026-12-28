@@ -253,3 +253,5 @@ UI (ADR 0063, controls together):
 - Builds without a GPU (`--no-gpu`, remote builds) find the engine's
   shader library, so plugins' shaders import on a fresh project (ADRs 0146,
   0181).
+- Ground cover no longer makes a frame 12 ms longer now and then on D3D12, as
+  the camera moves through it.

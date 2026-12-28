@@ -120,9 +120,20 @@ Windows Vulkan 2.82 to 1.64, Linux 1.00 to 0.49.
 
 Poses are the same to within rounding.
 
+## Hitches on D3D12 (done, 2026-12-28)
+
+ForestBench had a frame of 12 to 15 ms in most runs of 540, against a usual 2.
+`ID3D12GraphicsCommandList::Reset` stopped for about 12 ms, at the same call
+each time. Every patch of ground cover that came into range was uploaded with
+a command buffer made for it and then destroyed. They're used again now, and
+the longest frame in 15,400 is 4.2 ms.
+
+That NVIDIA's driver stops because of the making and destroying is inferred
+from the hitches going away, not seen in the driver.
+
 ## Still to look at
 
 1. Particles on D3D12: Transparent takes 3.0 ms against Vulkan's 2.1.
-2. The hitches on D3D12, and the known bugs in `docs/open-items.md`.
+2. The known bugs in `docs/open-items.md`.
 3. 2D physics' Step on Linux, `Physics2D.Sync`, and the CPU cost of glass and
    foliage.
