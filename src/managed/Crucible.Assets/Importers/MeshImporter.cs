@@ -68,7 +68,7 @@ public partial class MeshImportSettings
     /// <summary>Each level keeps about this share of the last's triangles, or of its pieces (Thin).</summary>
     public float LodRatio = 0.5f;
 
-    /// <summary>Simplify's levels stop once they deviate more than this share of the mesh's size.</summary>
+    /// <summary>Simplify's levels stop once their shape and shading together stray more than this share of the mesh's size.</summary>
     public float LodMaxError = 0.05f;
 
     /// <summary>
@@ -136,8 +136,9 @@ public sealed class MeshImporter : Importer<MeshImportSettings>
     // clips; 6: clip events and windows; 7: collision data (COLM, COLH; the
     // Physics plugin's import extension's now, ADR 0156); 8: skin sections
     // renamed from joints to bones (BONE, BIDX, BWGT); 9: its references
-    // recorded for cooking (ADR 0098); 11: MaterialInfo's MaxOffset (ADR 0183).
-    public override int Version => 11;
+    // recorded for cooking (ADR 0098); 11: MaterialInfo's MaxOffset (ADR 0183);
+    // 12: levels of detail count normals.
+    public override int Version => 12;
 
     public override IReadOnlyList<string> Extensions => [".gltf", ".glb"];
 

@@ -87,7 +87,10 @@ codecs (they would need a decoder in shipped games).
      simplified from LOD 0 at about 50%, 25%, … of its triangles (settings),
      each submesh separately; one that won't shrink keeps its last level, and
      levels stop when none shrinks or the error cap is reached. Each level
-     stores its error in meters.
+     stores its error in meters. Simplifying counts normals as well as
+     positions (`lodNormalWeight`, 3; 2026-12-27): by shape alone, folds were
+     flattened while they still showed, and shading jumped at the switch. A
+     level's error includes both.
   5. Vertices are ordered for fetching across every level, then packed.
   - Lines, points, strips, and fans are left out with a warning, and so are
     skins and morph targets for now. Degenerate triangles (a UV sphere's

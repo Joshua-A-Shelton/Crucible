@@ -19,7 +19,9 @@ The importer stored, for each simplified version of a mesh, how far (in
 meters) it strays from the original. Divide that by the distance and scale
 by the screen's height, and you know how many pixels the error covers. The
 renderer picks the simplest version whose error stays under one pixel: a
-far-away statue can be much simpler without anyone seeing a difference.
+far-away statue can be much simpler without anyone seeing a difference. The
+error counts how far the normals stray too, so the lighting doesn't jump when
+the level changes.
 
 ## Instancing: one draw for many copies
 

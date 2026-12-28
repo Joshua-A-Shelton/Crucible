@@ -210,6 +210,9 @@ UI (ADR 0063, controls together):
 
 ### Fixed
 
+- Models no longer change shading abruptly as they switch levels of detail:
+  simplifying counts their normals as well as their shape, and simpler levels
+  wait until both are close. Models import again once (ADR 0043).
 - Scenes with instances of prefab files (`.crprefab`) load in Run Standalone,
   and when a game loads them while playing in the editor. They had failed
   with "the prefab can't be found".

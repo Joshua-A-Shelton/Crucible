@@ -3258,3 +3258,9 @@ Moving many characters at once (ADR 0196), settled by the owner (2026-12-27):
 | `CharacterController.MoveAll` (`characters`, `displacements`, `seconds`, `results`); `physics::controller::moveAll` | C# API; native, internal | Moves many characters at once |
 | "5 characters but 4 displacements: each character needs its own", "5 characters but room for 3 results", "entity *n* is listed twice: a character moves once in a call" | Exceptions | What it refuses |
 | `MoveAllMatchesMovingEachInTurn`, `MoveAllRefusesListsThatDontMatch` | Tests | |
+
+Levels of detail that count shading (ADR 0043), settled by the owner (2026-12-27):
+
+| Name | Where | What it is |
+|---|---|---|
+| `lodNormalWeight` (3) | Importer, internal | How much normals count against shape when simplifying |

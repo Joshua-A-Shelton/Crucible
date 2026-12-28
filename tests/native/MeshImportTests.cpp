@@ -330,6 +330,45 @@ TEST_CASE("A closed mesh has no inside-out faces at any level of detail")
     }
 }
 
+TEST_CASE("Levels of detail count shading as well as shape")
+{
+    // A flat sheet, 1 m across: simplifying it never changes its shape, but
+    // does its shading when its normals ripple.
+    const auto firstError = [](float ripple) {
+        constexpr uint32_t side = 32;
+        Gltf gltf;
+        std::vector<float> p, n;
+        std::vector<uint32_t> i;
+        for (uint32_t y = 0; y <= side; ++y)
+        {
+            for (uint32_t x = 0; x <= side; ++x)
+            {
+                const float u = static_cast<float>(x) / side, v = static_cast<float>(y) / side;
+                const float nx = ripple * std::sin(u * 12), ny = ripple * std::sin(v * 12);
+                p.insert(p.end(), {u, v, 0});
+                n.insert(n.end(), {nx, ny, std::sqrt(1 - nx * nx - ny * ny)});
+                if (x < side && y < side)
+                {
+                    const uint32_t a = y * (side + 1) + x, b = a + 1, c = a + side + 1, d = c + 1;
+                    i.insert(i.end(), {a, b, d, a, d, c});
+                }
+            }
+        }
+        const int positions = gltf.floats(p, 3), normals = gltf.floats(n, 3);
+        gltf.primitive("\"POSITION\":" + std::to_string(positions) + ",\"NORMAL\":" + std::to_string(normals),
+                       gltf.indices(i));
+        gltf.mesh("sheet");
+        const Imported imported(gltf.json());
+        const MeshEntry entry = imported.table<MeshEntry>("MSHS")[0];
+        REQUIRE(entry.lodCount >= 2);
+        return imported.table<MeshLod>("LODS")[entry.lodOffset + 1].error;
+    };
+    const float flat = firstError(0), rippled = firstError(0.3f);
+    MESSAGE("error flat " << flat << " m, rippled " << rippled << " m");
+    CHECK(flat < 1e-4f);
+    CHECK(rippled > 1e-3f);
+}
+
 TEST_CASE("Levels of detail shrink with growing but bounded error")
 {
     Gltf gltf;

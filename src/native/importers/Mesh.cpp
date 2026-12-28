@@ -97,6 +97,12 @@ namespace {
 // Building one mesh, corner by corner
 // ---------------------------------------------------------------------------
 
+// How much a level's normals straying counts against its shape doing so, the
+// mesh's size being 1. By shape alone, folds were flattened while they still
+// showed, and the shading jumped as the level changed (ADR 0043). At 1 the
+// jumps could still be seen in CrowdBench; 6 drew far more triangles.
+constexpr float lodNormalWeight = 3.0f;
+
 // A welded, optimized mesh, ready to pack.
 struct BuiltMesh
 {
@@ -698,6 +704,7 @@ void buildMesh(SourceMesh& mesh, const char* meshName, const MeshSettings& setti
     else if (settings.generateLods)
     {
         const float scale = meshopt_simplifyScale(built.positions.data(), vertexCount, 12);
+        constexpr float normalWeights[3] = {lodNormalWeight, lodNormalWeight, lodNormalWeight};
         float target = 1.0f;
         for (uint32_t level = 1; level <= settings.maxLods; ++level)
         {
@@ -712,9 +719,10 @@ void buildMesh(SourceMesh& mesh, const char* meshName, const MeshSettings& setti
                 const size_t wanted = std::max<size_t>(3, static_cast<size_t>(submesh.cornerCount * target) / 3 * 3);
                 scratch.resize(submesh.cornerCount);
                 float error = 0.0f;
-                size_t count =
-                    meshopt_simplify(scratch.data(), lod0.data() + submesh.firstCorner, submesh.cornerCount,
-                                     built.positions.data(), vertexCount, 12, wanted, settings.lodMaxError, 0, &error);
+                size_t count = meshopt_simplifyWithAttributes(scratch.data(), lod0.data() + submesh.firstCorner,
+                                                              submesh.cornerCount, built.positions.data(), vertexCount,
+                                                              12, built.normals.data(), 12, normalWeights, 3, nullptr,
+                                                              wanted, settings.lodMaxError, 0, &error);
                 const uint32_t first = static_cast<uint32_t>(built.indices.size());
                 if (count == 0 || count >= previous.count * 95 / 100)
                 {

@@ -73,7 +73,9 @@ A distant object covers few pixels, so it can be drawn with fewer
 triangles. meshoptimizer's simplifier collapses edges where it changes the
 shape least, until a target triangle count or an error limit is reached.
 Each LOD stores its error in meters; the renderer (M5) will pick the level
-whose error is smaller than a pixel at the object's distance.
+whose error is smaller than a pixel at the object's distance. The error
+counts how far the normals stray too, so the lighting doesn't jump when the
+level changes.
 
 ## Packing
 

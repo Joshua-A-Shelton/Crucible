@@ -47,7 +47,7 @@ struct CRUCIBLE_EXPOSE MeshSettings
     bool generateLods;
     uint32_t maxLods;  // levels after LOD 0
     float lodRatio;    // each level keeps about this share of the last's triangles (Thin: of its pieces)
-    float lodMaxError; // Simplify: stop when a level deviates more than this share of the mesh's size
+    float lodMaxError; // Simplify: stop when shape and shading stray more than this share of the mesh's size
     // Skins and clips (ADR 0078):
     uint32_t maxInfluences; // bones per vertex, 4 or 8; the strongest are kept, renormalized
     float clipSampleRate;   // samples per second clips are resampled at
