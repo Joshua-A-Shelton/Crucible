@@ -135,6 +135,8 @@ internal sealed class MaterialChecks : GameSystem
         }
         AssetDatabase database = shell.Database!;
         Directory.CreateDirectory(Path.Combine(copy, "Assets", "Materials"));
+        bool reloaded = false;
+        shell.GameReloading += () => reloaded = true;
         File.WriteAllText(Path.Combine(copy, "Assets", "Materials", "Bricks.slang"), Shader);
         shell.RefreshAssets();
         AssetId shader = AssetId.None;
@@ -295,6 +297,12 @@ internal sealed class MaterialChecks : GameSystem
         Check(database.IsMaterialFor(material, MaterialUse.Mesh) && !database.IsMaterialFor(material, MaterialUse.Sprite) && !database.IsMaterialFor(material, MaterialUse.Particle) &&
               !database.IsMaterialFor(shader, MaterialUse.Mesh), "a 3D one for meshes alone, and a shader for nothing");
 
+        // The shader's generated code reloads the game, which makes the
+        // Inspector's rows again: after that, they stay.
+        foreach (int frame in Until(() => reloaded))
+        {
+            yield return frame;
+        }
         // The Inspector's lists have only what works, and what's chosen already.
         Entity picks = shell.CreateEmpty(Entity.Null);
         shell.SetComponent(picks, "Crucible.Scenes.MaterialOverride", new JsonObject { ["Material"] = flash.ToString() }, "Add Component");
