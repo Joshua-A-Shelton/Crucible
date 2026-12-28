@@ -15,6 +15,8 @@
 #include <crucible/Expose.h>
 #include <crucible/Math.h>
 
+#include <span>
+
 namespace crucible::physics {
 
 // What a character keeps besides its body: the moving the controller does.
@@ -54,6 +56,13 @@ namespace crucible::physics::controller {
 // before the physics has a world (while editing), just moves.
 CRUCIBLE_EXPOSE_INTERNAL CharacterMove moveCharacter(ecs::World& world, ecs::Entity character, Vector3 displacement,
                                                      float seconds);
+// Moves many characters at once, each by its displacement, as moveCharacter
+// on each in turn would, worked out on every core. `results`, if as long,
+// takes how each went. Returns the first entity listed twice, having moved
+// nothing, or nullEntity. Main thread.
+CRUCIBLE_EXPOSE_INTERNAL ecs::Entity moveAll(ecs::World& world, std::span<const ecs::Entity> characters,
+                                             std::span<const Vector3> displacements, float seconds,
+                                             std::span<CharacterMove> results);
 // Sets a character's speed up (a jump), off the ground from its next move.
 CRUCIBLE_EXPOSE_INTERNAL void launchCharacter(ecs::World& world, ecs::Entity character, float upwardSpeed);
 

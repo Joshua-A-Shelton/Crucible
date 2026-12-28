@@ -42,7 +42,7 @@ shadows, forward); compute pre-skinning does it once per frame.
    referenced from a blittable component by index (bone counts vary, so a
    pose can't be a fixed-size component; same pattern as ADR 0012's
    pools). The Animation phase (ADR 0013) animates characters in parallel,
-   one job per character (ADR 0014).
+   in jobs over the characters, batched when there are many (ADR 0014).
 3. **Crucible's own runtime:** sampling, blending, the hierarchy pass, IK,
    and state machines. Clips use simple quantization in v1; **ACL** is
    added for compression when clip memory matters. **ozz-animation** is

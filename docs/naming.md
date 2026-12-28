@@ -3250,3 +3250,11 @@ Importing off the frame's thread (ADR 0194), settled by the owner (2026-12-26):
 | `ProgressBar` (`Value`, `Fill`), `ProgressFill` | Engine C# API, styles | A bar filled by how far something has got, and its filled part |
 | "Importing assets", "41 of 70" | Window | How an import is going |
 | Settled by the owner (2026-12-26): `launcher.jit.importing`, `check-importing`, the style class `import-file` | Tests, editor style | The import's check; the file's line in the window |
+
+Moving many characters at once (ADR 0196), settled by the owner (2026-12-27):
+
+| Name | Where | What it is |
+|---|---|---|
+| `CharacterController.MoveAll` (`characters`, `displacements`, `seconds`, `results`); `physics::controller::moveAll` | C# API; native, internal | Moves many characters at once |
+| "5 characters but 4 displacements: each character needs its own", "5 characters but room for 3 results", "entity *n* is listed twice: a character moves once in a call" | Exceptions | What it refuses |
+| `MoveAllMatchesMovingEachInTurn`, `MoveAllRefusesListsThatDontMatch` | Tests | |

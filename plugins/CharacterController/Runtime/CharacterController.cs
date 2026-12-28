@@ -35,6 +35,37 @@ public partial struct CharacterController
     public static CharacterMove Move(World world, Entity character, Vector3 displacement, float seconds) =>
         CharacterApi.MoveCharacter(Live(world), character, displacement, seconds);
 
+    /// <summary>
+    /// Moves many characters at once, each by its own displacement: the same
+    /// as <see cref="Move"/> on each in turn, worked out on every core.
+    /// <paramref name="results"/>, if given, takes how each went.
+    /// </summary>
+    /// <exception cref="ArgumentException">
+    /// The lists' lengths don't match, or a character is listed twice;
+    /// nothing has moved.
+    /// </exception>
+    public static void MoveAll(World world, ReadOnlySpan<Entity> characters, ReadOnlySpan<Vector3> displacements,
+        float seconds, Span<CharacterMove> results = default)
+    {
+        if (characters.Length != displacements.Length)
+        {
+            throw new ArgumentException(
+                $"{characters.Length} characters but {displacements.Length} displacements: each character needs its own",
+                nameof(displacements));
+        }
+        if (!results.IsEmpty && results.Length < characters.Length)
+        {
+            throw new ArgumentException($"{characters.Length} characters but room for {results.Length} results",
+                nameof(results));
+        }
+        Entity twice = CharacterApi.MoveAll(Live(world), characters, displacements, seconds, results);
+        if (!twice.IsNull)
+        {
+            throw new ArgumentException($"entity {twice.Value} is listed twice: a character moves once in a call",
+                nameof(characters));
+        }
+    }
+
     /// <summary>Sets a character's speed up (a jump), off the ground from its next move.</summary>
     public static void Launch(World world, Entity character, float upwardSpeed) =>
         CharacterApi.LaunchCharacter(Live(world), character, upwardSpeed);

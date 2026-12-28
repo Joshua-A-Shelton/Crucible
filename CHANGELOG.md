@@ -132,6 +132,9 @@ It starts on 2026-12-22. Earlier changes are in `docs/decisions/`.
 - File > Editor Settings…, with where the C++ tools are (ADR 0191).
 - A UI control, `ProgressBar`: filled from the left by its `Value`, 0 to 1
   (ADR 0194).
+- `CharacterController.MoveAll` moves many characters at once, on every core:
+  1,600 in CrowdBench take 1.2 ms rather than 5.1 on Windows. Each ends up
+  where `Move` would have put it (ADR 0196).
 
 ### Changed
 

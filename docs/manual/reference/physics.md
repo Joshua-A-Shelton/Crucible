@@ -373,6 +373,15 @@ controller too (see Animation). `StepSmoothing` eases rising onto and
 settling down steps over that many seconds, so the camera doesn't jolt;
 0 snaps.
 
+To move a crowd, pass every character at once to `MoveAll`, with a
+displacement for each. It gives the same results as calling `Move` on
+each in turn, but works them out on every core. For a handful of
+characters, `Move` is as good.
+
+```csharp
+CharacterController.MoveAll(world, characters, displacements, seconds, results);   // results is optional
+```
+
 How it works: it's Box3D's "mover". Each move gathers the planes the
 capsule touches, solves the displacement against them, and casts what's
 left, a few times over. The plugin is built only on calls the Physics

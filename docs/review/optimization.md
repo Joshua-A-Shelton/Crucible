@@ -94,10 +94,20 @@ CPU time per frame in milliseconds, before and after:
 4. Animation hands figures to its jobs in batches when there are many: 1.3 to
    1.0 ms on Linux with 1,600 figures, no real difference on Windows (2.8).
 
+## Crowd CPU: moving the characters (done, 2026-12-27)
+
+`CharacterController.MoveAll` (ADR 0196) works out every character's move on
+every core. 1,600 figures, CPU milliseconds, before and after:
+
+| | Characters | CPU total |
+|---|---|---|
+| Windows, D3D12 | 5.1 to 1.2 | 12.8 to 8.9 |
+| Windows, Vulkan | 4.9 to 1.2 | 12.8 to 8.9 |
+| Linux | 2.6 to 0.5 | 5.7 to 3.4 |
+
 ## Still to look at
 
-1. The crowd's CPU: characters (one at a time, on the main thread), then
-   animation.
+1. The crowd's CPU: animation (2.8 ms on Windows).
 2. Particles on D3D12: Transparent takes 3.0 ms against Vulkan's 2.1.
 3. The hitches on D3D12, and the known bugs in `docs/open-items.md`.
 4. 2D physics' Step on Linux, `Physics2D.Sync`, and the CPU cost of glass and

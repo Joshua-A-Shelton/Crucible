@@ -42,7 +42,7 @@ frames differ a little from run to run. The table gives each row's median,
 |---|---|
 | Frame | From one frame's start to the next's |
 | CPU | That, less the wait for the GPU to be ready for another frame |
-| Characters | The game's system that walks them, nearly all of it `CharacterController.Move` |
+| Characters | The game's system that walks them, nearly all of it `CharacterController.MoveAll` |
 | Physics | The Physics plugin's three systems: taking in what moved, the step, and writing back |
 | Animation | The two animation systems: state machines and clips, then the skeletons' poses |
 | Transforms | The transform propagation system |

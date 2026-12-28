@@ -40,6 +40,10 @@ public sealed class Crowd : GameSystem
     private Query? _prefabs;
     private uint _random;
 
+    // Every figure and its step this frame, moved together.
+    private readonly List<Entity> _moving = [];
+    private readonly List<Vector3> _steps = [];
+
     /// <summary>How long adding the last run's took.</summary>
     internal static double AddingMs { get; private set; }
 
@@ -72,13 +76,19 @@ public sealed class Crowd : GameSystem
             return;
         }
         float seconds = (float)context.DeltaSeconds;
+        _moving.Clear();
+        _steps.Clear();
         foreach (ref Figure figure in CollectionsMarshal.AsSpan(_figures))
         {
-            Walk(context.World, ref figure, seconds);
+            _moving.Add(figure.Entity);
+            _steps.Add(Walk(context.World, ref figure, seconds));
         }
+        CharacterController.MoveAll(context.World, CollectionsMarshal.AsSpan(_moving), CollectionsMarshal.AsSpan(_steps),
+            seconds);
     }
 
-    private void Walk(World world, ref Figure figure, float seconds)
+    // Its step this frame.
+    private Vector3 Walk(World world, ref Figure figure, float seconds)
     {
         if (figure.Radius > 0 && (figure.Left -= seconds) <= 0)
         {
@@ -119,7 +129,7 @@ public sealed class Crowd : GameSystem
             }
         }
         // Standing ones too: they fall, and are stood on the ground.
-        CharacterController.Move(world, figure.Entity, step, seconds);
+        return step;
     }
 
     private void Add(World world)

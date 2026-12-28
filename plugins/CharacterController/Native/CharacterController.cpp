@@ -10,6 +10,7 @@
 
 #include <crucible/Animation.h>
 #include <crucible/HashMap.h>
+#include <crucible/Jobs.h>
 #include <crucible/Log.h>
 #include <crucible/Memory.h>
 #include <crucible/Module.h>
@@ -171,71 +172,102 @@ void pushBodies(ecs::World& world, std::span<const MoverPlane> planes, Vector3 g
     }
 }
 
-} // namespace
-
-CharacterMove moveCharacter(ecs::World& world, ecs::Entity entity, Vector3 displacement, float seconds)
+// One character's move, in three steps, so that moveAll can take the middle
+// one on many threads: prepareMove finds it, solveMove works it out, and
+// finishMove pushes what it met and writes where it ended up.
+struct Moving
 {
-    scenes::LocalTransform* transform = ecs::get<scenes::LocalTransform>(world, entity);
-    if (transform == nullptr)
+    ecs::Entity entity;
+    Vector3 displacement;
+    float seconds = 0;
+    scenes::LocalTransform* transform = nullptr; // null: there's nothing to move
+    const CharacterController* controller = nullptr;
+    const CapsuleCollider* collider = nullptr;
+    const RigidBody* body = nullptr;
+    Character* character = nullptr; // null: it just moves
+    Vector3 start;
+    Vector3 at;
+    Vector3 gatheredAt; // where the planes were gathered, before the last cast
+    MoverPlane planes[maxPlanes];
+    uint32_t planeCount = 0;
+};
+
+void prepareMove(ecs::World& world, Moving& move)
+{
+    move.planeCount = 0;
+    move.character = nullptr;
+    move.transform = ecs::get<scenes::LocalTransform>(world, move.entity);
+    if (move.transform == nullptr)
     {
-        return {};
+        return;
     }
-    const CharacterController* controller = ecs::read<CharacterController>(world, entity);
-    const CapsuleCollider* collider = ecs::read<CapsuleCollider>(world, entity);
-    const RigidBody* body = ecs::read<RigidBody>(world, entity);
-    const bool hasBody = collider != nullptr && body != nullptr;
+    move.start = move.at = move.transform->position;
+    move.controller = ecs::read<CharacterController>(world, move.entity);
+    move.collider = ecs::read<CapsuleCollider>(world, move.entity);
+    move.body = ecs::read<RigidBody>(world, move.entity);
+    const bool hasBody = move.collider != nullptr && move.body != nullptr;
     // No character, one without its body, or before the physics has a world
     // (while editing): it just moves.
-    if (controller == nullptr || !hasBody || !simulates(world))
+    if (move.controller == nullptr || !hasBody || !simulates(world))
     {
-        if (controller != nullptr && !hasBody)
+        if (move.controller != nullptr && !hasBody)
         {
-            Character& character = characterOf(world, entity);
+            Character& character = characterOf(world, move.entity);
             if (!character.warned)
             {
                 character.warned = true;
                 log::warning("CharacterController: entity %llu has no CapsuleCollider and RigidBody; it moves "
                              "without colliding",
-                             static_cast<unsigned long long>(entity.value));
+                             static_cast<unsigned long long>(move.entity.value));
             }
         }
-        transform->position = transform->position + displacement;
-        return {transform->position, false, {0, 1, 0}, 0};
+        return;
     }
-    Character& character = characterOf(world, entity);
-    if (body->kind == BodyKind::Dynamic && !character.warned)
+    move.character = &characterOf(world, move.entity);
+    if (move.body->kind == BodyKind::Dynamic && !move.character->warned)
     {
-        character.warned = true;
+        move.character->warned = true;
         log::warning(
             "CharacterController: its RigidBody is Dynamic; a character's body must be Kinematic (entity %llu)",
-            static_cast<unsigned long long>(entity.value));
+            static_cast<unsigned long long>(move.entity.value));
     }
-    const float time = std::max(seconds, 0.0f);
+}
+
+// Only asks the physics and changes only this character, so any thread may
+// run it while nothing else changes the world.
+void solveMove(ecs::World& world, Moving& move)
+{
+    if (move.character == nullptr)
+    {
+        move.at = move.start + move.displacement;
+        return;
+    }
+    Character& character = *move.character;
+    const CharacterController& controller = *move.controller;
+    const CapsuleCollider& collider = *move.collider;
+    const float time = move.seconds;
     // Falling: off the ground, or going up; on it, the fall's over.
     if (!character.grounded || character.fallSpeed > 0)
     {
-        character.fallSpeed += gravity.y * controller->gravityScale * time;
+        character.fallSpeed += gravity.y * controller.gravityScale * time;
     }
     else
     {
         character.fallSpeed = 0;
     }
-    const float limit = std::clamp(controller->slopeLimit, 0.0f, 1.5707963f);
+    const float limit = std::clamp(controller.slopeLimit, 0.0f, 1.5707963f);
     const float walkable = std::cos(limit);
-    const MoverCapsule capsule = moverCapsule(*collider, controller->stepHeight);
-    const QueryFilter filter{body->mask, entity, false};
+    const MoverCapsule capsule = moverCapsule(collider, controller.stepHeight);
+    const QueryFilter filter{move.body->mask, move.entity, false};
 
-    const Vector3 start = transform->position;
-    const Vector3 target = start + displacement + Vector3{0, character.fallSpeed * time, 0};
+    const Vector3 start = move.start;
+    const Vector3 target = start + move.displacement + Vector3{0, character.fallSpeed * time, 0};
     Vector3 at = start;
-    MoverPlane planes[maxPlanes];
-    uint32_t planeCount = 0;
-    Vector3 gatheredAt = at;
     for (int iteration = 0; iteration < moveIterations; ++iteration)
     {
-        gatheredAt = at;
-        planeCount = std::min(moverPlanes(world, capsule, at, filter, planes), maxPlanes);
-        const std::span<MoverPlane> touching(planes, planeCount);
+        move.gatheredAt = at;
+        move.planeCount = std::min(moverPlanes(world, capsule, at, filter, move.planes), maxPlanes);
+        const std::span<MoverPlane> touching(move.planes, move.planeCount);
         flattenWalls(touching, walkable);
         const Vector3 solved = solveMover(target - at, touching);
         const MoverHit hit = castMover(world, capsule, at, solved, filter);
@@ -262,13 +294,13 @@ CharacterMove moveCharacter(ecs::World& world, ecs::Entity entity, Vector3 displ
     {
         const float radius = capsule.radius * 0.95f;
         const float ride = capsule.bottom.y - radius;
-        const float reach = ride + groundSkin + (wasGrounded ? controller->stepHeight : 0.0f);
+        const float reach = ride + groundSkin + (wasGrounded ? controller.stepHeight : 0.0f);
         const Vector3 from = at + Vector3{0, capsule.bottom.y, 0};
         const RayHit ground = shapeCast(world, {ShapeKind::Sphere, {radius, 0, 0}}, from, Quaternion::identity(),
                                         {0, -1, 0}, reach, filter);
         if (ground.hit && ground.normal.y >= walkable)
         {
-            at.y = settle(at.y, from.y - ground.distance - radius, *controller, wasGrounded, time);
+            at.y = settle(at.y, from.y - ground.distance - radius, controller, wasGrounded, time);
             character.grounded = true;
             character.groundNormal = ground.normal;
             character.fallSpeed = 0;
@@ -281,19 +313,101 @@ CharacterMove moveCharacter(ecs::World& world, ecs::Entity entity, Vector3 displ
             const RayHit below = raycast(world, middle, {0, -1, 0}, ride + reach, filter);
             if (below.hit && below.normal.y >= walkable && below.distance <= ride + reach)
             {
-                at.y = settle(at.y, middle.y - below.distance, *controller, wasGrounded, time);
+                at.y = settle(at.y, middle.y - below.distance, controller, wasGrounded, time);
                 character.grounded = true;
                 character.groundNormal = below.normal;
                 character.fallSpeed = 0;
             }
         }
     }
-    if (time > 0)
+    move.at = at;
+}
+
+CharacterMove finishMove(ecs::World& world, const Moving& move)
+{
+    if (move.transform == nullptr)
     {
-        pushBodies(world, std::span<const MoverPlane>(planes, planeCount), gatheredAt, at, (at - start) * (1 / time));
+        return {};
     }
-    transform->position = at;
-    return {at, character.grounded, character.groundNormal, character.fallSpeed};
+    move.transform->position = move.at;
+    if (move.character == nullptr)
+    {
+        return {move.at, false, {0, 1, 0}, 0};
+    }
+    if (move.seconds > 0)
+    {
+        pushBodies(world, std::span<const MoverPlane>(move.planes, move.planeCount), move.gatheredAt, move.at,
+                   (move.at - move.start) * (1 / move.seconds));
+    }
+    return {move.at, move.character->grounded, move.character->groundNormal, move.character->fallSpeed};
+}
+
+// moveAll's, kept so a crowd's moves allocate nothing once it has been moved.
+Vector<Moving> moves{tag};
+HashMap<uint64_t, uint32_t> listed{tag};
+
+} // namespace
+
+CharacterMove moveCharacter(ecs::World& world, ecs::Entity entity, Vector3 displacement, float seconds)
+{
+    Moving move;
+    move.entity = entity;
+    move.displacement = displacement;
+    move.seconds = std::max(seconds, 0.0f);
+    prepareMove(world, move);
+    solveMove(world, move);
+    return finishMove(world, move);
+}
+
+ecs::Entity moveAll(ecs::World& world, std::span<const ecs::Entity> characters, std::span<const Vector3> displacements,
+                    float seconds, std::span<CharacterMove> results)
+{
+    const size_t count = std::min(characters.size(), displacements.size());
+    listed.clear();
+    for (size_t i = 0; i < count; ++i)
+    {
+        if (!listed.tryEmplace(characters[i].value, 0u).second)
+        {
+            return characters[i];
+        }
+    }
+    moves.resize(count);
+    for (size_t i = 0; i < count; ++i)
+    {
+        moves[i].entity = characters[i];
+        moves[i].displacement = displacements[i];
+        moves[i].seconds = std::max(seconds, 0.0f);
+        prepareMove(world, moves[i]);
+    }
+    // A character met for the first time may have moved the others in memory.
+    for (Moving& move : moves)
+    {
+        if (move.character != nullptr)
+        {
+            move.character = &characterOf(world, move.entity);
+        }
+    }
+    // Characters don't meet each other's moves until the physics steps, so
+    // they can be worked out in any order. Pushes change the bodies' speeds,
+    // which the next push reads: those are in order, as one by one.
+    jobs::parallelFor(
+        static_cast<uint32_t>(count), 0,
+        [](void* data, uint32_t begin, uint32_t end) {
+            for (uint32_t i = begin; i < end; ++i)
+            {
+                solveMove(*static_cast<ecs::World*>(data), moves[i]);
+            }
+        },
+        &world);
+    for (size_t i = 0; i < count; ++i)
+    {
+        const CharacterMove moved = finishMove(world, moves[i]);
+        if (i < results.size())
+        {
+            results[i] = moved;
+        }
+    }
+    return ecs::nullEntity;
 }
 
 void launchCharacter(ecs::World& world, ecs::Entity entity, float upwardSpeed)

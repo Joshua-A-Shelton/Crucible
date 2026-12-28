@@ -43,6 +43,7 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include <mutex>
 
 namespace crucible::physics {
 
@@ -1671,10 +1672,16 @@ struct QueryRecord
 
 bool recordingQueries = false;
 Vector<QueryRecord> recordedQueries{tag};
+std::mutex recordLock; // characters moved together ask from many threads; taken only while recording
 
 void record(const QueryRecord& query)
 {
-    if (recordingQueries && recordedQueries.size() < 4096)
+    if (!recordingQueries)
+    {
+        return;
+    }
+    std::lock_guard lock(recordLock);
+    if (recordedQueries.size() < 4096)
     {
         recordedQueries.pushBack(query);
     }
